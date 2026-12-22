@@ -40,7 +40,7 @@ const ECO2 = ['adv_metal_extractor', 'adv_metal_maker', 'adv_solar', 'adv_wind_t
 const ECO2W = ['adv_metal_extractor', 'adv_metal_maker', 'fusion_reactor', 'adv_energy_storage', 'adv_metal_storage'];
 const ECO3 = ['apex_extractor', 'adv_fusion'];
 const ECO4 = ['apex_reactor'];
-const DEF1 = ['mg_turret', 'gatling_tower', 'cannon_turret', 'missile_turret', 'wall_segment', 'radar_tower'];
+const DEF1 = ['mg_turret', 'gatling_tower', 'cannon_turret', 'missile_turret', 'aa_turret', 'wall_segment', 'radar_tower'];
 const DEF2 = ['heavy_cannon_turret', 'laser_turret', 'mortar_battery', 'flak_battery', 'coastal_gun', 'long_cannon', 'advanced_radar', 'radar_jammer'];
 const DEF3 = ['rapid_howitzer', 'rail_artillery', 'plasma_artillery', 'missile_silo', 'anti_missile', 'shield_generator', 'long_range_radar', 'satellite_uplink'];
 const DEF4 = ['apex_turret', 'continental_cannon', 'doomsday_silo', 'orbital_network'];
@@ -79,6 +79,8 @@ export const DEFS = {
     weapons: [W('mg', 12, 95, .25, 'gs')]}),
   rocket_bot: U({label: 'Rocket robot (AA)', group: 'robot', domain: 'land', tier: 1, cost: {m: 85, e: 1200}, buildTime: 20, hp: 380, speed: 6, turn: 2.8, sight: 130,
     weapons: [W('missile', 90, 170, 2.2, 'a')]}),
+  flak_bot: U({label: 'Flak robot (AA)', group: 'robot', domain: 'land', tier: 1, size: 4.5, cost: {m: 60, e: 900}, buildTime: 15, hp: 420, speed: 6, turn: 3.0, sight: 125,
+    weapons: [W('flak', 16, 125, .5, 'a', {aoe: 7})], note: 'Short reach, but every burst hurts the whole group.'}),
   heavy_bot: U({label: 'Heavy robot', group: 'robot', domain: 'land', tier: 2, cost: {m: 290, e: 5400}, buildTime: 57, hp: 2200, speed: 4.5, turn: 2.0, sight: 140,
     weapons: [W('cannon', 140, 130, 1.6, 'gs'), W('rocket', 70, 150, 3, 'gs', {salvo: 2})]}),
   sniper_bot: U({label: 'Sniper robot', group: 'robot', domain: 'land', tier: 2, cost: {m: 280, e: 9600}, buildTime: 86, hp: 550, speed: 5, turn: 2.2, sight: 200,
@@ -98,6 +100,8 @@ export const DEFS = {
     weapons: [W('mg', 6, 80, .15, 'gs')]}),
   light_tank: U({label: 'Light tank', group: 'vehicle', domain: 'land', tier: 1, cost: {m: 100, e: 1080}, buildTime: 20, hp: 900, speed: 10, turn: 1.8, sight: 140,
     weapons: [W('cannon', 65, 115, 1.4, 'gs')]}),
+  aa_buggy: U({label: 'Anti-air buggy', group: 'vehicle', domain: 'land', tier: 1, size: 6, cost: {m: 65, e: 780}, buildTime: 13, hp: 320, speed: 15, turn: 2.8, sight: 190,
+    weapons: [W('mg', 7, 150, .2, 'a')], note: 'Fast twin guns: single targets, no burst damage.'}),
   aa_vehicle: U({label: 'Anti-air vehicle', group: 'vehicle', domain: 'land', tier: 1, cost: {m: 110, e: 1320}, buildTime: 22, hp: 700, speed: 9, turn: 1.8, sight: 150,
     weapons: [W('flak', 40, 190, .8, 'a', {aoe: 8})]}),
   main_tank: U({label: 'Main battle tank', group: 'vehicle', domain: 'land', tier: 2, cost: {m: 240, e: 3600}, buildTime: 43, hp: 2400, speed: 8, turn: 1.4, sight: 150,
@@ -145,7 +149,7 @@ export const DEFS = {
     weapons: [W('bomb', 600, 25, 10, 'gs', {aoe: 30, salvo: 8}), W('mg', 12, 120, .15, 'a')]}),
   adv_builder_plane: U({label: 'Engineer aircraft', group: 'builder', domain: 'air', tier: 2, size: 14, cost: {m: 440, e: 15000}, buildTime: 110, hp: 900, speed: 28, turn: 1.8, sight: 180, buildPower: 180,
     weapons: [], buildsByTier: byTier([], [...ECO2, ...DEF2, ...WDEF2], [...ECO3, ...DEF3, ...WDEF3], [...ECO4, ...DEF4])}),
-  stealth_bomber: U({label: 'Stealth bomber', group: 'aircraft', domain: 'air', tier: 3, size: 24, cost: {m: 1600, e: 57000}, buildTime: 325, hp: 3000, speed: 58, turn: 1.0, sight: 200, stealth: .8,
+  stealth_bomber: U({label: 'Stealth bomber', group: 'aircraft', domain: 'air', tier: 3, size: 23, cost: {m: 1600, e: 57000}, buildTime: 325, hp: 3000, speed: 58, turn: 1.0, sight: 200, stealth: .8,
     weapons: [W('bomb', 1400, 25, 8, 'gs', {aoe: 24, salvo: 4})], note: 'Radar finds it only at a fifth of normal range.'}),
   sky_fortress: U({label: 'Sky fortress', group: 'aircraft', domain: 'air', tier: 4, size: 40, hover: true, cost: {m: 16000, e: 310000}, buildTime: 2700, hp: 100000, speed: 9, turn: .35, sight: 320, radar: 350, deathAoe: 160,
     weapons: [W('plasma', 2000, 260, 2.6, 'gs', {aoe: 26, salvo: 2}), W('cannon', 480, 220, 1.6, 'gs', {salvo: 4, aoe: 6}), W('missile', 240, 320, 1.2, 'a', {salvo: 3}), W('flak', 90, 220, .4, 'a', {aoe: 12})]}),
@@ -158,10 +162,12 @@ export const DEFS = {
 
   // ===== Ships (harbor / naval platform) =====
   builder_boat: U({label: 'Builder boat', group: 'builder', domain: 'sea', tier: 1, cost: {m: 185, e: 1680}, buildTime: 40, hp: 1200, speed: 7, turn: 1.0, sight: 140, buildPower: 150,
-    weapons: [], buildsByTier: byTier([...ECO1W, ...WDEF1, ...FAC1W, 'mg_turret', 'missile_turret'], [...ECO2W, ...WDEF2, 'coastal_gun', 'flak_battery'], [...ECO3, ...WDEF3], [...ECO4]),
+    weapons: [], buildsByTier: byTier([...ECO1W, ...WDEF1, ...FAC1W, 'mg_turret', 'missile_turret', 'aa_turret'], [...ECO2W, ...WDEF2, 'coastal_gun', 'flak_battery'], [...ECO3, ...WDEF3], [...ECO4]),
     note: 'No separate naval engineer: also builds the higher-tier water structures.'}),
   patrol_boat: U({label: 'Patrol boat', group: 'ship', domain: 'sea', tier: 1, cost: {m: 150, e: 1700}, buildTime: 25, hp: 1100, speed: 11, turn: 1.4, sight: 180, sonar: 160,
     weapons: [W('mg', 10, 110, .2, 'gsa'), W('cannon', 60, 140, 1.6, 'gs'), W('depth_charge', 120, 80, 4, 'u')]}),
+  aa_boat: U({label: 'Anti-air boat', group: 'ship', domain: 'sea', tier: 1, size: 13, cost: {m: 95, e: 1150}, buildTime: 18, hp: 750, speed: 12, turn: 1.7, sight: 190,
+    weapons: [W('flak', 24, 170, .6, 'a', {aoe: 8})]}),
   destroyer: U({label: 'Destroyer', group: 'ship', domain: 'sea', tier: 2, cost: {m: 560, e: 7000}, buildTime: 85, hp: 5000, speed: 8, turn: .9, sight: 220, sonar: 220,
     weapons: [W('cannon', 200, 220, 2, 'gs', {aoe: 6}), W('depth_charge', 250, 120, 4, 'u'), W('flak', 35, 180, .9, 'a', {aoe: 8})]}),
   cruiser: U({label: 'Cruiser', group: 'ship', domain: 'sea', tier: 2, cost: {m: 1150, e: 14500}, buildTime: 140, hp: 8500, speed: 7, turn: .7, sight: 240, radar: 260, sonar: 160,
@@ -176,7 +182,7 @@ export const DEFS = {
 
   // ===== Submarines (sub yard) =====
   builder_sub: U({label: 'Builder submarine', group: 'builder', domain: 'sub', tier: 1, size: 18, cost: {m: 200, e: 2150}, buildTime: 45, hp: 900, speed: 6.5, turn: 1.0, sight: 130, sonar: 140, buildPower: 130,
-    weapons: [], buildsByTier: byTier([...ECO1W, ...WDEF1, 'sub_yard_t1', 'naval_platform_t1'], [...ECO2W, ...WDEF2], [...ECO3, ...WDEF3], [...ECO4]), note: 'Works submerged, unseen without sonar.'}),
+    weapons: [], buildsByTier: byTier([...ECO1W, ...WDEF1, 'sub_yard_t1', 'naval_platform_t1', 'aa_turret'], [...ECO2W, ...WDEF2], [...ECO3, ...WDEF3], [...ECO4]), note: 'Works submerged, unseen without sonar.'}),
   attack_sub: U({label: 'Attack submarine', group: 'sub', domain: 'sub', tier: 1, cost: {m: 270, e: 3300}, buildTime: 42, hp: 1500, speed: 8, turn: 1.0, sight: 140, sonar: 180,
     weapons: [W('torpedo', 350, 180, 3.5, 'su')]}),
   missile_sub: U({label: 'Missile submarine', group: 'sub', domain: 'sub', tier: 2, cost: {m: 760, e: 12500}, buildTime: 115, hp: 4200, speed: 6.5, turn: .7, sight: 160, sonar: 220,
@@ -220,6 +226,8 @@ export const DEFS = {
     weapons: [W('cannon', 160, 160, 2.2, 'gs')]}),
   missile_turret: B({label: 'Missile turret (AA)', group: 'defence', tier: 1, range_class: 'short', cost: {m: 100, e: 1560}, buildTime: 22, hp: 1000, sight: 200, footprint: [6, 6], placement: 'any',
     weapons: [W('missile', 110, 220, 1.8, 'a')]}),
+  aa_turret: B({label: 'AA gun turret', group: 'defence', tier: 1, range_class: 'short', cost: {m: 55, e: 700}, buildTime: 12, hp: 800, sight: 170, footprint: [4, 4], placement: 'any',
+    weapons: [W('flak', 15, 155, .4, 'a', {aoe: 5})], note: 'Cheap close cover. The missile turret reaches much further and hits single planes harder.'}),
   torpedo_launcher: B({label: 'Torpedo launcher', group: 'defence', tier: 1, range_class: 'short', domain: 'water_building', placement: 'water', cost: {m: 200, e: 2150}, buildTime: 30, hp: 1500, sight: 140, sonar: 240, footprint: [7, 9],
     weapons: [W('torpedo', 300, 200, 3, 'su')]}),
   heavy_cannon_turret: B({label: 'Heavy cannon turret', group: 'defence', tier: 2, range_class: 'mid', cost: {m: 830, e: 11000}, buildTime: 114, hp: 7000, sight: 220, footprint: [10, 10],
@@ -250,7 +258,7 @@ export const DEFS = {
     weapons: [W('interceptor', 0, 350, 2, '', {intercepts: ['missile_silo', 'doomsday_silo'], stockpile: {m: 400, e: 12000, buildTime: 60}, note: 'shoots down strategic missiles inside its radius'})],
     note: 'Each stockpiled interceptor destroys one incoming strategic missile within 350 m; a doomsday missile takes three. Cheaper per shot than the missile it stops.'}),
   shield_generator: B({label: 'Shield generator', group: 'defence', tier: 3, range_class: 'area', cost: {m: 4000, e: 66500}, buildTime: 680, hp: 5000, sight: 160, footprint: [8, 8],
-    upkeep: {e: 300}, shield: {radius: 90, hp: 12000, regen: 120, energyUpkeep: 300},
+    upkeep: {e: 350}, shield: {radius: 90, hp: 12000, regen: 120, energyUpkeep: 350},
     note: 'Dome that absorbs shells, bombs and plasma; collapses for 20 s when its shield hp hits zero. Does not stop units walking in.'}),
 
   // long guns, in order: long_cannon (T2 all-round siege) < rapid_howitzer (area saturation) < rail_artillery (one precise shot, kills
@@ -269,23 +277,23 @@ export const DEFS = {
 
   // ===== Sensors =====
   sonar_buoy: B({label: 'Sonar buoy', group: 'sensor', tier: 1, domain: 'water_building', placement: 'water', cost: {m: 30, e: 350}, buildTime: 7, hp: 120, sight: 60, sonar: 130, upkeep: {e: 5}, footprint: [4, 4]}),
-  advanced_sonar: B({label: 'Advanced sonar', group: 'sensor', tier: 2, domain: 'water_building', placement: 'water', cost: {m: 420, e: 11000}, buildTime: 90, hp: 1500, sight: 140, sonar: 400, upkeep: {e: 50}, footprint: [8, 8]}),
+  advanced_sonar: B({label: 'Advanced sonar', group: 'sensor', tier: 2, domain: 'water_building', placement: 'water', cost: {m: 420, e: 11000}, buildTime: 90, hp: 1500, sight: 140, sonar: 400, upkeep: {e: 70}, footprint: [8, 8]}),
   radar_jammer: B({label: 'Radar jammer', group: 'sensor', tier: 2, cost: {m: 380, e: 13000}, buildTime: 95, hp: 1200, sight: 100, jammer: {radius: 140}, upkeep: {e: 100}, footprint: [6, 6], note: 'Everything friendly within 140 m disappears from enemy radar.'}),
-  long_range_radar: B({label: 'Long-range radar', group: 'sensor', tier: 3, cost: {m: 1800, e: 45000}, buildTime: 420, hp: 4000, sight: 200, radar: 700, upkeep: {e: 180}, footprint: [12, 12], counterJam: .5, note: 'Halves the radius of enemy jammers inside its range.'}),
-  deep_sonar_array: B({label: 'Deep sonar array', group: 'sensor', tier: 3, domain: 'water_building', placement: 'water', cost: {m: 1700, e: 42000}, buildTime: 400, hp: 4000, sight: 160, sonar: 700, upkeep: {e: 160}, footprint: [12, 12]}),
+  long_range_radar: B({label: 'Long-range radar', group: 'sensor', tier: 3, cost: {m: 1800, e: 45000}, buildTime: 420, hp: 4000, sight: 200, radar: 700, upkeep: {e: 250}, footprint: [12, 12], counterJam: .5, note: 'Halves the radius of enemy jammers inside its range.'}),
+  deep_sonar_array: B({label: 'Deep sonar array', group: 'sensor', tier: 3, domain: 'water_building', placement: 'water', cost: {m: 1700, e: 42000}, buildTime: 400, hp: 4000, sight: 160, sonar: 700, upkeep: {e: 230}, footprint: [12, 12]}),
   orbital_network: B({label: 'Orbital network', group: 'sensor', tier: 4, cost: {m: 20000, e: 420000}, buildTime: 4000, hp: 22000, sight: 260, radar: GLOBAL, sonar: GLOBAL, upkeep: {e: 2000}, footprint: [20, 20],
     visionSweep: {radius: 160, period: 30}, note: 'Whole-map radar and sonar; a satellite sweeps a 160 m circle of full sight over the map every 30 s.'}),
-  radar_tower: B({label: 'Radar tower', group: 'sensor', tier: 1, cost: {m: 55, e: 650}, buildTime: 12, hp: 200, sight: 120, radar: 240, upkeep: {e: 15}, footprint: [5, 5]}),
-  sonar_station: B({label: 'Sonar station', group: 'sensor', tier: 1, domain: 'water_building', placement: 'water', cost: {m: 70, e: 900}, buildTime: 14, hp: 300, sight: 120, sonar: 220, upkeep: {e: 15}, footprint: [7, 7]}),
-  advanced_radar: B({label: 'Advanced radar', group: 'sensor', tier: 2, cost: {m: 400, e: 12000}, buildTime: 90, hp: 1500, sight: 160, radar: 420, upkeep: {e: 60}, footprint: [11, 10]}),
-  satellite_uplink: B({label: 'Satellite uplink', group: 'sensor', tier: 3, cost: {m: 4000, e: 80000}, buildTime: 900, hp: 5000, sight: 200, radar: GLOBAL, sonar: 0, upkeep: {e: 400}, footprint: [14, 14],
+  radar_tower: B({label: 'Radar tower', group: 'sensor', tier: 1, cost: {m: 55, e: 650}, buildTime: 12, hp: 200, sight: 120, radar: 240, upkeep: {e: 20}, footprint: [5, 5]}),
+  sonar_station: B({label: 'Sonar station', group: 'sensor', tier: 1, domain: 'water_building', placement: 'water', cost: {m: 70, e: 900}, buildTime: 14, hp: 300, sight: 120, sonar: 220, upkeep: {e: 20}, footprint: [7, 7]}),
+  advanced_radar: B({label: 'Advanced radar', group: 'sensor', tier: 2, cost: {m: 400, e: 12000}, buildTime: 90, hp: 1500, sight: 160, radar: 420, upkeep: {e: 80}, footprint: [11, 10]}),
+  satellite_uplink: B({label: 'Satellite uplink', group: 'sensor', tier: 3, cost: {m: 4000, e: 80000}, buildTime: 900, hp: 5000, sight: 200, radar: GLOBAL, sonar: 0, upkeep: {e: 600}, footprint: [14, 14],
     visionSweep: {radius: 80, period: 60}, note: 'Map-wide radar plus a satellite that sweeps an 80 m circle of full sight across the map once a minute. No sonar.'}),
 
   // ===== Economy =====
   metal_extractor: B({label: 'Metal extractor', group: 'eco', tier: 1, placement: 'node', cost: {m: 50, e: 350}, buildTime: 16, hp: 400, sight: 80, footprint: [6, 6],
-    income: {m: 2.5, e: 0}, upkeep: {e: 3}, upgradeTo: 'adv_metal_extractor', rule: 'metal'}),
+    income: {m: 2.5, e: 0}, upkeep: {e: 12}, upgradeTo: 'adv_metal_extractor', rule: 'metal'}),
   adv_metal_extractor: B({label: 'Advanced metal extractor', group: 'eco', tier: 2, placement: 'node', cost: {m: 440, e: 7500}, buildTime: 100, hp: 1800, sight: 100, footprint: [8, 8],
-    income: {m: 10, e: 0}, upkeep: {e: 30}, upgradeTo: 'apex_extractor', upgradeFrom: 'metal_extractor', rule: 'metal'}),
+    income: {m: 10, e: 0}, upkeep: {e: 50}, upgradeTo: 'apex_extractor', upgradeFrom: 'metal_extractor', rule: 'metal'}),
   metal_maker: B({label: 'Metal maker', group: 'eco', tier: 1, placement: 'any', cost: {m: 60, e: 2200}, buildTime: 40, hp: 400, sight: 60, footprint: [8, 8],
     income: {m: 2, e: 0}, upkeep: {e: 100}, convert: {e: 100, m: 2}, rule: 'convert', note: 'Turns 100 energy/s into 2 metal/s; switches itself off below 20% stored energy.'}),
   solar_tracker: B({label: 'Solar tracker', group: 'eco', tier: 1, cost: {m: 90, e: 300}, buildTime: 28, hp: 500, sight: 70, footprint: [8, 8],
@@ -301,7 +309,7 @@ export const DEFS = {
   adv_fusion: B({label: 'Advanced fusion reactor', group: 'eco', tier: 3, placement: 'any', cost: {m: 7600, e: 95000}, buildTime: 1050, hp: 9000, sight: 120, footprint: [20, 20],
     income: {m: 0, e: 2800}, storage: {m: 0, e: 8000}, deathAoe: 130, rule: 'flat'}),
   apex_extractor: B({label: 'Apex extractor', group: 'eco', tier: 3, placement: 'node', cost: {m: 2200, e: 34000}, buildTime: 400, hp: 7000, sight: 120, footprint: [12, 12],
-    income: {m: 28, e: 0}, upkeep: {e: 120}, upgradeFrom: 'adv_metal_extractor', rule: 'metal'}),
+    income: {m: 28, e: 0}, upkeep: {e: 180}, upgradeFrom: 'adv_metal_extractor', rule: 'metal'}),
   adv_metal_maker: B({label: 'Advanced metal maker', group: 'eco', tier: 2, placement: 'any', cost: {m: 360, e: 14000}, buildTime: 120, hp: 1800, sight: 80, footprint: [10, 10],
     income: {m: 12, e: 0}, upkeep: {e: 500}, convert: {e: 500, m: 12}, rule: 'convert', note: 'Turns 500 energy/s into 12 metal/s (a fifth better than the basic maker); switches itself off below 20% stored energy.'}),
   adv_solar: B({label: 'Advanced solar array', group: 'eco', tier: 2, cost: {m: 640, e: 5500}, buildTime: 130, hp: 2200, sight: 80, footprint: [14, 14],
@@ -318,13 +326,13 @@ export const DEFS = {
 
 // factory products: what each tier adds; every tier keeps the lower tiers' products.
 const PRODUCTS = {
-  bot_lab: [['builder_bot', 'assault_bot', 'rocket_bot'], ['adv_builder_bot', 'heavy_bot', 'sniper_bot'], ['titan'], ['apex_walker']],
-  tank_factory: [['builder_vehicle', 'scout_car', 'light_tank', 'aa_vehicle'], ['adv_builder_vehicle', 'main_tank', 'heavy_tank', 'hover_tank', 'amphibious_tank', 'artillery_vehicle', 'rocket_artillery', 'radar_vehicle', 'jammer_vehicle'],
+  bot_lab: [['builder_bot', 'assault_bot', 'rocket_bot', 'flak_bot'], ['adv_builder_bot', 'heavy_bot', 'sniper_bot'], ['titan'], ['apex_walker']],
+  tank_factory: [['builder_vehicle', 'scout_car', 'light_tank', 'aa_buggy', 'aa_vehicle'], ['adv_builder_vehicle', 'main_tank', 'heavy_tank', 'hover_tank', 'amphibious_tank', 'artillery_vehicle', 'rocket_artillery', 'radar_vehicle', 'jammer_vehicle'],
     ['heavy_hover_tank', 'heavy_amphibious_tank', 'super_tank', 'siege_artillery'], ['land_dreadnought']],
   airfield: [['builder_plane', 'fighter', 'bomber', 'light_gunship'], ['adv_builder_plane', 'radar_plane', 'strike_fighter', 'medium_gunship'], ['stealth_bomber', 'heavy_bomber', 'heavy_gunship'], ['sky_fortress']],
-  harbor: [['builder_boat', 'patrol_boat'], ['destroyer'], ['cruiser', 'carrier'], ['battleship', 'flagship']],
+  harbor: [['builder_boat', 'patrol_boat', 'aa_boat'], ['destroyer'], ['cruiser', 'carrier'], ['battleship', 'flagship']],
   sub_yard: [['builder_sub', 'attack_sub'], ['missile_sub'], ['heavy_sub'], ['apex_sub']],
-  naval_platform: [['builder_boat', 'patrol_boat'], ['destroyer', 'cruiser'], ['carrier', 'battleship'], ['flagship']]
+  naval_platform: [['builder_boat', 'patrol_boat', 'aa_boat'], ['destroyer', 'cruiser'], ['carrier', 'battleship'], ['flagship']]
 };
 for (const [fam, adds] of Object.entries(PRODUCTS)) { const all = []; adds.forEach((a, i) => { all.push(...a); DEFS[`${fam}_t${i + 1}`].produces = [...all]; }); }
 
@@ -346,24 +354,25 @@ for (const d of Object.values(DEFS)) { if (d.radar == null) d.radar = 0; if (d.s
 //   by: 'data' = already inside stat(), the game needs no extra code · 'game' = the simulation applies the numbers.
 export const AREAS = {armour: 'Armour', attack: 'Attack', economy: 'Economy', building: 'Building', sensors: 'Sensors', signature: 'Signature'};
 export const FACTION = {
-  a: {name: 'Aegis Union', color: '#4f7fc4', motto: 'Hold', hp: 1.08, cost: 1.04, buildTime: 1.03, speed: .94, turn: .92, range: 1.04, dmg: 1.0, sight: 1.0, radar: 1.0, sonar: 1.0,
-    ecoHp: 1.08, ecoBuildTime: 1.0, storage: 1.0, stealth: 0,
+  a: {name: 'Arganium', color: '#4f7fc4', motto: 'Hold', hp: 1.08, cost: 1.04, buildTime: 1.03, speed: .94, turn: .92, range: 1.04, dmg: 1.0, sight: 1.0, radar: 1.0, sonar: 1.0,
+    ecoHp: 1.08, ecoBuildTime: 1.0, storage: 1.0, stealth: 0, earlyAA: 1,
     summary: 'Rewards standing your ground: units that hold a position hit from further away and take less damage.',
     perks: [
       {id: 'dug_in', area: 'armour', name: 'Dug In', by: 'game', holdTime: 3, reduction: .15, text: 'Units that stand still for 3 s take 15% less damage.'},
       {id: 'steady_aim', area: 'attack', name: 'Steady Aim', by: 'game', holdTime: 3, rangeMult: 1.1, text: 'Units that stand still for 3 s gain 10% weapon range.'},
-      {id: 'deep_veins', area: 'economy', name: 'Deep Veins', by: 'game', rampTime: 480, maxBonus: .2, text: 'An extractor on a node digs deeper: its output climbs to +20% over 8 minutes.'},
+      {id: 'deep_veins', area: 'economy', name: 'Deep Veins', by: 'game', rampTime: 480, maxBonus: .16, text: 'Extractors dig deeper: their output climbs to +16% over 8 minutes.'},
       {id: 'masonry', area: 'building', name: 'Living Masonry', by: 'game', quietTime: 8, regenFrac: .005, text: 'Buildings left alone for 8 s mend 0.5% of their hit points per second.'},
       {id: 'long_watch', area: 'sensors', name: 'Long Watch', by: 'data', radarMult: 1.25, sonarMult: 1.25, text: 'Radar and sonar reach 25% further.'},
       {id: 'early_dome', area: 'signature', name: 'Early Dome', by: 'data', shieldTier: 2, shieldHpMult: 1.2, shieldRegenMult: 1.25, shieldCostMult: .8, text: 'Shield generators unlock at tier 2, cost 20% less, hold 20% more and recharge 25% faster.'}
     ]},
-  v: {name: 'Vex Collective', color: '#c63c3c', motto: 'Strike', hp: .93, cost: .96, buildTime: .97, speed: 1.08, turn: 1.1, range: .96, dmg: 1.0, sight: 1.0, radar: 1.0, sonar: 1.0,
-    ecoHp: .93, ecoBuildTime: 1.0, storage: 1.0, stealth: 0,
+  v: {name: 'Cavexlion', color: '#c63c3c', motto: 'Strike', hp: .94, cost: .95, buildTime: .97, speed: 1.08, turn: 1.1, range: .96, dmg: 1.0, sight: 1.0, radar: 1.0, sonar: 1.0,
+    ecoHp: .93, ecoBuildTime: 1.0, storage: 1.0, stealth: 0, earlyAA: 1.35, // light hulls, so tier 1 anti-air makes up for it with harder hits at shorter reach
+   
     summary: 'Rewards staying on the move: units dodge slow shells, open fights hard and live off what they destroy.',
     perks: [
       {id: 'slipstream', area: 'armour', name: 'Slipstream', by: 'game', minSpeedFrac: .6, reduction: .2, types: ['cannon', 'shell', 'artillery', 'plasma', 'bomb', 'rocket'], text: 'Units moving at 60% speed or more take 20% less damage from shells, plasma, rockets and bombs.'},
       {id: 'first_blood', area: 'attack', name: 'First Blood', by: 'game', quietTime: 6, dmgMult: 1.5, text: 'After 6 s out of combat, the first hit deals 50% more damage.'},
-      {id: 'scavengers', area: 'economy', name: 'Scavengers', by: 'game', reclaimMult: 1.5, killShare: .1, text: 'Wrecks give 50% more metal, and every kill pays 10% of its metal price.'},
+      {id: 'scavengers', area: 'economy', name: 'Scavengers', by: 'game', reclaimMult: 1.5, killShare: .15, text: 'Wrecks give 50% more metal, and every kill pays 15% of its metal price.'},
       {id: 'quick_rise', area: 'building', name: 'Quick Rise', by: 'game', factoryPowerMult: 1.15, recycleFrac: .75, text: 'Factories work 15% faster, and any building can be recycled for 75% of its metal.'},
       {id: 'low_signature', area: 'sensors', name: 'Low Signature', by: 'game', detectMult: .8, text: 'Enemy radar and sonar spot units only at 80% of their normal reach.'},
       {id: 'skimmers', area: 'signature', name: 'Skimmers', by: 'game', boostMult: 1.4, boostTime: 8, hover: ['scout_car', 'main_tank'], text: 'Scout cars and main tanks hover over water, and new units leave the factory 40% faster for 8 s.'}
@@ -397,7 +406,7 @@ export function stat(id, faction = 'a') {
     if (d.radar && d.radar < GLOBAL) d.radar = r(d.radar * rk);
     if (d.sonar && d.sonar < GLOBAL) d.sonar = r(d.sonar * sk);
     if (base.group === 'factory') d.buildPower = r(d.buildPower * (perk(faction, 'quick_rise')?.factoryPowerMult || 1));
-    for (const w of d.weapons) { if (w.range < GLOBAL) { w.range = r(w.range * F.range); if (w.minRange) w.minRange = r(w.minRange * F.range); } w.dmg = r(w.dmg * F.dmg); }
+    for (const w of d.weapons) { if (w.range < GLOBAL) { w.range = r(w.range * F.range); if (w.minRange) w.minRange = r(w.minRange * F.range); } w.dmg = r(w.dmg * F.dmg * (base.tier === 1 && w.air && !w.ground && !w.sea && base.domain !== 'air' ? F.earlyAA : 1)); }
   }
   if (d.storage) d.storage = {m: r(d.storage.m * F.storage), e: r(d.storage.e * F.storage)};
   if (d.jammer) d.jammer = {radius: r(d.jammer.radius * F.radar)};

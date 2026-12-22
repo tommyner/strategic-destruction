@@ -45,5 +45,8 @@ export function buildSurround(o) {
   }
   // the border shows only when the view centre comes near it. d: metres from there to the edge
   const setBorder = d => { const k = Math.max(0, Math.min(1, (150 - d) / 90)); line.visible = k > .01; line.material.opacity = k * .2; };
-  return {group: g, wmat, setBorder, setOutsideFog, radius: half * RINGS[R - 1], dispose() { for (const m of g.children) { m.geometry.dispose(); if (m !== ter) m.material.dispose(); } }};
+  // the game may level ground right up to the border: the first ring follows, so no crack opens
+  const ringOf = new Map(edge.map(([i, j], e) => [j * W + i, e]));
+  const setEdge = (k, y) => { const e = ringOf.get(k); if (e === undefined) return; geo.attributes.position.setY(e, y); geo.attributes.position.needsUpdate = true; };
+  return {group: g, wmat, setBorder, setEdge, setOutsideFog, radius: half * RINGS[R - 1], dispose() { for (const m of g.children) { m.geometry.dispose(); if (m !== ter) m.material.dispose(); } }};
 }

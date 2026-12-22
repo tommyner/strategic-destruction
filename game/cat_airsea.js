@@ -1,10 +1,12 @@
 // Owned by the air-and-naval agent. Aircraft, gunships, ships and submarines for both factions.
 // stats: [armour, speed, range, agility] 0-5. Aegis: tougher, longer range, slower. Vex: faster, more agile, lighter.
-import * as AA from './air_a.js';
-import * as AV from './air_v.js';
-import * as SA from './sea_a.js';
-import * as SV from './sea_v.js';
+import * as AA0 from './air_a.js';
+import * as AV0 from './air_v.js';
+import * as SA0 from './sea_a.js';
+import * as SV0 from './sea_v.js';
+import {A as NA, V as VN} from './art_airsea.js';
 import {wrap} from './land5_tags.js';
+const AA = {...AA0, ...NA}, SA = {...SA0, ...NA}, AV = {...AV0, ...VN}, SV = {...SV0, ...VN}; // the newest design wins
 const e = (id, cat, tier, label, a, v) => ({id, cat, tier, label, a: wrap(id, a, 'a'), v: wrap(id, v, 'v')});
 export const CATALOG = [
   // ---- aircraft ----
@@ -15,20 +17,20 @@ export const CATALOG = [
     {name: 'Falcon twin-jet', role: 'Air superiority: twin engines, twin tails, six air-to-air missiles.', stats: [4, 3, 4, 3], size: '14 m long', build: AA.fighter},
     {name: 'Stiletto delta', role: 'Cranked delta with canards; dogfights and drops two glide bombs.', stats: [2, 5, 3, 5], size: '14 m long', build: AV.fighter}),
   e('bomber', 'Aircraft', 1, 'Bomber',
-    {name: 'Anvil bomber', role: 'Twin-jet bomber: six bombs in the bay, two under the wings, tail gun.', stats: [4, 2, 3, 2], size: '22 m long, 25 m span', build: AA.bomber},
+    {name: 'Anvil bomber', role: 'Deep-bellied twin-jet with a glazed nose and twin tail: six bombs in the bay, two under the wings, tail gun.', stats: [4, 2, 3, 2], size: '22 m long, 25 m span', build: AA.bomber},
     {name: 'Barb bomber', role: 'Cranked-wing raider with canards; fast run-in, bay plus wing glide bombs.', stats: [2, 4, 3, 3], size: '22 m long, 22 m span', build: AV.bomber}),
   e('radar_plane', 'Aircraft', 2, 'Radar plane',
     {name: 'Lookout radar plane', role: 'Turboprop with a rotating radar dome; reveals a huge area.', stats: [3, 2, 5, 1], size: '20 m long, 24 m span', build: AA.radar_plane},
-    {name: 'Seer recon jet', role: 'Sleek jet with a scanning sensor blade; fast, smaller radar circle.', stats: [2, 4, 4, 3], size: '19 m long, 17 m span', build: AV.radar_plane}),
+    {name: 'Seer recon jet', role: 'Slim jet inside a diamond ring wing that scans along its edges; fast, smaller radar circle.', stats: [2, 4, 4, 3], size: '19 m long, 17 m span', build: AV.radar_plane}),
   e('strike_fighter', 'Aircraft', 2, 'Strike fighter',
-    {name: 'Gauntlet strike jet', role: 'Two-seat striker with a big cranked delta wing and canards; four bombs, two standoff missiles.', stats: [4, 3, 4, 3], size: '16 m long', build: AA.strike_fighter},
+    {name: 'Gauntlet strike jet', role: 'Broad two-seat striker with a V tail; two bombs and six missiles.', stats: [4, 3, 4, 3], size: '16 m long', build: AA.strike_fighter},
     {name: 'Razorwing striker', role: 'Forward-swept wings and vectoring nozzles; agile bomb runs.', stats: [2, 5, 3, 5], size: '16 m long', build: AV.strike_fighter}),
   e('heavy_bomber', 'Aircraft', 3, 'Heavy bomber',
     {name: 'Citadel heavy bomber', role: 'Twin-boom giant: four engines, eight bombs in the bay, two huge wing bombs, three gun turrets.', stats: [5, 2, 4, 1], size: '30 m long, 37 m span', build: AA.heavy_bomber},
     {name: 'Nightshade flying wing', role: 'Stealth flying wing, hard to see on radar; two bays of heavy bombs.', stats: [3, 4, 3, 2], size: '14 m long, 30 m span', build: AV.heavy_bomber}),
   // ---- gunships ----
   e('light_gunship', 'Gunships', 1, 'Light gunship',
-    {name: 'Wren scout copter', role: 'Small bubble-canopy helicopter with rocket pods and a nose gun.', stats: [2, 3, 2, 4], size: '10 m long', build: AA.light_gunship},
+    {name: 'Wren scout copter', role: 'Small glass-nosed helicopter with rocket pods and a chin gun.', stats: [2, 3, 2, 4], size: '10 m long', build: AA.light_gunship},
     {name: 'Dart fan-scout', role: 'One-seat pod riding ahead of a single big lift ring, twin guns and two rockets; very quick.', stats: [1, 5, 2, 5], size: '10 m long', build: AV.light_gunship}),
   e('medium_gunship', 'Gunships', 2, 'Medium gunship',
     {name: 'Halberd attack helicopter', role: 'Twin side-by-side rotors, chin cannon, rocket pods and eight anti-tank missiles.', stats: [4, 3, 3, 3], size: '15 m long', build: AA.medium_gunship},
@@ -39,10 +41,13 @@ export const CATALOG = [
   // ---- ships ----
   e('builder_boat', 'Ships', 1, 'Builder boat',
     {name: 'Mason tender', role: 'Sturdy tug with a nano-lathe crane; builds harbours and platforms.', stats: [3, 2, 1, 2], size: '18 m long', build: SA.builder_boat},
-    {name: 'Skimmer tender', role: 'Hydrofoil catamaran builder; quick between building sites.', stats: [2, 4, 1, 3], size: '16 m long', build: SV.builder_boat}),
+    {name: 'Skimmer tender', role: 'Knife-hulled catamaran with a sweeping crane arch; quick between building sites.', stats: [2, 4, 1, 3], size: '16 m long', build: SV.builder_boat}),
   e('patrol_boat', 'Ships', 1, 'Patrol boat',
     {name: 'Picket patrol boat', role: 'Deck gun and two machine guns; cheap coastal guard.', stats: [3, 3, 3, 3], size: '20 m long', build: SA.patrol_boat},
-    {name: 'Needle hydrofoil', role: 'Flies on foils; twin rail gun and two anti-ship missiles.', stats: [2, 5, 2, 5], size: '20 m long', build: SV.patrol_boat}),
+    {name: 'Needle hydrofoil', role: 'Lance hull on foils; twin rail gun, two missile boxes and depth charges.', stats: [2, 5, 2, 5], size: '20 m long', build: SV.patrol_boat}),
+  e('aa_boat', 'Ships', 1, 'Anti-air boat',
+    {name: 'Cormorant AA launch', role: 'Air targets only. Stubby launch with four flak barrels in a raised gun tub; shields builders and harbours.', stats: [2, 3, 3, 3], size: '13 m long', build: SA.aa_boat},
+    {name: 'Sawbill AA skimmer', role: 'Air targets only. Twin-float skimmer with a fan of four light flak guns.', stats: [1, 4, 3, 5], size: '13 m long', build: SV.aa_boat}),
   e('destroyer', 'Ships', 2, 'Destroyer',
     {name: 'Paladin destroyer', role: 'Two gun turrets, missile cells, torpedo tubes and a radar mast.', stats: [4, 3, 4, 2], size: '28 m long', build: SA.destroyer},
     {name: 'Shard trimaran', role: 'Stealth trimaran with angled hull and twin rail gun, very fast.', stats: [3, 5, 3, 4], size: '28 m long', build: SV.destroyer}),

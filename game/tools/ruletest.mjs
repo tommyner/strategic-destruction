@@ -3,7 +3,9 @@ const {D, make} = T, DEFS = T.E.DEFS, STEP = T.S.STEP; let fail = 0; const ok = 
 const rich = s => { for (const t of s.teams) { t.bonus = 1; } }, run = (s, sec, each) => { for (let i = 0, n = Math.round(sec / STEP); i < n; i++) { for (const t of s.teams) { t.m = 1e6; t.e = 1e7; } s.step(STEP); each?.(s); for (const ev of s.events) (s.log ||= []).push(ev); s.events = []; } };
 const feed = s => { const e = s.economy.bind(s); s.economy = dt => { for (const t of s.teams) { t.m = 9e5; t.e = 9e6; } e(dt); }; const b = s.spawn; s.log = []; s.checkWin = () => {}; return s; };
 const open = (map = 'greenvale', o = {}) => { const s = feed(make(map, 7, {mode: 'annihilation', ...o})); for (const t of s.teams) t.m = 1e6; return s; };
-const waterAt = (s, d, r = 40) => { const w = s.w; let best = null, bh = 0; for (let j = 4; j < 60; j++) for (let i = 4; i < 60; i++) { const x = w.x0 + i / 64 * w.size, z = w.z0 + j / 64 * w.size; let mx = -99; for (let a = 0; a < 6.28; a += .5) mx = Math.max(mx, s.ground(x + Math.cos(a) * r, z + Math.sin(a) * r)); if (mx < d && s.ground(x, z) < bh) { bh = s.ground(x, z); best = {x, z}; } } return best; };
+// deepest spot with water below d all around within r; maps change, so a smaller lake is searched with a smaller circle
+const waterAt = (s, d, r = 40) => { for (; r > 20; r *= .85) { const q = waterIn(s, d, r); if (q) return q; } return null; };
+const waterIn = (s, d, r) => { const w = s.w; let best = null, bh = 0; for (let j = 4; j < 60; j++) for (let i = 4; i < 60; i++) { const x = w.x0 + i / 64 * w.size, z = w.z0 + j / 64 * w.size; let mx = -99; for (let a = 0; a < 6.28; a += .5) mx = Math.max(mx, s.ground(x + Math.cos(a) * r, z + Math.sin(a) * r)); if (mx < d && s.ground(x, z) < bh) { bh = s.ground(x, z); best = {x, z}; } } return best; };
 
 // 1. every building can be placed and finished somewhere; every factory of every tier releases each unit it produces
 {

@@ -124,10 +124,11 @@ void main(){ float f = vM.y;
     this.mesh = layer(g, mat, 5);
   }
   put(x, y, z, s, r, g, b, al, rot, frame, erode, heat) {
-    if (this.n >= this.max) return; const a = this.a, i = this.n++ * 12;
+    if (this.off || this.n >= this.max) return; const a = this.a, i = this.n++ * 12;
     a[i] = x; a[i + 1] = y; a[i + 2] = z; a[i + 3] = s; a[i + 4] = r; a[i + 5] = g; a[i + 6] = b; a[i + 7] = al; a[i + 8] = rot; a[i + 9] = frame; a[i + 10] = erode; a[i + 11] = heat;
   }
   end(cam) { // back-to-front sort, then upload
+    if (this.off) return;
     const n = this.n, a = this.a, o = this.o, key = this.key;
     if (cam && n) {
       const e = cam.matrixWorld.elements, dx = -e[8], dy = -e[9], dz = -e[10], c = e[12] * dx + e[13] * dy + e[14] * dz;
@@ -164,10 +165,10 @@ void main(){ float e = 1. - abs(vU.y);
   }
   // from a (tail) to b (head). wa/wb half widths, minPx: smallest half width in pixels, hot: white core 0..1, soft <=1 edge softness (>1 = glow), tail: alpha at a
   put(ax, ay, az, bx, by, bz, wa, wb, r, g, b, al, minPx = .8, hot = 0, soft = .5, tail = 1) {
-    if (this.n >= this.max) return; const o = this.a, i = this.n++ * 16;
+    if (this.off || this.n >= this.max) return; const o = this.a, i = this.n++ * 16;
     o[i] = ax; o[i + 1] = ay; o[i + 2] = az; o[i + 3] = wa; o[i + 4] = bx; o[i + 5] = by; o[i + 6] = bz; o[i + 7] = wb; o[i + 8] = r; o[i + 9] = g; o[i + 10] = b; o[i + 11] = al; o[i + 12] = minPx; o[i + 13] = hot; o[i + 14] = soft; o[i + 15] = tail;
   }
-  end() { this.mesh.geometry.instanceCount = this.n; this.mesh.visible = this.n > 0; flush(this.buf, this.n * 16); this.n = 0; }
+  end() { if (this.off) return; this.mesh.geometry.instanceCount = this.n; this.mesh.visible = this.n > 0; flush(this.buf, this.n * 16); this.n = 0; }
 }
 
 // ---------- trails ----------
@@ -198,7 +199,7 @@ void main(){ float v = vU.y, nz = texture2D(noise, vec2(vU.x, v * .16 + vE.w)).r
   // o: {w0, w1, life, c0, c1, alpha, step, heat (seconds of glow near the head), rise, wind}
   add(o = {}) {
     if (this.list.length >= 150) return null; const t = this.pool.pop() || {p: new Float32Array(TP * 5)};
-    t.i = 0; t.n = 0; t.w0 = o.w0 ?? .3; t.w1 = o.w1 ?? 1; t.life = o.life ?? 1.8; t.c0 = rgb(o.c0 ?? 0xd8d8d8); t.c1 = rgb(o.c1 ?? 0xf4f4f4); t.alpha = o.alpha ?? .85; t.step = o.step ?? 2; t.heat = o.heat ?? 0; t.rise = o.rise ?? .4; t.wind = o.wind ?? .5; t.flat = o.flat ? 2 : 1;
+    t.i = 0; t.n = 0; t.t0 = undefined; t.w0 = o.w0 ?? .3; t.w1 = o.w1 ?? 1; t.life = o.life ?? 1.8; t.c0 = rgb(o.c0 ?? 0xd8d8d8); t.c1 = rgb(o.c1 ?? 0xf4f4f4); t.alpha = o.alpha ?? .85; t.step = o.step ?? 2; t.heat = o.heat ?? 0; t.rise = o.rise ?? .4; t.wind = o.wind ?? .5; t.flat = o.flat ? 2 : 1;
     t.dist = 0; t.seed = Math.random(); t.done = false; t.lx = t.ly = t.lz = 0; t.hx = null; t.hy = t.hz = 0; this.list.push(t); return t;
   }
   push(t, x, y, z, time) { // call every frame with the emitter position
@@ -210,6 +211,7 @@ void main(){ float v = vU.y, nz = texture2D(noise, vec2(vU.x, v * .16 + vE.w)).r
   _pt(t, x, y, z, time) { const o = t.i * 5, p = t.p; p[o] = x; p[o + 1] = y; p[o + 2] = z; p[o + 3] = time; p[o + 4] = t.dist; t.cur = t.i; t.i = (t.i + 1) % TP; t.n = Math.min(TP, t.n + 1); if (t.n === 1) { t.lx = x; t.ly = y; t.lz = z; } }
   _head(t, x, y, z, time, dist = t.dist) { const o = t.cur * 5, p = t.p; p[o] = x; p[o + 1] = y; p[o + 2] = z; p[o + 3] = time; p[o + 4] = dist; }
   end(time, wind) {
+    if (this.off) return;
     const a = this.a; let n = 0;
     for (let q = this.list.length - 1; q >= 0; q--) {
       const t = this.list[q], p = t.p, first = (t.i - t.n + TP) % TP; let alive = 0, start = n;
@@ -224,7 +226,7 @@ void main(){ float v = vU.y, nz = texture2D(noise, vec2(vU.x, v * .16 + vE.w)).r
       const c = n - start; { const ln = p[t.cur * 5 + 4], w = t.w0 + t.w1; for (let k = start, q0 = t.n - c; k < n; k++, q0++) { const d = p[((first + q0) % TP) * 5 + 4]; let e = Math.min(1, d / w); if (t.done) e = Math.min(e, (ln - d) / w); a[k * 16 + 11] *= e; } }
       if (c < 2) n = start; // one point is no ribbon
       else { for (let k = start; k < n; k++) { const A = Math.max(start, k - 1) * 16, B = Math.min(n - 1, k + 1) * 16, i = k * 16; let x = a[B] - a[A], y = a[B + 1] - a[A + 1], z = a[B + 2] - a[A + 2]; const l = Math.hypot(x, y, z) || 1; a[i + 4] = x / l; a[i + 5] = y / l; a[i + 6] = z / l; } a[(n - 1) * 16 + 14] = 0; }
-      if (t.done && !alive || !t.done && time - p[t.cur * 5 + 3] > 3) { this.list[q] = this.list[this.list.length - 1]; this.list.pop(); t.dead = true; if (t.done) this.pool.push(t); }
+      if (t.done && !alive || !t.done && time - (t.n ? p[t.cur * 5 + 3] : (t.t0 ??= time)) > 3) { this.list[q] = this.list[this.list.length - 1]; this.list.pop(); t.dead = true; if (t.done) this.pool.push(t); }
     }
     this.n = n; const m = Math.max(0, n - 1); this.mesh.geometry.instanceCount = m; this.mesh.visible = m > 0; flush(this.buf, n * 16); flush(this.b2, m * 16);
   }
@@ -253,7 +255,7 @@ void main(){ float n = texture2D(noise, vec2(vU.y, vU.x * .2)).r, u = vU.x;
   add(x, z, s0, s1, a0, max, col, pow = 1.6, band = .28, lift = .3, mode = 0) { if (this.list.length >= this.max) this.list.shift(); this.list.push({x, z, s0, s1, a0, max, mode, life: 0, c: rgb(col), pow, band, lift, seed: Math.random()}); }
   end(dt) {
     const L = this.list, p = this.p, c = this.c, u = this.u; let v = 0, w = 0;
-    for (let q = 0; q < L.length; q++) { const r = L[q]; r.life += dt; if (r.life < r.max) L[w++] = r; } L.length = w;
+    for (let q = 0; q < L.length; q++) { const r = L[q]; r.life += dt; if (r.life < r.max) L[w++] = r; } L.length = w; if (this.off) return;
     for (const r of L) {
       const k = r.life / r.max, e = 1 - (1 - k) ** (r.s1 > r.s0 ? 2.4 : 1), R = r.s0 + (r.s1 - r.s0) * e, al = r.a0 * (1 - k) ** r.pow, segW = 6.2832 / RS;
       const N = r.mode ? (R < 8 ? 9 : 24) : R < 5 ? 9 : R < 22 ? 24 : RS, G = this.g || (this.g = new Float32Array((RS + 1) * 2)); // ground heights, sampled only as densely as the size needs
@@ -303,8 +305,8 @@ export class Shapes {
     this.T = {}; this.max = max; const g = bodies(), M4 = this.M = new THREE.Matrix4(); this.S = new V(); void M4;
     for (const k in g) { const im = new THREE.InstancedMesh(g[k], toon(0xffffff, {vertexColors: true}), max), ol = new THREE.InstancedMesh(outlineGeo(g[k]), outlineMat, max); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); ol.instanceMatrix = im.instanceMatrix; im.frustumCulled = ol.frustumCulled = false; im.count = ol.count = 0; im.visible = ol.visible = false; scene.add(im, ol); this.T[k] = {im, ol, n: 0}; }
   }
-  put(type, p, q, s, side = 'a') { const t = this.T[type + '_' + side]; if (!t || t.n >= this.max) return; this.M.compose(p, q, this.S.set(s, s, s)); t.im.setMatrixAt(t.n++, this.M); }
-  end() { for (const k in this.T) { const t = this.T[k]; if (t.n || t.im.count) { t.im.count = t.ol.count = t.n; t.im.visible = t.ol.visible = t.n > 0; t.im.instanceMatrix.needsUpdate = true; } t.n = 0; } }
+  put(type, p, q, s, side = 'a') { const t = this.T[type + '_' + side]; if (this.off || !t || t.n >= this.max) return; this.M.compose(p, q, this.S.set(s, s, s)); t.im.setMatrixAt(t.n++, this.M); }
+  end() { if (this.off) return; for (const k in this.T) { const t = this.T[k]; if (t.n || t.im.count) { t.im.count = t.ol.count = t.n; t.im.visible = t.ol.visible = t.n > 0; t.im.instanceMatrix.needsUpdate = true; } t.n = 0; } }
 }
 
 // ---------- faint shells: shock domes and flat rings in the air ----------
@@ -319,8 +321,8 @@ void main(){ vC = iC; mat4 im = mat4(m0, m1, m2, m3); vec4 mvPosition = viewMatr
 #include <fog_vertex>
 }`, HEAD + `varying vec4 vC; varying vec3 vN, vV; void main(){ float a = vC.a; ${rim ? 'float f = 1. - abs(dot(normalize(vN), normalize(vV))); a *= .05 + .95 * f * f * f;' : ''} put(vC.rgb, a, ${rim ? '.6' : '1.'}); }`, {side: rim ? THREE.FrontSide : THREE.DoubleSide}), 3);
   }
-  put(M, r, g, b, a) { if (this.n >= this.max) return; const i = this.n++; this.m.array.set(M.elements, i * 16); const c = this.c.array; c[i * 4] = r; c[i * 4 + 1] = g; c[i * 4 + 2] = b; c[i * 4 + 3] = a; }
-  end() { this.mesh.geometry.instanceCount = this.n; this.mesh.visible = this.n > 0; flush(this.mb, this.n * 16); flush(this.c, this.n * 4); this.n = 0; }
+  put(M, r, g, b, a) { if (this.off || this.n >= this.max) return; const i = this.n++; this.m.array.set(M.elements, i * 16); const c = this.c.array; c[i * 4] = r; c[i * 4 + 1] = g; c[i * 4 + 2] = b; c[i * 4 + 3] = a; }
+  end() { if (this.off) return; this.mesh.geometry.instanceCount = this.n; this.mesh.visible = this.n > 0; flush(this.mb, this.n * 16); flush(this.c, this.n * 4); this.n = 0; }
 }
 
 // ---------- shield dome material ----------

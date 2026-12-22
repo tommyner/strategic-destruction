@@ -1,15 +1,14 @@
 // Aegis Union economy buildings. Owned by the economy agent.
 // Heavy, rounded, armoured; steel blue + light grey-white, dark trim, cyan glow.
 import * as THREE from 'three';
-import {P, G, toon, toonSoft, glow, glass, loft, wing, fin, lathe, cyl, sph, cap, tor, barrel} from './lib.js';
+import {P, G, toon, toonSoft, glow, loft, wing, lathe, cyl, sph, cap, tor} from './lib.js';
 import {sunAt, windAt} from './economy.js';
-import {beam, shell, ingots} from './eco2_a.js';
+import {beam, shell} from './eco2_a.js';
 import {merge, box} from './factories_a.js';
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
 const AC = {main: 0x4f7fc4, light: 0xd8dee6, dark: 0x2c3340, metal: 0x8d96a3, glow: 0x7fe6ff, cell: 0x1d3a6e, rock: 0x4a4440, lava: 0xff8a3a, steam: 0xf4f7fa, hazard: 0xf2c14e};
 const M = () => toon(AC.main), L = () => toon(AC.light), D = () => toon(AC.dark), ME = () => toon(AC.metal), GL = () => glow(AC.glow);
-const vloft = st => loft(st).rotateX(-Math.PI / 2);
 const TAU = Math.PI * 2;
 const ease = (cur, tgt, k) => cur + (tgt - cur) * k;
 const angLerp = (cur, tgt, max) => { const d = ((tgt - cur + Math.PI * 3) % TAU) - Math.PI; return cur + Math.max(-max, Math.min(max, d)); };
@@ -46,59 +45,6 @@ export function metal_extractor() {
   const rodG = G(); g.add(rodG); P(rodG, cyl(.09, .09, 2.5, 8), ME(), 0, h + 2.35, 1.95);
   P(g, merge([[cyl(.18, .18, 1.7, 10), 1.5, .35, 1.9, 0, 0, Math.PI / 2], [cyl(.18, .18, 3.4, 10), 2.3, .35, .3, Math.PI / 2], [sph(.26, 10, 8), 2.3, .35, 1.9]]), ME(), 0, h, 0);
   g.userData = {footprint: [6, 6], anim: t => { const k = Math.sin(t * 1.9) * .2; arm.rotation.x = k; rodG.position.y = -Math.sin(k) * 1.95; ram.position.y = Math.sin(k) * 1.75; wheels.rotation.x = t * 1.9; }};
-  return g;
-}
-
-export function adv_metal_extractor() {
-  const g = G(), h = pad(g, 4.2, .6);
-  P(g, lathe([[0, 0], [3.2, 0], [3.3, .4], [3.1, 2.4], [2.4, 3.2], [1.2, 3.6], [0, 3.6]], 28), M(), 0, h);
-  P(g, lathe([[3.15, .6], [3.25, .6], [3.25, 1.2], [3.15, 1.2]], 28), L(), 0, h);
-  const pulse = pulseMat(AC.glow);
-  for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; P(g, cap(.12, .5, 8), pulse, Math.sin(a) * 3.05, h + 1.9, Math.cos(a) * 3.05, 0, a, 0); }
-  // corner pump pistons
-  const pistons = [];
-  for (let i = 0; i < 4; i++) {
-    const a = i / 4 * TAU + Math.PI / 4, x = Math.sin(a) * 3.7, z = Math.cos(a) * 3.7;
-    P(g, cyl(.55, .65, 2.2, 14), D(), x, h + 1.1, z);
-    const p = G(); p.position.set(x, h + 2.2, z); g.add(p);
-    P(p, cyl(.28, .28, 1.6, 10), ME(), 0, .5); P(p, sph(.42), L(), 0, 1.3);
-    pistons.push(p);
-    P(g, loft([{z: 0, w: .45, h: .45}, {z: 1.6, w: .45, h: .45}]), M(), x * .62, h + 2.6, z * .62, 0, a + Math.PI, 0);
-  }
-  const ringA = G(), ringB = G(); ringA.position.y = ringB.position.y = h + 3.9; g.add(ringA, ringB);
-  P(ringA, tor(1.9, .28, 32), L(), 0, 0, 0, Math.PI / 2);
-  P(ringB, tor(1.3, .22, 28), M(), 0, .3, 0, Math.PI / 2);
-  for (let i = 0; i < 4; i++) { const a = i / 4 * TAU; P(ringA, loft([{z: 0, w: .4, h: .5, n: 3}, {z: 1.6, w: .3, h: .4, n: 3}]), D(), 0, 0, 0, 0, a, 0); }
-  P(g, cyl(.6, .9, 2.2, 18), D(), 0, h + 4.4);
-  P(g, lathe([[0, 0], [.7, 0], [.5, .8], [0, 1]], 16), L(), 0, h + 5.5);
-  P(g, sph(.25), GL(), 0, h + 6.5);
-  g.userData = {footprint: [8, 8], anim: t => {
-    ringA.rotation.y = t * 1.1; ringB.rotation.y = -t * 1.8;
-    pistons.forEach((p, i) => { p.position.y = h + 2.0 + Math.max(0, Math.sin(t * 3 + i * Math.PI / 2)) * .7; });
-    pulse.color.setHSL(.52, 1, .55 + .2 * Math.sin(t * 4));
-  }};
-  return g;
-}
-
-export function metal_maker() {
-  const g = G(), h = pad(g, 4, .5), core = pulseMat(AC.glow);
-  // armoured furnace drum
-  P(g, lathe([[0, 0], [2.5, 0], [2.65, .35], [2.65, 2.7], [2.1, 3.5], [1.1, 3.8], [0, 3.8]], 32), M(), 0, h, -.7);
-  for (const y of [.45, 2.35]) P(g, lathe([[2.55, 0], [2.8, 0], [2.8, .4], [2.55, .4]], 32), L(), 0, h + y, -.7);
-  // glowing port
-  P(g, cyl(1.05, 1.15, .5, 26), D(), 0, h + 1.65, 1.95, Math.PI / 2); P(g, tor(.95, .13, 26), L(), 0, h + 1.65, 2.2);
-  const coreM = P(g, sph(.72, 18, 12), core, 0, h + 1.65, 2.05);
-  // energy coils on both sides
-  const coil = tor(.6, .15, 18); for (const sx of [-1, 1]) { P(g, cyl(.42, .42, 1.0, 16), D(), sx * 2.9, h + 1.55, -.7, 0, 0, Math.PI / 2); for (let i = 0; i < 3; i++) P(g, coil, ME(), sx * (2.75 + i * .28), h + 1.55, -.7, 0, Math.PI / 2); }
-  // two press hammers and the stack
-  const presses = [], sleeve = cyl(.55, .6, .7, 18), rod = cyl(.26, .26, 1.5, 12), head = lathe([[0, 0], [.6, 0], [.6, .35], [.35, .6], [0, .6]], 18);
-  for (const sx of [-1.15, 1.15]) { P(g, sleeve, D(), sx, h + 3.6, -.3); const p = G(); p.position.set(sx, h + 3.9, -.3); g.add(p); P(p, rod, ME(), 0, .4); P(p, head, L(), 0, 1.0); presses.push(p); }
-  P(g, cyl(.42, .55, 2.0, 16), D(), 0, h + 4.4, -1.6); P(g, tor(.46, .1, 16), GL(), 0, h + 5.35, -1.6, Math.PI / 2);
-  ingots(g, 0, h, 3.05, 0, 2);
-  g.userData = {footprint: [8, 8], anim: t => {
-    const k = .5 + .5 * Math.sin(t * 3); coreM.scale.setScalar(.88 + .18 * k); core.color.setHSL(.52, 1, .5 + .2 * k);
-    presses.forEach((p, i) => { p.position.y = h + 3.9 - Math.abs(Math.sin(t * 2.2 + i * 1.6)) * .55; });
-  }};
   return g;
 }
 
@@ -166,37 +112,6 @@ export function wind_turbine() {
   return g;
 }
 
-// Pontoon platform; two rotor pods hang below the waterline (y=0) on pylons.
-export function tidal_generator() {
-  const g = G();
-  const deck = G(); g.add(deck);
-  for (const sx of [-1, 1]) {
-    P(deck, loft([{z: -3.6, w: 1.4, h: .9}, {z: -3, w: 1.8, h: 1.4}, {z: 3, w: 1.8, h: 1.4}, {z: 3.8, w: .9, h: .7}]), M(), sx * 2.8, .1);
-    P(deck, loft([{z: -3, w: 1.85, h: .25, y: -.25}, {z: 3, w: 1.85, h: .25, y: -.25}]), L(), sx * 2.8, .1);
-  }
-  P(deck, loft([{z: -3, w: 6.2, h: .4, y: 1, n: 5}, {z: 3, w: 6.2, h: .4, y: 1, n: 5}]), L());
-  P(deck, lathe([[0, 0], [1.7, 0], [1.8, .5], [1.5, 1.7], [.9, 2.2], [0, 2.3]], 22), M(), 0, 1.2);
-  P(deck, tor(1.6, .12, 24), GL(), 0, 2.2, 0, Math.PI / 2);
-  P(deck, cyl(.15, .15, 2.4, 8), D(), 1.1, 3.4, -.8);
-  for (const [x, z] of [[-2.6, 2.6], [2.6, 2.6], [-2.6, -2.6], [2.6, -2.6]]) P(deck, cyl(.1, .1, .8, 6), D(), x, 1.6, z);
-  const rotors = [];
-  for (const sx of [-1, 1]) {
-    P(g, loft([{z: -.5, w: .5, h: 1, n: 3}, {z: .5, w: .3, h: 1, n: 3}]).rotateX(Math.PI / 2), D(), sx * 2.8, -1.6, 0);
-    P(g, loft([{z: 0, w: .3, h: 3}, {z: .01, w: .3, h: 3}]), D(), sx * 2.8, -1.4, 0);
-    P(g, cyl(.22, .22, 2.6, 10), D(), sx * 2.8, -1.4, 0);
-    P(g, loft([{z: -2.2, w: .4, h: .4}, {z: -1.6, w: 1.2, h: 1.2}, {z: 1.4, w: 1.2, h: 1.2}, {z: 2.0, w: .6, h: .6}]), M(), sx * 2.8, -3.1, 0);
-    const rt = G(); rt.position.set(sx * 2.8, -3.1, 2.1); g.add(rt);
-    P(rt, sph(.35), L());
-    for (let i = 0; i < 3; i++) { const b = P(rt, wing([[-.18, 0], [-.22, 1.4], [0, 1.7], [.2, 1.3], [.15, 0]], .1), L()); b.rotation.order = 'ZYX'; b.rotation.set(Math.PI / 2, .35, i / 3 * TAU); }
-    P(g, tor(1.85, .1, 24), ME(), sx * 2.8, -3.1, 2.1);
-    rotors.push(rt);
-  }
-  // waterline marker band
-  P(g, tor(3.9, .05, 40), glow(0x8fd8ff), 0, 0, 0, Math.PI / 2);
-  g.userData = {footprint: [8, 8], waterline: 0, anim: t => { deck.position.y = Math.sin(t * .9) * .08; deck.rotation.z = Math.sin(t * .7) * .015; rotors.forEach((r, i) => r.rotation.z = t * (2.2 + i * .1) * (i ? -1 : 1)); }};
-  return g;
-}
-
 // Cooling tower + steam turbine hall over a volcanic vent.
 export function geothermal_plant() {
   const g = G();
@@ -218,30 +133,6 @@ export function geothermal_plant() {
   P(g, tor(.38, .1, 12), toon(AC.hazard), 1.6, 3.0, 3.3, Math.PI / 2);
   const steam = steamPuffs(g, -1.4, 7, -.8, 6, .5), steam2 = steamPuffs(g, 1.6, 3.2, 3.3, 3, .2);
   g.userData = {footprint: [10, 10], anim: t => { steam(t); steam2(t * 1.3 + .2); }};
-  return g;
-}
-
-// Tokamak-style reactor: armoured round hall, a ring torus and a glowing core visible through vents; two cooling stacks.
-export function fusion_reactor() {
-  const g = G(), h = pad(g, 7, .6);
-  P(g, lathe([[0, 0], [5.4, 0], [5.6, .6], [5.2, 2.2], [4.4, 2.9], [0, 3]], 32), M(), 0, h);
-  P(g, lathe([[5.45, .9], [5.55, .9], [5.4, 1.6], [5.3, 1.6]], 32), L(), 0, h);
-  for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; P(g, loft([{z: 0, w: .5, h: .2, n: 4}, {z: .01, w: .5, h: .2, n: 4}]), D(), Math.sin(a) * 5.45, h + 1.25, Math.cos(a) * 5.45, 0, a, 0); }
-  const core = pulseMat(AC.glow);
-  const torus = G(); torus.position.y = h + 3.6; g.add(torus);
-  P(torus, tor(3, .75, 40), L(), 0, 0, 0, Math.PI / 2);
-  for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; P(torus, tor(.85, .14, 14), D(), Math.sin(a) * 3, 0, Math.cos(a) * 3, 0, a, 0); }
-  P(torus, tor(3, .3, 40), core, 0, .55, 0, Math.PI / 2);
-  const coreM = P(g, sph(1.4, 20, 14), core, 0, h + 3.8);
-  P(g, sph(1.75, 20, 14), shell(0xbff3ff), 0, h + 3.8);
-  for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + Math.PI / 4; P(g, loft([{z: 0, w: .6, h: .6, n: 3}, {z: 2.4, w: .45, h: .45, n: 3}]), ME(), Math.sin(a) * 1.4, h + 3.1, Math.cos(a) * 1.4, -.5, a, 0); }
-  for (const sx of [-1, 1]) {
-    P(g, lathe([[1.1, 0], [.95, 2.4], [.8, 5.4], [.88, 6], [0, 6]], 20), L(), sx * 4.7, h, -4.0);
-    P(g, tor(.86, .1, 18), GL(), sx * 4.7, h + 5.95, -4.0, Math.PI / 2);
-  }
-  P(g, loft([{z: 0, w: 2.6, h: 1.8, y: .9, n: 4}, {z: 2, w: 2.6, h: 1.8, y: .9, n: 4}]), D(), 0, h, 4.3);
-  P(g, loft([{z: 0, w: 1.8, h: .2, n: 4}, {z: .01, w: 1.8, h: .2, n: 4}]), toon(AC.hazard), 0, h + 1.3, 6.3);
-  g.userData = {footprint: [14, 14], anim: t => { torus.rotation.y = t * .5; const k = .5 + .5 * Math.sin(t * 2.4); coreM.scale.setScalar(.9 + .15 * k); core.color.setHSL(.52, 1, .55 + .2 * k); }};
   return g;
 }
 

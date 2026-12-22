@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {P, G, toon, loft, cyl, sph} from './lib.js';
 import {plate, ext, cached, merge, box, beam, pulse, setPulse} from './factories_a.js';
 import {tracker, shell, ingots} from './eco2_v.js';
-import {M, GR, AU, D, ME, GL, PAD, DR, PRIM, BEAM, mir, rise, side, plan, facet, ringG, around, octa, talonG} from './vx_kit.js';
+import {M, GR, AU, ME, GL, PAD, DR, mir, rise, side, plan, facet, ringG, around, octa, talonG} from './vx_kit.js';
 
 const TAU = Math.PI * 2, sin = Math.sin, cos = Math.cos;
 const each = (n, off, f) => { for (let i = 0; i < n; i++) { const a = off + i / n * TAU; f(a, sin(a), cos(a), i); } };

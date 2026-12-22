@@ -107,7 +107,7 @@ export default async function create(ctx) {
 
   // ---------- panel ----------
   panel.innerHTML = `<div class="pf">
-    <h2>Faction</h2><div class="seg" data-k="fac"><button data-v="a">Aegis</button><button data-v="v">Vex</button><button data-v="both">Compare</button></div>
+    <h2>Faction</h2><div class="seg" data-k="fac"><button data-v="a">Arganium</button><button data-v="v">Cavexlion</button><button data-v="both">Compare</button></div>
     <h2>Jump to</h2><div class="jump"><a href="#eco-tree">Tech tree</a><a href="#eco-factions">Factions</a><a href="#eco-guns">Long guns</a><a href="#eco-table">All units &amp; buildings</a><a href="#eco-rules">Resource rules</a></div>
     <h2>Filter</h2><input type="search" placeholder="Search name, id or weapon…" aria-label="Search">
     <div class="fl" data-k="tier">${T_ALL.map(t => `<button data-v="${t}">Tier ${t}</button>`).join('')}</div>
@@ -142,7 +142,7 @@ export default async function create(ctx) {
   const treeEl = sec('eco-tree', 'Tech tree', 'Read left to right: each arrow is an upgrade in place, with its price and the time it takes on its own build power (helpers speed it up). Your highest commander or factory tier sets which buildings you may place. Click anything to see the way to it.');
   const balEl = sec('eco-factions', 'The two factions', 'One perk per side in each of six areas, worth about the same but won in different ways. Everything else is within about 10%.');
   const gunEl = sec('eco-guns', 'Long guns', 'Five steps, each with its own job. Longer range costs much more metal and energy, and every one of them needs radar or a spotter to see its target.');
-  const tableEl = sec('eco-table', 'All units and buildings', 'Click a column to sort; use the panel to filter or compare both factions (Aegis on top, Vex below). Build time is seconds with 100 build power; divide by 1.2 for a T1 factory, 10 for a T4 factory, 3 for the first commander. DPS sums every weapon.');
+  const tableEl = sec('eco-table', 'All units and buildings', 'Click a column to sort; use the panel to filter or compare both factions (Arganium on top, Cavexlion below). Build time is seconds with 100 build power; divide by 1.2 for a T1 factory, 10 for a T4 factory, 3 for the first commander. DPS sums every weapon.');
   const rulesEl = sec('eco-rules', 'Resource rules', 'How each source produces. The playtest uses these exact functions from economy.js.');
 
   // ---------- tech tree ----------
@@ -406,7 +406,7 @@ export default async function create(ctx) {
     const card = (f, area) => { const p = E.perk(f, area); return p ? `<div class="pk ${f}"><b>${esc(p.name)}</b><em class="f${f}">${esc(BIG[p.id]?.(p) ?? '')}</em><p>${esc(p.text)}</p></div>` : '<div></div>'; };
     const row = (k, n) => `<tr><td>${n}</td><td class="n fa">${A[k] === 1 ? 'same' : up(A[k])}</td><td class="n fv">${V[k] === 1 ? 'same' : up(V[k])}</td></tr>`;
     balEl.innerHTML = `<div class="perks">${head(A, 'fa')}<div class="c0"></div>${head(V, 'fv')}${Object.entries(E.AREAS).map(([k, n]) => card('a', k) + `<div class="ar">${n}</div>` + card('v', k)).join('')}</div>
-      <div class="card" style="margin-top:14px"><h3>Basic differences</h3><table class="mul"><tr><th>Compared with the shared base</th><th class="n fa">Aegis</th><th class="n fv">Vex</th></tr>${row('hp', 'Hit points')}${row('speed', 'Speed')}${row('turn', 'Turn rate')}${row('range', 'Weapon range')}${row('cost', 'Price of units and defences')}${row('buildTime', 'Build time of units and defences')}</table>
+      <div class="card" style="margin-top:14px"><h3>Basic differences</h3><table class="mul"><tr><th>Compared with the shared base</th><th class="n fa">Arganium</th><th class="n fv">Cavexlion</th></tr>${row('hp', 'Hit points')}${row('speed', 'Speed')}${row('turn', 'Turn rate')}${row('range', 'Weapon range')}${row('cost', 'Price of units and defences')}${row('buildTime', 'Build time of units and defences')}</table>
       <p class="note">Damage per shot, factory prices and the base output of economy buildings are the same on both sides.</p></div>`;
   }
 

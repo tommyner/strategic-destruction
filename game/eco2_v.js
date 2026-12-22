@@ -1,7 +1,7 @@
 // Vex Collective advanced economy buildings (tier 2-4). Owned by the economy agent.
 // Sleek, swept blades and floating parts; crimson + graphite, gold trim, orange glow.
 import * as THREE from 'three';
-import {P, G, toon, glow, loft, wing, lathe, cyl, sph, cap, tor} from './lib.js';
+import {P, G, toon, glow, loft, wing, lathe, cyl, sph, tor} from './lib.js';
 import {sunAt, windAt} from './economy.js';
 export {apex_extractor, adv_solar, apex_reactor, adv_energy_storage, adv_metal_storage} from './vx_eco.js';
 

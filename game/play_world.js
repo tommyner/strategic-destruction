@@ -49,8 +49,8 @@ function fallbackMap(id) {
   // nodes, vents, trees
   let seed = 99; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const nodes = [], vents = [], trees = [];
-  for (const s of starts) for (let k = 0, t = 0; k < 4 && t < 200; t++) { const a = R() * 6.28, r = 26 + R() * 30, x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r; if (height(x, z) > 1 && !nodes.some(n => Math.hypot(n.x - x, n.z - z) < 16)) { nodes.push({x, z, amount: 1}); k++; } }
-  for (let k = 0, t = 0; k < 22 && t < 4000; t++) { const x = (R() - .5) * S * .9, z = (R() - .5) * S * .9; if (height(x, z) > 1.5 && !nodes.some(n => Math.hypot(n.x - x, n.z - z) < 40)) { nodes.push({x, z, amount: .8 + R() * .5}); k++; } }
+  if (!plate) for (const s of starts) for (let k = 0, t = 0; k < 4 && t < 200; t++) { const a = R() * 6.28, r = 26 + R() * 30, x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r; if (height(x, z) > 1 && !nodes.some(n => Math.hypot(n.x - x, n.z - z) < 16)) { nodes.push({x, z, amount: 1}); k++; } }
+  if (!plate) for (let k = 0, t = 0; k < 22 && t < 4000; t++) { const x = (R() - .5) * S * .9, z = (R() - .5) * S * .9; if (height(x, z) > 1.5 && !nodes.some(n => Math.hypot(n.x - x, n.z - z) < 40)) { nodes.push({x, z, amount: .8 + R() * .5}); k++; } }
   for (let k = 0, t = 0; k < 4 && t < 4000; t++) { const x = (R() - .5) * S * .8, z = (R() - .5) * S * .8; if (height(x, z) > 2 && !starts.some(s => Math.hypot(s.x - x, s.z - z) < 90) && !nodes.some(n => Math.hypot(n.x - x, n.z - z) < 20)) { vents.push({x, z}); k++; } }
   if (!plate) for (let t = 0; trees.length < 420 && t < 20000; t++) {
     const x = (R() - .5) * S * .96, z = (R() - .5) * S * .96, h = height(x, z);
@@ -80,7 +80,7 @@ function fallbackMap(id) {
   const fog = new THREE.Fog(0x9fd6ff, S * .9, S * 3);
   return {
     meta, render: {group, sun, hemi, update() { hf.refresh(); }, dispose() { group.traverse(o => o.geometry?.dispose?.()); group.removeFromParent(); }, apply(scene) { scene.fog = fog; scene.background = new THREE.Color(0x9fd6ff); }},
-    world: {size: S, x0: -half, z0: -half, height, metalAt, metalKind: meta.metal, nodes, vents, starts, wind: {dir: .7, strength: .6}, trees, hasWater: true, flatten: hf.flatten},
+    world: {size: S, x0: -half, z0: -half, height, metalAt, metalKind: meta.metal, nodes, vents, starts, wind: {dir: .7, strength: .6}, trees, hasWater: true, flatten: hf.flatten, step: hf.step},
     trees
   };
 }
@@ -93,16 +93,25 @@ function heightField(geo, S, base) {
   const hf = {dirty: false,
     height(x, z) {
       const fx = Math.max(0, Math.min(N - 1e-4, (x + half) / step)), fz = Math.max(0, Math.min(N - 1e-4, (z + half) / step)), i = Math.floor(fx), j = Math.floor(fz), a = fx - i, b = fz - j, k = j * W + i;
-      return (H[k] * (1 - a) + H[k + 1] * a) * (1 - b) + (H[k + W] * (1 - a) + H[k + W + 1] * a) * b;
+      // on the same two triangles that are drawn, so whatever stands on the ground also looks like it
+      return a + b <= 1 ? H[k] + (H[k + 1] - H[k]) * a + (H[k + W] - H[k]) * b : H[k + W + 1] + (H[k + W] - H[k + W + 1]) * (1 - a) + (H[k + 1] - H[k + W + 1]) * (1 - b);
     },
-    // level a w x d pad at height y, blending into the surroundings
-    flatten(x, z, w, d, y) {
-      const hw = w / 2 + step * .8, hd = d / 2 + step * .8, bl = Math.max(7, step * 2.5), i0 = Math.max(1, Math.floor((x - hw - bl + half) / step)), i1 = Math.min(N - 1, Math.ceil((x + hw + bl + half) / step)), j0 = Math.max(1, Math.floor((z - hd - bl + half) / step)), j1 = Math.min(N - 1, Math.ceil((z + hd + bl + half) / step));
+    step,
+    // Level a w x d pad at height y. Around it the ground is only cut or filled as far as an even embankment needs, so nothing
+    // sinks that was not in the way. keep: [{x, z, w, d, y?}] ground that must not change (free deposits; other buildings: y = their floor).
+    // o.soft: never touch theirs. o.cut: only take away what stands above y (quays); o.wet: under water. Returns the changed area or null.
+    flatten(x, z, w, d, y, keep = [], o = {}) {
+      const hw = w / 2 + step * .999, hd = d / 2 + step * .999, sl = .8, R = 18, m = hw + R, n = hd + R, i0 = Math.max(0, Math.ceil((x - m + half) / step)), i1 = Math.min(N, Math.floor((x + m + half) / step)), j0 = Math.max(0, Math.ceil((z - n + half) / step)), j1 = Math.min(N, Math.floor((z + n + half) / step));
+      const near = keep.filter(k => Math.abs(k.x - x) < m + k.w / 2 + step && Math.abs(k.z - z) < n + k.d / 2 + step); let any = false;
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-        const px = -half + i * step, pz = -half + j * step, o = Math.hypot(Math.max(0, Math.abs(px - x) - hw), Math.max(0, Math.abs(pz - z) - hd)); if (o >= bl) continue;
-        const q = o / bl, t = 1 - q * q * (3 - 2 * q), k = j * W + i; H[k] += (y - H[k]) * t; pos.setY(k, H[k] + base);
+        const px = -half + i * step, pz = -half + j * step, q = Math.hypot(Math.max(0, Math.abs(px - x) - hw), Math.max(0, Math.abs(pz - z) - hd)); if (q >= R) continue;
+        const k = j * W + i, h = H[k]; let fix = false, low = 1e9; for (const b of near) if (Math.abs(px - b.x) < b.w / 2 + step * .999 * (b.m ?? 1) && Math.abs(pz - b.z) < b.d / 2 + step * .999 * (b.m ?? 1)) { if (b.y != null && q === 0 && !o.soft) low = Math.min(low, b.y); else fix = true; } if (fix) continue;
+        let t = Math.max(o.cut && h < .3 ? h : y - q * sl, Math.min(y + q * sl, h)); if (o.cut && q === 0) t = h > .3 ? y : h;
+        t = Math.min(t, low); // ground shared by two pads follows the lower one, so it never rises through a floor (the higher one has a foundation)
+        const e = q / R; if (e > .55) { const f = (e - .55) / .45; t += (h - t) * f * f * (3 - 2 * f); } // cliffs stay cliffs further out
+        if (Math.abs(t - h) > .005) { H[k] = t; pos.setY(k, t + base); any = true; }
       }
-      hf.dirty = true;
+      if (any) { hf.dirty = true; } return any ? [x - m, z - n, x + m, z + n] : null;
     },
     refresh() { if (!hf.dirty) return; hf.dirty = false; pos.needsUpdate = true; geo.computeVertexNormals(); geo.attributes.normal.needsUpdate = true; }};
   return hf;
@@ -141,7 +150,7 @@ export function loadWorld(mapId, mod, opts = {}) {
       const height = hf ? hf.height : (x, z) => m.height(x, z) - base, veg = m.trees && m.hideTree ? {trees: m.trees.map(t => ({x: t.x, z: t.z, r: t.r, s: t.s ?? 1, e: t.e, m: t.m || 0, v: 0})), hide: i => m.hideTree(i), burn: i => m.burnTree?.(i), clear: (x, z, w, d) => m.clearArea?.(x, z, w, d)} : vegetation(m.group, base);
       return {
         meta, render: {group: m.group, sun: m.sun, hemi: m.hemi, update: (dt, t, f) => { hf?.refresh(); m.update?.(dt, t, f); }, dispose: () => m.dispose?.(), apply: s => m.apply?.(s), light: m.light, raw: m},
-        world: {size: S, x0: -half, z0: -half, height, metalAt: (x, z) => m.metalAt(x, z), metalKind: meta?.metal || 'nodes', nodes: m.nodes || [], vents: m.vents || [], starts: m.starts, wind: m.wind || {dir: .6, strength: .6}, trees: veg.trees, hasWater: hasW, flatten: hf ? hf.flatten : null},
+        world: {size: S, x0: -half, z0: -half, height, metalAt: (x, z) => m.metalAt(x, z), metalKind: meta?.metal || 'nodes', nodes: m.nodes || [], vents: m.vents || [], starts: m.starts, wind: m.wind || {dir: .6, strength: .6}, trees: veg.trees, hasWater: hasW, flatten: hf ? hf.flatten : null, step: hf?.step || 4},
         trees: [], veg
       };
     } catch (e) { console.warn('maps.js buildMap failed, using built-in map:', e); }

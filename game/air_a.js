@@ -129,11 +129,6 @@ export function prop(par, x, y, z, n, R, chord, blade, spinner) {
   P(p, mg(`prop${n}_${R}_${chord}`, () => range(n).map(i => [bg, 0, 0, 0, Math.PI / 2, .35, i * Math.PI * 2 / n, 'ZYX'])), blade);
   return p;
 }
-// tail rotor / fenestron fan turning about x
-export function sideFan(par, x, y, z, n, R, chord, blade, hub) {
-  const o = G(); o.position.set(x, y, z); o.rotation.y = Math.PI / 2; par.add(o);
-  const p = prop(o, 0, 0, 0, n, R, chord, blade, hub); return p;
-}
 export const flyBob = (b, t, k = 1) => { b.position.y = Math.sin(t * 1.2) * .2 * k; b.rotation.z = Math.sin(t * .8) * .1 * k; b.rotation.x = Math.sin(t * .6) * .025 * k; };
 export const pulse = (list, t, f = 18) => { for (const n of list) n.userData.glow?.scale.setScalar(1 + Math.sin(t * f + n.id) * .08); };
 // open bomb bay: dark ceiling, two doors hanging down; returns Object3D at the drop point
@@ -198,94 +193,6 @@ export function fighter() {
   }
   P(b, barrel(.05, .9), ME(), .82, .5, 2.6);
   g.userData = {muzzle: mz(b, .82, .5, 3.55), muzzles: mzs, anim: t => { flyBob(b, t); pulse(noz, t); }};
-  return g;
-}
-
-// two-seat strike fighter: tandem canopy, cranked wing, bombs + standoff missiles
-export function strike_fighter() {
-  const g = G(), b = G(); g.add(b);
-  const st = [{z: -6.4, w: 2.6, h: 1.1, n: 3}, {z: -5, w: 3.3, h: 1.4, n: 3}, {z: -1, w: 3.5, h: 1.55, n: 3}, {z: 2.6, w: 2.2, h: 1.45, y: .12, n: 2.6}, {z: 5, w: 1.4, h: 1.1, y: .1}, {z: 6.8, w: .75, h: .6, y: .05}, {z: 8, w: .07, h: .07}];
-  P(b, loft(st), M());
-  const ns = stAt(st, 6.6); P(b, loft([{...ns, w: ns.w + .03, h: ns.h + .03}, {z: 8.04, w: .08, h: .08}]), D());
-  for (const z of [5.3, 1.0, -2.6, -4.8]) band(b, st, z, D());
-  const noz = [];
-  for (const sx of [-1, 1]) {
-    P(b, loft([{z: -4.8, w: .5, h: .25, y: .5}, {z: -3.8, w: 1.0, h: .6, y: .58}, {z: .6, w: 1.0, h: .62, y: .6}, {z: 1.8, w: .5, h: .3, y: .58}]), L(), sx * 1.15);   // conformal tanks
-    noz.push(nozzle(b, sx * .78, -.08, -6.3, .55, .9, ME(), AC.hot, D()));
-    const it = [{z: -1.4, w: .8, h: 1.05, y: -.2, n: 4}, {z: 2.2, w: 1.0, h: 1.3, y: -.16, n: 4}, {z: 2.9, w: 1.0, h: 1.32, y: -.12, n: 4}];
-    P(b, loft(it), L(), sx * 1.75);
-    P(b, loft([{z: 2.85, w: .78, h: 1.1, y: -.12, n: 4}, {z: 2.95, w: .78, h: 1.1, y: -.12, n: 4}]), D(), sx * 1.75);
-    band(b, it, 2.75, ME(), sx * 1.75, .1, .04);
-    P(b, wing([[-.22, -1.4], [.22, -1.4], [.22, -3.4], [-.22, -3.4]], .05), D(), sx * .8, -.76);
-    P(b, NL(), glow(sx > 0 ? 0x55ff77 : 0xff4a4a), sx * 2.26, .15, 2);
-  }
-  canopy(b, 0, .78, 3.5, .52, .5, 2.4, GS(), D(), [-.55, -.05, .45]);
-  P(b, loft([{z: -4.4, w: .5, h: .25, y: .74}, {z: -.5, w: 1.0, h: .55, y: .78}, {z: 1.2, w: .9, h: .6, y: .8}, {z: 1.5, w: .4, h: .3, y: .8}]), L());
-  wings2(b, [[0, 3.0], [1.7, .2], [5.6, -2.5], [5.6, -4.6], [4.4, -5.4], [0, -6.5]], .26, M(), 1.6, -.05);
-  wings2(b, [[.2, 6.0], [1.0, 4.3], [1.75, 2.9], [1.75, 1.2], [.2, 1.2]], .14, M(), 0, .02);   // chines running into the intakes
-  wings2(b, [[.4, -5.6], [4.3, -4.65], [4.3, -5.2], [.4, -6.2]], .09, L(), 1.6, .09);
-  P(b, fin([[0, -3], [3.4, -5.6], [3.4, -6.6], [0, -6.8]], .22), M(), 0, .7);
-  P(b, fin([[2.9, -5.2], [3.4, -5.6], [3.4, -6.6], [2.9, -6.5]], .24), L(), 0, .7);
-  P(b, fin([[.3, -6.25], [2.9, -6.35], [2.9, -6.6], [.3, -6.78]], .24), D(), 0, .7);
-  wings2(b, [[0, 6.0], [2.5, 4.1], [2.5, 3.2], [0, 3.9]], .15, L(), .55, .28);   // canards
-  fins2(b, [[0, -3.8], [-.9, -4.4], [-.9, -4.9], [0, -5.2]], .1, D(), .95, -.7, 0, -.3);
-  const mzs = [];
-  for (const sx of [-1, 1]) {
-    pylon(b, sx * 2.8, -.12, -1.3, 3.8, .32, D());
-    P(b, loft([{z: -3.2, w: .5, h: .2, n: 4}, {z: .6, w: .5, h: .2, n: 4}]), D(), sx * 2.8, -.55);
-    aBomb(b, sx * 2.8, -.86, -.25, .55); aBomb(b, sx * 2.8, -.86, -2.15, .55);
-    pylon(b, sx * 4.6, -.12, -2.4, 2.0, .3, D()); mzs.push(aMis(b, sx * 4.6, -.55, -2.4, 2.3, .12).userData.tip);
-    mzs.push(missile(b, sx * 7.27, .02, -3.0, 2.3, .1, L(), RED(), M()).userData.tip);
-    mzs.push(missile(b, sx * .62, -.98, -1.2, 3.6, .2, D(), BY(), D()).userData.tip);   // centreline standoff missiles
-  }
-  P(b, lathe([[0, -.9], [.22, -.8], [.24, .7], [.12, 1.0], [0, 1.05]], 14).rotateX(Math.PI / 2), D(), 1.75, -.98, 1.6);   // targeting pod
-  P(b, sph(.12, 10, 8), GLA(), 1.75, -.98, 2.62);
-  P(b, barrel(.05, .9), ME(), -.85, .52, 2.9);
-  g.userData = {muzzle: mz(b, -.85, .52, 3.85), muzzles: mzs, anim: t => { flyBob(b, t, .9); pulse(noz, t); }};
-  return g;
-}
-
-// twin-jet medium bomber: shoulder wing, T-tail, open bay, wing bombs, tail turret
-export function bomber() {
-  const g = G(), b = G(); g.add(b);
-  const st = [{z: -10.5, w: .45, h: .6, y: 1.2}, {z: -8, w: 1.6, h: 1.9, y: .8}, {z: -4, w: 2.6, h: 2.7, y: .2}, {z: 5, w: 2.7, h: 2.8, y: 0}, {z: 8.5, w: 2.3, h: 2.4, y: -.05}, {z: 10.4, w: 1.5, h: 1.6, y: -.15}, {z: 11.2, w: .6, h: .7, y: -.2}];
-  P(b, loft(st), L());
-  for (const z of [9.2, 6, 1.5, -5, -7.5]) band(b, st, z, D());
-  belt(b, st, -.35, .14, M(), .06, -8, 10.6);
-  P(b, cg('canS', () => sph(1, 26, 16)), toon(0x6fb0d6), 0, -.18, 10.8).scale.set(.7, .7, 1.02);
-  canopy(b, 0, -.18, 10.8, .78, .78, 1.1, GS(), D(), [-.2, .35]);
-  canopy(b, 0, 1.05, 8.4, .92, .55, 1.5, GS(), D(), [-.3, .25]);
-  wings2(b, [[0, 2.6], [10.5, -1.0], [10.5, -2.6], [0, -2.4]], .42, M(), 1.1, .95, 0, -.03);
-  wings2(b, [[.6, -1.95], [9.6, -1.75], [9.6, -2.25], [.6, -2.37]], .1, L(), 1.1, 1.18, 0, -.03);
-  const noz = [], fans = [];
-  for (const sx of [-1, 1]) {
-    const x = sx * 4.3;
-    P(b, fin([[0, 1.4], [-.9, 1.2], [-.9, -1.3], [0, -1.6]], .14), D(), x, .78);
-    const nc = [{z: -1.8, w: .95, h: .95, y: -.45}, {z: -1, w: 1.35, h: 1.35, y: -.45}, {z: 2.4, w: 1.55, h: 1.55, y: -.45}, {z: 3.4, w: 1.48, h: 1.48, y: -.45}];
-    P(b, loft(nc), L(), x); band(b, nc, 3.3, ME(), x, .14); band(b, nc, .2, D(), x);
-    P(b, cyl(.62, .62, .06, 20), D(), x, -.45, 3.36, Math.PI / 2);
-    const f = G(); f.position.set(x, -.45, 3.33); b.add(f); fans.push(f);
-    P(f, lathe([[0, 0], [.22, 0], [.12, .35], [0, .45]], 14).rotateX(Math.PI / 2), ME());
-    P(f, fanGeo(8, .15, .6, .2), ME());
-    noz.push(nozzle(b, x, -.45, -1.75, .48, .7, ME(), AC.hot, D()));
-    pylon(b, sx * 7.4, .8, -1.0, 2.0, .32, D());
-    aBomb(b, sx * 7.4, .14, -.9, .85);
-    P(b, NL(), glow(sx > 0 ? 0x55ff77 : 0xff4a4a), sx * 11.55, .65, -1.2);
-  }
-  P(b, fin([[0, -6], [4.2, -9.2], [4.2, -10.6], [0, -10.4]], .32), M(), 0, 1.4);
-  P(b, fin([[.3, -9.7], [4.0, -10.2], [4.0, -10.55], [.3, -10.38]], .34), D(), 0, 1.4);
-  wings2(b, [[0, -8.7], [4.4, -10.2], [4.4, -11], [0, -10.6]], .24, M(), 0, 5.55);
-  P(b, NL(), glow(0xffffff), 0, 5.75, -10.7);
-  const bombBay = bay(b, -1.33, -3, 4.2, .82, .75, D(), L(), M());
-  for (const z of [-1.8, .6, 3.0]) for (const sx of [-1, 1]) aBomb(b, sx * .4, -1.62, z, .7);
-  const tt = G(); tt.position.set(0, 1.2, -10.4); b.add(tt);
-  P(tt, sph(.5, 16, 12), GS());
-  P(tt, cyl(.5, .5, .2, 16), D(), 0, 0, 0, Math.PI / 2);
-  for (const sx of [-1, 1]) P(tt, barrel(.05, 1.2), ME(), sx * .14, 0, -.2, 0, Math.PI);
-  P(b, cyl(.03, .03, 1.2, 6), D(), 0, 1.9, 4, .35);
-  g.userData = {muzzle: mz(tt, 0, 0, -1.5), muzzles: [mz(tt, -.14, 0, -1.45), mz(tt, .14, 0, -1.45)], bombBay, anim: t => {
-    flyBob(b, t, .6); pulse(noz, t); for (const f of fans) f.rotation.z = t * 22; tt.rotation.y = Math.sin(t * .7) * .4;
-  }};
   return g;
 }
 
@@ -411,42 +318,11 @@ export function builder_plane() {
 }
 
 // ---------- helicopters ----------
-function skids(par, x, y, z0, z1, mat, strut) {
-  for (const sx of [-1, 1]) {
-    P(par, cyl(.08, .08, z1 - z0, 10), mat, sx * x, y, (z0 + z1) / 2, Math.PI / 2);
-    P(par, sph(.08, 8, 6), mat, sx * x, y + .06, z1 + .02).scale.set(1, 1.6, 1);
-    for (const z of [z0 + .5, z1 - .9]) limb(par, V3(sx * x, y, z), V3(sx * x * .55, y + .9, z), .06, strut);
-  }
-}
 function rocketPod(par, x, y, z, len, r, body, face) {
   P(par, lathe([[0, -len / 2], [r * .7, -len / 2], [r, -len / 2 + .2], [r, len / 2 - .05], [r * .9, len / 2], [0, len / 2]], 18).rotateX(Math.PI / 2), body, x, y, z);
   P(par, cyl(r * .8, r * .8, .04, 18), face, x, y, z + len / 2, Math.PI / 2);
   P(par, mg('rpH' + r, () => range(7).map(i => { const a = i * Math.PI / 3, k = i < 6 ? r * .52 : 0; return [cyl(.06, .06, .05, 8), Math.cos(a) * k, Math.sin(a) * k, 0, Math.PI / 2]; })), toon(0x111317), x, y, z + len / 2 + .01);
   return mz(par, x, y, z + len / 2 + .1);
-}
-
-// light scout helicopter: bubble canopy, fenestron tail, rocket pods
-export function light_gunship() {
-  const g = G(), o = G(), b = G(); o.position.y = -2.2; g.add(o); o.add(b);
-  const st = [{z: -1.8, w: 1.0, h: 1.2, y: 1.7}, {z: -.6, w: 1.75, h: 1.95, y: 1.6}, {z: 1.2, w: 1.85, h: 2.0, y: 1.55}, {z: 2.4, w: 1.4, h: 1.6, y: 1.4}, {z: 3.1, w: .6, h: .8, y: 1.25}];
-  P(b, loft(st), M());
-  band(b, st, -.3, D()); belt(b, st, 1.05, .14, L(), .05, -1.6, 2.9);
-  canopy(b, 0, 1.75, 1.85, .84, .82, 1.25, GS(), D(), [-.1]);
-  P(b, loft([{z: -1.6, w: .7, h: .5, y: 2.6}, {z: -.8, w: 1.1, h: .8, y: 2.7}, {z: .6, w: 1.0, h: .75, y: 2.7}, {z: 1.0, w: .5, h: .3, y: 2.65}]), L());
-  const boom = [{z: -5.6, w: .3, h: .4, y: 2.35}, {z: -5.2, w: .34, h: .44, y: 2.3}, {z: -1.2, w: .75, h: .85, y: 2.0}];
-  P(b, loft(boom), M()); band(b, boom, -3.2, D());
-  P(b, fin([[-.5, -5.0], [1.3, -5.5], [1.5, -6.6], [-.6, -6.7], [-.75, -5.8]], .34), M(), 0, 2.3);
-  P(b, tor(.48, .1, 20), D(), 0, 2.45, -5.95, 0, Math.PI / 2);
-  const tf = sideFan(b, 0, 2.45, -5.95, 7, .45, .14, ME(), D());
-  wings2(b, [[0, -4.2], [1.0, -4.5], [1.0, -4.9], [0, -4.9]], .12, M(), .2, 2.25);
-  skids(b, .95, .12, -1.4, 2.4, ME(), D());
-  wings2(b, [[0, .35], [1.25, .25], [1.25, -.3], [0, -.4]], .14, D(), .85, 1.15);
-  const mzs = [];
-  for (const sx of [-1, 1]) { pylon(b, sx * 1.9, 1.08, 0, .7, .2, D()); mzs.push(rocketPod(b, sx * 1.9, .7, 0, 1.6, .28, L(), D())); }
-  P(b, sph(.24, 12, 8), D(), 0, .58, 2.1); P(b, barrel(.06, .8), ME(), 0, .55, 2.15);
-  const rot = rotor(b, 0, 3.15, -.2, 4, 4.3, .36, D(), ME(), BY());
-  g.userData = {muzzle: mz(b, 0, .55, 3.0), muzzles: mzs, anim: t => { rot.rotation.y = t * 16; tf.rotation.z = t * 30; b.position.y = Math.sin(t * 1.4) * .2; b.rotation.x = .04 + Math.sin(t * .9) * .03; }};
-  return g;
 }
 
 // tandem-seat attack helicopter: chin cannon, rocket pods, missile racks

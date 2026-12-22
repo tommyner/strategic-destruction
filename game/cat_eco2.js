@@ -1,8 +1,10 @@
 // Owned by the economy agent (advanced economy buildings, tier 2-4). Numbers in the lines come from economy.js.
-import * as A from './eco2_a.js';
-import * as V from './eco2_v.js';
+import * as A0 from './eco2_a.js';
+import * as V0 from './eco2_v.js';
+import {A as NA, V as VN} from './art_eco.js';
 import {stat, DEFS} from './economy.js';
 
+const A = {...A0, ...NA}, V = {...V0, ...VN};
 const fmt = n => n >= 10000 ? (n / 1000).toFixed(0) + 'k' : n >= 1000 ? (n / 1000).toFixed(1).replace('.0', '') + 'k' : String(n);
 const size = (id, f) => { const d = stat(id, f); return `${d.footprint[0]}×${d.footprint[1]} m · ${fmt(d.cost.m)} metal, ${fmt(d.cost.e)} energy · ${fmt(d.hp)} hp`; };
 const arm = (id, f) => Math.max(1, Math.min(5, Math.round(Math.log10(stat(id, f).hp) * 2.2 - 4.6)));
@@ -33,6 +35,6 @@ export const CATALOG = [
     'Accumulator Ring', `Eight armoured cells around a discharge mast, +${cap('adv_energy_storage', 'a', 'e')} energy cap.`,
     'Prism Choir', `Five framed energy columns charge from side to side, +${cap('adv_energy_storage', 'v', 'e')} energy cap.`),
   entry('adv_metal_storage', 'Storage', 'Advanced metal storage',
-    'Bastion Vault', `Domed vault with a blast door and a loading crane, +${cap('adv_metal_storage', 'a', 'm')} metal cap.`,
+    'Bastion Vault', `Open eight-sided rack tower, three floors of ingots round a sorting lift, +${cap('adv_metal_storage', 'a', 'm')} metal cap.`,
     'Obsidian Rack', `Three shelves of ingots between armoured end walls, +${cap('adv_metal_storage', 'v', 'm')} metal cap.`)
 ];

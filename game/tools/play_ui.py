@@ -12,7 +12,7 @@ try:
   with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
     g=b.new_page(viewport={'width':1100,'height':660});g.on('console',lambda m:m.type=='error' and '404' not in m.text and errs.append(m.text));g.on('pageerror',lambda e:errs.append('PAGE '+str(e)))
-    g.goto(f'http://127.0.0.1:{port}/index.html#play');g.wait_for_selector('.pl-start',timeout=60000);g.click('.pl-start');g.wait_for_function("document.body.classList.contains('play-full')",timeout=90000);g.wait_for_timeout(2500)
+    g.set_default_timeout(150000);g.goto(f'http://127.0.0.1:{port}/index.html#play');g.wait_for_selector('.pl-start',timeout=60000);g.click('.pl-start');g.wait_for_function("document.body.classList.contains('play-full')",timeout=90000);g.wait_for_timeout(2500)
     g.evaluate("""()=>{const a=preview.tab('play').api;window.A=a;window.S=a.sim();window.V=a.view();
       window.px=(x,z)=>{const v=V.camera.position.clone().set(x,Math.max(0,S.ground(x,z)),z).project(V.camera),c=V.renderer.domElement.getBoundingClientRect();return [c.left+(v.x*.5+.5)*c.width,c.top+(-v.y*.5+.5)*c.height]};
       window.mine=t=>S.list.filter(e=>e.alive&&e.team===0&&e.type===t);window.rich=()=>{for(const e of S.list)if(e.def.commander&&e.team===0)e.def={...e.def,storage:{m:9e5,e:9e6}};S.teams[0].m=5e5;S.teams[0].e=5e6}}""")
@@ -22,7 +22,7 @@ try:
     g.click('.pl-hud [data-id=metal_extractor]');g.wait_for_timeout(700);c=ev("(()=>{const c=S.get(S.teams[0].commander);return [c.x,c.z]})()")
     ns=ev("(()=>{const c=S.get(S.teams[0].commander),r=V.renderer.domElement.getBoundingClientRect();return S.w.nodes.map(n=>[n.x,n.z,...px(n.x,n.z)]).filter(q=>q[2]>r.left+260&&q[2]<r.right-280&&q[3]>r.top+60&&q[3]<r.bottom-40).slice(0,2)})()");print('nodes on screen',len(ns))
     g.screenshot(path=out+'/1_nodes.png');click(ns[0][0],ns[0][1]);ok(ev("S.get(S.teams[0].commander).orders[0]?.id")=='metal_extractor','extractor order from a click on a node');ev('A.fast(25)');ok(ev("mine('metal_extractor').length")==1,'extractor is built')
-    g.keyboard.press('h');g.wait_for_timeout(500);g.keyboard.press('b');g.wait_for_timeout(200);g.keyboard.press('e');g.wait_for_timeout(500);click(c[0]+22,c[1]-14);ev('A.fast(20)');ok(ev("mine('solar_tracker').length")==1,'B then E builds a solar tracker')
+    g.keyboard.press('h');g.wait_for_timeout(500);g.keyboard.press('b');g.wait_for_timeout(200);g.keyboard.press(ev("document.querySelector('.pl-hud [data-id=solar_tracker] kbd').textContent.trim().toLowerCase()"));g.wait_for_timeout(500);click(c[0]+22,c[1]-14);ev('A.fast(20)');ok(ev("mine('solar_tracker').length")==1,'B then the letter on the button builds a solar tracker')
     g.click('.pl-hud .tabs button:nth-child(2)');g.wait_for_timeout(300);g.click('.pl-hud [data-id=bot_lab_t1]');g.wait_for_timeout(500);g.mouse.move(*px(c[0]-20,c[1]+30));g.wait_for_timeout(900);g.screenshot(path=out+'/2_lab.png')
     sp=ev("(()=>{const c=S.get(S.teams[0].commander);const r=S.findSpot(0,'bot_lab_t1',c.x,c.z,60,0);return r&&[r.x,r.z]})()");click(*sp);ev('A.fast(45)');ok(ev("mine('bot_lab_t1').length")==1,'bot lab is built')
     g.keyboard.press('Escape');lab=ev("(()=>{const e=mine('bot_lab_t1')[0];return e&&[e.x,e.z]})()");click(*lab);g.wait_for_timeout(600);ok(ev("[...V.selected].map(i=>S.get(i)?.type)[0]")=='bot_lab_t1','click selects the lab')

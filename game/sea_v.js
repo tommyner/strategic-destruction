@@ -1,8 +1,8 @@
 // Vex Collective ships and submarines: stealth tumblehome hulls, trimarans, hydrofoils, rail turrets, flat stealth subs.
 // Owned by the air-and-naval agent. Waterline at y = 0 (ships), centre at y = 0 (subs). Faces +z.
 import * as THREE from 'three';
-import {P, G, toon, glow, glass, loft, wing, fin, lathe, cyl, sph, cap, tor, barrel} from './lib.js';
-import {fanGeo, mg, cg, mz, V3, limb, stAt, xAt, band, belt, wings2, fins2, NL, vloft} from './air_a.js';
+import {P, G, toon, glow, loft, wing, fin, lathe, cyl, sph, cap, tor, barrel} from './lib.js';
+import {fanGeo, mg, cg, mz, stAt, xAt, band, belt, wings2, fins2} from './air_a.js';
 import {dcRack} from './sea_a.js';
 
 const VC = {main: 0xc63c3c, gra: 0x34343c, gold: 0xe9c46a, dark: 0x1e1e24, metal: 0x707079, glow: 0xff7a2e};
@@ -73,61 +73,6 @@ export const outrigger = (par, x, len, y, mat) => P(par, loft([{z: -len / 2, w: 
 export const roll = (b, t, k = 1) => { b.rotation.z = Math.sin(t * 1.1) * .022 * k; b.rotation.x = Math.sin(t * .7) * .008 * k; };
 
 // ---------------- ships ----------------
-// hydrofoil catamaran tender with a nano crane
-export function builder_boat() {
-  const g = G(), b = G(); g.add(b);
-  const hs = [{z: -8, w: .4, h: .8, y: .5}, {z: -6.5, w: 1.5, h: 1.8, y: .5, tb: .5, tt: .2}, {z: 4, w: 1.5, h: 1.8, y: .5, tb: .5, tt: .2}, {z: 8, w: .1, h: 1.4, y: .7, tb: .8}];
-  for (const sx of [-1, 1]) {
-    P(b, loft(hs), HULL(), sx * 2.2); belt(b, hs, .1, .25, M(), .05).position.x = sx * 2.2;
-    P(b, fin([[0, .5], [-1.6, .2], [-1.6, -.3], [0, -.6]], .14), D(), sx * 2.2, -.1, 4.5);
-    P(b, fin([[0, .5], [-1.6, .2], [-1.6, -.3], [0, -.6]], .14), D(), sx * 2.2, -.1, -5.5);
-  }
-  for (const z of [4.5, -5.5]) P(b, wing([[-3, .5], [3, .5], [2.8, -.5], [-2.8, -.5]], .16), GR(), 0, -1.65, z);
-  P(b, wing([[-2.8, -7], [2.8, -7], [2.8, 4.5], [1.2, 6.5], [-1.2, 6.5], [-2.8, 4.5]], .4), GR(), 0, 1.55);
-  belt(b, [{z: -7, w: 5.7, h: .42, y: 1.55, n: 8}, {z: 4.5, w: 5.7, h: .42, y: 1.55, n: 8}], 1.55, .1, AU(), .05);
-  const cab = [{z: 1, w: 3.4, h: 1.6, y: 2.5, n: 3, tt: .45}, {z: 4.0, w: 3.2, h: 1.6, y: 2.5, n: 3, tt: .45}, {z: 5.4, w: 1.6, h: .8, y: 2.1, n: 3, tt: .4}];
-  P(b, loft(cab), M()); belt(b, cab, 2.75, .3, WIN(), .04, 3); belt(b, cab, 2.0, .08, GL(), .04);
-  pyramid(b, 0, 3.3, 2.3, .9, 1.6, .2);
-  const ring = sensorRing(b, 0, 5.4, 2.3, .55);
-  for (const [x, z] of [[-1.5, -5], [1.4, -5.6], [-1.2, -3.2]]) { P(b, box(1.4, .9, 1.4), GR(), x, 2.2, z); P(b, box(1.45, .08, 1.45), GL(), x, 2.4, z); }
-  const crane = G(); crane.position.set(.8, 1.75, -1.6); b.add(crane);
-  P(crane, cyl(.7, .85, .6, 6), GR(), 0, .3);
-  const arm = G(); arm.position.y = .6; crane.add(arm);
-  limb(arm, V3(0, 0, 0), V3(0, 3.2, -2.6), .22, AU());
-  limb(arm, V3(0, 3.2, -2.6), V3(0, 2.2, -4.6), .17, GR());
-  P(arm, sph(.28, 12, 8), D(), 0, 3.2, -2.6);
-  P(arm, cyl(.22, .12, .45, 6), D(), 0, 2.05, -4.75, -2.5);
-  P(arm, sph(.16, 10, 8), GL(), 0, 1.85, -4.95);
-  P(arm, tor(.28, .05, 12), GL(), 0, 1.92, -4.9, -2.5);
-  const tip = mz(arm, 0, 1.8, -5.0);
-  g.userData = {muzzle: tip, nano: tip, turret: crane, anim: t => { roll(b, t, 1.3); ring.rotation.y = t * 2.5; crane.rotation.y = Math.sin(t * .55) * .7; }};
-  return g;
-}
-
-// hydrofoil patrol craft: twin rail gun, missile box, foils
-export function patrol_boat() {
-  const g = G(), b = G(); g.add(b);
-  const st = [{z: -9, w: 2.4, h: 1.6, y: 1.5, n: 3, tt: .35, tb: .4}, {z: 4, w: 3.0, h: 1.8, y: 1.5, n: 3, tt: .35, tb: .5}, {z: 8, w: 1.4, h: 1.8, y: 1.55, n: 3, tt: .4, tb: .8}, {z: 10.6, w: .1, h: 1.6, y: 1.7, n: 3, tb: .9}];
-  P(b, loft(st, 32), HULL()); belt(b, st, 1.0, .22, M(), .05); belt(b, st, 1.95, .07, DIM(), .04, -8, 8);
-  const dy = 2.4; deck(b, st, dy, DECK(), -8.9, 10.4);
-  for (const [z, sp] of [[6, 1.8], [-6.5, 2.6]]) {
-    for (const sx of [-1, 1]) P(b, fin([[.5, .4], [-2.4, .15], [-2.4, -.4], [.5, -.6]], .14), D(), sx * Math.min(.95, sp * .4), 1.0, z, 0, 0, sx * .1);
-    P(b, wing([[-sp, .5], [sp, .5], [sp, -.3], [-sp, -.3]], .16), GR(), 0, -1.35, z);
-    slit(b, 0, -1.25, z + .35, sp * 2 - .4, .04, 0, 0, Math.PI / 2);
-  }
-  const sup = [{z: -3.6, w: 2.4, h: 1.8, y: dy + .9, n: 3, tt: .5}, {z: 1.4, w: 2.5, h: 1.9, y: dy + .95, n: 3, tt: .5}, {z: 3.0, w: 1.2, h: .9, y: dy + .45, n: 3, tt: .4}];
-  P(b, loft(sup), M()); belt(b, sup, dy + 1.2, .3, WIN(), .04, -.4); belt(b, sup, dy + .3, .07, AU(), .04);
-  pyramid(b, 0, dy + 1.8, -1.4, .7, 1.4, .15);
-  const ring = sensorRing(b, 0, dy + 3.6, -1.4, .5);
-  const gun = turret(b, 0, dy, 5.4, 0, .5, 2, 2.4);
-  const mb = G(); mb.position.set(0, dy, -6.2); b.add(mb);
-  for (const sx of [-1, 1]) { P(mb, box(.8, .7, 2.4), GR(), sx * .55, .55, 0, -.3); P(mb, box(.6, .5, .06), GL(), sx * .55, .9, 1.18, -.3); }
-  dcRack(b, 0, dy, -8.0, GR(), GL(), .72);
-  g.userData = {muzzle: gun.ms[0], muzzles: [...gun.ms, mz(mb, .55, 1.0, 1.4), mz(mb, -.55, 1.0, 1.4)], turret: gun.t, barrel: gun.bg, turrets: [gun.t], anim: t => {
-    b.position.y = Math.sin(t * 1.6) * .08; b.rotation.z = Math.sin(t * 1.2) * .015; b.rotation.x = -.02; ring.rotation.y = t * 3; gun.t.rotation.y = Math.sin(t * .7) * .5;
-  }};
-  return g;
-}
 
 // stealth trimaran destroyer
 export function destroyer() {
@@ -274,5 +219,26 @@ export function missile_sub() {
   P(pr, fanGeo(7, .15, 1.0, .24), ME());
   for (const sx of [-1, 1]) P(b, cap(.09, .5, 6), GL(), sx * .7, .2, 13.0, 0, 0, Math.PI / 2);
   g.userData = {muzzle: mz(b, .62, 1.9, -.4), muzzles: [mz(b, .62, 1.9, -.4), mz(b, -.62, 1.9, 1.8), mz(b, 0, 0, 13.6)], anim: t => { pr.rotation.z = t * 5; b.position.y = Math.sin(t * .65) * .2; b.rotation.z = Math.sin(t * .5) * .03; }};
+  return g;
+}
+
+// T1 anti-air skimmer: two slim floats, open bridge deck, a V of gold-tipped barrels standing amidships
+export function aa_boat() {
+  const g = G(), b = G(); g.add(b);
+  const f = [{z: -6, w: .5, h: .8, y: .45}, {z: -5.2, w: 1.15, h: 1.5, y: .4, tb: .5, tt: .3, n: 3}, {z: 2.4, w: 1.1, h: 1.45, y: .4, tb: .5, tt: .3, n: 3}, {z: 6.4, w: .1, h: .9, y: .75}];
+  for (const s of [-1, 1]) { const o = G(); o.position.x = s * 1.85; b.add(o); P(o, loft(f), HULL()); belt(o, f, .05, .24, M(), .05, -5, 5); belt(o, f, .75, .07, GL(), .04, -4.6, 4); }
+  P(b, wing([[-2.0, 1.8], [2.0, 1.8], [2.2, -.6], [2.0, -4.6], [-2.0, -4.6], [-2.2, -.6]], .4), GR(), 0, 1.0);
+  const cb = [{z: -4.4, w: 1.3, h: .9, y: 1.5, n: 3, tt: .4}, {z: -2.4, w: 1.6, h: 1.4, y: 1.7, n: 3, tt: .45}, {z: -1.4, w: .6, h: .5, y: 1.35, n: 3}];
+  P(b, loft(cb), M()); belt(b, cb, 1.85, .26, WIN(), .04, -3); for (const s of [-1, 1]) P(b, fin([[0, -.2], [1.4, -1.2], [1.4, -1.7], [0, -1.3]], .12), AU(), s * .55, 1.7, -3.1, 0, 0, -s * .35);
+  const T = G(); T.position.set(0, 1.2, .5); b.add(T);
+  P(T, lathe([[0, 0], [1.05, 0], [.85, .35], [.4, .6], [.34, 1.15], [0, 1.15]], 8), D()); P(T, tor(.95, .07, 24), GL(), 0, .16, 0, Math.PI / 2);
+  const bar = G(); bar.position.set(0, 1.4, 0); bar.rotation.x = -1.3; T.add(bar);
+  P(bar, loft([{z: -.9, w: .4, h: .35}, {z: -.45, w: 1.2, h: .7, n: 2.6}, {z: .4, w: 1.35, h: .6, n: 2.6}, {z: .65, w: 1.0, h: .35}]), M());
+  const q = [[-.45, -.36], [-.16, -.12], [.16, .12], [.45, .36]], LN = 3.0;
+  P(bar, mg('vabB', () => q.flatMap(([x, a]) => [[barrel(.08, LN, 8), x, 0, 0, 0, a, 0], [barrel(.15, LN * .3, 8), x, 0, 0, 0, a, 0]])), D());
+  P(bar, mg('vabT', () => q.map(([x, a]) => [barrel(.14, .5, 10), x + Math.sin(a) * (LN - .3), 0, Math.cos(a) * (LN - .3), 0, a, 0])), AU());
+  P(bar, mg('vabG', () => q.flatMap(([x, a]) => [.45, .62].map(k => [tor(.15, .04, 12), x + Math.sin(a) * LN * k, 0, Math.cos(a) * LN * k, 0, a, 0]))), GL());
+  const ms = q.map(([x, a]) => { const m = mz(bar, x + Math.sin(a) * (LN + .3), 0, Math.cos(a) * (LN + .3)); m.rotation.y = a; return m; });
+  g.userData = {muzzle: ms[0], muzzles: ms, turret: T, barrel: bar, anim: t => { roll(b, t, 1.3); T.rotation.y = Math.sin(t * .9) * .7; bar.rotation.x = -1.3 + Math.sin(t * 1.2) * .1; }};
   return g;
 }

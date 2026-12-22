@@ -248,6 +248,10 @@ function note(out, sr, t0, f, dur, g, tim = 'glass', f1 = f, a = .006) {
     const fr = f1 === f ? f : f * Math.pow(f1 / f, Math.min(1, t / dur)), e = at(t, a) * ex(Math.max(0, t - hold), tau); p += TAU * fr / sr;
     if (tim === 'horn') { q += TAU * fr * .5 / sr; return l(Math.sin(p + (1.7 * ex(t, dur * .5) + .3) * Math.sin(p) + .35 * Math.sin(q)), 2600) * e; }
     if (tim === 'wire') { q += TAU * fr * 2.41 / sr; return l(Math.sin(p + 1.9 * ex(t, dur * .3) * Math.sin(q)) * (.8 + .2 * Math.sign(Math.sin(p * .5))), 5600) * e; }
+    if (tim === 'pipe') return (Math.sin(p) + .42 * Math.sin(3 * p) * ex(t, dur * .6) + .2 * Math.sin(5 * p) * ex(t, dur * .25)) * e; // hollow, odd harmonics
+    if (tim === 'reed') return l(((p / TAU) % 1) * 2 - 1 + .5 * Math.sin(p), 500 + fr * 2.2 * ex(t, dur)) * e;
+    if (tim === 'buzz') return l(Math.tanh(2.5 * Math.sin(p) + 1.2 * Math.sin(1.007 * p * 2)), 4200) * (.75 + .25 * Math.sin(TAU * 62 * t)) * e;
+    if (tim === 'chime') { q += TAU * fr * 3.53 / sr; return Math.sin(p + 1.5 * ex(t, dur * .25) * Math.sin(q)) * e; }
     if (tim === 'glass') return (Math.sin(p) + .28 * Math.sin(2 * p) * ex(t, dur * .3) + .12 * Math.sin(3.01 * p) * ex(t, dur * .15)) * e;
     return Math.sin(p) * e;
   }), g, sr * t0);
@@ -255,9 +259,15 @@ function note(out, sr, t0, f, dur, g, tim = 'glass', f1 = f, a = .006) {
 const click = (out, sr, R, t0, fc, g, d = .004) => { const b = bpf(sr, 1.5); mix(out, layer(sr, .04, t => b(R() * 2 - 1, fc) * ex(t, d)), g, sr * t0); };
 const hz = (n, b = 220) => b * Math.pow(2, n / 12);
 function ui(sr, R, k) {
-  const L = {click: .12, order: .3, start: .55, done: 1, unit: .7, up: 1.5, upstart: .8, lowm: 1.1, lowe: 1.1, alert: 1.3, cmdr: 1.7, ready: 1.6, error: .45, victory: 6, defeat: 6, select: .22, place: .4, launch: 2.4}[k], o = new Float32Array(Math.ceil(sr * L)), n = (t, s, d, g, tim, s1, a) => note(o, sr, t, hz(s), d, g, tim, s1 == null ? undefined : hz(s1), a);
+  const L = {click: .12, order: .3, start: .55, done: 1, unit: .7, up: 1.5, upstart: .8, lowm: 1.1, lowe: 1.1, alert: 1.3, cmdr: 1.7, ready: 1.6, error: .45, victory: 6, defeat: 6, select: .22, tab: .2, speed: .28, pwron: .8, pwroff: .8, assist: .5, upbig: 2.6, place: .4, launch: 2.4}[k], o = new Float32Array(Math.ceil(sr * L)), n = (t, s, d, g, tim, s1, a) => note(o, sr, t, hz(s), d, g, tim, s1 == null ? undefined : hz(s1), a);
   switch (k) {
     case 'click': click(o, sr, R, 0, 2600, 1, .003); n(0, 26, .05, .4); break;
+    case 'tab': click(o, sr, R, 0, 1500, .8, .006); n(.01, 14, .09, .5, 'pipe', 17); break;
+    case 'speed': for (let i = 0; i < 3; i++) click(o, sr, R, i * .045, 1800 + i * 500, .6); n(.02, 9, .16, .7, 'reed', 16); break;
+    case 'pwron': click(o, sr, R, 0, 700, .9, .012); part('spool', o, sr, R, false, .03, .55, .7, .4); n(.42, 12, .2, .5, 'pipe'); break;
+    case 'pwroff': n(0, 12, .14, .5, 'pipe'); n(.05, 5, .6, .8, 'reed', -19); click(o, sr, R, .5, 600, .9, .014); break;
+    case 'assist': n(0, 7, .1, .7, 'pipe'); n(.1, 7, .1, .7, 'pipe'); n(.1, 14, .24, .6, 'pipe'); part('ratch', o, sr, R, false, .16, .2, .5, .2); break;
+    case 'upbig': part('ignite', o, sr, R, false, 0, 1.5, .9, .6); part('fold', o, sr, R, false, .05, .7, .5, .6); [[.55, -10], [.75, -3], [.95, 6], [1.15, 13]].forEach(([t, q], i) => n(t, q, i === 3 ? 1.1 : .4, .7, 'pipe')); [-22, -10, 1, 8].forEach(q => n(1.15, q, 1.2, .45, 'horn', null, .03)); part('thud', o, sr, R, false, 1.15, .4, 1, .8); break;
     case 'select': n(0, 19, .09, .7); n(.05, 26, .1, .6); break;
     case 'order': click(o, sr, R, 0, 1900, .5); n(0, 21, .1, .8); n(.085, 16, .15, .8); break;
     case 'place': { click(o, sr, R, 0, 700, 1, .012); n(0, -3, .12, 1, 'sine', -10); n(.07, 14, .16, .4); break; }
@@ -302,6 +312,105 @@ function ack(sr, R, fac, cls, kind) {
   echoes(o, sr, [[.045, .16, 2200], [.1, .08, 1500]]);
   return finish(o, sr, v ? 1.4 : 1.2);
 }
+// ---------- mechanical building blocks shared by unit answers and building start-ups ----------
+// part(name, o, sr, R, v, t0, len, g, z): adds one mechanism at t0. v = Vex, z = size 0 (scout) .. 1 (giant): lower and slower.
+function part(name, o, sr, R, v, t0, len, g, z = .3) {
+  const N = () => R() * 2 - 1, k = Math.pow(2, .5 - 1.3 * z), l = lpv(sr), l2 = lpv(sr), b = bpf(sr, 2), b2 = bpf(sr, 6), h = hpv(sr); let p = 0, q = 0;
+  const add = (d, fn, gg = 1, t = 0) => mix(o, layer(sr, Math.max(.02, d), fn), g * gg, sr * (t0 + t)), sw = (t, d, a, c) => a * Math.pow(c / a, Math.min(1, t / d)), env = (t, d, a = .02) => at(t, a) * (t > d * .7 ? Math.max(0, (d - t) / (d * .3)) : 1);
+  const knock = (t, f, gg, d = .05) => { const rg = ring([f, f * 1.73, f * 2.61, f * 3.9], d); add(d * 5, x => rg(x) * .7 + l(N(), f * 3) * ex(x, .006) * 2, gg, t); };
+  switch (name) {
+    case 'servo': add(len, t => { p += TAU * (v ? 820 : 300) * k * (1 + .6 * Math.sin(Math.PI * Math.min(1, t / len))) / sr; return l(Math.sign(Math.sin(p)) + .4 * Math.sin(2.01 * p), (v ? 2600 : 1300) * k) * env(t, len); }, .5); break;
+    case 'rev': add(len, t => { p += (v ? 105 : 46) * k * (1 + .9 * Math.sin(Math.PI * Math.min(1, t / len))) / sr; return (l((p % 1) * 2 - 1, (v ? 1700 : 800) * k) + l2(N(), 500) * ex(p % 1, .15)) * env(t, len, .04); }); break;
+    case 'spool': add(len, t => { p += TAU * sw(t, len, (v ? 420 : 180) * k, (v ? 2300 : 950) * k) / sr; return (Math.sin(p) + .5 * Math.sin(1.503 * p)) * .5 * env(t, len, len * .3) + b(N(), sw(t, len, 500, 2000) * k) * .8 * env(t, len, len * .4); }); break;
+    case 'whoosh': add(len, t => b(N(), (v ? 1500 : 850) * k * (1 + 1.4 * Math.sin(Math.PI * t / len))) * Math.sin(Math.PI * Math.min(1, t / len)) ** 2); break;
+    case 'chop': { const f = (v ? 21 : 13) * (.75 + .5 * k * .7); add(len, t => { const c = (f * t) % 1; return (b(N(), (v ? 900 : 480) * k) * 1.6 + l(N(), 260)) * ex(c, .16) * env(t, len, .05); }); break; }
+    case 'clack': knock(0, (v ? 620 : 310) * k, 1); knock(len * .45, (v ? 850 : 400) * k, .8); break;
+    case 'bolt': knock(0, (v ? 1900 : 1200) * k, .8, .018); knock(Math.min(.09, len * .5), (v ? 2500 : 1550) * k, .9, .014); break;
+    case 'lock': for (let i = 0; i < 3; i++) note(o, sr, t0 + i * len / 3, (v ? 1900 : 1320) * (i === 2 ? 1.26 : 1), len / 5, g * .7, 'sine', undefined, .003); break;
+    case 'scope': add(len, t => { p += TAU * sw(t, len, v ? 900 : 600, v ? 3100 : 2100) / sr; return Math.sin(p) * env(t, len) * .5; }); knock(len * .9, 2400, .6, .012); break;
+    case 'hiss': add(len, t => h(l(N(), 5200), 900) * at(t, .006) * ex(t, len * .3)); break;
+    case 'horn': add(len, t => { p += TAU * (v ? 165 : 98) * k / sr; return l(Math.sin(p) + .6 * Math.sin(1.498 * p) + .4 * Math.sin(3 * p), 1100) * env(t, len, .05); }); break;
+    case 'ping': note(o, sr, t0, (v ? 1560 : 990) * Math.pow(k, .6), len, g, 'sine', undefined, .003); break;
+    case 'bub': bubbles(o, sr, R, Math.round(10 + 14 * len), t0, t0 + len, g * .8); break;
+    case 'thud': add(.5, t => { p += TAU * (v ? 120 : 88) * k * (.55 + .45 * ex(t, .05)) / sr; return (Math.sin(p) + .5 * Math.sin(2 * p)) * ex(t, .1) + l(N(), 420) * ex(t, .05) * 1.4; }); break;
+    case 'beep': note(o, sr, t0, (v ? 1240 : 830) * k, len * .3, g, 'glass'); note(o, sr, t0 + len * .45, (v ? 1650 : 1110) * k, len * .4, g, 'glass'); break;
+    case 'jam': add(len, t => { q += TAU * 27 / sr; p += TAU * (v ? 900 : 520) * (1 + .5 * Math.sin(q) * Math.sin(3.7 * q)) / sr; return (Math.sin(p) * .5 + b(N(), 1800) * .8) * (.6 + .4 * Math.sign(Math.sin(2 * q))) * env(t, len); }); break;
+    case 'spark': add(len, t => b(R() < 1300 / sr ? N() * 3 : 0, v ? 3600 : 2500) * env(t, len) + b2(N(), 118) * .3 * env(t, len)); break;
+    case 'ratch': for (let i = 0, n = 5 + Math.round(3 * z); i < n; i++) knock(len * Math.pow(i / n, .8), (v ? 1500 : 820) * k * (1 + i * .04), .55, .012); break;
+    case 'hum': add(len, t => { p += TAU * (v ? 148 : 98) / sr; return (Math.sin(p) + .6 * Math.sin(2 * p) + .35 * Math.sin(3.01 * p)) * Math.min(1, t / (len * .5)) * env(t, len); }); break;
+    case 'drill': add(len, t => { const s = Math.min(1, t / (len * .7)); p += (v ? 30 + 80 * s : 14 + 42 * s) / sr; const c = p % 1; return (b(N(), (v ? 1300 : 620) * k * (1 + s)) * 1.6 * ex(c, .3) + l((c * 2 - 1), 700) * .8) * env(t, len, .05); }); break;
+    case 'bell': { const f = (v ? 740 : 390) * k, rg = ring([f, f * 2.76, f * 5.4], len * .4); add(len, rg); break; }
+    case 'fold': for (let i = 0; i < 4; i++) { knock(len * i / 4, (v ? 760 : 430) * k * (1 + i * .12), .6, .03); } part('servo', o, sr, R, v, t0, len, g * .5, z); break;
+    case 'ignite': add(len, t => { const s = Math.min(1, t / (len * .5)); p += TAU * sw(t, len * .6, (v ? 60 : 42), (v ? 240 : 150)) * Math.sqrt(k) / sr; return (Math.sin(p) + .5 * Math.sin(2.005 * p)) * s * env(t, len) + l(N(), sw(t, len * .5, 180, 1500)) * at(t, len * .45) * ex(Math.max(0, t - len * .45), len * .18) * 1.5; }); break;
+    case 'pour': for (let i = 0; i < 9; i++) knock(R() * len * .85, (v ? 1300 : 760) * k * (.7 + R() * .8), .35 + R() * .4, .03); break;
+    case 'wave': add(len, t => b(l(N(), 2400), 500 + 900 * Math.sin(Math.PI * Math.min(1, t / len))) * Math.sin(Math.PI * Math.min(1, t / len))); break;
+    case 'door': add(len, t => (l(N(), 330) * 1.5 + b(N(), (v ? 1100 : 640) * k) * .5) * (.7 + .3 * Math.sin(TAU * 17 * t)) * env(t, len, .05)); knock(len * .92, (v ? 330 : 190) * k, 1.3, .08); break;
+    case 'charge': add(len, t => { p += TAU * sw(t, len, v ? 220 : 130, v ? 1760 : 880) / sr; return l(Math.sin(p + 1.5 * Math.sin(2 * p)), 4000) * (t / len) * env(t, len); }); break;
+  }
+}
+// ---------- unit answers: every type has its own register, motif and mechanism ----------
+// id: [register in semitones, motif, size 0..1, timbre 0..2, mechanisms]
+const VOX = {
+  builder_bot: [12, 0, .15, 1, 'servo spark'], adv_builder_bot: [8, 5, .4, 1, 'spark servo clack'], builder_vehicle: [7, 3, .3, 0, 'rev ratch'], adv_builder_vehicle: [3, 7, .5, 0, 'rev ratch spark'], builder_plane: [15, 4, .2, 2, 'whoosh ratch'], adv_builder_plane: [11, 1, .45, 2, 'spool spark'], builder_boat: [4, 6, .4, 0, 'horn ratch'], builder_sub: [1, 2, .4, 2, 'bub ratch ping'],
+  assault_bot: [9, 3, .1, 1, 'bolt servo'], rocket_bot: [11, 1, .15, 1, 'lock hiss'], heavy_bot: [2, 6, .5, 1, 'thud servo'], sniper_bot: [14, 8, .15, 2, 'scope bolt'], titan: [-7, 9, .85, 1, 'thud thud hum'], apex_walker: [-12, 5, 1, 1, 'thud hum clack thud'],
+  flak_bot: [6, 9, .35, 1, 'ratch bolt servo'], aa_buggy: [17, 5, .05, 0, 'lock rev'], aa_boat: [12, 1, .2, 0, 'rev lock'],
+  scout_car: [16, 7, 0, 0, 'rev bolt'], light_tank: [8, 0, .2, 0, 'rev clack'], main_tank: [3, 4, .45, 0, 'rev clack'], heavy_tank: [-2, 6, .65, 0, 'rev clack thud'], super_tank: [-7, 2, .85, 0, 'rev thud clack'], land_dreadnought: [-13, 9, 1, 0, 'thud rev horn'],
+  aa_vehicle: [10, 9, .25, 0, 'ratch lock'], artillery_vehicle: [0, 7, .5, 2, 'servo clack'], rocket_artillery: [5, 5, .45, 2, 'ratch hiss'], siege_artillery: [-9, 4, .95, 2, 'servo thud clack'], radar_vehicle: [13, 2, .3, 2, 'beep servo'], jammer_vehicle: [6, 8, .3, 2, 'jam'],
+  hover_tank: [7, 8, .35, 2, 'spool clack'], heavy_hover_tank: [-1, 1, .7, 2, 'spool charge'], amphibious_tank: [2, 5, .45, 0, 'bub rev'], heavy_amphibious_tank: [-5, 3, .75, 0, 'bub thud rev'],
+  fighter: [18, 0, .05, 2, 'whoosh lock'], strike_fighter: [15, 9, .25, 2, 'spool lock'], bomber: [6, 2, .5, 0, 'spool door'], heavy_bomber: [-3, 6, .8, 0, 'spool door hum'], stealth_bomber: [10, 4, .55, 2, 'hum whoosh'], radar_plane: [13, 5, .35, 2, 'whoosh beep'], light_gunship: [12, 3, .2, 1, 'chop bolt'], medium_gunship: [6, 1, .5, 1, 'chop hiss'], heavy_gunship: [-1, 7, .8, 1, 'chop clack'], sky_fortress: [-11, 8, 1, 0, 'chop horn hum'],
+  patrol_boat: [9, 4, .15, 0, 'rev bell'], destroyer: [2, 0, .45, 0, 'horn ping'], cruiser: [-2, 7, .6, 0, 'horn lock'], battleship: [-7, 6, .85, 0, 'horn thud clack'], carrier: [-4, 1, .85, 2, 'horn bell whoosh'], flagship: [-13, 5, 1, 0, 'horn thud bell'],
+  attack_sub: [5, 2, .3, 2, 'ping bub'], missile_sub: [0, 8, .55, 2, 'ping hiss'], heavy_sub: [-6, 4, .8, 2, 'ping bub thud'], apex_sub: [-12, 7, 1, 2, 'ping hum thud']
+};
+const MOTIF = [[[0, 0], [1, 5]], [[0, 0], [.8, 7], [1.5, 5]], [[0, 7], [1, 0]], [[0, 0], [.55, 0], [1.1, 7]], [[0, 0], [1.2, 3]], [[0, 5], [.7, 9], [1.6, 0]], [[0, 0], [1, -5]], [[0, 0], [.6, 2], [1.2, 9]], [[0, 0], [.7, 12]], [[0, 9], [.5, 5], [1, 0]]];
+const TIM = [['horn', 'pipe', 'reed'], ['wire', 'buzz', 'chime']];
+export const VOX_KIND = ['sel', 'move', 'atk', 'build', 'hurt', 'upg'];
+function vox(sr, R, fac, id, kind) {
+  const v = fac === 'v', [reg, mo, z, ti, sig] = VOX[id], n = (.095 + .1 * z) * (v ? .75 : 1), T = TIM[v ? 1 : 0][ti], b = reg + (v ? 9 : 0), M = MOTIF[mo], P = sig.split(' ');
+  const seq = kind === 'sel' ? M : kind === 'move' ? M.slice(-2).map(([t, s], i) => [i * .75, s + 2]).reverse().map(([, s], i) => [i * .75, s]) : kind === 'atk' ? [[0, M[0][1]], [.5, M[0][1]], [1, M[0][1] - (v ? 1 : 3)]] : [[0, M[0][1]], [.6, M[0][1] + 4], [1.2, M[0][1] + 9]];
+  const L = seq[seq.length - 1][0] * n + n * 2.2 + .12 + .25 * z, o = new Float32Array(Math.ceil(sr * (L + .12))); click(o, sr, R, 0, v ? 3400 : 1400, .4, v ? .002 : .006);
+  seq.forEach(([t, s], i) => { const last = i === seq.length - 1, f = hz(b + s), bend = kind === 'atk' && last ? (v ? .72 : .84) : v && !last ? 1.06 : 1; note(o, sr, t * n + .01, f, n * (last ? 1.7 : 1), .75, T, f * bend, v ? .002 : .008); if (z > .8) note(o, sr, t * n + .01, f / 2, n * (last ? 2 : 1), .45, 'sine'); });
+  // the mechanism: the first one marks the type, the others follow; move leads with the drive, attack with the weapon
+  const Q = kind === 'sel' ? P : kind === 'atk' ? P.slice(-1) : P.slice(0, 1); if (kind === 'move' && P[1]) part(P[1], o, sr, R, v, L * .42, L * .45, .5, z);
+  Q.forEach((p, i) => part(p, o, sr, R, v, .02 + i * (L * .8 / Q.length), Math.min(.45, L * (Q.length > 1 ? .5 : .75)), kind === 'atk' ? .6 : .75, z));
+  echoes(o, sr, [[.045 + .03 * z, .14, 2200], [.1 + .05 * z, .07, 1400]]); return finish(o, sr, v ? 1.35 : 1.2);
+}
+// The commander: its own three-voice call over a deep foundation, never shared with another unit. Tiers grow lower and fuller.
+function cmdVoice(sr, R, fac, tier, kind) {
+  const v = fac === 'v', T = v ? 'wire' : 'horn', b = (v ? 5 : -4) - (tier - 1) * 1.5, L = ({sel: .95, move: .7, atk: .75, build: .8, hurt: .8, upg: 2.3}[kind]) + tier * .06, o = new Float32Array(Math.ceil(sr * (L + .25))), c = (t, ss, d, g = .55, bend = 1) => ss.forEach((s, i) => note(o, sr, t + i * .006, hz(b + s), d, g * (1 - i * .12), T, hz(b + s) * bend, .008));
+  const w = tier > 2 ? [-12] : [];
+  if (kind === 'sel') { c(0, [0, ...w], .12); c(.13, [6, -6], .12); c(.27, [11, 6, -1, ...w], .5); part('hum', o, sr, R, v, .05, .7, .45, .6); part('thud', o, sr, R, v, 0, .3, .6, .4 + tier * .12); }
+  if (kind === 'move') { c(0, [6, -6], .12); c(.14, [11, -1, ...w], .36); part('thud', o, sr, R, v, .02, .3, .7, .4 + tier * .12); part('servo', o, sr, R, v, .2, .3, .3, .5); }
+  if (kind === 'atk') { c(0, [0, 1], .09); c(.1, [0, 1], .09); c(.21, [-1, 6, ...w], .4, .7, .8); part('charge', o, sr, R, v, .05, .4, .5, .5); part('clack', o, sr, R, v, .3, .2, .6, .6); }
+  if (kind === 'build') { c(0, [0], .1); c(.1, [6], .1); c(.2, [13, 6], .34); part('spark', o, sr, R, v, .12, .45, .5, .4); part('ratch', o, sr, R, v, .3, .3, .5, .4); }
+  if (kind === 'hurt') { for (const t of [0, .2, .4]) c(t, [7, 1], .13, .6, .82); part('thud', o, sr, R, v, 0, .3, .8, .7); part('jam', o, sr, R, v, .1, .5, .35, .5); }
+  if (kind === 'upg') { [[0, [-6]], [.3, [0, -6]], [.6, [6, 0]], [.95, [11, 6, -1, -13]]].forEach(([t, s], i) => c(t, s, i === 3 ? 1.1 : .28)); part('ignite', o, sr, R, v, .1, 1.5, .8, .6); part('fold', o, sr, R, v, .2, .7, .4, .6); part('thud', o, sr, R, v, .95, .3, 1, .8); }
+  echoes(o, sr, [[.07, .2, 2400], [.16, .13, 1700], [.3, .07, 1100]]); return finish(o, sr, 1.3);
+}
+// ---------- buildings: a start-up of their own machinery when completed, a short touch of it when selected ----------
+// id: [tier, own pitch in semitones, 'mechanism@start*length ...' in fractions of the whole]
+const BLD = {
+  metal_extractor: [1, 0, 'thud@0 drill@.1*.8'], adv_metal_extractor: [2, -3, 'clack@0 drill@.12*.5 drill@.4*.55'], apex_extractor: [3, -7, 'thud@0 drill@.1*.6 thud@.3 pour@.5*.4 drill@.45*.5'], metal_maker: [1, 3, 'hum@0*.6 clack@.4*.3 pour@.55*.35'], adv_metal_maker: [2, -2, 'ignite@0*.7 clack@.5*.3 pour@.6*.35'],
+  solar_tracker: [1, 9, 'fold@0*.55 beep@.6*.35'], adv_solar: [2, 6, 'fold@0*.45 servo@.4*.35 beep@.7*.28'], wind_turbine: [1, 5, 'chop@.1*.85 whoosh@0*.6'], adv_wind_turbine: [2, 1, 'servo@0*.3 chop@.2*.75 whoosh@.3*.6'], tidal_generator: [1, 2, 'wave@0*.6 spool@.3*.65'], geothermal_plant: [2, -4, 'hiss@0*.5 ignite@.15*.8 hiss@.7*.3'],
+  fusion_reactor: [2, 4, 'charge@0*.5 ignite@.25*.75'], adv_fusion: [3, 0, 'charge@0*.45 ignite@.2*.8 hum@.4*.6'], apex_reactor: [4, -6, 'fold@0*.3 charge@.1*.4 ignite@.3*.7 thud@.62 hum@.45*.55'], energy_storage: [1, 7, 'charge@0*.7 beep@.65*.3'], adv_energy_storage: [2, 3, 'charge@0*.4 charge@.3*.45 beep@.75*.25'], metal_storage: [1, -2, 'door@0*.5 pour@.4*.5'], adv_metal_storage: [2, -6, 'door@0*.45 pour@.35*.35 door@.6*.38'],
+  bot_lab: [0, 5, 'servo@0*.35 spark@.25*.4 bolt@.7*.15'], tank_factory: [0, -1, 'door@0*.4 rev@.35*.4 clack@.75*.2'], airfield: [0, 8, 'spool@0*.6 beep@.35*.3 whoosh@.55*.4'], harbor: [0, -3, 'wave@0*.5 horn@.3*.45 bell@.7*.28'], sub_yard: [0, 1, 'bub@0*.6 door@.2*.4 ping@.6*.38'], naval_platform: [0, -5, 'ratch@0*.35 horn@.25*.4 wave@.45*.5 thud@.7'],
+  mg_turret: [1, 10, 'servo@0*.4 bolt@.45*.3 bolt@.7*.25'], gatling_tower: [1, 7, 'spool@0*.5 ratch@.3*.55'], cannon_turret: [1, 2, 'servo@0*.45 clack@.5*.4'], heavy_cannon_turret: [2, -4, 'servo@0*.4 clack@.42*.3 thud@.72'], missile_turret: [1, 12, 'ratch@0*.4 lock@.5*.42'], torpedo_launcher: [1, 0, 'bub@0*.6 hiss@.35*.4 ping@.62*.35'], mortar_battery: [2, 4, 'fold@0*.4 clack@.45*.2 clack@.7*.2'], flak_battery: [2, 9, 'servo@0*.35 ratch@.3*.35 lock@.66*.3'],
+  long_cannon: [2, -8, 'servo@0*.55 thud@.55 clack@.62*.3'], coastal_gun: [2, -6, 'wave@0*.4 servo@.2*.4 clack@.62*.3'], rapid_howitzer: [3, -5, 'ratch@0*.5 clack@.4*.2 clack@.58*.2 clack@.76*.2'], rail_artillery: [3, 2, 'servo@0*.35 charge@.25*.55 bell@.76*.23'], plasma_artillery: [3, -3, 'charge@0*.6 hum@.2*.7 thud@.62'], continental_cannon: [4, -13, 'door@0*.35 servo@.25*.45 thud@.6 clack@.64*.2 horn@.7*.29'],
+  aa_turret: [1, 14, 'servo@0*.3 ratch@.25*.3 bolt@.6*.3'], laser_turret: [2, 13, 'charge@0*.5 scope@.4*.5'], apex_turret: [4, -9, 'servo@0*.35 ratch@.25*.25 charge@.3*.45 thud@.66 lock@.7*.25'], shield_generator: [3, 6, 'hum@0*.8 charge@.15*.5 bell@.6*.39'], anti_missile: [3, 11, 'door@0*.35 ratch@.3*.25 lock@.52*.25 lock@.75*.22'], missile_silo: [3, -7, 'door@0*.55 hiss@.45*.4 beep@.72*.25'], doomsday_silo: [4, -12, 'door@0*.5 hum@.2*.75 thud@.48 jam@.5*.2 horn@.6*.38'],
+  naval_mine_field: [1, 6, 'bub@0*.5 bolt@.3*.2 bolt@.55*.2 ping@.7*.28'], wall_segment: [1, -4, 'thud@0'], radar_tower: [1, 11, 'servo@0*.45 beep@.45*.45'], advanced_radar: [2, 8, 'servo@0*.35 beep@.3*.3 beep@.64*.34'], long_range_radar: [3, 4, 'fold@0*.35 spool@.2*.4 beep@.5*.22 beep@.75*.24'], satellite_uplink: [3, 13, 'servo@0*.35 scope@.25*.35 lock@.55*.2 beep@.75*.24'], orbital_network: [4, 1, 'fold@0*.3 scope@.2*.3 scope@.4*.3 hum@.3*.65 beep@.68*.3'],
+  sonar_buoy: [1, 9, 'bub@0*.4 ping@.35*.62'], sonar_station: [1, 4, 'wave@0*.4 ping@.25*.5 ping@.6*.39'], advanced_sonar: [2, 0, 'bub@0*.4 ping@.2*.4 ping@.45*.4 ping@.7*.29'], deep_sonar_array: [3, -7, 'hum@0*.7 ping@.15*.5 ping@.45*.5 thud@.72'], radar_jammer: [2, 5, 'servo@0*.3 jam@.25*.65']
+};
+export const VOICED = Object.keys(VOX), BUILT = [];
+for (const id in BLD) if (BLD[id][0]) BUILT.push(id); else for (let t = 1; t < 5; t++) BUILT.push(id + '_t' + t);
+const bldSpec = id => { const m = /^(.*)_t(\d)$/.exec(id), q = BLD[id] || (m && BLD[m[1]]); return q && [m ? +m[2] : q[0], q[1] - (m ? (m[2] - 1) * 3 : 0), q[2]]; };
+function bld(sr, R, fac, id, touch) {
+  const v = fac === 'v', [tier, det, sp] = bldSpec(id), z = Math.min(1, .08 + .22 * tier + (id === 'wall_segment' ? -.2 : 0) - det * .01), L = touch ? .42 + .05 * tier : id === 'wall_segment' ? .35 : (.75 + .45 * tier) * (v ? .88 : 1), o = new Float32Array(Math.ceil(sr * (L + .3 + tier * .12))), T = v ? 'chime' : 'pipe';
+  let P = sp.split(' ').map(s => { const [, n, a, l] = /^(\w+)@([\d.]+)(?:\*([\d.]+))?$/.exec(s); return [n, +a, +(l || .3)]; });
+  if (touch) { const n = P[P.length - 1][0], m = P[P.length > 2 ? 1 : 0][0]; let q = 5; for (const c of id) q = (q * 31 + c.charCodeAt(0)) >>> 0; part(m, o, sr, R, v, 0, L * .6, .9, z); if (n !== m) part(n, o, sr, R, v, L * .35, L * .6, .7, z); note(o, sr, .01, hz(det + (v ? 12 : 3)), .13, .55, T); note(o, sr, .12, hz(det + (v ? 12 : 3) + [-5, 4, 7, -2, 10, 2, -7][q % 7]), .2, .55, T); return finish(o, sr, 1.2); }
+  for (const [n, a, l] of P) part(n, o, sr, R, v, a * L, l * L, .8, z);
+  if (id !== 'wall_segment') { const c = [[0], [0, 7], [0, 7, 14], [-12, 0, 7, 14]][tier - 1]; c.forEach((s, i) => note(o, sr, L * .8 + i * .05, hz(det + s + (v ? 9 : 0)), .22 + tier * .12, .42, T)); part('thud', o, sr, R, v, L * .8, .3, .3 + .15 * tier, z); } // "online"
+  if (tier > 2) echoes(o, sr, [[.14, .2, 1500], [.33, .13, 900]]); return finish(o, sr, 1.25 + tier * .08);
+}
+
 // seamless loop: fn(t) renders dur + xf seconds, the overhang is folded into the start. Tones must fit the loop (use lf()).
 function loopOf(sr, dur, fn, xf = .4) {
   const n = Math.round(sr * dur), x = Math.round(sr * xf), a = new Float32Array(n + x), out = new Float32Array(n); let pk = 1e-9;
@@ -321,6 +430,11 @@ function engine(sr, R, cls, fac) {
     case 'jet': return loopOf(sr, D, t => b3(N(), (v ? 900 : 520)) * (.85 + .25 * l3(N(), 8) * 12) + l1(N(), v ? 260 : 190) * 1.6 + (s(v ? 2840 : 1720, t) + .5 * s(v ? 3410 : 2060, t)) * (v ? .06 : .045));
     case 'ship': return loopOf(sr, D, t => { const c = (lf(v ? 15 : 8) * t) % 1; return l1(N(), 260) * ex(c, .2) * 2 + s(v ? 66 : 42, t) * .15 + s(v ? 132 : 84, t) * .3 + s(v ? 198 : 126, t) * .22 + l3(N(), 420) * ex(c, .25) * .9 + b3(N(), 900 + 250 * s(.8, t)) * (.42 + .15 * s(.4, t)); });
     case 'sub': return loopOf(sr, D, t => (.5 * s(v ? 72 : 54, t) + .7 * s(v ? 144 : 108, t) + .4 * s(v ? 218 : 163.2, t)) * (.7 + .3 * s(2.4, t)) * .6 + l1(l2(N(), 380), 380) * 1.1);
+    case 'wheel': return loopOf(sr, D, t => { const c = (lf(v ? 74 : 46) * t) % 1; return l1(saw(v ? 148 : 92, t) + .5 * saw(v ? 223 : 139, t), v ? 1500 : 900) * .6 + l2(N(), 700) * ex(c, .2) * .9 + b1(N(), 2300) * .22; });
+    case 'heavy': return loopOf(sr, D, t => { const c = (lf(v ? 22 : 15) * t) % 1, k = Math.max(0, s(v ? 9.6 : 5.6, t)) ** 10; return l1(saw(v ? 88 : 62, t) + .7 * saw(v ? 131 : 93, t), v ? 700 : 420) * .6 + l2(N(), 330) * ex(c, .22) * 2.2 + b2(N(), v ? 900 : 560) * k * 2 + b1(N(), 1600) * k * .4; });
+    case 'giant': return loopOf(sr, D, t => { const f = v ? 1.2 : .8, c = (t * f) % 1, a = Math.sin(TAU * (v ? 96 : 70) * c / f); return (a + .5 * Math.sin(TAU * (v ? 192 : 140) * c / f)) * ex(c, .1) * 1.1 + l1(N(), 420) * ex(c, .07) * 4 + b2(N(), v ? 1300 : 720) * ex(Math.max(0, c - .08), .04) * (c > .08 ? .8 : 0) + l2(saw(v ? 132 : 78, t), v ? 900 : 480) * (.16 + .2 * Math.max(0, Math.sin(Math.PI * Math.min(1, Math.max(0, c - .3) / .6)))); });
+    case 'bomber': return loopOf(sr, D, t => (s(v ? 172 : 98, t) + .8 * s(v ? 174.4 : 100.4, t) + .5 * s(v ? 344 : 196, t)) * .4 + b3(N(), v ? 640 : 360) * 1.1 + l1(N(), 300) * .9);
+    case 'boat': return loopOf(sr, D, t => { const c = (lf(v ? 38 : 27) * t) % 1; return l1(saw(v ? 152 : 108, t), 900) * .4 + l2(N(), 560) * ex(c, .2) * 1.1 + b3(N(), 1500 + 400 * s(1.2, t)) * .4; });
     case 'nano': return loopOf(sr, D, t => { const g = lf(v ? 24 : 16), c = (g * t) % 1; return b2(R() < 900 / sr ? N() * 3 : 0, v ? 3300 : 2300) * 1.2 + (s(v ? 740 : 493, t) + .6 * s(v ? 1111 : 741, t)) * ex(c, .35) * .16 + b1(N(), v ? 2400 : 1500) * .16 * (1 + .6 * s(3.2, t)) + l1(saw(v ? 98 : 62, t), 420) * .22; });
     case 'beam': return loopOf(sr, 1, t => l1((Math.sin(TAU * (v ? 330 : 165) * t + (v ? 2.6 : 1.6) * Math.sin(TAU * (v ? 495 : 82) * t)) + .5 * (((v ? 220 : 110) * t % 1) * 2 - 1)) * (1 + .35 * Math.sin(TAU * (v ? 38 : 22) * t)), v ? 4200 : 2300) * .8 + b1(N(), v ? 3000 : 1700) * .3 + Math.sin(TAU * (v ? 1980 : 1320) * t) * .1, .1);
   }
@@ -360,11 +474,14 @@ for (const f of FAC) {
   BANK['launch_' + f] = W((s, R) => launch(s, R, {len: 1.8, f: f === 'v' ? 1050 : 720, tau: .55, fac: f}), 3, 32000, -21); BANK['rocket_' + f] = W((s, R) => launch(s, R, {len: .8, f: f === 'v' ? 1400 : 980, tau: .2, fac: f}), 3, 32000, -23);
   BANK['rail_' + f] = W((s, R) => railSnd(s, R, f), 2, 32000, -17); BANK['railL_' + f] = W((s, R) => railSnd(s, R, f, 1), 2, 32000, -11.5);
   BANK['plasma_' + f] = W((s, R) => plasmaSnd(s, R, f), 3, 32000, -21); BANK['plasmaL_' + f] = W((s, R) => plasmaSnd(s, R, f, 1), 2, 32000, -15);
-  for (const c of ['track', 'walk', 'hover', 'rotor', 'jet', 'ship', 'sub', 'nano']) BANK[`eng_${c}_${f}`] = W((s, R) => engine(s, R, c, f), 1, 16000, -30);
+  for (const c of ['track', 'walk', 'hover', 'rotor', 'jet', 'ship', 'sub', 'nano', 'wheel', 'heavy', 'giant', 'bomber', 'boat']) BANK[`eng_${c}_${f}`] = W((s, R) => engine(s, R, c, f), 1, 16000, -30);
   BANK['beam_' + f] = W((s, R) => engine(s, R, 'beam', f), 1, 24000, -25);
+  for (const id of VOICED) for (const k of ['sel', 'move', 'atk', 'build']) BANK[`vox_${f}_${id}_${k}`] = W((s, R) => vox(s, R, f, id, k), k === 'sel' ? 2 : 1, 22050, -25);
+  for (let t = 1; t <= 4; t++) for (const k of VOX_KIND) BANK[`vox_${f}_commander_t${t}_${k}`] = W((s, R) => cmdVoice(s, R, f, t, k), k === 'sel' ? 2 : 1, 24000, k === 'hurt' || k === 'upg' ? -21 : -23.5);
+  for (const id of BUILT) { const t = bldSpec(id)[0]; BANK[`bld_${f}_${id}`] = W((s, R) => bld(s, R, f, id), 1, 22050, -27 + t * 1.6); BANK[`bsel_${f}_${id}`] = W((s, R) => bld(s, R, f, id, true), 1, 22050, -26.5); }
   for (const c of ACK_CLASS) for (const k of ACK_KIND) BANK[`ack_${f}_${c}_${k}`] = W((s, R) => ack(s, R, f, c, k), 1, 24000, -25);
 }
-for (const [k, lv] of Object.entries({click: -32, select: -30, order: -28, place: -25, start: -25, done: -23, unit: -24, up: -21, upstart: -24, lowm: -22, lowe: -22, alert: -20, cmdr: -18, ready: -19, launch: -18, error: -25, victory: -16, defeat: -17})) BANK['ui_' + k] = W((s, R) => ui(s, R, k), 1, 24000, lv);
+for (const [k, lv] of Object.entries({click: -32, tab: -31, speed: -30, pwron: -26, pwroff: -26, assist: -27, upbig: -18, select: -30, order: -28, place: -25, start: -25, done: -23, unit: -24, up: -21, upstart: -24, lowm: -22, lowe: -22, alert: -20, cmdr: -18, ready: -19, launch: -18, error: -25, victory: -16, defeat: -17})) BANK['ui_' + k] = W((s, R) => ui(s, R, k), 1, 24000, lv);
 for (const [k, lv] of Object.entries({wind: -36, gale: -33, waves: -33, rain: -32, jungle: -36, birds: -36, marsh: -36, dry: -37, lava: -33, hum: -36, crystal: -37, void: -39})) BANK['amb_' + k] = W((s, R) => ambience(s, R, k), 1, 16000, lv);
 
 // loudest 100 ms, K-weighted (ITU-R BS.1770 filters), in LUFS

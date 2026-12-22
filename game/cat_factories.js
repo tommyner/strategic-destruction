@@ -1,10 +1,9 @@
 // Factories for both factions, four tiers each; every tier is a building of its own with its own name and line. Owned by STRUCT-A.
 // Higher tier = bigger footprint: T1 16x16, T2 24x24, T3 32x32, T4 40x40 (world units). userData: footprint, anim, exit.
-// Water buildings carry their diorama water in a child group named 'stand' (userData.isStand).
-import * as A from './factories_a.js';
-import * as V from './factories_v.js';
-import * as A4 from './factories4_a.js';
-import * as V4 from './factories4_v.js';
+// Models: art_fac_a.js, art_fac_v.js, built around the bay table in factory_bays.js.
+import {FOOT} from './art_fac_kit.js';
+import {FAC as VN} from './art_fac_v.js';
+import {FAC as NA} from './art_fac_a.js';
 import {DEFS} from './economy.js';
 
 const SC = [.4, .34, .3, .26]; // fixed stand scale per tier so the size growth is visible in the gallery
@@ -16,79 +15,78 @@ const adds = (key, t) => {
 };
 // a, v: [name, line] for tier 1 to 4
 const KINDS = [
-  {key: 'bot_lab', cat: 'Robot factories', label: 'Robot factory', where: 'land', fn: 'botLab',
+  {key: 'bot_lab', cat: 'Robot factories', label: 'Robot factory', where: 'land',
     a: [
-      ['Forge Cradle', 'Open-air assembly hoops over a round pad, where a bare robot frame gets its armour.'],
-      ['Forge Rotunda', 'A ribbed dome with a glowing lantern and a deep arched porch.'],
-      ['Forge Twin Towers', 'Two unequal towers joined by a two-floor bridge, with a titan frame hanging in the gate.'],
-      ['Forge Cathedral', 'A stepped spire forty metres high with flying buttresses, a turning halo and a giant arched gate.']],
+      ['Forge Cradle', 'Service hall under a halo ring on four posts.'],
+      ['Forge Rotunda', 'Stepped arch between two culture drums, domed control tower behind.'],
+      ['Forge Twin Towers', 'Two unequal towers joined by a high glass bridge over the bay.'],
+      ['Forge Cathedral', 'Four leaning pylons carry a crown ring above the bay, a tall keep behind.']],
     v: [
-      ['Talon Cradle', 'Open field cradle: five talons hold a build ring over the pad.'],
-      ['Bloom Tower', 'Closed bud with six opening petals and a burning core.'],
-      ['Crescent Loom', 'Half circle of blades with a titan frame hanging over the pad.'],
-      ['Monolith Gate', 'Two giant horns part around a colossal doorway and hold a prism.']]},
-  {key: 'tank_factory', cat: 'Tank factories', label: 'Tank factory', where: 'land', fn: 'tankFactory',
+      ['Talon Cradle', 'Four claws lean in and hold a build ring over the pad.'],
+      ['Bloom Tower', 'Opened bud: six tall petals round the pad, core over the rear wall.'],
+      ['Crescent Loom', 'Crescent of blades round the pad, highest at the back.'],
+      ['Monolith Gate', 'Two colossal bent horns hold a burning prism high above the bay.']]},
+  {key: 'tank_factory', cat: 'Tank factories', label: 'Tank factory', where: 'land',
     a: [
-      ['Iron Works Yard', 'Open field workshop: a canopy, a tank on the lift and its turret on the hoist.'],
-      ['Iron Works Hall', 'Enclosed assembly hall under a glazed saw-tooth roof, with a brick stack and a rail siding.'],
-      ['Iron Works Arsenal', 'A glazed vault rides on an armoured base, fed by a long ore conveyor and watched by a proof tower.'],
-      ['Iron Works Foundry', 'A blast furnace behind a fortress gate, with molten channels and a travelling ladle.']],
+      ['Iron Works Yard', 'Open shed: gabled roof behind, bare trusses and a crane in front.'],
+      ['Iron Works Hall', 'Saw-tooth roof behind, crane way in front, brick chimney.'],
+      ['Iron Works Arsenal', 'Glazed barrel vault that opens into bare ribs, stacks at both sides.'],
+      ['Iron Works Foundry', 'Buttressed yard with two crane bridges under a towering blast furnace.']],
     v: [
-      ['Glide Frame', 'Folding field frame with a pleated canopy over a hover lane.'],
-      ['Blade Foundry', 'Hall under five swept roof blades, fed by an open crucible.'],
-      ['Split Tower', 'Two leaning towers carry an assembly ring over an open lane.'],
-      ['Crown Citadel', 'Terraced gatehouse under a floating crown of blades.']]},
-  {key: 'airfield', cat: 'Airfields', label: 'Airfield', where: 'land', fn: 'airfield',
+      ['Glide Frame', 'Folding frame: pleated canopy behind, two bare ribs in front.'],
+      ['Blade Foundry', 'Five swept roof blades over a low hall, crucible at one side.'],
+      ['Split Tower', 'Two leaning towers carry an assembly ring over a long lane.'],
+      ['Crown Citadel', 'Stepped ramparts and a crown of blades turning above the keep.']]},
+  {key: 'airfield', cat: 'Airfields', label: 'Airfield', where: 'land',
     a: [
-      ['Skyward Strip', 'Forward airstrip with striped canvas shelters and a watch cabin on stilts.'],
-      ['Skyward Station', 'One wide hangar facing the runway and a tall control tower with radar.'],
-      ['Skyward Deck', 'Raised flight deck over three hangars, with a take-off ramp, a plane lift and an island tower.'],
-      ['Skyward Terminal', 'Horseshoe terminal round a giant launch pad, with twin catapults and a control spire.']],
+      ['Skyward Strip', 'Small runway deck with a shelter and a watch cabin on stilts.'],
+      ['Skyward Station', 'Wide deck with a row of workshops and a control tower.'],
+      ['Skyward Deck', 'Large deck spanned by two hangar arches, terminal and tower behind.'],
+      ['Skyward Terminal', 'Giant round launch field before a terminal with twin control towers.']],
     v: [
-      ['Roll-out Field', 'Hexagonal mat, folding wind fins and a sensor cart.'],
-      ['Delta Deck', 'Raised swept flight deck over a hangar.'],
-      ['Hive Wall', 'Honeycomb of hangar cells with two climbing launch ramps.'],
-      ['Halo Field', 'Great raised disc between four horns, halo arcs turning above it.']]},
-  {key: 'harbor', cat: 'Harbors', label: 'Harbor (shipyard)', where: 'shore', fn: 'harbor',
+      ['Roll-out Field', 'Hexagonal deck under a fan of five upright blades.'],
+      ['Delta Deck', 'Swept deck with side fins and a horned watch house.'],
+      ['Hive Wall', 'Honeycomb hangar wall under a swept fin.'],
+      ['Halo Field', 'Great deck before four horns that hold a burning core.']]},
+  {key: 'harbor', cat: 'Harbors', label: 'Harbor (shipyard)', where: 'shore',
     a: [
-      ['Anchor Slip', 'Boat ramp with a hull on its cradle, a boathouse and a hand derrick.'],
-      ['Anchor Hall', 'Vaulted ship hall standing over the water, so hulls grow under cover.'],
-      ['Anchor Dockyard', 'Open basin under a giant hammerhead crane, run from a stepped headquarters.'],
-      ['Anchor Citadel', 'A travelling portal crane straddles the building dock, guarded by breakwater bastions and a tiered harbour fort.']],
+      ['Anchor Slip', 'Two short piers, a boathouse and a jib crane.'],
+      ['Anchor Hall', 'Boat hall: half vault behind, open arches in front.'],
+      ['Anchor Dockyard', 'Portal crane rolls over the slip between two workshops.'],
+      ['Anchor Citadel', 'Naval keep between two hammerhead cranes.']],
     v: [
-      ['Shear-leg Jetty', 'Two folding legs lift hulls over a pair of finger floats.'],
+      ['Shear-leg Jetty', 'Two finger floats and a curved lift arm.'],
       ['Scale Boathouse', 'Four overlapping shells roof the slip.'],
-      ['Rib Cradle', 'Tall ribs arch over a hull held clear of the water.'],
-      ['Ring Slip', 'A travelling half ring straddles a vast slip.']]},
-  {key: 'sub_yard', cat: 'Submarine yards', label: 'Submarine yard', where: 'water', fn: 'subYard',
+      ['Rib Cradle', 'Tall ribs arch over the slip with a crane between them.'],
+      ['Ring Slip', 'A travelling half ring straddles the slip between giant horns.']]},
+  {key: 'sub_yard', cat: 'Submarine yards', label: 'Submarine yard', where: 'water',
     a: [
-      ['Deepwell Lift', 'Two floats and two hoist frames that lower a finished boat into the sea.'],
-      ['Deepwell Bunker', 'Curved concrete bunker with one deep pen and a conning tower on its back.'],
-      ['Deepwell Base', 'Terraced base with three pens and a glass dive tower where a test boat rises and sinks.'],
-      ['Deepwell Dome', 'Banded sea dome with a huge sea gate, pressure tanks and a turning sonar crown.']],
+      ['Deepwell Lift', 'Two cantilever arms and a cradle rail reach over open water.'],
+      ['Deepwell Bunker', 'Tilted half shell over a deep pen.'],
+      ['Deepwell Base', 'Two pairs of lattice towers lower finished boats into the basin.'],
+      ['Deepwell Dome', 'Great ribs of a pressure dome close over one giant pen.']],
     v: [
-      ['Plated Shell', 'Overlapping armour bands around one pen.'],
-      ['Ray House', 'Two swept wings over a pair of pens.'],
-      ['Lift Frame', 'Two towers hoist finished boats out of an open basin.'],
-      ['Leviathan Crest', 'Rising arched plates over one giant pen, a trident on top.']]},
-  {key: 'naval_platform', cat: 'Naval platforms', label: 'Naval platform', where: 'open water', fn: 'navalPlatform',
+      ['Plated Shell', 'Curved talons reach out over open water.'],
+      ['Ray House', 'Two swept wings hang over the pen.'],
+      ['Lift Frame', 'Two leaning towers lower finished boats from a high beam.'],
+      ['Leviathan Crest', 'Ten rising ribs close over one giant pen, a trident on top.']]},
+  {key: 'naval_platform', cat: 'Naval platforms', label: 'Naval platform', where: 'open water',
     a: [
-      ['Bulwark Float', 'Low floating dry dock with one light crane, moored in open water.'],
-      ['Bulwark Rig', 'Jack-up rig on four lattice legs: the ship floats in below a high deck with a travelling crane.'],
-      ['Bulwark Bridge Dock', 'Tall dock walls joined by a bridge house that ships pass under, with a helipad on top.'],
-      ['Bulwark Sea Fortress', 'Four armoured bastions, a stepped citadel and four arching clamps over the hull.']],
+      ['Bulwark Float', 'Floating dry dock with one light crane.'],
+      ['Bulwark Rig', 'Jack-up rig on four lattice legs with a travelling crane.'],
+      ['Bulwark Bridge Dock', 'A flight deck bridges the slip, ships grow underneath.'],
+      ['Bulwark Sea Fortress', 'Four round bastions and a crown ring above the hull.']],
     v: [
-      ['Outrigger Raft', 'Two slim floats and one long boom.'],
+      ['Outrigger Raft', 'Two slim floats and one long lift arm.'],
       ['Open Clam', 'Ribbed fan shells stand open around the dock.'],
-      ['High Deck', 'A ring deck on four tall legs, ships grow underneath.'],
-      ['Horseshoe Bastion', 'Blade towers climb to a keep whose prow reaches over the ship.']]}
+      ['High Deck', 'A high deck on four legs, ships grow underneath.'],
+      ['Horseshoe Bastion', 'Blade walls climb to a keep whose prow reaches over the ship.']]}
 ];
 export const CATALOG = [];
 for (const k of KINDS) for (const t of [1, 2, 3, 4]) {
-  const F4 = {a: A4, v: V4}, F = {a: A, v: V};
   const side = s => {
-    const build = t === 4 ? F4[s][k.fn + '4'] : () => F[s][k.fn](t), [name, line] = k[s][t - 1];
-    return build && {name, role: line + adds(k.key, t), stats: [s === 'a' ? 5 : 3, 0, 0, 0], size: `Footprint ${A.FOOT[t - 1]}×${A.FOOT[t - 1]} · ${k.where}`, build};
+    const build = {a: NA, v: VN}[s][`${k.key}_t${t}`], [name, line] = k[s][t - 1];
+    return build && {name, role: line + adds(k.key, t), stats: [s === 'a' ? 5 : 3, 0, 0, 0], size: `Footprint ${FOOT[t - 1]}×${FOOT[t - 1]} · ${k.where}`, build};
   };
   CATALOG.push({id: `${k.key}_t${t}`, cat: k.cat, tier: t, label: k.label, sc: SC[t - 1], a: side('a'), v: side('v')});
 }

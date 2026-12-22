@@ -29,6 +29,7 @@ function impulse(c, dur = 2.6) { // outdoor reverb: sparse early reflections the
 const CLASS = {small: [7, .7], gun: [9, 1.2], big: [7, 3], boom: [9, 1.8], fly: [7, .9], hit: [6, .7], roll: [3, .8], air: [3, .8], long: [5, 2]};
 const CLS = {mini: 'small', mg: 'small', hmg: 'small', rico: 'hit', clang: 'hit', zap: 'hit', plasmahit: 'hit', splash: 'hit', flak: 'hit', ex0: 'boom', ex1: 'boom', ex2: 'boom', ex3: 'big', nuke: 'long', uw: 'boom', cannonL: 'big', artyL: 'big', arty: 'gun', railL: 'big',
   launch: 'fly', rocket: 'fly', torp: 'fly', roll: 'roll', silo: 'long', collapse: 'long'};
+const ACK4 = new Set(['sel', 'move', 'atk', 'build']);
 const MAXV = 40, LOOPS = 10;
 // what to play while a sample is still being rendered
 const STAND = {cannonS: 'mg', cannon: 'ex0', cannonL: 'ex1', arty: 'ex1', artyL: 'ex2', hmg: 'mg', mini: 'mg', flakgun: 'mg', ex1: 'ex0', ex2: 'ex1', ex3: 'ex2', nuke: 'ex3', plasmaL: 'plasma', railL: 'rail'};
@@ -135,7 +136,7 @@ export class Snd {
   }
   _warm() {
     const B = 'mg cannonS ex0 ex1 cannon rocket launch rico clang flak mini hmg arty ex2 splash plasma plasmahit zap flakgun sniper rail beam mortar cannonL roll torp uw ex3 collapse artyL plasmaL railL railup silo nuke'.split(' ');
-    for (const k of ['ui_select', 'ui_order', 'ui_click', 'ui_place']) this.want(k); for (const k of B) if (BANK[k]) this.want(k); else { this.want(k + '_a'); this.want(k + '_v'); }
+    for (const k of ['ui_select', 'ui_order', 'ui_click', 'ui_place', 'ui_tab', 'ui_error', 'ui_speed', 'ui_start', 'ui_done', ...['a', 'v'].flatMap(f => ['sel', 'move', 'build', 'atk'].map(q => `vox_${f}_commander_t1_${q}`))]) this.want(k); for (const k of B) if (BANK[k]) this.want(k); else { this.want(k + '_a'); this.want(k + '_v'); }
   }
   bank(key, all = false) { // sample list for a key, rendering it on the spot (tools and offline rendering)
     const out = this.banks[key] ||= [], nv = BANK[key][1]; while (out.length < nv) { this._put(key, bakeSamples(key, this.ctx.sampleRate, out.length)); if (!all) break; } return out;
@@ -180,6 +181,8 @@ export class Snd {
   _bufOwn(k) { const b = this.banks[k]; return b[Math.floor(Math.random() * b.length)]; }
   ui(name, o) { return this.flat('ui_' + name, o); }
   ack(f, cls, kind = 'sel', o) { return this.flat(`ack_${f === 'v' ? 'v' : 'a'}_${cls}_${kind}`, {gap: .12, rate: 1 + (Math.random() - .5) * .05, ...o}); }
+  // unit answer by type ('light_tank', 'commander_t2'); until that sample is rendered the class answer stands in
+  voice(f, id, cls, kind = 'sel', o) { const F = f === 'v' ? 'v' : 'a', k = `vox_${F}_${id}_${kind}`; if (!BANK[k]) return this.ack(F, cls, kind, o); if (!this.banks[k]?.length && !this.sync) { this.want(k, true); return this.ack(F, cls, ACK4.has(kind) ? kind : 'sel', o); } return this.flat(k, {gap: .12, rate: 1 + (Math.random() - .5) * .06, ...o}); }
   // live noise / tone helpers (o routes them through bus())
   nz(dur, f0, f1, q, vol, type = 'lowpass', delay = 0, o) {
     if (!this.live()) return; const B = this.bus({...o, delay: (o?.delay || 0) + delay}, o?.send ?? .2, dur); if (!B) return; const c = this.ctx, {head, t} = B;

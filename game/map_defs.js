@@ -303,7 +303,7 @@ export const DEFS = [
   height(u, v, N) {
     let h = 6 + N.fbm(u * 2, v * 2, 5) * 6 + sm(.7, 1.3, hyp(u, v)) * N.ridge(u * 3, v * 3) * 55;
     h = lerp(h, -9 + N.fbm(u * 3, v * 3) * 2, sm(.44, .3, hyp(u * 1.05, v) + .06 * N.n(u * 3, v * 3)));
-    return max(h, lerp(-9, 9, sm(.09, .05, hyp(u, v))) + N.n(u * 12, v * 12) * 1.5);
+    return max(h, lerp(-9, 9, sm(.14, .05, hyp(u, v))) + N.n(u * 12, v * 12) * 1.5);
   },
   marks: [{t: 'lm_stones', u: .0, v: -.5, h: [2, 14], r: .2, s: 1.3}, {t: 'lm_mill', u: .5, v: .5, r: .2, h: [2, 16]}],
   pal: pal({grass1: 0x7cc458, grass2: 0x5fa848}),

@@ -42,7 +42,7 @@ export default async function create(ctx) {
   byId.solar_tracker.queued = 2; byId.wind_turbine.queued = 1; byId.mg_turret.queued = 3;
 
   // ---------- state ----------
-  const st = {style: 'classic', faction: 'a', sel: 'commander', size: 'fill', stall: false, flood: false,
+  const st = {style: STYLES[0].id, faction: 'a', sel: 'commander', size: 'fill', stall: false, flood: false,
     m: 1240, e: 5200, mMax: 3000, eMax: 9000, day: .38, wind: .8, ws: .55, t: 0, cam: {x: 250, y: 280}, camT: {x: 250, y: 280}};
   let orders = DEFAULT_ORDERS.map(o => ({...o}));
 

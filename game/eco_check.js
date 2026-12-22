@@ -57,6 +57,13 @@ for (const [id, d] of Object.entries(D)) if (d.group === 'builder') for (const k
 const LONG = ['long_cannon', 'rapid_howitzer', 'rail_artillery', 'plasma_artillery', 'continental_cannon'];
 for (const f of ['a', 'v']) for (let i = 1; i < LONG.length; i++) if (!(E.maxRange(E.stat(LONG[i], f)) > E.maxRange(E.stat(LONG[i - 1], f)))) err(`long guns out of order: ${LONG[i]} ${f}`);
 
+// tier 1 anti-air: hits aircraft only, cheap, and every tier 1 builder (and factory) that should offer it does
+const AA1 = {flak_bot: ['bot_lab_t1'], aa_buggy: ['tank_factory_t1'], aa_boat: ['harbor_t1', 'naval_platform_t1'], aa_turret: ['commander_t1', 'builder_bot', 'builder_vehicle', 'builder_plane', 'builder_boat', 'builder_sub']};
+for (const [id, by] of Object.entries(AA1)) {
+  if (!D[id] || D[id].tier !== 1 || D[id].weapons.some(w => !w.air || w.ground || w.sea || w.sub)) { err('tier 1 anti-air: ' + id); continue; }
+  for (const b of by) if (!(D[b].produces || D[b].builds).includes(id)) err(`${b} does not offer ${id}`);
+}
+
 // --- factions: one perk per side in each area, numbers present, raw gaps within 10% of the shared base ---
 for (const f of ['a', 'v']) {
   const F = E.FACTION[f], ks = Object.keys(E.AREAS);

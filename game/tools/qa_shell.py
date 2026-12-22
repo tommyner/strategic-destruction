@@ -6,14 +6,15 @@ modal="document.querySelector('.pl-modal')?.textContent.slice(0,60)||null"
 with game(out) as g:
     g.open();g.start()
     # game over, keep watching, then find a way out
-    g.ev("(()=>{const e=S.get(S.teams[1].commander);S.damage(e,1e9,0,S.teams[0].commander);A.fast(1)})()");g.w(1500);g.shot('over');ok(bool(g.ev(modal)),'game over card: '+str(g.ev(modal)))
+    g.fast(4);g.ev("S.damage(S.get(S.teams[1].commander),1e9,0,S.teams[0].commander)");g.w(4000);g.shot('over');ok(bool(g.ev(modal)),'game over card: '+str(g.ev(modal)))
     if g.ev(modal):
-        g.p.click('.pl-modal [data-a=watch]');g.w(600);t0=g.ev('S.t');g.w(1500);ok(g.ev('S.t')>t0,'"Keep watching" keeps the match running');g.key('Escape',400);g.key('Escape',400);m=g.ev(modal);ok(bool(m),'after "Keep watching" Esc still opens a menu: '+str(m))
+        g.p.click('.pl-modal [data-a=watch]');g.w(600);t0=g.ev('S.t');g.w(1500);ok(g.ev('S.t')>t0,'"Keep watching" keeps the match running');g.key('Escape',400);m=g.ev(modal);ok(bool(m),'after "Keep watching" Esc still opens a menu: '+str(m))
         menu=g.p.query_selector('.pl-hud .menu, .pl-hud [data-a=menu], .pl-hud button:has-text("MENU")')
-        if menu and not m: menu.click();g.w(700);g.shot('over_menu');ok(g.ev("!!document.querySelector('.pl-modal')||[...document.querySelectorAll('.pl-hud button')].some(b=>/quit|exit/i.test(b.textContent)&&b.offsetWidth)"),'after "Keep watching" the MENU button offers an exit')
+        if m: g.key('Escape',400)
+        elif menu: menu.click();g.w(700);g.shot('over_menu');ok(g.ev("!!document.querySelector('.pl-modal')||[...document.querySelectorAll('.pl-hud button')].some(b=>/quit|exit/i.test(b.textContent)&&b.offsetWidth)"),'after "Keep watching" the MENU button offers an exit')
     g.ev("A.stop()");g.w(500)
     # play again flow
-    g.start();g.ev("(()=>{S.damage(cmd(),1e9,1,0);A.fast(1)})()");g.w(1500);g.shot('defeat');g.p.click('.pl-modal [data-a=again]');g.w(200);g.shot('again_loading');g.w(5000);ok(g.ev('S&&S.t<8&&!S.over'),'play again starts a new match')
+    g.start();g.fast(4);g.ev("S.damage(cmd(),1e9,1,0)");g.w(4000);g.shot('defeat');g.p.click('.pl-modal [data-a=again]');g.w(200);g.shot('again_loading');g.w(5000);ok(g.ev('S&&S.t<8&&!S.over'),'play again starts a new match')
     # layouts: Nordic/German keyboards make [ ] with AltGr = ctrl+alt
     g.key('h',500);g.p.click('.pl-hud .tabs button:nth-child(2)');g.w(200);g.p.click('.pl-hud [data-id=bot_lab_t1]');g.p.mouse.move(800,420);g.w(700)
     y0=g.ev("V.scene.children.at(-1).rotation.y")

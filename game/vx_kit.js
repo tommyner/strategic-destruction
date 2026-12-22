@@ -1,11 +1,11 @@
-// Vex Collective building kit (round 4): shapes shared by vx_land.js and vx_sea.js. Built on the helpers in factories_a.js / factories_v.js.
+// Cavexlion building kit: shapes shared by vx_def.js and vx_eco.js. Built on the helpers in factories_a.js.
 import * as THREE from 'three';
 import {toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js';
 import {P, G, toon, glow, glass, loft, cyl, sph} from './lib.js';
 import {VC} from './models_v.js';
 import {plate, ext, band, cached, merge, box, beam, tor, pulse, limb} from './factories_a.js';
-import {doorPts} from './factories_v.js';
 
+export const doorPts = (dw, dh, e = 0, u = 0) => { const a = dw / 2 + e, b = dw * .3 + e * .64; return [[a, 0], [a, dh * .7 + u * .4], [b, dh + u], [-b, dh + u], [-a, dh * .7 + u * .4], [-a, 0]]; };
 export const M = () => toon(VC.main), GR = () => toon(VC.gra), AU = () => toon(VC.gold), D = () => toon(VC.dark), ME = () => toon(VC.metal);
 export const GL = () => glow(VC.glow), PAD = () => toon(0x5a5a64), PADL = () => toon(0x75757f), VGL = () => glass(0xffc27a), PRIM = () => toon(0x8b8b95), DR = () => toon(0x8f2c32);
 export const INNER = () => glow(0x7a3212), INNERF = () => glow(0x44200f), LIN = () => toon(0x4a4a54), BEAM = () => toon(0xff9a4a, {transparent: true, opacity: .22, depthWrite: false});

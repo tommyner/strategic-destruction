@@ -219,25 +219,3 @@ export function adv_energy_storage() {
   g.userData = {footprint: [12, 12], anim: t => { bands.forEach((b, i) => b.color.setHSL(.52, 1, .42 + .3 * Math.max(0, sin(t * 2 - i * 1.4)))); top.color.setHSL(.52, 1, .6 + .2 * sin(t * 7)); }};
   return g;
 }
-
-// Bastion vault: a broad domed vault with ribs, a round blast door, loading crane and stacked ingots. 12x12
-export function adv_metal_storage() {
-  const g = G(), h = pad(g, 6.2, .7);
-  P(g, lathe([[0, 0], [5.0, 0], [5.15, .4], [5.0, 3.4], [4.4, 4.5], [3.0, 5.3], [1.4, 5.6], [0, 5.65]], 40), M(), 0, h, -.4);
-  P(g, lathe([[4.9, 0], [5.25, 0], [5.25, .6], [4.9, .6]], 40), L(), 0, h + 2.7, -.4);
-  const rib = loft([{z: -.35, w: .7, h: 3.7, y: 1.85, n: 4}, {z: .35, w: .55, h: 3.3, y: 1.65, n: 4}], 18);
-  ring(10, (a, s, c) => { if (c > .75) return; P(g, rib, L(), s * 5.0, h, c * 5.0 - .4, 0, a, 0); });
-  // blast door
-  P(g, cyl(2.0, 2.2, 1.0, 34), D(), 0, h + 2.1, 4.4, PI / 2); P(g, tor(1.85, .2, 34), HZ(), 0, h + 2.1, 4.9);
-  const door = G(); door.position.set(0, h + 2.1, 4.9); g.add(door);
-  P(door, cyl(1.62, 1.62, .35, 32), L(), 0, 0, .05, PI / 2); const sp = cyl(.12, .12, 2.5, 8); for (let i = 0; i < 3; i++) P(door, sp, ME(), 0, 0, .32, 0, 0, i / 3 * PI); P(door, sph(.34), GL(), 0, 0, .35);
-  // roof crane
-  P(g, cyl(1.5, 1.8, .7, 26), D(), 0, h + 5.8, -.4); P(g, tor(1.5, .1, 26), GL(), 0, h + 6.1, -.4, PI / 2);
-  const crane = G(); crane.position.set(0, h + 6.1, -.4); g.add(crane);
-  P(crane, lathe([[0, 0], [.9, 0], [.8, 1.1], [0, 1.2]], 20), L());
-  beam(crane, V(0, .8, -1.6), V(0, .8, 4.6), .7, .6, M(), 4, .4, .4); P(crane, loft([{z: -.5, w: 1.1, h: .8, n: 4}, {z: .5, w: 1.1, h: .8, n: 4}], 18), D(), 0, .8, -1.7);
-  P(crane, cyl(.05, .05, 1.0, 6), D(), 0, .15, 4.3); P(crane, loft([{z: -.5, w: .8, h: .4, n: 5, tt: .3}, {z: .5, w: .8, h: .4, n: 5, tt: .3}], 16), ME(), 0, -.45, 4.3);
-  ingots(g, 3.7, h, 4.0, .75); ingots(g, -3.7, h, 4.0, -.75);
-  g.userData = {footprint: [12, 12], anim: t => { crane.rotation.y = sin(t * .35) * 1.1; door.rotation.z = sin(t * .5) * .5; }};
-  return g;
-}

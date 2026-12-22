@@ -1,8 +1,8 @@
 // Aegis Union ships and submarines: classic grey warships with big turrets, round-hulled subs.
 // Owned by the air-and-naval agent. Waterline at y = 0 (ships), centre at y = 0 (subs). Faces +z.
 import * as THREE from 'three';
-import {P, G, toon, glow, glass, loft, wing, fin, lathe, cyl, sph, cap, tor, barrel} from './lib.js';
-import {fanGeo, mg, blade, cg, mz, V3, limb, stAt, xAt, band, belt, wings2, fins2, missile, prop, NL, vloft} from './air_a.js';
+import {P, G, toon, glow, loft, wing, fin, lathe, cyl, sph, cap, tor, barrel} from './lib.js';
+import {fanGeo, mg, cg, mz, V3, limb, stAt, xAt, belt, missile, NL, vloft} from './air_a.js';
 
 const AC = {main: 0x4f7fc4, light: 0xd8dee6, dark: 0x2c3340, metal: 0x8d96a3, glow: 0x7fe6ff};
 const M = () => toon(AC.main), L = () => toon(AC.light), D = () => toon(AC.dark), ME = () => toon(AC.metal);
@@ -280,66 +280,24 @@ export function battleship() {
 }
 
 // ---------------- submarines ----------------
-export function subTail(par, z, span, mat, ctrl) {
-  wings2(par, [[0, 0], [span, -.6], [span, -1.5], [0, -1.6]], .16, mat, .6, 0, z);
-  P(par, fin([[0, 0], [span, -.6], [span, -1.5], [0, -1.6]], .16), mat, 0, .6, z);
-  P(par, fin([[0, 0], [-span, -.6], [-span, -1.5], [0, -1.6]], .16), mat, 0, -.6, z);
-  wings2(par, [[.3, -1.15], [span, -1.15], [span, -1.5], [.3, -1.58]], .2, ctrl, .6, 0, z);
-}
-// attack submarine: teardrop hull, sail planes, cruciform tail, skewed propeller
-export function attack_sub() {
-  const g = G(), b = G(); g.add(b);
-  const st = [{z: -11, w: .35, h: .35}, {z: -9, w: 1.8, h: 1.8}, {z: -4, w: 3, h: 3}, {z: 6, w: 3, h: 3}, {z: 9, w: 2.4, h: 2.4}, {z: 10.4, w: .6, h: .6}];
-  P(b, loft(st, 32), SUB());
-  for (const z of [8, 4.5, -2, -6.5]) band(b, st, z, D());
-  belt(b, st, .9, .18, M(), .05, -6, 8.6);
-  P(b, loft([{z: -5, w: 1.4, h: .2, y: 1.48, n: 4}, {z: 7, w: 1.4, h: .2, y: 1.48, n: 4}]), toon(0x2a3546));
-  for (const z of [5.5, -3.5]) P(b, cyl(.35, .35, .08, 14), D(), 0, 1.6, z);
-  const sail = [{z: 1.0, w: .3, h: 2.0, y: 2.4, n: 3}, {z: 1.7, w: .95, h: 2.4, y: 2.5, n: 4}, {z: 3.6, w: .95, h: 2.4, y: 2.5, n: 4}, {z: 4.4, w: .5, h: 2.0, y: 2.4, n: 4}];
-  P(b, loft(sail), SUB()); band(b, sail, 2.2, D());
-  wings2(b, [[0, 3.6], [1.6, 3.4], [1.6, 2.7], [0, 2.5]], .14, M(), .45, 2.6);
-  P(b, cyl(.08, .08, 1.2, 8), ME(), 0, 4.1, 2.4); P(b, cyl(.1, .1, .8, 8), ME(), 0, 3.9, 3.2); P(b, cyl(.05, .05, 1.6, 6), D(), 0, 4.2, 1.8);
-  P(b, NL(), glow(0xff4a4a), 0, 3.78, 3.5);
-  subTail(b, -8.4, 2.2, SUB(), M());
-  for (const sx of [-1, 1]) for (const sy of [-1, 1]) P(b, cg('tdoor', () => cyl(.24, .24, .06, 14)), D(), sx * .62, sy * .45, 9.65, Math.PI / 2 + sy * .5, sx * .5, 0);
-  const pr = G(); pr.position.z = -11.2; b.add(pr);
-  P(pr, lathe([[0, -.5], [.4, -.4], [.45, 0], [.2, .4], [0, .5]], 16).rotateX(Math.PI / 2), ME());
-  for (let i = 0; i < 7; i++) { const m = P(pr, cg('sbl', () => wing([[-.18, .2], [.18, .2], [.32, .9], [.15, 1.4], [-.2, 1.3]], .06)), ME()); m.rotation.order = 'ZYX'; m.rotation.set(Math.PI / 2, .4, i * Math.PI * 2 / 7); }
-  g.userData = {muzzle: mz(b, 0, 0, 10.6), muzzles: [mz(b, -.62, .45, 9.8), mz(b, .62, .45, 9.8)], anim: t => { pr.rotation.z = t * 6; b.position.y = Math.sin(t * .7) * .2; b.rotation.z = Math.sin(t * .5) * .02; }};
-  return g;
-}
 
-// ballistic missile sub: long hull, missile deck with open hatches, pump-jet
-export function missile_sub() {
+// T1 anti-air launch: short tubby hull, cabin aft, a raised gun tub with four sky-pointing barrels on the foredeck
+export function aa_boat() {
   const g = G(), b = G(); g.add(b);
-  const st = [{z: -15, w: .4, h: .4}, {z: -12.5, w: 2.1, h: 2.1}, {z: -7, w: 3.4, h: 3.4}, {z: 8, w: 3.4, h: 3.4}, {z: 11.5, w: 2.8, h: 2.8}, {z: 13.2, w: .7, h: .7}];
-  P(b, loft(st, 32), SUB());
-  for (const z of [10.5, 6, -8, -11]) band(b, st, z, D());
-  belt(b, st, .9, .18, M(), .05, -10, 12);
-  const hump = [{z: -9.6, w: 2.4, h: 1.2, y: .7, n: 3}, {z: -6.6, w: 5.0, h: 3.0, y: .76, n: 3.6, tt: .22}, {z: 4.6, w: 5.0, h: 3.0, y: .76, n: 3.6, tt: .22}, {z: 6.6, w: 2.8, h: 1.8, y: .9, n: 3.2}];
-  P(b, loft(hump), SUB());
-  const hatches = [];
-  for (let i = 0; i < 6; i++) for (const sx of [-1, 1]) {
-    const z = -5.3 + i * 1.75, x = sx * .95, open = (i === 1 && sx > 0) || (i === 3 && sx < 0);
-    P(b, cg('hrim', () => cyl(.55, .55, .08, 18)), D(), x, 2.27, z);
-    if (open) {
-      const h = G(); h.position.set(x + sx * .55, 2.3, z); b.add(h); hatches.push(h);
-      P(h, cg('hlid', () => cyl(.5, .5, .1, 18)), M(), -sx * .55, 0, 0);
-      h.rotation.z = -sx * 1.9;
-      P(b, cg('hnose', () => lathe([[0, -.4], [.4, -.4], [.4, .1], [.3, .4], [0, .6]], 16)), L(), x, 2.4, z);
-      P(b, cg('hglw', () => tor(.42, .04, 16)), GLA(), x, 2.3, z, Math.PI / 2);
-    } else P(b, cg('hlid', () => cyl(.5, .5, .1, 18)), M(), x, 2.31, z);
-  }
-  const sail = [{z: 7.0, w: .3, h: 2.0, y: 2.6, n: 3}, {z: 7.7, w: 1.0, h: 2.2, y: 2.7, n: 4}, {z: 9.6, w: 1.0, h: 2.2, y: 2.7, n: 4}, {z: 10.4, w: .5, h: 1.8, y: 2.6, n: 4}];
-  P(b, loft(sail), SUB()); band(b, sail, 8.6, D());
-  wings2(b, [[0, 9.6], [1.8, 9.4], [1.8, 8.7], [0, 8.5]], .14, M(), .5, 2.9);
-  P(b, cyl(.09, .09, 1.2, 8), ME(), 0, 4.2, 8.6); P(b, cyl(.06, .06, 1.6, 6), D(), 0, 4.3, 9.4);
-  subTail(b, -12.2, 2.5, SUB(), M());
-  P(b, lathe([[1.45, -.9], [1.6, -.6], [1.55, .7], [1.3, .9], [1.2, .5], [1.25, -.6]], 28).rotateX(Math.PI / 2), M(), 0, 0, -14.2);
-  const pr = G(); pr.position.z = -14.3; b.add(pr);
-  P(pr, cyl(.35, .2, .8, 14), ME(), 0, 0, 0, Math.PI / 2);
-  P(pr, fanGeo(9, .2, 1.22, .28), ME());
-  for (const sx of [-1, 1]) for (const sy of [-1, 1]) P(b, cg('tdoor', () => cyl(.24, .24, .06, 14)), D(), sx * .7, sy * .5, 12.55, Math.PI / 2 + sy * .5, sx * .5, 0);
-  g.userData = {muzzle: mz(b, .95, 2.6, -3.55), muzzles: [mz(b, .95, 2.6, -3.55), mz(b, -.95, 2.6, -.05), mz(b, 0, 0, 13.4)], anim: t => { pr.rotation.z = t * 5; b.position.y = Math.sin(t * .6) * .2; b.rotation.z = Math.sin(t * .45) * .02; }};
+  const {dy} = hull(b, 13.5, 4.4, 2.2), AM = () => glow(0xffb43a);
+  const wh = [{z: -4.4, w: 2.5, h: 1.5, y: dy + .7, n: 4}, {z: -2.0, w: 2.6, h: 1.7, y: dy + .8, n: 4}, {z: -1.4, w: 2.2, h: 1.1, y: dy + .5, n: 4}];
+  P(b, loft(wh), L()); belt(b, wh, dy + 1.15, .4, WIN(), .05, -3.8); P(b, box(2.7, .14, 2.5), M(), 0, dy + 1.68, -3.1);
+  mast(b, 0, dy + 1.7, -3.9, 1.7, 1.5); const rad = radarBar(b, 0, dy + 3.0, -3.9, 1.3);
+  P(b, mg('aabT', () => [[lathe([[0, 0], [1.45, 0], [1.2, .5], [1.55, 1.0], [1.55, 1.35], [1.4, 1.35], [1.3, .95], [0, .9]], 26)]]), HULL(), 0, dy, 1.4);
+  P(b, mg('aabR', () => [[tor(1.52, .09, 30), 0, 0, 0, Math.PI / 2]]), M(), 0, dy + 1.32, 1.4);
+  const T = G(); T.position.set(0, dy + .95, 1.4); b.add(T);
+  P(T, mg('aabP', () => [[cyl(.85, .95, .25, 22), 0, .1, 0], ...[-1, 1].map(s => [box(.18, 1.2, .8), s * .66, .75, 0])]), D());
+  const bar = G(); bar.position.set(0, 1.15, 0); bar.rotation.x = -1.3; T.add(bar); const q = [-1, 1].flatMap(s => [-.2, .2].map(y => [s * .33, y]));
+  P(bar, mg('aabK', () => [[box(1.05, .8, 1.1), 0, 0, -.1], [cyl(.15, .15, 1.5, 10), 0, 0, 0, 0, 0, Math.PI / 2]]), M());
+  P(bar, mg('aabG', () => q.flatMap(([x, y]) => [[barrel(.085, 2.7, 10), x, y, .4], [barrel(.13, .6, 10), x, y, .4]])), L()); P(bar, mg('aabA', () => q.map(([x, y]) => [barrel(.145, .4, 12), x, y, 2.75])), AM());
+  P(bar, box(1.0, .7, .12), D(), 0, 0, 1.5);
+  const ms = q.map(([x, y]) => mz(bar, x, y, 3.25));
+  for (const s of [-1, 1]) P(b, cap(.3, .8, 10), ORG(), s * 1.5, dy + .35, -1.2, Math.PI / 2);
+  g.userData = {muzzle: ms[0], muzzles: ms, turret: T, barrel: bar, anim: t => { roll(b, t, 1.7); rad.rotation.y = t * 2.6; T.rotation.y = Math.sin(t * .8) * .7; bar.rotation.x = -1.3 + Math.sin(t * 1.1) * .12; }};
   return g;
 }

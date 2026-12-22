@@ -205,7 +205,7 @@ export function instanceKit(name, pts, {shadow = true, cull = false} = {}) {
     if (part.tint) { for (let i = 0; i < n; i++) im.setColorAt(i, pts[i].c || tmpC.set(0xffffff)); im.instanceColor.needsUpdate = true; tinted.push(im); }
     im.castShadow = K.shadow !== false && shadow && kind !== 'glow'; im.receiveShadow = kind !== 'glow';
     place(im);
-    if (part.outline) { const ol = new THREE.InstancedMesh(outlineGeo(part.geo), vegOutline(K.sway), n); ol.instanceMatrix = shared; place(ol); }
+    if (part.outline) { const ol = new THREE.InstancedMesh(outlineGeo(part.geo), vegOutline(K.sway), n); ol.userData.outline = true; ol.instanceMatrix = shared; place(ol); }
   }
   g.userData = {
     hide(i) { ZERO.toArray(shared.array, i * 16); shared.needsUpdate = true; },

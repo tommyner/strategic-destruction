@@ -58,7 +58,10 @@ float crackK = 0.; // glowing cracks, reused by the emissive part
 {
   float h = vWP.y; vec3 nn = normalize(vWN); float slope = 1. - nn.y; vec2 p = vWP.xz;
   float fw = max(length(dFdx(p)), length(dFdy(p))), nearK = 1. - smoothstep(.35, 1.1, fw);
-  float n1 = mn(p * .035), n2 = mn(p * .16 + 3.1), n3 = mix(.5, mn(p * .7 - 1.7), nearK);
+  float n1 = mn(p * .035), n2 = mn(p * .16 + 3.1), n3 = .5;
+#ifndef LOWQ
+  if (nearK > .0) n3 = mix(.5, mn(p * .7 - 1.7), nearK);
+#endif
   float line = 0.; vec3 col;
   if (tQ.x > .5) {
     float pl; col = plate(p, h, fw, pl);
@@ -81,7 +84,10 @@ float crackK = 0.; // glowing cracks, reused by the emissive part
   float fR = (slope - tP.w) / .07 + .5 + (n2 - .5) * 1.1;
   // rock layers: uneven beds instead of regular stripes
   float bd = mn(vec2(h * tQ.y * 2.1 + n1 * 1.6 + n2 * .35, 4.3)), bw = fwidth(h) * tQ.y * 2.1;
-  float bands = smoothstep(.42 - bw, .58 + bw, bd) * .6 + smoothstep(.7, .85, mn(vec2(h * tQ.y * 5.3 + n1 * 2., 9.1))) * .25 * (1. - smoothstep(.2, .6, bw));
+  float bands = smoothstep(.42 - bw, .58 + bw, bd) * .6;
+#ifndef LOWQ
+  bands += smoothstep(.7, .85, mn(vec2(h * tQ.y * 5.3 + n1 * 2., 9.1))) * .25 * (1. - smoothstep(.2, .6, bw));
+#endif
   vec3 rc = mix(tRock, tRock2, bands); rc *= .94 + .1 * n2;
   if (tQ.x < .5) { col = mix(col, rc, S(fR)); line += eL(fR); }
   // snow dusting on gentle rock above the snow line
@@ -89,10 +95,14 @@ float crackK = 0.; // glowing cracks, reused by the emissive part
   if (tW.x > .5) col = mix(col, tSea, smoothstep(.1, 1.8, tP.x - h) * .85); // everything under water, cliffs too, turns to sea floor
   // metal node patch
   float fM = vMask.y * 1.6 - .3 + (n3 - .5) * .5;
+#ifdef LOWQ
+  col = mix(col, tMetal, S(fM)); line += eL(fM);
+#else
   { float pl; vec3 mc = plate(p * 2.2, 99., fw * 2.2, pl); mc = mix(tMetal, mc, .6) * (1. - pl * .25); col = mix(col, mc, S(fM)); line += eL(fM); }
+#endif
   // special: 1 lava cracks, 2 glowing veins, 3 path/scorch
   float fX = vMask.z + (n2 - .5) * .5;
-  float fXs = S(fX), fXl = eL(fX), cr = abs(mn(p * .22) - mn(p * .22 + 7.3));
+  float fXs = S(fX), fXl = eL(fX), cr = tR.x < .5 ? 1. : abs(mn(p * .22 + h * vec2(.13, .1)) - mn(p * .22 + h * vec2(.13, .1) + 7.3));
   if (tR.x > 2.5) { col = mix(col, tSpec, fXs * .85); line += fXl * .5; }
   else if (tR.x > .5) { crackK = fXs * (1. - smoothstep(.016, .026 + fw * .025, cr)); col = mix(col, tSpec, crackK); }
   // damp strip where the water laps, so the shore reads clearly
@@ -192,15 +202,18 @@ void main(){
     float s1 = sin(dot(p, uWind) * .062 - t * .5 + n1 * 5.), s2 = sin(dot(p, vec2(-uWind.y, uWind.x) + uWind * .4) * .037 + t * .31 + n2 * 3.);
     float swell = s1 * .6 + s2 * .4;
     col *= 1. + swell * (.03 + .05 * rough) * openW * (1. - swamp * .7);
+    float crest = 0.;
+#ifndef LOWQ
     // a few soft crests, running with the wind
     float along = dot(p, uWind) + n1 * 26., across = dot(p, vec2(-uWind.y, uWind.x));
     float c = mn(vec2(along * .46 - t * .55, across * .1)) * .55 + mn(vec2(along * .09 - t * .2 + 5., across * .035 + 9.)) * .45;
-    float crest = smoothstep(.71 - rough * .05, .82, c) * (.06 + .09 * rough) * openW * (1. - smoothstep(.5, 1.7, fw)) * (1. - swamp);
+    crest = smoothstep(.71 - rough * .05, .82, c) * (.06 + .09 * rough) * openW * (1. - smoothstep(.5, 1.7, fw)) * (1. - swamp);
     // rivers: faint streaks carried along the course, two overlapping phases so nothing stretches
     if (flow > .01) {
       float ph = fract(t * .11), p2 = fract(ph + .5), st = mix(streak(p - fdir * ph * 22., fdir), streak(p + 40. - fdir * p2 * 22., fdir), abs(ph * 2. - 1.));
       crest = max(crest, smoothstep(.53, .72, st) * .3 * flow * smoothstep(1., 5., sd) * (1. - smoothstep(.45, 1.4, fw)));
     }
+#endif
     // shore: a clean line that follows the coast, and one faint wave rolling in
     float lap = sin(t * .8 + n2 * 9.) * .35, wid = mix(1.25, .45, swamp) + (n2 - .5) * .9 + lap * (1. - swamp) + rough * .5, aa = max(.4, fw);
     float foam = (1. - smoothstep(wid - aa, wid + aa, sd)) * mix(.88, .4, swamp) * mix(1., .65, flow);
@@ -222,11 +235,13 @@ void main(){
     col = mix(col, uFoam, white);
     // sun: a soft sheen, with small sparkles only where the sun really mirrors
     float ld = smoothstep(.02, .2, L.y) * uDay.a, m = max(dot(reflect(-L, vec3(0., 1., 0.)), V), 0.), sheen = pow(m, 26.) * .13, gl = 0., near = 1. - smoothstep(.12, .3, fw);
+#ifndef LOWQ
     if (m > .8 && near > .01) { // sparse round twinkles, each at its own place and moment
       vec2 c0 = p / 2.6 + n1 * 2., id = floor(c0); float h1 = mh(id), h2 = mh(id + 57.);
       float rr = length(fract(c0) - .5 - (vec2(h1, h2) - .5) * .6);
       gl = (1. - smoothstep(.05, .13, rr)) * step(.72, h2) * pow(max(sin(t * (.7 + h1) + h2 * 40.), 0.), 6.) * .7 * near * smoothstep(.84, .97, m) * (1. - rough * .7);
     }
+#endif
     float spec = (sheen + gl) * ld * (1. - swamp * .8) * smoothstep(0., 2., sd); col += mix(uFoam, vec3(1., .95, .85), .5) * spec;
     a = mix(.3, uAlpha * .62, smoothstep(0., uDepth * .55, d));
     a = clamp(max(a, white) + spec * .6, 0., 1.);

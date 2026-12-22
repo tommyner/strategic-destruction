@@ -2,7 +2,7 @@
 // Owned by the air-and-naval agent. Uses the kit from air_a.js.
 import * as THREE from 'three';
 import {P, G, toon, glow, glass, loft, wing, fin, lathe, cyl, sph, cap, tor, barrel} from './lib.js';
-import {mg, cg, mz, V3, limb, stAt, band, belt, wings2, fins2, pylon, bomb, missile, nozzle, canopy, flyBob, pulse, bay, NL, vloft} from './air_a.js';
+import {mg, cg, mz, V3, limb, stAt, band, belt, wings2, fins2, pylon, bomb, missile, nozzle, canopy, flyBob, pulse, bay, NL} from './air_a.js';
 
 export const VC = {main: 0xc63c3c, gra: 0x34343c, gold: 0xe9c46a, dark: 0x1e1e24, metal: 0x707079, glow: 0xff7a2e, hot: 0xffa24a};
 const M = () => toon(VC.main), GR = () => toon(VC.gra), AU = () => toon(VC.gold), D = () => toon(VC.dark), ME = () => toon(VC.metal);
@@ -165,47 +165,6 @@ export function heavy_bomber() {
     P(q, sph(.42, 16, 10), D()); P(q, tor(.42, .06, 18), AU(), 0, .05, 0, Math.PI / 2); for (const d of [-.12, .12]) P(q, barrel(.05, 1.1), ME(), d, .16, .2, -.12); return q; });
   lights(b, 14.6, -.05, -3.6);
   g.userData = {muzzle: bays[0], muzzles: [...bays, ...aa.map(q => mz(q, 0, .32, 1.35))], turrets: aa, bombBay: mz(b, 0, -.9, -.7), anim: t => { flyBob(b, t, .4); pulse(noz, t); aa.forEach((q, i) => { q.rotation.y = Math.sin(t * .7 + i * 2) * 1.2; }); }};
-  return g;
-}
-
-// sleek recon jet with a dorsal sensor blade and belly canoe
-export function radar_plane() {
-  const g = G(), b = G(); g.add(b);
-  const st = [{z: -8.5, w: .5, h: .6, y: .6}, {z: -6.5, w: 1.6, h: 1.6, y: .4}, {z: -2, w: 2.3, h: 2.2, y: .1}, {z: 4, w: 2.3, h: 2.2}, {z: 7, w: 1.6, h: 1.5, y: -.1}, {z: 8.8, w: .6, h: .6, y: -.2}, {z: 9.8, w: .05, h: .05, y: -.25}];
-  P(b, loft(st), GR());
-  const ns = stAt(st, 8.7); P(b, loft([{...ns, w: ns.w + .03, h: ns.h + .03}, {z: 9.84, w: .06, h: .06, y: -.25}]), M());
-  for (const z of [7.4, 2, -3.5]) band(b, st, z, D());
-  belt(b, st, .2, .2, M(), .05, -7.6, 9.2);
-  canopy(b, 0, .55, 7.3, .75, .45, 1.2, GS(), AU(), [-.25, .3]);
-  for (let i = 0; i < 4; i++) for (const sx of [-1, 1]) P(b, cg('vrw', () => sph(.13, 10, 8)), GS(), sx * 1.13, .4, 4.6 - i * 1.3).scale.set(.4, .9, 1.4);
-  wings2(b, [[0, 3], [7.5, -1.8], [7.5, -2.8], [0, -1.6]], .28, M(), 1.0, -.6, 0, .07);
-  wings2(b, [[0, 2.75], [7.4, -1.85], [7.4, -2.1], [0, 2.3]], .1, AU(), 1.0, -.47, 0, .07);
-  fins2(b, [[0, -1.8], [1.5, -2.6], [1.5, -3.0], [0, -2.8]], .14, AU(), 8.45, -.6 + 7.5 * Math.sin(.07), 0, .35);
-  const noz = [];
-  for (const sx of [-1, 1]) {
-    const nc = [{z: -6.2, w: .8, h: .8, y: .75}, {z: -5.6, w: 1.0, h: 1.0, y: .75}, {z: -3, w: 1.05, h: 1.05, y: .75}, {z: -2.5, w: .95, h: .95, y: .75}];
-    P(b, loft(nc), GR(), sx * 1.85); band(b, nc, -2.6, AU(), sx * 1.85, .1, .04);
-    P(b, cyl(.4, .4, .05, 16), D(), sx * 1.85, .75, -2.47, Math.PI / 2);
-    P(b, wing([[0, -3.2], [.8, -3.6], [.8, -5.2], [0, -5.4]].map(([x, z]) => [x * sx, z]), .12), M(), sx * .9, .7);
-    noz.push(nozzle(b, sx * 1.85, .75, -6.15, .36, .5, ME(), VC.hot, AU()));
-  }
-  P(b, fin([[0, -4.6], [3.4, -7.8], [3.4, -9.0], [0, -8.6]], .24), M(), 0, 1.0);
-  wings2(b, [[0, -7.4], [3.0, -8.8], [3.0, -9.5], [0, -9.3]], .18, M(), 0, 4.35);
-  P(b, wing([[-.3, -7.2], [.3, -7.2], [.3, -9.4], [-.3, -9.4]], .3), AU(), 0, 4.4);
-  // dorsal sensor blade
-  for (const z of [-2.6, 2.2]) P(b, fin([[0, .5], [1.1, .3], [1.1, -.5], [0, -.7]], .2), GR(), 0, 1.05, z);
-  const bl = [{z: -4.4, w: .22, h: .3, y: 2.6, n: 3}, {z: -3.6, w: .42, h: 1.0, y: 2.6, n: 3}, {z: 3.6, w: .42, h: 1.0, y: 2.6, n: 3}, {z: 4.5, w: .22, h: .3, y: 2.6, n: 3}];
-  P(b, loft(bl), M()); band(b, bl, 0, AU());
-  for (const sx of [-1, 1]) P(b, cg('vrbs', () => new THREE.BoxGeometry(.03, .5, 6.4)), glow(0x7a2a10), sx * .21, 2.6, 0);
-  const scan = [];
-  for (const sx of [-1, 1]) scan.push(P(b, cg('vrsc', () => new THREE.BoxGeometry(.05, .56, .5)), GL(), sx * .22, 2.6, 0));
-  const can = [{z: -2.5, w: .3, h: .2, y: -1.2}, {z: -1.5, w: .8, h: .5, y: -1.2}, {z: 3, w: .8, h: .5, y: -1.2}, {z: 4, w: .3, h: .2, y: -1.2}];
-  P(b, loft(can), D()); slit(b, 0, -1.47, .7, 3.4, .05);
-  lights(b, 8.5, -.05, -2.2);
-  g.userData = {muzzle: mz(b, 0, -.2, 9.8), anim: t => {
-    flyBob(b, t, .7); pulse(noz, t);
-    for (const s of scan) s.position.z = Math.sin(t * 2.2) * 2.9;
-  }};
   return g;
 }
 

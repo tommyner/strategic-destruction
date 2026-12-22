@@ -35,13 +35,12 @@ export function makeNoise(seed) {
   for (let i = 0; i < 512; i++) p[i] = perm[i & 255];
   const gx = new Float32Array(256), gz = new Float32Array(256);
   for (let i = 0; i < 256; i++) { const a = r() * Math.PI * 2; gx[i] = Math.cos(a); gz[i] = Math.sin(a); }
-  const fade = t => t * t * t * (t * (t * 6 - 15) + 10);
   function n(x, z) {
     const X = Math.floor(x), Z = Math.floor(z), fx = x - X, fz = z - Z, xi = X & 255, zi = Z & 255;
-    const g = (i, j, dx, dz) => { const h = p[p[xi + i] + zi + j]; return gx[h] * dx + gz[h] * dz; };
-    const u = fade(fx), v = fade(fz);
-    const a = g(0, 0, fx, fz) + u * (g(1, 0, fx - 1, fz) - g(0, 0, fx, fz));
-    const b = g(0, 1, fx, fz - 1) + u * (g(1, 1, fx - 1, fz - 1) - g(0, 1, fx, fz - 1));
+    // written out in full: this runs millions of times while a map is built
+    const u = fx * fx * fx * (fx * (fx * 6 - 15) + 10), v = fz * fz * fz * (fz * (fz * 6 - 15) + 10), c0 = p[xi] + zi, c1 = p[xi + 1] + zi;
+    const h00 = p[c0], h10 = p[c1], h01 = p[c0 + 1], h11 = p[c1 + 1], g00 = gx[h00] * fx + gz[h00] * fz, g01 = gx[h01] * fx + gz[h01] * (fz - 1);
+    const a = g00 + u * (gx[h10] * (fx - 1) + gz[h10] * fz - g00), b = g01 + u * (gx[h11] * (fx - 1) + gz[h11] * (fz - 1) - g01);
     return (a + v * (b - a)) * 1.45;
   }
   // fractal sum, roughly -1..1

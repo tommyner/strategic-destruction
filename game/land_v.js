@@ -2,7 +2,7 @@
 // Owned by the land-units agent.
 import * as THREE from 'three';
 import {P, G, toon, glow, glass, loft, wing, fin, lathe, cyl, sph, cap, tor, barrel} from './lib.js';
-import {vloft, V3, muzzle, gc, limb, plate, halfDome, arcBand, walkLegs, gait, at, merged, rod} from './land_a.js';
+import {vloft, V3, muzzle, gc, limb, gait, at, merged, rod} from './land_a.js';
 
 export const VC = {main: 0xc63c3c, gra: 0x34343c, gold: 0xe9c46a, dark: 0x1e1e24, metal: 0x707079, glow: 0xff7a2e, deep: 0x9e2c30};
 export const M = () => toon(VC.main), GR = () => toon(VC.gra), AU = () => toon(VC.gold), D = () => toon(VC.dark), ME = () => toon(VC.metal), M2 = () => toon(VC.deep);
@@ -326,28 +326,6 @@ export function heavy_bot() {
   return g;
 }
 
-export function sniper_bot() {
-  const g = G(), body = G(); g.add(body);
-  const legs = [-1, 1].map(sx => vLeg(body, sx * .65, 5.0, .62, {shin: D()}));
-  const pod = G(); pod.position.y = 5.15; body.add(pod);
-  P(pod, loft([{z: -1.2, w: .6, h: .5, tt: .25}, {z: -.7, w: 1.1, h: .9, tt: .3, n: 2.5}, {z: .6, w: 1.0, h: .8, tt: .35, n: 2.5}, {z: 1.1, w: .4, h: .3}]), M());
-  const head = G(); head.position.set(0, .45, .7); pod.add(head);
-  seg(head, V3(0, 0, -.2), V3(0, -.05, 1.3), .4, .32, GR(), .3);
-  P(head, sph(.13, 10, 8), GL(), .16, .08, .5); P(head, sph(.13, 10, 8), GL(), -.16, .08, .5);
-  // long rail rifle on top
-  const rif = G(); rif.position.set(0, .7, -.4); pod.add(rif);
-  P(rif, loft([{z: -1.4, w: .3, h: .45, n: 2.6}, {z: -1.0, w: .45, h: .55, n: 2.6, tt: .3}, {z: 1.0, w: .42, h: .5, n: 2.6, tt: .3}, {z: 1.3, w: .3, h: .3}]), GR());
-  for (const s of [-1, 1]) P(rif, loft([{z: .8, w: .08, h: .26, n: 4}, {z: 7.0, w: .08, h: .24, n: 4}, {z: 7.3, w: .04, h: .1, n: 4}]), D(), s * .12, 0, 0);
-  P(rif, cap(.04, 5.8), GL(), 0, 0, 3.9, Math.PI / 2);
-  for (let i = 0; i < 3; i++) P(rif, tor(.2, .04, 12), AU(), 0, 0, 2.0 + i * 1.8);
-  P(rif, barrel(.1, 1.2, 12), M(), 0, .38, -.3); P(rif, cyl(.08, .08, .04, 12), CAN(), 0, .38, .92, Math.PI / 2);
-  P(pod, fin([[0, .3], [1.3, -.8], [1.3, -1.1], [0, -.7]], .1), AU(), 0, .5, -.5);
-  g.userData = {muzzle: muzzle(rif, 0, 0, 7.4), turret: pod, barrel: rif, anim: (t, w = 1) => {
-    pod.rotation.y = Math.sin(t * .5) * .12; gait(body, legs, t, 2.4, .3, w, true, pod, .6); head.rotation.y = Math.sin(t * 1.4) * .2;
-  }};
-  return g;
-}
-
 // six-legged siege walker with a dorsal beam cannon
 export function titan() {
   const g = G(), body = G(); g.add(body);
@@ -377,144 +355,6 @@ export function titan() {
 }
 
 // =================== VEHICLES (hover) ===================
-export function builder_vehicle() {
-  const g = G();
-  const h = vHover(g, {len: 6.2, W: 3.5, H: 1.0, y: .9, pw: 1.15, ph: .8, podX: 2.25, pods: [[-1.75, .42], [1.75, .42]]});
-  P(h.b, sph(.55, 16, 12), CAN(), 0, h.top - .12, 1.3).scale.set(1, .5, 1.5);
-  const arm = G(); arm.position.set(0, h.top, -1.2); h.b.add(arm);
-  P(arm, cyl(.6, .7, .35, 18), GR(), 0, .15);
-  const b1 = G(); b1.position.y = .35; b1.rotation.x = -.8; arm.add(b1);
-  seg(b1, V3(0, 0, 0), V3(0, 0, 2.6), .42, .48, AU());
-  P(b1, sph(.3), ME(), 0, 0, 2.6);
-  const b2 = G(); b2.position.set(0, 0, 2.6); b2.rotation.x = 1.45; b1.add(b2);
-  seg(b2, V3(0, 0, 0), V3(0, 0, 1.5), .32, .34, M());
-  P(b2, cyl(.12, .3, .5, 12), D(), 0, 0, 1.7, Math.PI / 2);
-  const tip = P(b2, sph(.2, 12, 8), GL(), 0, 0, 2.05);
-  for (const sx of [-1, 1]) P(h.b, loft([{z: -2.6, w: .5, h: .4, n: 3}, {z: -.6, w: .5, h: .4, n: 3}]), D(), sx * .9, h.top - .05, 0);
-  g.userData = {muzzle: muzzle(b2, 0, 0, 2.1), turret: arm, barrel: b1, nano: tip, anim: t => {
-    hoverAnim(h.b)(t); arm.rotation.y = Math.sin(t * .7) * .7; b1.rotation.x = -.8 + Math.sin(t * 1.2) * .15; tip.scale.setScalar(1 + Math.sin(t * 9) * .2);
-  }};
-  return g;
-}
-
-export function scout_car() {
-  const g = G();
-  const h = vHover(g, {len: 5.2, W: 1.6, H: .75, y: .7, pw: .7, ph: .5, podX: 1.25, wash: 1.3});
-  P(h.b, sph(.55, 16, 12), CAN(), 0, h.top - .05, .2).scale.set(.8, .55, 1.6);
-  for (const sx of [-1, 1]) {
-    seg(h.b, V3(sx * .5, h.y + .4, -.6), V3(sx * 1.2, h.y + .35, .1), .25, .14, GR(), .8);
-    P(h.b, barrel(.05, 1.2, 8), ME(), sx * .45, h.y + .25, 2.2);
-  }
-  P(h.b, fin([[0, -1.6], [1.0, -2.4], [1.0, -2.7], [0, -2.5]], .1), M(), 0, h.top - .1);
-  g.userData = {muzzle: muzzle(h.b, .45, h.y + .25, 3.5), muzzles: [muzzle(h.b, .45, h.y + .25, 3.5), muzzle(h.b, -.45, h.y + .25, 3.5)], anim: t => { hoverAnim(h.b, 3)(t); h.b.rotation.z = Math.sin(t * 1.6) * .07; }};
-  return g;
-}
-
-export function light_tank() {
-  const g = G();
-  const h = vHover(g, {len: 6.0, W: 2.8, H: .85, y: .85, pw: .75, ph: .6});
-  const T = vTurret(h.b, {w: 1.8, l: 2.2, h: .7, y: h.top - .05, z: -.4, kind: 'rail', blen: 3.2, cal: .1, mat: M()});
-  g.userData = {muzzle: T.mzs[0], turret: T.tur, barrel: T.bar, anim: t => { hoverAnim(h.b, 2.4)(t); T.tur.rotation.y = Math.sin(t * .8) * .5; }};
-  return g;
-}
-
-export function aa_vehicle() {
-  const g = G();
-  const h = vHover(g, {len: 6.6, W: 3.0, H: .9, y: .9, pw: .8, ph: .62});
-  const tur = G(); tur.position.set(0, h.top - .05, -.6); h.b.add(tur);
-  P(tur, cyl(.8, .9, .3, 20), D(), 0, .1);
-  P(tur, loft([{z: -1.2, w: 1.0, h: .8, y: .6, tt: .35}, {z: -.7, w: 1.6, h: 1.1, y: .65, tt: .4, n: 2.6}, {z: .8, w: 1.3, h: .9, y: .6, tt: .45, n: 2.6}, {z: 1.2, w: .4, h: .3, y: .5}]), GR());
-  P(tur, loft([{z: -.8, w: 1.62, h: .1, y: .55, n: 4}, {z: .75, w: 1.36, h: .1, y: .52, n: 4}, {z: 1.1, w: .7, h: .08, y: .5, n: 4}]), AU());
-  P(tur, merged('vae', () => [-1, 1].map(s => at(cap(.055, .28, 8), s * .24, .72, 1.0, 0, s * .5, Math.PI / 2 - s * .3))), GL());
-  const bar = G(); bar.position.set(0, .75, 0); bar.rotation.x = -.75; tur.add(bar);
-  const mzs = [];
-  for (const sx of [-1, 1]) {
-    P(bar, loft([{z: -1.0, w: .7, h: .9, tt: .2, n: 3}, {z: 1.0, w: .7, h: .9, tt: .2, n: 3}, {z: 1.15, w: .55, h: .7, n: 3}]), M(), sx * 1.05);
-    for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) P(bar, cyl(.001, .12, .4, 10), GL(), sx * 1.05 - .16 + i * .32, -.2 + j * .4, 1.3, Math.PI / 2);
-    P(bar, loft([{z: -.9, w: .74, h: .06, y: .3, n: 4}, {z: .9, w: .74, h: .06, y: .3, n: 4}]), AU(), sx * 1.05);
-    mzs.push(muzzle(bar, sx * 1.05, 0, 1.6));
-  }
-  P(bar, cyl(.12, .12, 1.6, 10), ME(), 0, 0, 0, 0, 0, Math.PI / 2);
-  const ring = G(); ring.position.set(0, 1.55, -.4); tur.add(ring);
-  P(ring, cyl(.06, .06, .5, 8), ME(), 0, -.25);
-  P(ring, tor(.6, .07, 24), GL(), 0, 0, 0, Math.PI / 2);
-  for (let i = 0; i < 3; i++) P(ring, fin([[0, 0], [.5, -.2], [.5, -.4], [0, -.3]], .06), AU(), Math.cos(i * 2.1) * .6, 0, Math.sin(i * 2.1) * .6, 0, -i * 2.1);
-  g.userData = {muzzle: mzs[0], muzzles: mzs, turret: tur, barrel: bar, anim: t => {
-    hoverAnim(h.b)(t); tur.rotation.y = Math.sin(t * .9) * .7; ring.rotation.y = t * 3; bar.rotation.x = -.75 + Math.sin(t * 1.2) * .15;
-  }};
-  return g;
-}
-
-export function main_tank() {
-  const g = G();
-  const h = vHover(g, {len: 8.4, W: 3.6, H: 1.0, y: 1.0, pw: 1.0, ph: .8});
-  const T = vTurret(h.b, {w: 2.6, l: 3.2, h: .9, y: h.top - .05, z: -.7, kind: 'rail', blen: 5.0, cal: .12, twin: .42});
-  g.userData = {muzzle: T.mzs[0], muzzles: T.mzs, turret: T.tur, barrel: T.bar, anim: t => { hoverAnim(h.b)(t); T.tur.rotation.y = Math.sin(t * .7) * .4; }};
-  return g;
-}
-
-export function heavy_tank() {
-  const g = G();
-  const h = vHover(g, {len: 9.6, W: 4.2, H: 1.25, y: 1.0, pw: 1.1, ph: .9, podX: 2.45, pods: [[-2.3, .45], [2.3, .45]]});
-  const T = vTurret(h.b, {w: 3.2, l: 4.0, h: 1.2, y: h.top - .05, z: -.9, kind: 'plasma', blen: 5.6, cal: .26, rings: 4, mat: M2()});
-  for (const sx of [-1, 1]) P(T.tur, loft([{z: -1.6, w: .5, h: .7, tt: .3, n: 2.6}, {z: .8, w: .5, h: .7, tt: .3, n: 2.6}, {z: 1.1, w: .3, h: .4}]), GR(), sx * 1.75, .5, 0);
-  const mzs = [...T.mzs];
-  for (const sx of [-1, 1]) { P(T.tur, barrel(.06, 1.2, 8), ME(), sx * 1.75, .5, 1.0); mzs.push(muzzle(T.tur, sx * 1.75, .5, 2.3)); }
-  g.userData = {muzzle: mzs[0], muzzles: mzs, turret: T.tur, barrel: T.bar, anim: t => { hoverAnim(h.b, 1.6)(t); T.tur.rotation.y = Math.sin(t * .5) * .35; }};
-  return g;
-}
-
-export function artillery_vehicle() {
-  const g = G();
-  const h = vHover(g, {len: 8.8, W: 3.6, H: 1.0, y: 1.0, pw: 1.0, ph: .8});
-  const T = vTurret(h.b, {w: 3.0, l: 3.8, h: 1.4, y: h.top - .05, z: -1.6, kind: 'plasma', blen: 7.6, cal: .2, rings: 5, pitch: -.42, mat: M(), fin: false});
-  for (const sx of [-1, 1]) P(T.tur, cyl(.35, .35, 2.4, 14), GR(), sx * 1.55, .7, -.6, Math.PI / 2);
-  P(T.tur, fin([[0, .6], [1.4, -.6], [1.4, -1.0], [0, -.8]], .12), AU(), 0, 1.4, -1.0);
-  g.userData = {muzzle: T.mzs[0], turret: T.tur, barrel: T.bar, anim: t => { hoverAnim(h.b, 1.8)(t); T.tur.rotation.y = Math.sin(t * .35) * .3; T.bar.rotation.x = -.42 + Math.sin(t * .6) * .07; }};
-  return g;
-}
-
-export function rocket_artillery() {
-  const g = G();
-  const h = vHover(g, {len: 9.0, W: 3.2, H: .95, y: 1.0, pw: .9, ph: .7, pods: [[-2.2, .5], [2.2, .5]]});
-  // cockpit forward
-  P(h.b, sph(.5, 16, 12), CAN(), 0, h.top - .18, 2.6).scale.set(1, .5, 1.6);
-  // tilting launch rack with exposed missiles
-  const tur = G(); tur.position.set(0, h.top - .1, -1.4); h.b.add(tur);
-  P(tur, cyl(.8, .9, .3, 18), D(), 0, .1);
-  const bar = G(); bar.position.set(0, .5, -1.2); bar.rotation.x = -.55; tur.add(bar);
-  P(bar, loft([{z: -.3, w: 2.6, h: .35, n: 4, tt: .2}, {z: 3.4, w: 2.6, h: .35, n: 4, tt: .2}, {z: 3.6, w: 2.2, h: .2, n: 4}]), GR());
-  for (const sx of [-1, 1]) P(bar, loft([{z: -.3, w: .16, h: .5, y: .3, n: 4}, {z: 3.3, w: .16, h: .5, y: .3, n: 4}]), M(), sx * 1.35);
-  const mis = gc('vmis', () => cap(.13, 2.4, 10).rotateX(Math.PI / 2)), tip = gc('vtip', () => cyl(.001, .13, .35, 10).rotateX(Math.PI / 2));
-  for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) {
-    const x = -1.0 + i * .4, y = .35 + j * .36;
-    P(bar, mis, toon(0xe8e4dc), x, y, 1.6); P(bar, tip, GL(), x, y, 3.0);
-  }
-  for (const sx of [-1, 1]) P(bar, cyl(.1, .1, 1.4, 8), ME(), sx * .8, -.4, .4, Math.PI / 2 - .55);
-  g.userData = {muzzle: muzzle(bar, 0, .5, 3.4), turret: tur, barrel: bar, anim: t => { hoverAnim(h.b, 1.7)(t); tur.rotation.y = Math.sin(t * .4) * .3; bar.rotation.x = -.55 + Math.sin(t * .7) * .08; }};
-  return g;
-}
-
-export function super_tank() {
-  const g = G();
-  const h = vHover(g, {len: 16, W: 7.4, H: 2.0, y: 1.4, pw: 1.8, ph: 1.4, podX: 4.2, pods: [[-4.2, .4], [4.0, .4]]});
-  const T = vTurret(h.b, {w: 4.8, l: 6.0, h: 1.8, y: h.top - .1, z: -1.8, kind: 'rail', blen: 8.0, cal: .2, twin: .75, mat: M2()});
-  // anti-air mount on the turret roof
-  const aa = vTurret(T.tur, {w: 1.2, l: 1.5, h: .6, y: 1.7, z: -1.0, kind: 'gun', blen: 1.8, cal: .075, twin: .17, pitch: -.65, fin: false});
-  // third rail in the middle
-  for (const s of [-1, 1]) P(T.bar, loft([{z: -.3, w: .18, h: .5, n: 4}, {z: 6.5, w: .18, h: .5, n: 4}]), D(), s * .2, .45, 0);
-  P(T.bar, cap(.07, 5.6), GL(), 0, .45, 3.3, Math.PI / 2);
-  const mzs = [...T.mzs, muzzle(T.bar, 0, .45, 6.8), ...aa.mzs], sec = [];
-  for (const sx of [-1, 1]) {
-    const s = vTurret(h.b, {w: 1.7, l: 2.2, h: .8, y: h.top - .4, z: 4.0, kind: 'plasma', blen: 2.6, cal: .14, rings: 2});
-    s.tur.position.x = sx * 2.4; sec.push(s.tur); mzs.push(...s.mzs);
-  }
-  for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) P(h.b, fin([[0, .4], [1.4, -.4], [1.4, -.8], [0, -.6]], .14), AU(), sx * 2.4, h.top - .2, -6.2 + i * 1.0, 0, 0, sx * -.3);
-  g.userData = {muzzle: mzs[0], muzzles: mzs, turret: T.tur, barrel: T.bar, anim: t => {
-    hoverAnim(h.b, 1.2)(t); T.tur.rotation.y = Math.sin(t * .3) * .3; sec.forEach((s, i) => { s.rotation.y = Math.sin(t * .8 + i * 2.4) * .7; }); aa.tur.rotation.y = Math.sin(t * .9) * 1.2;
-  }};
-  return g;
-}
 
 export function siege_artillery() {
   const g = G();

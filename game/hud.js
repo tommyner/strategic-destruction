@@ -5,14 +5,20 @@
 // alert(text, seconds?, {kind: 'danger'|'warn'|'friendly', id, icon, sub, done}) -> {set(seconds), text(t), close()}: big warning banner with countdown.
 //   Calling it again with the same id (default: the text) updates the banner instead of adding one. set() takes over the clock (use it with
 //   game time); without set() it counts down in real time. At 0 it shows `done` and closes. dismissAlert(id) removes one, or all without an id.
+// Pictures: opts {renderer, bank} (or portraits: an object from ui_portraits.js) puts rendered unit pictures on every button; line icons stand in until one is ready.
+//   repaint() draws all pictures again (team colour changes do it by themselves), setAccent({acc, glow, hi}) overrides the accent.
+//   Selection items may carry faction, queue: [ids], prod: id (factory queue row) next to progress.
 // Extras: setStyle(id), setFaction('a'|'v'), onMinimap(fn), el, minimapCanvas.
 // Conventions: setTime.dayFrac 0 = midnight, .25 sunrise, .5 noon, .75 sunset; sunElev in radians (optional,
 // derived from dayFrac when missing); windDir in radians, compass bearing the wind blows TOWARD (0 = north/up on
 // the minimap, clockwise); windStrength 0..1. Costs are {m, e} (a plain number means metal only).
 import {svg, iconFor, catOf} from './ui_icons.js';
 import {CSS} from './ui_styles.js';
+import {createPortraits} from './ui_portraits.js';
+import {infoOf, shortName} from './ui_info.js';
 
 export const STYLES = [
+  {id: 'console', name: 'Iron console', blurb: 'One solid steel console: a build panel with large pictures of every unit and building, the minimap bolted to its foot and a supply rail across the top. The rest of the screen is battlefield.'},
   {id: 'classic', name: 'Classic sidebar', blurb: 'One command column on the left with the minimap on top, orders and the build grid below, and a resource strip across the top. Bevelled gunmetal with amber readouts.'},
   {id: 'modern', name: 'Clean modern', blurb: 'Floating frosted-glass cards and thin type. Selection, orders and builds share one bottom-centre command card so the battlefield stays open.'},
   {id: 'tactical', name: 'Military tactical', blurb: 'Olive drab and khaki field kit: stencil capitals, hard edges, segmented gauges, map grid references and a full-width command strip.'},
@@ -22,6 +28,7 @@ export const STYLES = [
 
 // which block goes in which dock, per style (docks are positioned by ui_styles.js)
 const LAYOUT = {
+  console: {tr: ['res', 'env', 'menu'], panel: ['sel', 'ord', 'build'], foot: ['mini'], feed: ['feed']},
   classic: {top: ['menu', 'res', 'env'], side: ['mini', 'sel', 'ord', 'build'], feed: ['feed']},
   modern: {top: ['res'], tr: ['env', 'menu'], bl: ['mini'], cmd: ['sel', 'ord', 'build'], feed: ['feed']},
   tactical: {top: ['menu', 'res', 'env'], strip: ['sel', 'ord', 'build', 'mini'], feed: ['feed']},
@@ -29,22 +36,25 @@ const LAYOUT = {
   cartoon: {tl: ['res'], tr: ['env', 'menu'], bl: ['mini'], bottom: ['build'], br: ['sel', 'ord'], feed: ['feed']}
 };
 const HEAD = { // panel headings (styles that show them use [data-h])
-  classic: {},
+  classic: {}, console: {},
   tactical: {sel: 'Unit status', ord: 'Orders', build: 'Construction', mini: 'Map grid', feed: 'Signals log'},
   holo: {sel: 'Selection', ord: 'Command', build: 'Fabrication', mini: 'Tactical scan', feed: 'Comms'},
   modern: {}, cartoon: {sel: 'Selected', ord: 'Orders', build: 'Build'}
 };
+// the console replaced the old default: a stored 'classic' from before was hardly ever a choice, so it moves over once
+try { const o = JSON.parse(localStorage.getItem('sh-setup') || 'null'); if (!localStorage.getItem('sh-hud2')) { localStorage.setItem('sh-hud2', '1'); if (o?.hud === 'classic') localStorage.setItem('sh-setup', JSON.stringify({...o, hud: 'console'})); } } catch (e) { /* no storage */ }
 const TABS = [['eco', 'Economy', 'Eco'], ['fac', 'Factories', 'Fact'], ['def', 'Defence', 'Def'], ['sen', 'Sensors', 'Sens']];
-const KEYS = 'QWERTASDFGZXCVYUIOPHJKLNM'; // B is the build key itself
+const PAGED = {console: 3}; // styles that show the build menu in pages, with the number of columns
+const KEYS = 'QERTFGZXCVYUIOPHJKLNM'; // B is the build key itself
 export const FACTIONS = {
-  a: {name: 'Aegis Union', acc: '#4f7fc4', glow: '#7fe6ff', hi: '#d8dee6', dark: '#2c3340'},
-  v: {name: 'Vex Collective', acc: '#c63c3c', glow: '#ff7a2e', hi: '#e9c46a', dark: '#34343c'}
+  a: {name: 'Arganium', acc: '#4f7fc4', glow: '#7fe6ff', hi: '#d8dee6', dark: '#2c3340'},
+  v: {name: 'Cavexlion', acc: '#c63c3c', glow: '#ff7a2e', hi: '#e9c46a', dark: '#34343c'}
 };
 export const DEFAULT_ORDERS = [
-  {id: 'move', label: 'Move', key: 'M'}, {id: 'attack', label: 'Attack', key: 'A'}, {id: 'patrol', label: 'Patrol', key: 'P'},
-  {id: 'guard', label: 'Guard', key: 'G'}, {id: 'stop', label: 'Stop', key: 'S'}, {id: 'reclaim', label: 'Reclaim', key: 'E'},
-  {id: 'repair', label: 'Repair', key: 'R'}, {id: 'fire', label: 'Fire at will', key: 'F', group: 'fire', active: true},
-  {id: 'hold', label: 'Hold fire', key: 'H', group: 'fire'}
+  {id: 'move', label: 'Move', key: 'M'}, {id: 'attack', label: 'Attack', key: 'F'}, {id: 'patrol', label: 'Patrol', key: 'P'},
+  {id: 'guard', label: 'Guard', key: 'G'}, {id: 'stop', label: 'Stop', key: 'X'}, {id: 'reclaim', label: 'Reclaim', key: 'R'},
+  {id: 'repair', label: 'Repair', key: 'T'}, {id: 'fire', label: 'Fire at will', key: '', group: 'fire', active: true},
+  {id: 'hold', label: 'Hold fire', key: '', group: 'fire'}
 ];
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 let uid = 0;
@@ -53,21 +63,30 @@ const fmt = n => { n = +n || 0; const a = Math.abs(n); return a >= 1e5 ? (n / 1e
 const fmtS = n => { n = +n || 0; return n >= 999500 ? (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : n >= 9950 ? Math.round(n / 1000) + 'k' : n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : String(Math.round(n)); };
 const fmtR = n => { n = +n || 0; if (Math.abs(n) < .05) return '0'; return Math.abs(n) >= 100 ? Math.round(n).toLocaleString('en-US') : n.toFixed(1); };
 const costOf = c => typeof c === 'number' ? {m: c, e: 0} : {m: c?.m || 0, e: c?.e || 0};
+const badge = s => s ? `<span class="sb sb-${s}" title="${{up: 'Upgrading', off: 'Switched off', assist: 'Assisting'}[s] || ''}">${svg({up: 'upgrading', off: 'power', assist: 'assist'}[s])}</span>` : '';
 const tierB = t => t ? `<span class="tb t${t}">T${t}</span>` : '';
 function injectCSS() {
   if (document.getElementById('shh-css')) return;
   const s = document.createElement('style'); s.id = 'shh-css'; s.textContent = CSS; document.head.appendChild(s);
 }
 
-export function createHUD(root, styleId = 'classic', opts = {}) {
+export function createHUD(root, styleId = 'console', opts = {}) {
   injectCSS();
   if (getComputedStyle(root).position === 'static') root.style.position = 'relative';
   const id = ++uid, t0 = performance.now();
-  const S = {style: LAYOUT[styleId] ? styleId : 'classic', faction: opts.faction || 'a', res: null, sel: [], selPick: null, selSig: null, alerts: [], buildHtml: null, scroll: {},
+  const S = {style: LAYOUT[styleId] ? styleId : 'console', faction: opts.faction || 'a', res: null, sel: [], selPick: null, selSig: null, selNote: '', alerts: [], buildHtml: null, ordHtml: null, qHtml: null, scroll: {}, page: {}, accent: null,
     build: [], buildPick: null, tab: 'eco', orders: DEFAULT_ORDERS.map(o => ({...o})), orderPick: null, time: null, feed: [],
     draw: null, mmFns: opts.onMinimap ? [opts.onMinimap] : [], armed: false, menuOpen: false};
   const el = document.createElement('div'); el.className = 'shh';
   root.appendChild(el);
+  // ---------- pictures ----------
+  const own = !opts.portraits, pics = opts.portraits || (opts.renderer && opts.bank ? createPortraits({renderer: opts.renderer, bank: opts.bank}) : null);
+  const facOf = u => FACTIONS[u.faction] ? u.faction : Object.keys(FACTIONS).find(k => (u.sub || '').includes(FACTIONS[k].name)) || S.faction;
+  const pic = (id, f = S.faction, icon) => `<span class="pi" data-pic="${esc(id)}|${f}">${svg(icon || iconFor(id))}</span>`;
+  const putPic = (n, url) => { const i = new Image(); i.alt = ''; i.draggable = false; i.src = url; n.replaceChildren(i); n.classList.add('ok'); };
+  function fillPics(box) { if (pics && box) for (const n of [...box.querySelectorAll('[data-pic]:not(.ok)')].reverse()) { const [id, f] = n.dataset.pic.split('|'), u = pics.get(id, f); if (u) putPic(n, u); } } // the last one asked for is drawn first
+  const offPics = pics?.onReady((id, f, url) => { for (const n of el.querySelectorAll(`[data-pic="${id}|${f}"]`)) putPic(n, url); });
+
   let R = {}; // element refs for the current style
   const q = s => el.querySelector(s);
 
@@ -121,8 +140,12 @@ export function createHUD(root, styleId = 'classic', opts = {}) {
     },
     build() {
       const d = document.createElement('div'); d.className = 'pn b-build';
-      d.innerHTML = `<div class="tabs" role="tablist">${TABS.map(([k, n, sn]) => `<button role="tab" data-k="${k}" title="${n}"><span class="tn">${n}</span><span class="ts">${sn}</span><span class="tc"></span></button>`).join('')}</div><div class="bwrap"><div class="bgrid"></div><button class="bmore up" tabindex="-1" aria-label="Scroll up">${svg('chevron')}</button><button class="bmore dn" tabindex="-1" aria-label="Show more">${svg('chevron')}</button></div>`;
-      d.querySelector('.tabs').onclick = e => { const b = e.target.closest('button'); if (b) { S.tab = b.dataset.k; renderBuild(); } };
+      d.innerHTML = `<div class="tabs" role="tablist">${TABS.map(([k, n, sn]) => `<button role="tab" data-k="${k}" title="${n}"><span class="tn">${n}</span><span class="ts">${sn}</span><span class="tc"></span></button>`).join('')}</div><div class="bwrap"><div class="bgrid"></div><button class="bmore up" tabindex="-1" aria-label="Scroll up">${svg('chevron')}</button><button class="bmore dn" tabindex="-1" aria-label="Show more">${svg('chevron')}</button></div><div class="bf"><span class="bft"></span><span class="bpg"></span></div><div class="bq" hidden></div>`;
+      // a click on the open tab turns the page (so does Tab after B when there is only one tab)
+      d.querySelector('.tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.k === S.tab) turnPage(1, true); S.tab = b.dataset.k; renderBuild(); };
+      d.querySelector('.bpg').onclick = e => { const b = e.target.closest('button'); if (b) { S.page[S.tab] = +b.dataset.p; renderBuild(); } };
+      d.querySelector('.bwrap').addEventListener('wheel', e => { if (PAGED[S.style]) { e.preventDefault(); const n = performance.now(); if (n - (S.wheelT || 0) > 160) { S.wheelT = n; turnPage(e.deltaY > 0 ? 1 : -1); } } }, {passive: false});
+      d.querySelector('.bq').onclick = e => { const b = e.target.closest('[data-q]'); if (b) pickBuild(b.dataset.q, e, true); };
       const g = d.querySelector('.bgrid');
       g.addEventListener('scroll', () => { S.scroll[S.tab] = g.scrollTop; hideTip(); moreHint(); }, {passive: true});
       d.querySelector('.bmore.up').onclick = () => g.scrollBy({top: -g.clientHeight * .85, behavior: 'smooth'});
@@ -153,12 +176,12 @@ export function createHUD(root, styleId = 'classic', opts = {}) {
     R.canvas = R.mini.querySelector('canvas'); R.ctx = R.canvas.getContext('2d');
     R.resEls = {m: R.res.querySelector('[data-r=m]'), e: R.res.querySelector('[data-r=e]')};
     { const a = document.createElement('div'); a.className = 'dock d-alert'; a.innerHTML = '<div class="al" role="alert"></div>'; el.appendChild(a); R.alerts = a.firstChild; }
-    S.selSig = null; S.buildHtml = null;
-    renderRes(); renderTime(); renderSel(); renderOrders(); renderBuild(); renderFeed(); renderAlerts(); fit(); sizeCanvas(); moreHint();
+    S.selSig = S.buildHtml = S.ordHtml = S.qHtml = null;
+    fit(); renderRes(); renderTime(); renderSel(); renderOrders(); renderQueue(); renderBuild(); renderFeed(); renderAlerts(); sizeCanvas(); moreHint();
     if (S.menuOpen) toggleMenu(true);
   }
   function applyFaction() {
-    const f = FACTIONS[S.faction] || FACTIONS.a;
+    const f = {...(FACTIONS[S.faction] || FACTIONS.a), ...S.accent};
     el.style.setProperty('--acc', f.acc); el.style.setProperty('--glow', f.glow); el.style.setProperty('--hi', f.hi); el.style.setProperty('--fdark', f.dark);
   }
   function toggleMenu(v = !S.menuOpen) {
@@ -175,8 +198,8 @@ export function createHUD(root, styleId = 'classic', opts = {}) {
       n.querySelector('.rs').textContent = fmt(cur); n.querySelector('.rmx').textContent = ' / ' + fmt(max);
       n.querySelector('.in').textContent = '+' + fmtR(inc); n.querySelector('.out').textContent = out < .05 ? '0' : '−' + fmtR(out);
       const st = f < .03 && net < 0 ? 'stall' : f < .15 && net < 0 ? 'low' : f > .985 && net > 0 ? 'full' : '';
-      if (n.dataset.st !== st) { n.dataset.st = st; n.querySelector('.rw').textContent = st === 'stall' ? 'Stalling' : st === 'low' ? 'Low' : st === 'full' ? 'Overflow' : ''; }
-      n.title = `${k === 'm' ? 'Metal' : 'Energy'}: ${fmt(cur)} of ${fmt(max)} stored, +${fmtR(inc)} income, −${fmtR(out)} use per second${st === 'stall' ? ' — production is slowed' : st === 'full' ? ' — storage full, income wasted' : ''}`;
+      if (n.dataset.st !== st) { n.dataset.st = st; n.querySelector('.rw').textContent = st === 'stall' ? (k === 'm' ? 'Out of metal' : 'Out of energy') : st === 'low' ? 'Running low' : st === 'full' ? 'Storage full' : ''; }
+      n.title = `${k === 'm' ? 'Metal' : 'Energy'}: ${fmt(cur)} of ${fmt(max)} stored, +${fmtR(inc)} income, −${fmtR(out)} use per second${st === 'stall' ? '. Building and production are slower' : st === 'full' ? '. Storage is full, new income is lost' : ''}`;
     }
   }
   // ---------- time / wind ----------
@@ -204,27 +227,29 @@ export function createHUD(root, styleId = 'classic', opts = {}) {
     const box = R.sel?.querySelector('.sc'); if (!box) return;
     const list = S.sel || [];
     const groups = [], gm = {}, u0 = list[0] || {};
-    for (const u of list) { const k = u.id + '|' + (u.tier || ''); if (!gm[k]) { gm[k] = {id: u.id, u, n: 0, hp: 0, max: 0}; groups.push(gm[k]); } const g = gm[k]; g.n++; g.hp += u.hp ?? 1; g.max += u.maxHp ?? 1; }
-    const sig = list.length === 1 ? ['one', u0.id, u0.label, u0.sub, u0.tier, u0.vet || 0, u0.info || '', u0.progress != null, S.faction, S.style].join('|') : groups.map(g => g.id + g.n).join(',');
+    for (const u of list) { const k = u.id + '|' + (u.tier || ''); if (!gm[k]) { gm[k] = {id: u.id, u, n: 0, hp: 0, max: 0, st: ''}; groups.push(gm[k]); } const g = gm[k]; g.n++; if (u.state && g.st !== 'up') g.st = u.state; g.hp += u.hp ?? 1; g.max += u.maxHp ?? 1; }
+    const sig = list.length === 1 ? ['one', u0.id, u0.label, u0.sub, u0.tier, u0.vet || 0, u0.progress != null, u0.state || '', S.faction, S.style].join('|') : groups.map(g => g.id + g.n + g.st).join(',') + S.selNote;
     if (sig !== S.selSig) {
       S.selSig = sig; box.parentElement.dataset.n = list.length > 1 ? 'many' : list.length ? 'one' : 'none';
       if (!list.length) box.innerHTML = `<div class="none">${svg('move')}<b>Nothing selected</b><span>Click a unit or draw a box</span></div>`;
       else if (list.length === 1) {
         const u = list[0], v = Math.max(0, Math.min(3, u.vet || 0));
-        box.innerHTML = `<div class="card"><div class="cp">${svg(u.icon || iconFor(u.id))}${tierB(u.tier)}</div>
+        box.innerHTML = `<div class="card"><div class="cp">${pic(u.id, facOf(u), u.icon)}${tierB(u.tier)}${badge(u.state)}</div>
           <div class="cd"><b class="cn">${esc(u.label || u.id)}</b><span class="cs">${esc(u.sub || (FACTIONS[u.faction || S.faction]?.name || ''))}</span>
-          <div class="vet" title="Veterancy ${v} of 3">${[0, 1, 2].map(i => `<i class="${i < v ? 'on' : ''}">${svg(S.style === 'cartoon' ? 'star' : 'chevron')}</i>`).join('')}<em>${['Recruit', 'Veteran', 'Elite', 'Ace'][v]}</em></div>
-          <div class="hp"><i></i></div><span class="hpn"></span>${u.info ? `<span class="cx">${esc(u.info)}</span>` : ''}${u.progress != null ? '<div class="pg"><i></i></div>' : ''}</div></div>`;
+          ${u.noVet ? '' : `<div class="vet" title="Veterancy ${v} of 3">${[0, 1, 2].map(i => `<i class="${i < v ? 'on' : ''}">${svg(S.style === 'cartoon' ? 'star' : 'chevron')}</i>`).join('')}<em>${['Recruit', 'Veteran', 'Elite', 'Ace'][v]}</em></div>`}
+          <div class="hp"><i></i></div><span class="hpn"></span><span class="cx"></span>${u.progress != null ? '<div class="pg"><i></i><b></b></div>' : ''}</div></div>`;
       } else {
-        box.innerHTML = `<div class="mh"><b>${list.length} units</b><span>${groups.length} type${groups.length > 1 ? 's' : ''}</span></div><div class="mg">${groups.map(g =>
-          `<button class="tile" data-id="${esc(g.id)}" title="${esc(g.u.label || g.id)} ×${g.n}">${svg(g.u.icon || iconFor(g.id))}${g.n > 1 ? `<span class="cnt">${g.n}</span>` : ''}${tierB(g.u.tier)}<i class="mhp"><i></i></i></button>`).join('')}</div>`;
+        box.innerHTML = `<div class="mh"><b>${list.length} selected</b><span>${esc(S.selNote || `${groups.length} type${groups.length > 1 ? 's' : ''}`)}</span></div><div class="mg">${groups.map(g =>
+          `<button class="tile" data-id="${esc(g.id)}" title="${esc(g.u.label || g.id)} ×${g.n}">${pic(g.id, facOf(g.u), g.u.icon)}${g.n > 1 ? `<span class="cnt">${g.n}</span>` : ''}${tierB(g.u.tier)}${badge(g.st)}<i class="mhp"><i></i></i></button>`).join('')}</div>`;
       }
+      fillPics(box);
     }
     if (list.length === 1) {
       const u = list[0], f = Math.max(0, Math.min(1, (u.hp ?? 1) / (u.maxHp || 1)));
       const bar = box.querySelector('.hp i'); if (bar) { bar.style.width = (f * 100).toFixed(1) + '%'; bar.dataset.l = f < .3 ? 'low' : f < .6 ? 'mid' : ''; }
       const t = box.querySelector('.hpn'); if (t) t.textContent = `${fmt(u.hp ?? 0)} / ${fmt(u.maxHp ?? 0)}`;
-      const p = box.querySelector('.pg i'); if (p) p.style.width = (Math.max(0, Math.min(1, u.progress)) * 100).toFixed(1) + '%';
+      const x = box.querySelector('.cx'); if (x && x.textContent !== (u.info || '')) { x.textContent = u.info || ''; x.title = u.info || ''; }
+      const p = box.querySelector('.pg i'); if (p) { const k = Math.max(0, Math.min(1, u.progress)) * 100; p.style.width = k.toFixed(1) + '%'; p.nextSibling.textContent = Math.floor(k) + '%'; }
     } else if (list.length > 1) {
       box.querySelectorAll('.tile').forEach((b, i) => { const g = groups[i]; if (!g) return; const f = g.hp / (g.max || 1); const m = b.querySelector('.mhp i'); m.style.width = (f * 100).toFixed(0) + '%'; m.dataset.l = f < .3 ? 'low' : f < .6 ? 'mid' : ''; });
     }
@@ -232,7 +257,9 @@ export function createHUD(root, styleId = 'classic', opts = {}) {
   // ---------- orders ----------
   function renderOrders() {
     const g = R.ord?.querySelector('.og'); if (!g) return;
-    g.innerHTML = S.orders.map(o => `<button data-id="${esc(o.id)}" class="ob${o.active ? ' on' : ''}${o.group ? ' tg' : ''}" ${o.disabled ? 'disabled' : ''} title="${esc(o.title || o.label)}${o.key ? ' (' + o.key + ')' : ''}" aria-pressed="${!!o.active}">${svg(o.icon || o.id)}<span class="ol">${esc(o.label)}</span>${o.key ? `<kbd>${esc(o.key)}</kbd>` : ''}</button>`).join('');
+    const n = S.orders.length, html = S.orders.map(o => `<button data-id="${esc(o.id)}" class="ob${o.active ? ' on' : ''}${o.group ? ' tg' : ''}" ${o.disabled ? 'disabled' : ''} title="${esc(o.title || o.label)}${o.key ? ' (' + o.key + ')' : ''}" aria-pressed="${!!o.active}">${svg(o.icon || o.id)}<span class="ol">${esc(o.label)}</span>${o.key ? `<kbd>${esc(o.key)}</kbd>` : ''}</button>`).join('');
+    if (html === S.ordHtml) return; S.ordHtml = html; g.innerHTML = html; // untouched buttons keep a click that is under way
+    g.dataset.n = n; g.style.setProperty('--on', n > 5 ? 5 : Math.max(1, n)); if (PAGED[S.style] && R.build && pageSize() !== S.per) renderBuild();
   }
   function pickOrder(oid) {
     const o = S.orders.find(x => x.id === oid); if (!o || o.disabled) return;
@@ -243,25 +270,57 @@ export function createHUD(root, styleId = 'classic', opts = {}) {
   }
   // ---------- build ----------
   function itemsOf(cat) { return S.build.filter(it => (it.cat || catOf(it.id)) === cat); }
+  // how many buttons fit on one page (paged styles only)
+  function pageSize() {
+    const cols = PAGED[S.style], w = R.build?.querySelector('.bwrap'); if (!cols || !w) return 999; const fs = parseFloat(el.style.fontSize) || 13, gap = fs * .3, h = w.clientHeight - fs * .5 - 1;
+    const rows = Math.max(1, Math.floor((h + gap) / (fs * 6.7 + gap))); R.build.style.setProperty('--ch', Math.min(fs * 9.2, Math.floor((h - gap * (rows - 1)) / rows)) + 'px'); return cols * rows;
+  }
+  function turnPage(d, wrap) { const n = Math.ceil(itemsOf(S.tab).length / (S.per || 999)), p = (S.page[S.tab] || 0) + d; if (n < 2) return; S.page[S.tab] = wrap ? (p + n) % n : Math.max(0, Math.min(n - 1, p)); renderBuild(); }
   function renderBuild() {
     if (!R.build) return;
+    R.build.classList.toggle('mt', !S.build.length);
     R.build.querySelectorAll('.tabs button').forEach(b => {
       const k = b.dataset.k, n = itemsOf(k), qn = n.reduce((a, it) => a + (it.queued || 0), 0);
-      b.classList.toggle('on', k === S.tab); b.setAttribute('aria-selected', k === S.tab); b.disabled = !n.length;
-      b.querySelector('.tc').textContent = qn ? qn : '';
+      b.classList.toggle('on', k === S.tab && n.length > 0); b.setAttribute('aria-selected', k === S.tab); if (b.disabled !== !n.length) b.disabled = !n.length;
+      const c = b.querySelector('.tc'), t = qn ? String(qn) : ''; if (c.textContent !== t) c.textContent = t;
     });
-    const items = itemsOf(S.tab);
+    const all = itemsOf(S.tab), per = S.per = pageSize(), pages = Math.max(1, Math.ceil(all.length / per)), pg = S.page[S.tab] = Math.min(S.page[S.tab] || 0, pages - 1), items = all.slice(pg * per, pg * per + per);
     const html = items.map((it, i) => {
       const c = costOf(it.cost);
-      return `<button class="bi${it.locked ? ' lk' : ''}${it.queued ? ' qd' : ''}" data-id="${esc(it.id)}" data-i="${i}" aria-label="${esc(it.label)}${it.locked ? ' (locked)' : ''}">
-        <span class="bic">${svg(it.icon || iconFor(it.id))}</span>${tierB(it.tier)}<kbd>${KEYS[i] || ''}</kbd>
-        <span class="bl">${esc(it.label)}</span><span class="bc"><span class="cm">${fmtS(c.m)}</span><span class="ce">${fmtS(c.e)}</span></span>
-        ${it.queued ? `<span class="qn">${it.queued}</span>` : ''}${it.locked ? `<span class="lki">${svg('lock')}</span>` : ''}</button>`;
-    }).join('') || '<div class="empty">Select a builder to see what it can build</div>';
+      return `<button class="bi${it.locked ? ' lk' : ''}" data-id="${esc(it.id)}" data-i="${i}" aria-label="${esc(it.label)}, ${fmt(c.m)} metal, ${fmt(c.e)} energy${it.locked ? ' (locked)' : ''}">
+        <span class="bic">${pic(it.id, S.faction, it.icon)}<i class="bsw"></i></span>${tierB(it.tier)}<kbd>${KEYS[i] || ''}</kbd>
+        <span class="bl">${esc(shortName(it.id, it.label))}</span><span class="bc"><span class="cm">${fmtS(c.m)}</span><span class="ce">${fmtS(c.e)}</span></span>
+        <span class="qn" hidden></span>${it.locked ? `<span class="lki">${svg('lock')}<em>Needs tier ${it.tier || ''}</em></span>` : ''}</button>`;
+    }).join('') || `<div class="empty">${svg('builder')}<b>Nothing to build here</b><span>Select a builder or a factory</span><ul><li><kbd>H</kbd>Commander</li><li><kbd>I</kbd>Next idle builder</li></ul></div>`;
+    const g = R.build.querySelector('.bgrid'), key = S.tab + '|' + pg + '|' + S.faction + '|' + html;
     // only touch the page when something changed, so hovering and clicking survive frequent updates
-    const key = S.tab + '|' + html; if (key === S.buildHtml) return;
-    const g = R.build.querySelector('.bgrid'); S.buildHtml = key; g.innerHTML = html; g.scrollTop = S.scroll[S.tab] || 0; moreHint();
-    if (R.tip && !R.tip.hidden) { const b = S.tipId && g.querySelector(`.bi[data-id="${CSS_ESC(S.tipId)}"]`); b ? showTip(b) : hideTip(); }
+    if (key !== S.buildHtml) {
+      S.buildHtml = key; g.innerHTML = html; g.scrollTop = S.scroll[S.tab] || 0; moreHint();
+      if (pics) for (const it of all) pics.get(it.id, S.faction); fillPics(g);
+      const f = R.build.querySelector('.bpg'); f.innerHTML = pages > 1 ? Array.from({length: pages}, (_, i) => `<button data-p="${i}" class="${i === pg ? 'on' : ''}" aria-label="Page ${i + 1}" title="Page ${i + 1} (mouse wheel, or click the tab again)">${i + 1}</button>`).join('') : '';
+      R.build.querySelector('.bft').textContent = !all.length ? '' : pages > 1 ? `Page ${pg + 1} of ${pages}` : 'B + letter builds';
+      if (R.tip && !R.tip.hidden) { const b = S.tipId && g.querySelector(`.bi[data-id="${CSS_ESC(S.tipId)}"]`); b ? showTip(b) : hideTip(); }
+    }
+    patchBuild(items);
+  }
+  // the parts of the buttons that change all the time: queue numbers, progress, what the store can pay
+  function patchBuild(items) {
+    const g = R.build?.querySelector('.bgrid'); if (!g) return; const bs = g.querySelectorAll('.bi'), run = S.sel.find(u => u.prod), r = S.res;
+    bs.forEach(b => {
+      const it = items ? items[+b.dataset.i] : S.build.find(x => x.id === b.dataset.id); if (!it || it.id !== b.dataset.id) return;
+      const c = costOf(it.cost), q = it.queued || 0, n = b.querySelector('.qn'), nm = !!r && c.m > r.m, ne = !!r && c.e > r.e, on = run?.prod === it.id;
+      if (n.textContent !== String(q || '')) { n.textContent = q || ''; n.hidden = !q; } b.classList.toggle('qd', q > 0); b.classList.toggle('poor', !it.locked && (nm || ne)); b.classList.toggle('run', on);
+      b.querySelector('.cm').classList.toggle('no', nm); b.querySelector('.ce').classList.toggle('no', ne); if (on) b.style.setProperty('--p', (Math.max(0, Math.min(1, run.progress || 0)) * 100).toFixed(1) + '%');
+    });
+  }
+  // factory queue: the unit under construction and what comes after it, as pictures
+  function renderQueue() {
+    const box = R.build?.querySelector('.bq'); if (!box) return; const u = S.sel.find(x => x.prod) || S.sel.find(x => x.queue?.length), runs = [];
+    for (const id of u?.queue || []) { const l = runs[runs.length - 1]; l?.id === id ? l.n++ : runs.push({id, n: 1}); }
+    const name = id => S.build.find(x => x.id === id)?.label || id.replace(/_/g, ' '), f = u ? facOf(u) : S.faction, max = 5;
+    const html = !u || (!u.prod && !runs.length) ? '' : `${u.prod ? `<button class="bqi now" data-q="${esc(u.prod)}" title="Now building: ${esc(name(u.prod))}. Click removes one">${pic(u.prod, f)}<i class="bsw"></i><b></b></button>` : ''}${runs.slice(0, max).map(q => `<button class="bqi" data-q="${esc(q.id)}" title="${esc(name(q.id))} ×${q.n}. Click removes one">${pic(q.id, f)}${q.n > 1 ? `<b>${q.n}</b>` : ''}</button>`).join('')}${runs.length > max ? `<span class="bqm">+${runs.slice(max).reduce((a, q) => a + q.n, 0)}</span>` : ''}`;
+    if (html !== S.qHtml) { const was = box.hidden; S.qHtml = html; box.hidden = !html; box.innerHTML = html; fillPics(box); if (was !== box.hidden && PAGED[S.style]) renderBuild(); }
+    const now = box.querySelector('.now'); if (now) { const k = Math.max(0, Math.min(1, u.progress || 0)) * 100; now.style.setProperty('--p', k.toFixed(1) + '%'); now.querySelector('b').textContent = Math.floor(k) + '%'; }
   }
   function moreHint() {
     const g = R.build?.querySelector('.bgrid'); if (!g) return; const w = g.parentElement, up = g.scrollTop > 4, dn = g.scrollTop + g.clientHeight < g.scrollHeight - 4;
@@ -278,10 +337,13 @@ export function createHUD(root, styleId = 'classic', opts = {}) {
   function showTip(b) {
     const it = S.build.find(x => x.id === b.dataset.id); if (!it || !R.tip) return;
     const c = costOf(it.cost); S.tipId = it.id;
-    R.tip.innerHTML = `<div class="th">${svg(it.icon || iconFor(it.id))}<b>${esc(it.label)}</b>${tierB(it.tier)}</div>
-      ${it.desc ? `<p>${esc(it.desc)}</p>` : ''}
-      <div class="tr"><span class="cm">${svg('metal')}${fmt(c.m)}</span><span class="ce">${svg('energy')}${fmt(c.e)}</span>${it.time ? `<span class="tt" title="Build time with the current builder">${svg('clock')}${it.time >= 60 ? Math.floor(it.time / 60) + 'm ' + String(Math.round(it.time % 60)).padStart(2, '0') + 's' : Math.round(it.time) + 's'}</span>` : ''}</div>
-      ${it.locked ? `<div class="tl">${svg('lock')}${esc(it.lockedReason || 'Locked — needs a higher-tier builder')}</div>` : `<div class="tk">Click to place${KEYS[+b.dataset.i] ? ` · hotkey B then ${KEYS[+b.dataset.i]}` : ''}${it.queued ? ' · right-click removes one' : ''}</div>`}`;
+    const I = infoOf(it.id, S.faction), nm = S.res && c.m > S.res.m, ne = S.res && c.e > S.res.e, key = KEYS[+b.dataset.i], unit = I?.d.kind === 'unit';
+    R.tip.innerHTML = `<div class="th"><b>${esc(it.label)}</b>${tierB(it.tier)}</div>
+      ${I?.what ? `<p>${esc(I.what)}</p>` : it.desc ? `<p>${esc(it.desc)}</p>` : ''}
+      <div class="tr"><span class="cm${nm ? ' no' : ''}">${svg('metal')}${fmt(c.m)}</span><span class="ce${ne ? ' no' : ''}">${svg('energy')}${fmt(c.e)}</span>${it.time ? `<span class="tt" title="Build time with the current builder">${svg('clock')}${it.time >= 60 ? Math.floor(it.time / 60) + 'm ' + String(Math.round(it.time % 60)).padStart(2, '0') + 's' : Math.round(it.time) + 's'}</span>` : ''}</div>
+      ${I?.rows.length ? `<dl>${I.rows.map(([k, x]) => `<div><dt>${esc(k)}</dt><dd>${esc(x)}</dd></div>`).join('')}</dl>` : ''}
+      ${I?.good ? `<div class="tg2"><em>Good against</em>${esc(I.good)}</div>` : ''}${I?.bad ? `<div class="tb2"><em>Weak against</em>${esc(I.bad)}</div>` : ''}
+      ${it.locked ? `<div class="tl">${svg('lock')}${esc(it.lockedReason || 'Locked: needs a higher tier')}</div>` : `${nm || ne ? `<div class="tl">${svg('warn')}Costs more ${nm && ne ? 'metal and energy' : nm ? 'metal' : 'energy'} than you have stored: work may slow down</div>` : ''}<div class="tk">${unit ? 'Click to queue, Shift for five, right-click removes' : 'Click, then pick a place'}${key ? ` · keys B, ${key}` : ''}</div>`}`;
     R.tip.hidden = false;
     const er = el.getBoundingClientRect(), br = b.getBoundingClientRect(), tr = R.tip.getBoundingClientRect();
     // beside a narrow column, above a wide bottom bar: never on top of the tabs, the orders or the buttons
@@ -341,7 +403,7 @@ export function createHUD(root, styleId = 'classic', opts = {}) {
   }
   let raf = 0, last = 0, lastA = performance.now();
   function loop(now) {
-    raf = requestAnimationFrame(loop);
+    raf = requestAnimationFrame(loop); if (el.offsetWidth) pics?.tick(now);
     if (now - lastA > 100) { const d = Math.min(1, (now - lastA) / 1000); lastA = now; if (S.alerts.length) tickAlerts(d); }
     if (now - last < 66 || !S.draw || !R.ctx) return; last = now;
     const c = R.canvas, d = c.width / Math.max(1, c.clientWidth);
@@ -356,8 +418,9 @@ export function createHUD(root, styleId = 'classic', opts = {}) {
     el.style.fontSize = (13 * s).toFixed(2) + 'px';
     el.dataset.compact = w / (13 * s) < 92 ? '1' : '';
     el.dataset.short = h / (13 * s) < 56 ? '1' : '';
+    el.closest('.pl-root')?.style.setProperty('--hud-fs', el.style.fontSize); // the speed bar and hints of play_tab.js follow the size
   }
-  const ro = new ResizeObserver(() => { fit(); sizeCanvas(); hideTip(); moreHint(); }); ro.observe(el);
+  const ro = new ResizeObserver(() => { fit(); sizeCanvas(); hideTip(); if (PAGED[S.style]) renderBuild(); moreHint(); }); ro.observe(el);
   // ---------- hotkeys (opt-in) ----------
   function onKey(e) {
     if (e.target.closest?.('input,textarea,select,[contenteditable]') || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -366,8 +429,8 @@ export function createHUD(root, styleId = 'classic', opts = {}) {
     if (k === 'Escape') { if (S.menuOpen) toggleMenu(false); setArmed(false); return; }
     if (k === 'B') { setArmed(!S.armed); return; }
     if (S.armed) {
-      if (k === 'Tab') { e.preventDefault(); const i = TABS.findIndex(t => t[0] === S.tab), n = TABS.length; for (let j = 1; j <= n; j++) { const c = TABS[(i + (e.shiftKey ? -j : j) + n * 2) % n][0]; if (itemsOf(c).length) { S.tab = c; break; } } renderBuild(); return; }
-      const i = KEYS.indexOf(k), it = itemsOf(S.tab)[i]; if (it) { e.preventDefault(); pickBuild(it.id, e, false); if (!it.locked) setArmed(false); } return;
+      if (k === 'Tab') { e.preventDefault(); const i = TABS.findIndex(t => t[0] === S.tab), n = TABS.length; for (let j = 1; j <= n; j++) { const c = TABS[(i + (e.shiftKey ? -j : j) + n * 2) % n][0]; if (itemsOf(c).length) { if (c === S.tab) turnPage(1, true); S.tab = c; break; } } renderBuild(); return; }
+      const i = KEYS.indexOf(k), it = i < 0 || i >= S.per ? null : itemsOf(S.tab)[(S.page[S.tab] || 0) * S.per + i]; if (it) { e.preventDefault(); pickBuild(it.id, e, false); if (!it.locked) setArmed(false); } return;
     }
     const o = S.orders.find(x => (x.key || '').toUpperCase() === k); if (o) { e.preventDefault(); pickOrder(o.id); }
   }
@@ -377,8 +440,8 @@ export function createHUD(root, styleId = 'classic', opts = {}) {
   mount();
   const api = {
     el, get minimapCanvas() { return R.canvas; },
-    setResources(r) { S.res = {...S.res, ...r}; renderRes(); },
-    setSelection(list, onPick) { S.sel = Array.isArray(list) ? list : list ? [list] : []; if (onPick) S.selPick = onPick; renderSel(); },
+    setResources(r) { S.res = {...S.res, ...r}; renderRes(); patchBuild(); },
+    setSelection(list, onPick, note = '') { S.selNote = note; S.sel = Array.isArray(list) ? list : list ? [list] : []; if (onPick) S.selPick = onPick; renderSel(); renderQueue(); patchBuild(); },
     setBuildMenu(items, onPick) {
       S.build = items || []; if (onPick) S.buildPick = onPick;
       if (!itemsOf(S.tab).length) { const t = TABS.find(([k]) => itemsOf(k).length); if (t) S.tab = t[0]; }
@@ -390,9 +453,11 @@ export function createHUD(root, styleId = 'classic', opts = {}) {
     setTime(t) { S.time = {...S.time, ...t}; renderTime(); },
     setOrders(buttons, onPick) { if (buttons) S.orders = buttons.map(o => ({...o})); if (onPick) S.orderPick = onPick; renderOrders(); },
     setStyle(sid) { if (!LAYOUT[sid] || sid === S.style) return; S.style = sid; hideTip(); mount(); },
-    setFaction(f) { if (!FACTIONS[f]) return; S.faction = f; el.dataset.f = f; applyFaction(); S.selSig = null; renderSel(); },
+    setFaction(f) { if (!FACTIONS[f]) return; S.faction = f; el.dataset.f = f; applyFaction(); S.selSig = S.qHtml = null; renderSel(); renderQueue(); renderBuild(); },
+    setAccent(a) { S.accent = a || null; applyFaction(); },
+    repaint() { pics?.refresh(); }, get pictures() { return pics?.stats() || null; },
     get style() { return S.style; }, get faction() { return S.faction; },
-    destroy() { cancelAnimationFrame(raf); ro.disconnect(); removeEventListener('keydown', onKey); el.remove(); }
+    destroy() { cancelAnimationFrame(raf); ro.disconnect(); removeEventListener('keydown', onKey); offPics?.(); if (own) pics?.dispose(); el.remove(); }
   };
   return api;
 }

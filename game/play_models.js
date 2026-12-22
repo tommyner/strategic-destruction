@@ -6,6 +6,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {P, G, toon, glow, lathe, cyl, sph, loft} from './lib.js';
 import * as MA from './models_a.js';
 import * as MV from './models_v.js';
+import {PACK, rowOf} from './play_paint.js';
 
 const COL = {a: {main: 0x4f7fc4, light: 0xd8dee6, dark: 0x2c3340, glow: 0x7fe6ff}, v: {main: 0xc63c3c, light: 0xe9c46a, dark: 0x34343c, glow: 0xff7a2e}};
 
@@ -33,6 +34,21 @@ function fallbackUnit(id, f, def) {
 }
 
 const tmpM = new THREE.Matrix4();
+// rounded soft square, darkest in the middle
+let ctTex = null;
+function contactTex() {
+  if (ctTex) return ctTex; const N = 64, d = new Uint8Array(N * N * 4);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = Math.abs(x / (N - 1) * 2 - 1), v = Math.abs(y / (N - 1) * 2 - 1), r = (u ** 4 + v ** 4) ** .25, k = Math.max(0, Math.min(1, (1 - r) / .38)), i = (y * N + x) * 4; d[i] = d[i + 1] = d[i + 2] = Math.round(255 * k * k * (3 - 2 * k)); d[i + 3] = 255; }
+  ctTex = new THREE.DataTexture(d, N, N); ctTex.magFilter = ctTex.minFilter = THREE.LinearFilter; ctTex.needsUpdate = true; return ctTex;
+}
+// place and size of the patch in model space: footprint for buildings, the lower body for units (guns and dishes high up do not count)
+function contactOf(p, def, wet) {
+  if (!def || wet || def.domain === 'air' || def.domain === 'sea' || def.domain === 'sub') return null; const b = new THREE.Box3(), v = new THREE.Vector3(), H = p.box.max.y - Math.max(0, p.box.min.y), lim = Math.max(.6, H * .3);
+  if (def.kind === 'building') { const f = p.footprint || def.footprint; b.min.set(-f[0] / 2, 0, -f[1] / 2); b.max.set(f[0] / 2, 0, f[1] / 2); }
+  else for (const pt of p.parts) { if (pt.ol || pt.mat.transparent) continue; const a = pt.geo.attributes.position, st = Math.max(1, Math.floor(a.count / 400)); for (let i = 0; i < a.count; i += st) { v.fromBufferAttribute(a, i); if (pt.node >= 0) v.applyMatrix4(p.dyn[pt.node].matrixWorld); if (v.y < lim) b.expandByPoint(v); } }
+  if (b.isEmpty()) return null; const g = def.kind === 'building' ? 1.16 : 1.3, c = b.getCenter(new THREE.Vector3()), s = b.getSize(v);
+  return new THREE.Matrix4().compose(new THREE.Vector3(c.x, .1 - (p.yOff || 0) / p.s, c.z), new THREE.Quaternion(), new THREE.Vector3(s.x * g / 2, 1, s.z * g / 2));
+}
 function cleanGeo(src, m) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', src.getAttribute('position').clone());
@@ -100,6 +116,7 @@ export function bake(root, def) {
   const point = m => { const n = owner(m), w = m.getWorldPosition(new THREE.Vector3()); return {p: n >= 0 ? w.applyMatrix4(inv[n]) : w.clone(), node: n, w: m.getWorldPosition(new THREE.Vector3())}; };
   const mz = (ud.muzzles?.length ? ud.muzzles : ud.muzzle ? [ud.muzzle] : []).filter(m => m?.isObject3D).map(m => { const q = point(m); q.obj = m; q.wt = m.userData.wt || null; return q; });
   const tb = new THREE.Box3(), tur = turrets.map(o => {
+    o.rotation.reorder('YXZ'); // yaw first: a rear mount (yaw 180) is otherwise stored as x = z = 180, y = 0 and turns the wrong way
     const sz = tb.setFromObject(o).getSize(new THREE.Vector3()).length(), own = mz.filter(m => { for (let p = m.obj; p; p = p.parent) if (p === o) return true; return false; });
     let bar = o === ud.turret && ud.barrel?.isObject3D ? ud.barrel : null; const wq = new THREE.Quaternion(); o.getWorldQuaternion(wq); const e = new THREE.Euler().setFromQuaternion(wq, 'YXZ');
     return {o, node: idx.get(o), size: sz, rest: o.rotation.y, bearing: e.y, bar, barRest: bar ? bar.rotation.x : 0, own, wpos: o.getWorldPosition(new THREE.Vector3())};
@@ -108,6 +125,8 @@ export function bake(root, def) {
   for (const t of tur) t.on = tur.find(q => { for (let p = t.o.parent; p; p = p.parent) if (p === q.o) return true; return false; }) || null;
   const T0 = tur[0]; for (const t of tur) t.main = t === T0 || (T0 && t.size > T0.size * .72 && t.own.length > 0 && Math.abs(t.own.length - T0.own.length) <= 1);
   for (const m of mz) { m.tur = tur.find(t => t.own.includes(m)) || null; delete m.obj; }
+  // a mount without a partner that covers the other end of the hull may turn all the way round
+  for (const t of tur) { const ty = t.own.flatMap(m => m.wt || ['main']); t.free = !tur.some(q => q !== t && Math.abs(wrap(q.bearing - t.bearing)) > 1.5 && q.own.some(m => (m.wt || ['main']).some(k => ty.includes(k)))); }
   // rest elevation of the main barrel: from its own rotation, or read from the muzzle line of a long gun
   if (T0?.bar) { const q = T0.own[0]; let el = -T0.barRest; if (Math.abs(el) < .02 && q) { const b = T0.bar.getWorldPosition(new THREE.Vector3()), dy = q.w.y - b.y, dz = Math.hypot(q.w.x - b.x, q.w.z - b.z); if (dz > 3 && dy / dz > .3) el = Math.atan2(dy, dz); } T0.elev = el; T0.long = q ? q.w.distanceTo(T0.bar.getWorldPosition(new THREE.Vector3())) > 1.6 : false; }
   // stride: metres walked per unit of animation time, so that feet do not slide
@@ -121,7 +140,7 @@ export function bake(root, def) {
     for (const [o, a, b, c] of keepM) { o.position.copy(a); o.quaternion.copy(b); o.scale.copy(c); }
   }
   const pt = o => o?.isObject3D ? point(o) : null, u0 = ud.nanos?.[0] || ud.nano;
-  return {root, ud, parts, dyn, chain, wm, tur, legs, stride, muzzles: mz, nano: pt(u0), bay: pt(ud.bombBay?.isObject3D ? ud.bombBay : null), box, footprint: ud.footprint || null,
+  return {root, ud, parts, dyn, chain, wm, tur, legs, stride, muzzles: mz, nano: pt(u0), nanos: (ud.nanos || []).map(pt).filter(Boolean), bay: pt(ud.bombBay?.isObject3D ? ud.bombBay : null), box, footprint: ud.footprint || null,
     animated: !!ud.anim && dyn.some(o => !turrets.includes(o) && o !== ud.barrel) || !!ud.sunTrack || !!ud.setWind, spin: typeof ud.spin === 'number' ? ud.spin : 0,
     mats: dyn.map(() => new THREE.Matrix4()), rest: null, hasPivot: tur.length > 0};
 }
@@ -130,6 +149,9 @@ export class ModelBank {
   constructor(scene, catalogs, getDef) {
     this.scene = scene; this.getDef = getDef; this.cat = new Map(); this.protos = new Map(); this.ghosts = new Map();
     for (const c of catalogs) for (const e of c || []) if (e?.id) this.cat.set(e.id, e);
+    // soft contact shadows: one dark patch under every building and ground unit, so nothing seems to float
+    this.shade = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color: 0x0a0e16, alphaMap: contactTex(), transparent: true, opacity: .42, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6}), 1200);
+    this.shade.frustumCulled = false; this.shade.count = 0; this.shade.renderOrder = 1; this.shade.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(this.shade); this.nShade = 0;
     this.ghostOk = new THREE.MeshBasicMaterial({color: 0x52ff8a, transparent: true, opacity: .42, depthWrite: false});
     this.ghostBad = new THREE.MeshBasicMaterial({color: 0xff4a3a, transparent: true, opacity: .42, depthWrite: false});
   }
@@ -140,13 +162,14 @@ export class ModelBank {
     const fallback = () => { src = 'fallback'; try { return def?.kind === 'building' ? fallbackBuilding(id, f, def) : fallbackUnit(id, f, def); } catch (e) { return fallbackBuilding(id, f, def); } };
     if (!model) model = fallback();
     try { p = bake(model, def); } catch (e) { console.warn('model bake failed', id, f, e); p = bake(fallback(), def); }
-    p.src = src; p.def = def; { const x = p.ud.exit; p.exitY = x?.isObject3D ? x.getWorldPosition(new THREE.Vector3()).y : typeof x?.y === 'number' ? x.y : Array.isArray(x) ? x[1] : .5; }
+    p.src = src; p.def = def; p.f = f; { const x = p.ud.exit; p.exitY = x?.isObject3D ? x.getWorldPosition(new THREE.Vector3()).y : typeof x?.y === 'number' ? x.y : Array.isArray(x) ? x[1] : .5; }
     const sz = p.box.getSize(new THREE.Vector3()), ext = Math.max(sz.x, sz.z, .1), wet = def?.domain === 'water_building' || def?.placement === 'water' || def?.placement === 'shore';
     // buildings scale by footprint (a long barrel must not shrink the gun); units by overall length
     if (def?.kind === 'building') { const mf = p.footprint ? Math.max(...p.footprint) : ext; p.s = Math.min(1.7, Math.max(.6, Math.max(...def.footprint) / mf)); }
     else { const target = def ? def.size : ext; const ref = p.ud.refLen || ext; p.s = Math.min(1.8, Math.max(def?.domain === 'air' ? .4 : .55, target / ref)); }
     p.yOff = !wet && (def?.domain === 'land' || def?.domain === 'amphib' || def?.kind === 'building') && p.box.min.y < -.4 && p.box.min.y > -3 ? -p.box.min.y * p.s : 0;
     p.h = Math.max(1, p.box.max.y) * p.s; p.r = (def?.kind === 'building' ? Math.max(...def.footprint) * .5 : (p.ud.refLen || ext) * p.s * .5);
+    p.contact = contactOf(p, def, wet);
     p.meshes = []; p.cap = 0; p.n = 0; p.key = key;
     this.pose(p, null); p.rest = p.mats.map(m => m.clone());
     this.protos.set(key, p); return p;
@@ -158,7 +181,7 @@ export class ModelBank {
       if (s.sun && ud.sunTrack) ud.sunTrack(s.sun[0], s.sun[1]); if (s.wind && ud.setWind) ud.setWind(s.wind[0], s.wind[1]);
       if (ud.anim && s.t !== undefined) try { ud.anim(s.t, s.walk || 0); } catch (e) { ud.anim = null; }
       if (s.aim) for (const t of p.tur) {
-        const a = t.main || s.sec == null ? s.tr : s.sec, ride = t.on ? t.on.o.rotation.y - t.on.rest : 0, rel = wrap(a - t.bearing - ride), lim = t === p.tur[0] || p.tur.length === 1 ? 9 : 2.45;
+        const a = t.main || s.sec == null ? s.tr : s.sec, ride = t.on ? t.on.o.rotation.y - t.on.rest : 0, rel = wrap(a - t.bearing - ride), lim = t === p.tur[0] || t.free ? 9 : 2.45;
         t.o.rotation.y = t.rest + (Math.abs(rel) > lim ? 0 : rel);
         if (t.bar) t.bar.rotation.x = t.long ? t.barRest - (Math.max(-.2, s.idle ? t.elev : s.tp) - t.elev) : t.barRest;
       }
@@ -177,22 +200,27 @@ export class ModelBank {
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.castShadow = !pt.ol && !pt.mat.transparent; m.receiveShadow = !pt.ol;
       if (!pt.ol) { m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); m.instanceColor.setUsage(THREE.DynamicDrawUsage); }
       if (old[k]) { m.instanceMatrix.array.set(old[k].instanceMatrix.array); if (m.instanceColor && old[k].instanceColor) m.instanceColor.array.set(old[k].instanceColor.array); m.userData.n = old[k].userData.n; } else m.userData.n = 0;
-      m.userData.node = pt.node; m.userData.ol = pt.ol; this.scene.add(m); return m;
+      m.userData.node = pt.node; m.userData.glow = pt.mat.isMeshBasicMaterial; m.userData.team = !!pt.mat.paintRow; m.userData.ol = pt.ol; this.scene.add(m); return m;
     });
     for (const m of old) { this.scene.remove(m); m.dispose(); }
     p.cap = cap;
   }
-  begin() { for (const p of this.protos.values()) { p.n = 0; p.shared = false; for (const m of p.meshes) m.userData.n = 0; } }
+  begin() { this.nShade = 0; for (const p of this.protos.values()) { p.n = 0; p.shared = false; for (const m of p.meshes) m.userData.n = 0; } }
   // body: matrix of the entity (includes scale); mats: node matrices from pose(); far: skip the ink outline
-  add(p, body, mats, col, far = false) {
+  add(p, body, mats, col, far = false, team = -1) {
+    const row = rowOf(team, p.f); // whose paint: a team of the match, or the colour of the faction
     this.ensure(p, p.n + 1); p.n++;
+    if (!far && p.contact && this.nShade < 1200) this.shade.setMatrixAt(this.nShade++, tmpA.multiplyMatrices(body, p.contact));
+    const dim = col.g < .8 && col.g < col.b * 1.4;
     for (const m of p.meshes) {
       const u = m.userData; if (far && u.ol) continue; const i = u.n++;
       if (u.node >= 0) { tmpA.multiplyMatrices(body, mats[u.node]); m.setMatrixAt(i, tmpA); } else m.setMatrixAt(i, body);
-      if (m.instanceColor) m.setColorAt(i, col);
+      if (u.team) { tmpC.copy(col).r += PACK * row; m.setColorAt(i, tmpC); }
+      else if (m.instanceColor) m.setColorAt(i, dim && u.glow ? tmpC.copy(col).multiply(col).multiply(col) : col); // lamps go out on wrecks and on switched-off buildings
     }
   }
   end() {
+    this.shade.count = this.nShade; if (this.nShade) this.shade.instanceMatrix.needsUpdate = true;
     for (const p of this.protos.values()) for (const m of p.meshes) {
       m.count = m.userData.n; m.visible = m.count > 0; if (m.count) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
     }
@@ -206,4 +234,4 @@ export class ModelBank {
   }
   setGhostOk(h, ok) { h.userData.inner.traverse(o => { if (o.isMesh) o.material = ok ? this.ghostOk : this.ghostBad; }); }
 }
-const tmpA = new THREE.Matrix4(), wrap = a => { a = (a + Math.PI) % (Math.PI * 2); if (a < 0) a += Math.PI * 2; return a - Math.PI; };
+const tmpC = new THREE.Color(), tmpA = new THREE.Matrix4(), wrap = a => { a = (a + Math.PI) % (Math.PI * 2); if (a < 0) a += Math.PI * 2; return a - Math.PI; };

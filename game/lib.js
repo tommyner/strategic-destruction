@@ -1,6 +1,7 @@
 // Shared helpers: cel (toon) materials, outlines, smooth lofted shapes.
 import * as THREE from 'three';
 import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
+import {paintRole, paintShader, initPaint} from './play_paint.js';
 
 export const grad = (() => {
   const t = new THREE.DataTexture(new Uint8Array([70, 150, 215, 255]), 4, 1, THREE.RedFormat);
@@ -12,6 +13,35 @@ const soft = (() => {
   t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t;
 })();
 const mats = new Map();
+// Surface finishes on top of the toon ramp: a hard-edged glint and a thin rim, different for painted armour, bare metal, rubber and glass.
+// The glint needs direct light, so it goes out in shadow, at night and on dark (switched off, wrecked) instances.
+const FINISH = {
+  paint: 'k = .2 * smoothstep(.972, .98, sp) * lit + .1 * rim;',
+  metal: 'k = (.34 * smoothstep(.925, .935, sp) + .13 * smoothstep(.78, .79, sp)) * lit + .1 * smoothstep(.55, .57, up) * (1. - smoothstep(.8, .82, up)) + .1 * rim;',
+  rubber: 'k = .05 * smoothstep(.72, .74, sp) * lit + .07 * rim;',
+  glass: 'k = .75 * smoothstep(.95, .96, sp) * lit + .2 * smoothstep(.62, .64, up) * (1. - smoothstep(.76, .78, up)) + .2 * rim;'
+};
+const FIN = new Map([['paint', [0x4f7fc4, 0xd8dee6, 0x3b629d, 0x3f6aa8, 0xf1f3f6, 0x35496b, 0xc63c3c, 0x8f2c32, 0x9e2c30, 0xe0463b, 0x5f6b4c]], ['metal', [0x8d96a3, 0x707079, 0x8a9098, 0xc9a24a, 0xe9c46a]], ['rubber', [0x22262e, 0x24272e, 0x2c3340, 0x34343c, 0x1e1e24]]].flatMap(([k, l]) => l.map(c => [c, k])));
+export function finish(m, kind) {
+  const team = !!m.paintRow; // faction paint: recoloured by play_paint.js
+  m.onBeforeCompile = s => {
+    if (team) paintShader(s, m);
+    s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `
+#if NUM_DIR_LIGHTS > 0
+{ vec3 fV = normalize(vViewPosition), fL = directionalLights[0].direction; float k = 0., sp = max(dot(normal, normalize(fL + fV)), 0.), up = dot(reflect(-fV, normal), normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz));
+  float ref = dot(diffuseColor.rgb * directionalLights[0].color, vec3(.333)) * RECIPROCAL_PI, lit = smoothstep(.5, .8, dot(reflectedLight.directDiffuse, vec3(.333)) / max(ref, 1e-4)), rim = smoothstep(.72, .76, 1. - max(dot(normal, fV), 0.));
+  ${FINISH[kind]}
+#ifdef USE_COLOR
+  k *= smoothstep(.3, 1., vColor.g);
+#endif
+  outgoingLight += k * mix(vec3(1.), diffuseColor.rgb, .3) * min(vec3(1.), directionalLights[0].color); }
+#endif
+#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'fin-' + kind + (team ? '-team' : ''); m.userData.finish = kind;
+  m.clone = function () { const c = THREE.MeshToonMaterial.prototype.clone.call(this); if (team) c.paintRow = {value: this.paintRow.value}; return finish(c, kind); }; // clones (construction, upgrades) keep the look
+  return m;
+}
 export function toonSoft(color, extra = {}) {
   const k = 's' + color + JSON.stringify(extra);
   if (!mats.has(k)) mats.set(k, new THREE.MeshToonMaterial({color, gradientMap: soft, ...extra}));
@@ -19,7 +49,7 @@ export function toonSoft(color, extra = {}) {
 }
 export function toon(color, extra = {}) {
   const k = color + JSON.stringify(extra);
-  if (!mats.has(k)) mats.set(k, new THREE.MeshToonMaterial({color, gradientMap: grad, ...extra}));
+  if (!mats.has(k)) { const m = new THREE.MeshToonMaterial({color, gradientMap: grad, ...extra}), plain = !extra.vertexColors && !extra.transparent, role = plain && paintRole(color), fin = plain && (role ? 'paint' : FIN.get(color)); if (role) initPaint(m, role); mats.set(k, fin ? finish(m, fin) : m); }
   return mats.get(k);
 }
 export function glow(color) {
@@ -27,11 +57,17 @@ export function glow(color) {
   if (!mats.has(k)) mats.set(k, new THREE.MeshBasicMaterial({color, toneMapped: false}));
   return mats.get(k);
 }
-export const glass = (c = 0x9fd8ff) => toon(c, {transparent: true, opacity: .85});
+export function glass(c = 0x9fd8ff) { const k = 'gl' + c; if (!mats.has(k)) mats.set(k, finish(new THREE.MeshToonMaterial({color: c, gradientMap: grad, transparent: true, opacity: .85}), 'glass')); return mats.get(k); }
 
+// Ink outline. Its width follows the distance (about one screen pixel), within limits: never a thick cartoon border up close, still there when zoomed out.
 export const outlineMat = new THREE.ShaderMaterial({
   uniforms: {t: {value: .055}, c: {value: new THREE.Color(0x14161b)}},
-  vertexShader: 'uniform float t;void main(){vec4 w=vec4(position+normal*t,1.);\n#ifdef USE_INSTANCING\nw=instanceMatrix*w;\n#endif\ngl_Position=projectionMatrix*modelViewMatrix*w;}',
+  vertexShader: `uniform float t;void main(){vec4 w=vec4(position,1.);vec3 n=normal;
+#ifdef USE_INSTANCING
+w=instanceMatrix*w;n=mat3(instanceMatrix)*n;
+#endif
+vec4 v=modelViewMatrix*w;float px=projectionMatrix[2][3]<0.?-v.z/(projectionMatrix[1][1]*430.):t;n=normalize(normalMatrix*n);
+v.xyz+=n*clamp(px*1.25,t*.6,t*2.3);gl_Position=projectionMatrix*v;}`,
   fragmentShader: 'uniform vec3 c;void main(){gl_FragColor=vec4(c,1.);}',
   side: THREE.BackSide
 });

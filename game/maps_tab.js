@@ -38,7 +38,7 @@ export default async function create(ctx) {
     panel.querySelector(`.mp[data-id="${m.id}"]`)?.scrollIntoView({block: 'nearest'});
     const sw = c => `<span class="sw" style="background:${c}"></span>`;
     leg.innerHTML = `<strong>${esc(m.name)}</strong><div class="sub">${esc(m.biome)} · ${m.players} players · ${esc(m.water)} · ${esc(m.weather)}</div>
-<ul><li>${sw(m.metal === 'everywhere' ? '#ffd24a' : '#7fe6ff')}${m.metal === 'everywhere' ? 'Rich metal deposit (whole map yields metal)' : 'Metal node'} · ${map.nodes.length}</li>
+<ul><li>${sw(m.metal === 'everywhere' ? '#ffd24a' : '#7fe6ff')}${m.metal === 'everywhere' ? 'The whole ground is metal: extractors work anywhere' : 'Metal node · ' + map.nodes.length}</li>
 <li>${sw('#ff8a3a')}Geothermal vent · ${map.vents.length}</li>
 <li>${map.starts.map((_, i) => sw(TEAM[i])).join('')}Start positions</li></ul>
 <span class="st">Wind ${Math.round(map.wind.strength * 100)}% · solar ×${m.energy.solar} · wind ×${m.energy.wind} · tidal ×${m.energy.tidal}${m.gravity !== 1 ? ' · gravity ×' + m.gravity : ''} · built in ${ms} ms<br>Drag turns, right-drag pans, scroll zooms</span>`;

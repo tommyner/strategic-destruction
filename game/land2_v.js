@@ -1,9 +1,9 @@
 // Vex Collective land units, round 3: engineers, hover and sea-floor armour, radar/jammer and the Apex (T4) giants.
 // Owned by the land-units agent. All designs are original to Steel Horizon.
 import * as THREE from 'three';
-import {P, G, toon, glow, glass, loft, wing, fin, lathe, cyl, sph, cap, tor, barrel} from './lib.js';
-import {vloft, V3, muzzle, gc, at, merged, rod, hazard, limb, halfDome, walkLegs} from './land_a.js';
-import {seg, vLeg, spiderLeg, spiderWalk, vHover, vTurret, hoverAnim, washMat, M, GR, AU, D, ME, M2, GL, GLY, CAN} from './land_v.js';
+import {P, G, loft, wing, fin, lathe, cyl, sph, cap, tor, barrel} from './lib.js';
+import {vloft, V3, muzzle, gc, at, merged, rod, hazard, walkLegs} from './land_a.js';
+import {seg, vLeg, spiderLeg, spiderWalk, vHover, hoverAnim, washMat, M, GR, AU, D, ME, M2, GL, GLY, CAN} from './land_v.js';
 
 const both = f => [-1, 1].flatMap(f);
 const quad = (f, n) => [...Array(n)].map((_, i) => f(i));
@@ -216,45 +216,7 @@ export function amphibious_tank() {
   return g;
 }
 
-export function heavy_amphibious_tank() {
-  const g = G(), y = 2.9;
-  triTracks(g, 1.2, 1.15, [[-2.95, 4.0], [2.95, 4.0], [-3.1, 0], [3.1, 0], [-2.95, -4.0], [2.95, -4.0]]);
-  P(g, merged('hvx', () => both(s => [4, 0, -4].map(z => at(cyl(.36, .36, 1.5, 16), s * 2.35, 1.85, z, 0, 0, Math.PI / 2)))), ME());
-  P(g, loft([{z: -8.0, w: .5, h: .8, y: y + .2}, {z: -6.2, w: 3.4, h: 1.9, y, tt: .2}, {z: -2.0, w: 5.2, h: 2.5, y, tt: .25, n: 2.5}, {z: 2.8, w: 5.0, h: 2.4, y, tt: .28, n: 2.5}, {z: 6.0, w: 3.0, h: 1.5, y: y - .12, tt: .25}, {z: 8.0, w: .7, h: .4, y: y - .25}]), M());
-  P(g, merged('hvk', () => both(s => { const p = [[1.8, 2.4], [4.7, -.6], [4.7, -1.8], [1.8, -2.6]].map(([a, c]) => [a * s, c]); return [at(wing(s < 0 ? p.reverse() : p, .36), 0, y + .15, 0)]; })), AU());
-  P(g, loft([{z: -5.6, w: 1.9, h: .2, y: y + 1.05, n: 4}, {z: 3.4, w: 2.7, h: .2, y: y + 1.12, n: 4}, {z: 5.6, w: 1.4, h: .14, y: y + .7, n: 4}]), GR());
-  P(g, merged('hvp', () => both(s => quad(i => at(sph(.16, 10, 8), s * (2.2 - i * .24), y + .42, 3.4 + i * .75), 4))), GL());
-  P(g, merged('hvhl', () => both(s => [at(cap(.08, .7), s * .72, y - .05, 7.05, Math.PI / 2 + .2, 0, s * .35)])), GLY());
-  const t = [-1, 1].map(s => vTubes(g, 2, .34, 3.6, s * 2.0, y - .6, 3.0));
-  P(g, merged('hvs', () => [at(fin([[0, -3.4], [2.9, -5.0], [3.2, -5.5], [3.0, -6.7], [0, -6.4]], .62), 0, y + .8, 0), ...both(s => [at(fin([[0, -4.6], [1.6, -6.0], [1.6, -6.7], [0, -6.3]], .22), s * 1.0, y + .6, 0, 0, 0, s * -.75)])]), M2());
-  P(g, merged('hvsn', () => [0, 1].flatMap(i => [at(cyl(.18, .2, 2.0, 12), 0, y + 4.4, -5.7 - i * .55), at(cap(.23, .4, 12), 0, y + 5.4, -5.55 - i * .55, Math.PI / 2)])), ME());
-  P(g, merged('hvsg', () => both(s => [at(cap(.07, 1.4), s * .34, y + 2.7, -5.4, .5)])), GL());
-  P(g, merged('hvrg', () => both(s => [at(lathe([[.7, -.3], [.86, -.3], [.92, 0], [.82, .34], [.7, .34], [.7, -.3]], 26), s * 1.15, y + .05, -7.0, Math.PI / 2)])), GR());
-  const rot = [-1, 1].map(s => { const r = G(); r.position.set(s * 1.15, y + .05, -7.0); g.add(r); P(r, merged('hvrb', () => [at(sph(.2, 10, 8)), at(barrel(.1, 1.8, 8)), ...quad(i => at(at(wing([[-.14, .08], [.1, .08], [.26, .66], [-.16, .66]], .07), 0, 0, 0, Math.PI / 2 + .4), 0, 0, 0, 0, 0, i * 1.257), 5)]), AU()); return r; });
-  const T = vGun(g, {w: 3.2, l: 4.6, h: 1.35, y: y + 1.05, z: -.2, n: 2, gap: .85, cal: .19, blen: 5.6, mat: M2()});
-  P(g, tor(1.4, .2, 30), D(), 0, y + 1.15, -.2, Math.PI / 2);
-  const q = quiver(T.tur, 3, 2, .34, 1.9, 0, 1.55, -.9, -.5);
-  g.userData = {muzzle: T.mzs[0], muzzles: [...T.mzs, ...t, q], turret: T.tur, barrel: T.bar, anim: k => { T.tur.rotation.y = Math.sin(k * .5) * .4; for (const r of rot) r.rotation.z = k * 7; }};
-  return g;
-}
-
 // =================== ELECTRONIC WARFARE ===================
-export function radar_vehicle() {
-  const g = G(), h = vHover(g, {len: 7.4, W: 3.0, H: .95, y: .95, pw: .85, ph: .65}), b = h.b;
-  P(b, sph(.55, 16, 12), CAN(), 0, h.top - .16, 1.9).scale.set(1, .55, 1.6);
-  P(b, loft([{z: -2.9, w: 1.4, h: .5, y: h.top + .15, tt: .3}, {z: -2.2, w: 2.0, h: .9, y: h.top + .2, tt: .35, n: 2.6}, {z: .4, w: 1.9, h: .8, y: h.top + .18, tt: .35, n: 2.6}, {z: 1.0, w: 1.0, h: .4, y: h.top + .05}]), GR());
-  P(b, merged('vrl', () => both(s => quad(i => at(cap(.05, .35), s * .86, h.top + .28, -1.7 + i * .6, Math.PI / 2), 3))), GL());
-  P(b, merged('vrm', () => [at(lathe([[0, 0], [.55, 0], [.3, .4], [.2, 1.0], [.26, 1.2], [0, 1.2]], 20), 0, h.top + .5, -.9)]), D());
-  const S = G(); S.position.set(0, h.top + 2.9, -.9); b.add(S);
-  // open crescent frame holding a dish, counter-weighted by a glowing emitter
-  P(S, gc('vrd', () => lathe([[0, 0], [.8, .1], [1.45, .42], [1.62, .62], [1.55, .68], [.8, .28], [0, .18]], 34)), AU(), 0, 0, -.3, Math.PI / 2 - .12);
-  P(S, tor(1.72, .13, 40), GR(), 0, .07, .28, -.12);
-  P(S, merged('vrs', () => [rod(V3(0, -1.65, .2), V3(0, -1.2, 0), .16), ...quad(i => rod(V3(Math.cos(i * 2.094 + .52) * 1.5, Math.sin(i * 2.094 + .52) * 1.5, .3), V3(0, 0, 1.45), .05, 8), 3)]), ME());
-  P(S, sph(.2, 14, 10), GL(), 0, .05, 1.5); P(S, tor(1.02, .05, 32), GL(), 0, .02, -.02, -.12);
-  P(S, merged('vrf', () => both(s => [at(wing([[0, .3], [s * .9, -.5], [s * .9, -.9], [0, -.5]].slice()[s < 0 ? 'reverse' : 'slice'](), .12), s * 1.65, .05, 0)])), M());
-  g.userData = {turret: S, spin: 1.6, muzzle: muzzle(S, 0, 0, 1.6), anim: t => { hoverAnim(b, 2)(t); S.rotation.y = t * 1.6; }};
-  return g;
-}
 
 export function jammer_vehicle() {
   const g = G(), h = vHover(g, {len: 7.4, W: 3.1, H: 1.0, y: .95, pw: .9, ph: .7, pods: [[-1.8, .46], [1.8, .46]]}), b = h.b;

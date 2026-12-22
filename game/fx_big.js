@@ -128,7 +128,8 @@ export function installBig(FX, {R, rdir, qFrom, at3, rgb}) {
     for (let i = 0, n = this.N(7); i < n; i++) this.pf(a.x, a.y, a.z, R(-5, 5), R(-1, 3), R(-5, 5), R(1.4, 2.4), .6 * sc, 1.9 * sc, 0xd2d6d8, 0xf6f6f6, 2, -.2, .8, .8);
     pr.tick = dt => {
       pr.t += dt; at3(target, e); const u = clamp(pr.t / T) ** 1.5, i = 1 - u, p = pr.p; p.set(a.x * i * i + 2 * c.x * i * u + e.x * u * u, a.y * i * i + 2 * c.y * i * u + e.y * u * u, a.z * i * i + 2 * c.z * i * u + e.z * u * u); pr.v.set((c.x - a.x) * i + (e.x - c.x) * u, (c.y - a.y) * i + (e.y - c.y) * u, (c.z - a.z) * i + (e.z - c.z) * u); this._face(pr); this._burner(pr, 1.7 * s, 1.3 * s, col); this._tail(pr, 1.8 * s);
-      if (u >= 1) { const q = p.clone(); if (o.kill !== false && !(target && typeof target.kill === 'function' && target.kill())) this._airKill(q, .8 * sc, pr.v.clone().normalize()); if (o.onHit) o.onHit(q); return false; } return true;
+      if (u >= 1) { const q = p.clone(); if (o.kill !== false && !(target && typeof target.kill === 'function' && target.kill())) this._airKill(q, .8 * sc, pr.v.clone().normalize()); else if (o.kill === false) this.after(.12, () => { if (target && !target.dead) this._airKill(q, .4 * sc, pr.v.clone().normalize()); }); // a hit that was not enough
+        if (o.onHit) o.onHit(q); return false; } return true;
     };
     return pr;
   };
@@ -193,8 +194,12 @@ export function installBig(FX, {R, rdir, qFrom, at3, rgb}) {
         b.set(A.x + lx * cs + lz * sn, A.y + .15 * Math.sin(t * 5 + i), A.z - lx * sn + lz * cs);
         let ax, ay, az; if (multi) { from(i, N, a); ax = a.x; ay = a.y; az = a.z; this.glow(ax, ay, az, .9, color, .7); } else { const q = (i - (N - 1) / 2) * .16; ax = a.x + px * q; ay = a.y + Math.abs(q) * -.25; az = a.z + pz * q; }
         const fl2 = .82 + .18 * Math.sin(t * 31 + i * 5);
-        this.lines.put(ax, ay, az, b.x, b.y, b.z, .2, .5, c[0], c[1], c[2], .26 * fl2, 1, 0, 2, 1);
-        this.lines.put(ax, ay, az, b.x, b.y, b.z, .06, .13, c[0] * .5 + .5, c[1] * .5 + .5, c[2] * .5 + .5, .9 * fl2, 1.2, .6, .5, .1);
+        // short beams are bright all the way; a long one is soft on its way and bright for the last 24 m, so a big base does not fill with lines
+        const bl = Math.hypot(b.x - ax, b.y - ay, b.z - az) || 1, sf = Math.min(1, Math.max(.3, 34 / bl)), m = Math.max(0, 1 - 24 / bl), mx = ax + (b.x - ax) * m, my = ay + (b.y - ay) * m, mz = az + (b.z - az) * m;
+        if (m > .05) this.lines.put(ax, ay, az, mx, my, mz, .06, .1, c[0] * .5 + .5, c[1] * .5 + .5, c[2] * .5 + .5, .9 * fl2 * sf, 1.2, .6, .5, 1);
+        const q0 = m > .05 ? [mx, my, mz] : [ax, ay, az];
+        this.lines.put(q0[0], q0[1], q0[2], b.x, b.y, b.z, .2, .5, c[0], c[1], c[2], .3 * fl2, 1.6, 0, 2, m > .05 ? sf : 1);
+        this.lines.put(q0[0], q0[1], q0[2], b.x, b.y, b.z, .08, .14, c[0] * .5 + .5, c[1] * .5 + .5, c[2] * .5 + .5, .95 * fl2, 1.3, .6, .5, m > .05 ? sf : .6);
         for (let j = 0; j < 2; j++) { const v = (t * 1.5 + i * .31 + j * .5) % 1, w = Math.min(1, v + .07); this.lines.put(ax + (b.x - ax) * v, ay + (b.y - ay) * v, az + (b.z - az) * v, ax + (b.x - ax) * w, ay + (b.y - ay) * w, az + (b.z - az) * w, .16, .22, 1, 1, 1, .9, 1.2, .6, .5, .1); }
         this.glow(b.x, b.y, b.z, 1.2 + .5 * Math.sin(t * 27 + i * 3), color, .9);
         if (i === e.sk % N && sp > .07) { sp = 0; e.sk++; this.sparks(T1.copy(b), 2, Y, {speed: 7, col: [0xffffff, color], life: [.18, .42]}); }

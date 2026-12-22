@@ -4,8 +4,9 @@ import * as A0 from './land_a.js';
 import * as V0 from './land_v.js';
 import * as A5 from './land5_a.js';
 import * as V5 from './land5_v.js';
+import {A as NA, V as VN} from './art_land.js';
 import {wrap} from './land5_tags.js';
-const A = {...A0, ...A5}, V = {...V0, ...V5}; // round 4 redesigns win over the older versions
+const A = {...A0, ...A5, ...NA}, V = {...V0, ...V5, ...VN}; // the newest design wins
 const E = (id, cat, tier, label, a, v) => ({id, cat, tier, label, a: wrap(id, {...a, build: A[id]}, 'a'), v: wrap(id, {...v, build: V[id]}, 'v')});
 export const CATALOG = [
   E('commander_t1', 'Commander', 1, 'Commander Mk I',
@@ -19,19 +20,22 @@ export const CATALOG = [
     {name: 'Harrow Apex', role: 'Upgrade: four legs, two shoulder beam cannons and an orbiting ring of blade drones.', stats: [4, 4, 5, 4], size: '≈ 15 m tall'}),
 
   E('builder_bot', 'Robots', 1, 'Construction robot',
-    {name: 'Mason constructor', role: 'Walking builder with a crane-mounted nano emitter.', stats: [2, 2, 1, 2]},
+    {name: 'Mason constructor', role: 'Stooped loader with a folding nozzle arm and a grab.', stats: [2, 2, 1, 2]},
     {name: 'Weaver spider-builder', role: 'Four-legged builder, climbs steep slopes.', stats: [1, 4, 1, 4]}),
   E('assault_bot', 'Robots', 1, 'Assault robot',
-    {name: 'Rook trooper', role: 'Squat ball-hulled walker with a rifle arm and a grenade arm.', stats: [3, 2, 2, 2]},
+    {name: 'Rook trooper', role: 'Wedge-chested walker with a belt-fed twin gun and a riot shield.', stats: [3, 2, 2, 2]},
     {name: 'Skitter strider', role: 'Fast bird-legged raider with twin guns.', stats: [2, 5, 2, 5]}),
   E('rocket_bot', 'Robots', 1, 'Anti-air robot',
-    {name: 'Halberd AA walker', role: 'Twin shoulder missile pods and a search radar. Hits aircraft.', stats: [2, 2, 4, 2]},
+    {name: 'Halberd AA walker', role: 'One wide ten-cell rack across its shoulders and a search bar. Hits aircraft.', stats: [2, 2, 4, 2]},
     {name: 'Quill AA strider', role: 'Side missile racks on a quick strider. Hits aircraft.', stats: [1, 4, 3, 4]}),
+  E('flak_bot', 'Robots', 1, 'Flak robot',
+    {name: 'Drumhead flak robot', role: 'Air targets only. Four short flak barrels burst in the middle of tight groups; short reach, cheap.', stats: [2, 2, 2, 2]},
+    {name: 'Bristle flak strider', role: 'Air targets only. A fan of four needle guns on quick legs; short reach, good against groups.', stats: [1, 4, 2, 4]}),
   E('heavy_bot', 'Robots', 2, 'Heavy assault robot',
-    {name: 'Bulwark brawler', role: 'Hunched heavy walker with two rotary cannons and back mortars.', stats: [5, 1, 2, 1]},
+    {name: 'Bulwark brawler', role: 'Slab-shouldered brute with two rotary cannons and two rocket mortars on its back.', stats: [5, 1, 2, 1]},
     {name: 'Mauler strider', role: 'Big reverse-knee walker with twin shoulder plasma cannons.', stats: [3, 3, 3, 3]}),
   E('sniper_bot', 'Robots', 2, 'Sniper robot',
-    {name: 'Sightline marksman', role: 'Cloaked long rifle walker. Slow shots, huge damage.', stats: [1, 2, 5, 2]},
+    {name: 'Sightline marksman', role: 'Lean hooded walker with a rifle longer than itself. Slow shots, huge damage.', stats: [1, 2, 5, 2]},
     {name: 'Heron marksman', role: 'Stilt-legged rail sniper, sees over hills.', stats: [1, 3, 5, 3]}),
   E('titan', 'Robots', 3, 'Titan walker',
     {name: 'Citadel quad-walker', role: 'Walking fortress: twin heavy turret, side guns and a missile box.', stats: [5, 1, 4, 1], size: '≈ 17 m tall'},
@@ -39,16 +43,19 @@ export const CATALOG = [
 
   E('builder_vehicle', 'Light vehicles', 1, 'Construction vehicle',
     {name: 'Foreman crane truck', role: 'Six-wheeled crane truck with a tall nano boom.', stats: [3, 2, 1, 1]},
-    {name: 'Loom hover builder', role: 'Hovering builder, works on water too.', stats: [2, 4, 1, 3]}),
+    {name: 'Loom hover builder', role: 'Three-pointed hover builder with a claw nozzle, works on water too.', stats: [2, 4, 1, 3]}),
   E('scout_car', 'Light vehicles', 1, 'Scout car',
-    {name: 'Courier scout car', role: '4×4 armoured car with a twin MG turret. Spots for artillery.', stats: [2, 4, 2, 3]},
-    {name: 'Flicker skimmer', role: 'One-seat hover skimmer, the fastest unit in the game.', stats: [1, 5, 2, 5]}),
+    {name: 'Courier scout car', role: 'Open buggy with a roll cage and a twin gun on the roof ring. Spots for artillery.', stats: [2, 4, 2, 3]},
+    {name: 'Flicker skimmer', role: 'One-seat needle on two lift rings, the fastest unit in the game.', stats: [1, 5, 2, 5]}),
+  E('aa_buggy', 'Light vehicles', 1, 'Anti-air buggy',
+    {name: 'Magpie AA buggy', role: 'Air targets only. Open four-wheeler with long twin guns; races to wherever the raid is.', stats: [1, 4, 2, 4]},
+    {name: 'Whisker AA skiff', role: 'Air targets only. Tiny outrigger skiff with two long guns in a V; the fastest anti-air there is.', stats: [1, 5, 2, 5]}),
   E('aa_vehicle', 'Light vehicles', 1, 'Anti-air vehicle',
     {name: 'Canopy flak half-track', role: 'Quad autocannons with a tracking radar dish on a half-track.', stats: [3, 2, 4, 2]},
-    {name: 'Spire AA skimmer', role: 'Hovering disc with two missile quivers and a spinning sensor ring.', stats: [2, 4, 4, 4]}),
+    {name: 'Spire AA skimmer', role: 'Open crescent hull; two flak pairs stand in the gap on a tall yoke.', stats: [2, 4, 4, 4]}),
 
   E('light_tank', 'Tanks', 1, 'Light tank',
-    {name: 'Picket light tank', role: 'Cheap, fast for an Aegis tank, short gun.', stats: [3, 3, 2, 3]},
+    {name: 'Picket light tank', role: 'Cheap, fast for an Arganium tank, short gun.', stats: [3, 3, 2, 3]},
     {name: 'Glaive light hover tank', role: 'Dart-shaped hover tank with one slim rail gun.', stats: [2, 5, 2, 5]}),
   E('main_tank', 'Tanks', 2, 'Main battle tank',
     {name: 'Rampart battle tank', role: 'Long skirted hull, arrowhead turret, long gun and smoke dischargers.', stats: [4, 2, 4, 2]},
@@ -65,7 +72,7 @@ export const CATALOG = [
     {name: 'Cinder hover howitzer', role: 'Ringed plasma howitzer on a three-pod hull, fires and moves.', stats: [2, 3, 4, 3]}),
   E('rocket_artillery', 'Artillery', 2, 'Rocket artillery',
     {name: 'Hailstorm rocket truck', role: '6×6 truck with a 15-tube rocket box. Saturates an area.', stats: [2, 3, 5, 2]},
-    {name: 'Swarmcaster rocket skimmer', role: 'Hover raft with two splayed racks of six missiles, ripple fire.', stats: [1, 4, 4, 4]}),
+    {name: 'Swarmcaster rocket skimmer', role: 'Two blade runners carry a raised fan of nine rockets, ripple fire.', stats: [1, 4, 4, 4]}),
   E('siege_artillery', 'Artillery', 3, 'Siege gun',
     {name: 'Meridian siege gun', role: 'Huge tracked gun with outriggers. Out-ranges every turret.', stats: [4, 1, 5, 1], size: '≈ 26 m with barrel'},
     {name: 'Lancefall siege railgun', role: 'Hovering split-rail cannon, very fast shells.', stats: [3, 2, 5, 2], size: '≈ 25 m with barrel'})

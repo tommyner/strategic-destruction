@@ -29,8 +29,8 @@ const WT = {
 const SCALE = {
   commander_t1: {a: 1, v: 1.12}, commander_t2: {a: 1, v: 1.1}, commander_t3: {a: .95, v: 1.05}, commander_t4: {a: 1.1, v: 1.08},
   main_tank: {a: .94, v: .96}, heavy_tank: {a: 1.02, v: 1.05}, artillery_vehicle: {a: 1, v: 1}, siege_artillery: {a: .92, v: .95}, super_tank: {a: 1.02, v: 1.05},
-  hover_tank: {a: .95, v: .95}, sniper_bot: {a: 1, v: .95}, assault_bot: {a: 1, v: 1.1}, heavy_bot: {a: 1, v: 1.15}, apex_walker: {a: 1.05, v: 1.08}, land_dreadnought: {a: .88, v: .98},
-  medium_gunship: {a: .85, v: 1.05}, heavy_gunship: {a: .85, v: 1.07}, attack_sub: {a: 1, v: 1.02}, adv_builder_plane: {a: .85, v: .8}
+  hover_tank: {a: .95, v: .95}, sniper_bot: {a: 1, v: .95}, assault_bot: {a: 1, v: 1.1}, flak_bot: {a: 1, v: 1.05}, aa_buggy: {a: 1.1, v: 1}, heavy_bot: {a: 1, v: 1.15}, apex_walker: {a: 1.05, v: 1.08}, land_dreadnought: {a: .88, v: .98},
+  medium_gunship: {a: .81, v: 1}, heavy_gunship: {a: .9, v: 1.14}, attack_sub: {a: 1, v: 1.02}, adv_builder_plane: {a: .85, v: .8}
 };
 const pick = (t, id, f) => { const q = t[id]; return q === undefined ? null : typeof q === 'object' ? q[f] : q; };
 const list = s => s.split(',').flatMap(p => { const [a, b] = p.split('-').map(Number); return b === undefined ? [a] : Array.from({length: b - a + 1}, (_, i) => a + i); });

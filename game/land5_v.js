@@ -1,9 +1,9 @@
 // Vex Collective land units, round 4: hover vehicles redesigned so that every tier has its own silhouette from the game camera.
 // Owned by the units agent. All designs are original to Steel Horizon.
 import {P, G, loft, wing, fin, lathe, cyl, sph, cap, tor, barrel} from './lib.js';
-import {V3, muzzle, gc, at, merged, rod, plate} from './land_a.js';
-import {seg, vTurret, hoverAnim, washMat, M, GR, AU, D, ME, M2, GL, GLY, CAN} from './land_v.js';
-import {vGun, quiver, vNano, vTubes, triTracks} from './land2_v.js';
+import {V3, muzzle, gc, at, merged, rod, gait} from './land_a.js';
+import {vLeg, vTurret, hoverAnim, washMat, M, GR, AU, D, ME, M2, GL, GLY, CAN} from './land_v.js';
+import {vGun, vTubes, triTracks} from './land2_v.js';
 
 const both = f => [-1, 1].flatMap(f);
 // flat part mirrored to both sides from one [x, z] outline
@@ -134,44 +134,42 @@ export function artillery_vehicle() {
   return g;
 }
 
-// T2 rocket skimmer: broad flat raft with two splayed racks of exposed missiles
-export function rocket_artillery() {
-  const g = G(), b = G(); wash(g, 3.3, 4.4); g.add(b); const y = 1.05;
-  P(b, merged('V5r5h', () => [at(wing([[-1.0, 4.4], [1.0, 4.4], [2.7, 1.4], [2.9, -3.4], [1.9, -4.2], [-1.9, -4.2], [-2.9, -3.4], [-2.7, 1.4]], .9), 0, y + .35, 0)]), M());
-  P(b, merged('V5r5d', () => [at(wing([[-.6, 3.0], [.6, 3.0], [2.0, .8], [2.2, -3.0], [-2.2, -3.0], [-2.0, .8]], .14), 0, y + .82, 0)]), GR());
-  P(b, merged('V5r5g', () => wings([[1.1, 4.5], [2.85, 1.45], [3.05, -3.4], [2.82, -3.4], [2.6, 1.4], [.95, 4.25]], .22, y + .72)), AU());
-  P(b, merged('V5r5l', () => both(s => [at(loft([{z: -3.4, w: 1.2, h: .1, n: 4}, {z: 1.8, w: .9, h: .1, n: 4}]), s * 1.5, y - .14)])), GL());
-  P(b, sph(.55, 16, 12), CAN(), 0, y + .85, 2.5).scale.set(.95, .6, 1.5);
-  P(b, merged('V5r5e', () => both(s => [at(cyl(.32, .26, .5, 14), s * 1.1, y + .35, -4.4, Math.PI / 2)])), D()); P(b, merged('V5r5eg', () => both(s => [at(cyl(.22, .22, .06, 12), s * 1.1, y + .35, -4.68, Math.PI / 2)])), GLY());
-  const T = G(); T.position.set(0, y + .85, -1.4); b.add(T); P(T, merged('V5r5t', () => [at(cyl(1.0, 1.15, .35, 22), 0, .12), at(loft([{z: -.5, w: .8, h: .9, n: 3}, {z: .5, w: .8, h: .9, n: 3}]), 0, .65)]), D());
-  const bar = G(); bar.position.set(0, 1.0, 0); bar.rotation.x = -.5; T.add(bar); const mzs = [];
-  P(bar, cyl(.18, .18, 2.2, 12), ME(), 0, 0, 0, 0, 0, Math.PI / 2);
-  for (const s of [-1, 1]) {
-    const q = G(); q.position.set(s * 1.25, 0, 0); q.rotation.z = s * -.35; q.rotation.y = s * .06; bar.add(q);
-    P(q, merged('V5r5q', () => [at(loft([{z: -1.7, w: 1.7, h: .2, n: 4}, {z: 1.4, w: 1.7, h: .2, n: 4}, {z: 1.7, w: 1.4, h: .12, n: 4}]))]), GR()); P(q, merged('V5r5s', () => both(k => [at(loft([{z: -1.7, w: .14, h: .7, y: .25, n: 4}, {z: 1.3, w: .14, h: .5, y: .2, n: 4}]), k * .9)])), M());
-    const pos = f => [0, 1, 2].flatMap(i => [0, 1].map(j => f(-.52 + i * .52, .3 + j * .46)));
-    P(q, merged('V5r5m', () => pos((u, v) => at(cap(.17, 2.5, 10), u, v, .1, Math.PI / 2))), AU()); P(q, merged('V5r5n', () => pos((u, v) => at(cyl(.001, .17, .5, 10), u, v, 1.68, Math.PI / 2))), GL());
-    mzs.push(muzzle(q, 0, .52, 2.0));
-  }
-  g.userData = {muzzle: mzs[0], muzzles: mzs, turret: T, barrel: bar, anim: t => { hoverAnim(b, 1.7)(t); T.rotation.y = Math.sin(t * .4) * .3; bar.rotation.x = -.5 + Math.sin(t * .7) * .08; }};
+// ---- tier 1 anti-air (all four share one sign: a fan of slim gold-tipped barrels, open like a V against the sky) ----
+// gold-tipped needle gun along +z, merged for several positions [x, y, yaw]
+function needles(par, key, len, list) {
+  P(par, merged('V5nb' + key, () => list.flatMap(([x, y, a]) => [at(at(barrel(.075, len, 8)), x, y, 0, 0, a), at(at(barrel(.14, len * .3, 8)), x, y, 0, 0, a)])), D());
+  P(par, merged('V5nt' + key, () => list.map(([x, y, a]) => at(at(loft([{z: 0, w: .2, h: .2}, {z: .14, w: .3, h: .3}, {z: .55, w: .22, h: .22}], 12), 0, 0, len - .3), x, y, 0, 0, a))), AU());
+  P(par, merged('V5ng' + key, () => list.flatMap(([x, y, a]) => [.45, .62].map(f => at(at(tor(.14, .04, 12), 0, 0, len * f), x, y, 0, 0, a)))), GL());
+  return list.map(([x, y, a]) => { const m = muzzle(par, x + Math.sin(a) * (len + .35), y, Math.cos(a) * (len + .35)); m.rotation.y = a; return m; });
+}
+// T1 flak strider: small hunched body, a splayed fan of four needle barrels rising from its back
+export function flak_bot() {
+  const g = G(), body = G(); g.add(body);
+  const legs = both(s => [vLeg(body, s * .72, 2.5, .72)]);
+  const T = G(); T.position.y = 2.75; body.add(T);
+  P(T, loft([{z: -1.3, w: .6, h: .5, y: .1, tt: .2}, {z: -.7, w: 1.5, h: 1.0, y: .1, tt: .3, n: 2.5}, {z: .5, w: 1.4, h: .95, y: .05, tt: .35, n: 2.5}, {z: 1.4, w: .3, h: .25, y: -.1}]), M());
+  P(T, merged('V5fbe', () => both(s => [at(cap(.06, .32, 8), s * .28, .08, 1.05, 0, s * .75, Math.PI / 2)])), GL());
+  P(T, merged('V5fbr', () => [at(lathe([[0, 0], [.62, 0], [.55, .28], [.3, .42], [0, .44]], 20), 0, .45, -.25)]), GR());
+  const bar = G(); bar.position.set(0, .95, -.25); bar.rotation.x = -1.3; T.add(bar);
+  P(bar, merged('V5fbk', () => [at(loft([{z: -.6, w: .5, h: .4}, {z: -.2, w: 1.3, h: .6, n: 2.6}, {z: .45, w: 1.5, h: .5, n: 2.6}, {z: .6, w: 1.2, h: .3}], 18))]), GR());
+  const mzs = needles(bar, 'f', 2.7, [[-.5, 0, -.42], [-.18, 0, -.14], [.18, 0, .14], [.5, 0, .42]]);
+  g.userData = {muzzle: mzs[0], muzzles: mzs, turret: T, barrel: bar, anim: (t, w = 1) => { T.rotation.y = Math.sin(t * .9) * .25; gait(body, legs, t, 3.9, .34, w, true); bar.rotation.x = -1.3 + Math.sin(t * 1.3) * .1; }};
   return g;
 }
-
-// T1 anti-air skimmer: hovering disc with missile arms and a spinning halo
-export function aa_vehicle() {
-  const g = G(), b = G(); wash(g, 3.0, 3.0); g.add(b); const y = 1.0;
-  P(b, lathe([[0, -.25], [1.6, -.25], [2.7, .15], [2.85, .35], [2.6, .55], [1.5, .85], [0, .92]], 34), M(), 0, y);
-  P(b, merged('V5v5r', () => [at(tor(2.83, .11, 40), 0, y + .34, 0, Math.PI / 2)]), AU()); P(b, merged('V5v5l', () => [at(tor(2.0, .12, 36), 0, y - .14, 0, Math.PI / 2), ...both(s => [at(cap(.05, .6), s * .5, y + .5, 2.62, 0, s * .2, Math.PI / 2)])]), GL());
-  P(b, merged('V5v5p', () => [0, 1, 2, 3, 4, 5].map(i => at(wing([[-.35, 1.35], [.35, 1.35], [.55, 2.4], [-.55, 2.4]], .1), 0, y + .8, 0, .27, i * Math.PI / 3 + Math.PI / 6, 0, 1, 1, 1, 'YXZ'))), GR());
-  P(b, merged('V5v5f', () => both(s => [at(fin([[0, -1.6], [1.3, -2.8], [1.3, -3.4], [0, -2.7]], .14), s * .9, y + .5, 0, 0, 0, s * -.35)])), AU());
-  P(b, sph(.5, 16, 12), CAN(), 0, y + .72, 1.6).scale.set(1.1, .6, 1.2);
-  const T = G(); T.position.set(0, y + .85, -.3); b.add(T);
-  P(T, lathe([[0, 0], [.95, 0], [.8, .5], [.5, .95], [0, 1.0]], 24), GR());
-  const bar = G(); bar.position.set(0, .75, 0); bar.rotation.x = -.7; T.add(bar); const mzs = [];
-  P(bar, cyl(.15, .15, 2.4, 12), ME(), 0, 0, 0, 0, 0, Math.PI / 2);
-  for (const s of [-1, 1]) mzs.push(quiver(bar, 2, 2, .36, 2.0, s * 1.35, 0, .1));
-  const ring = G(); ring.position.set(0, 1.55, 0); T.add(ring); P(ring, cyl(.07, .09, 1.1, 8), ME(), 0, -.5);
-  P(ring, merged('V5v5h', () => [at(tor(.72, .08, 28), 0, 0, 0, Math.PI / 2)]), GL()); P(ring, merged('V5v5s', () => [at(cyl(.05, .05, 1.44, 8), 0, 0, 0, 0, 0, Math.PI / 2), at(sph(.16, 10, 8)), ...both(s => [at(wing([[0, .12], [.45, -.12], [.45, -.32], [0, -.14]], .07), s * .7, 0, 0, 0, s > 0 ? 0 : Math.PI, 0)])]), AU());
-  g.userData = {muzzle: mzs[0], muzzles: mzs, turret: T, barrel: bar, anim: t => { hoverAnim(b)(t); T.rotation.y = Math.sin(t * .9) * .7; ring.rotation.y = t * 3; bar.rotation.x = -.7 + Math.sin(t * 1.2) * .15; }};
+// T1 anti-air skiff: one keel, two outrigger floats and a tall yoke with two long guns in a V
+export function aa_buggy() {
+  const g = G(), b = G(); wash(g, 2.0, 2.9); g.add(b); const y = .9;
+  P(b, loft([{z: -2.7, w: .5, h: .4, y: y + .3}, {z: -2.0, w: 1.1, h: .7, y: y + .3, tt: .3, n: 2.6}, {z: .4, w: 1.1, h: .7, y: y + .3, tt: .35, n: 2.6}, {z: 2.0, w: .7, h: .4, y: y + .2, tt: .3}, {z: 3.2, w: .1, h: .1, y: y + .1}]), M());
+  pods(b, 'bg', y + .05, [[1.6, .5, 3.2, .55, .5]]);
+  P(b, merged('V5bgw', () => both(s => [rod(V3(s * .3, y + .3, .9), V3(s * 1.5, y + .15, .9), .11, 8), rod(V3(s * .3, y + .3, -.5), V3(s * 1.5, y + .15, -.5), .11, 8)])), ME());
+  P(b, merged('V5bgk', () => [at(loft([{z: -1.6, w: .6, h: .08, n: 4}, {z: 1.4, w: .4, h: .08, n: 4}], 12), 0, y - .08), at(cyl(.16, .16, .06, 12), 0, y + .3, -2.72, Math.PI / 2)]), GL());
+  P(b, sph(.42, 14, 10), CAN(), 0, y + .55, .9).scale.set(.85, .75, 1.6);
+  const T = G(); T.position.set(0, y + .62, -1.1); b.add(T);
+  P(T, merged('V5bgt', () => [at(lathe([[0, 0], [.55, 0], [.42, .22], [.18, .4], [.16, 1.0], [0, 1.0]], 18))]), D());
+  P(T, merged('V5bgy', () => both(s => [at(fin([[.7, .3], [1.0, .1], [1.75, -.5], [1.75, -.85], [.7, -.4]], .12), s * .26, 0, 0, 0, 0, s * -.35)])), AU());
+  const bar = G(); bar.position.set(0, 1.15, 0); bar.rotation.x = -1.3; T.add(bar);
+  P(bar, merged('V5bgh', () => [at(loft([{z: -.8, w: .3, h: .3}, {z: -.4, w: .8, h: .55, n: 2.6}, {z: .35, w: .9, h: .5, n: 2.6}, {z: .55, w: .7, h: .3}], 18))]), M());
+  const mzs = needles(bar, 'b', 3.2, [[-.26, 0, -.26], [.26, 0, .26]]);
+  g.userData = {muzzle: mzs[0], muzzles: mzs, turret: T, barrel: bar, anim: t => { hoverAnim(b, 3)(t); T.rotation.y = Math.sin(t * 1.1) * .7; bar.rotation.x = -1.3 + Math.sin(t * 1.4) * .12; }};
   return g;
 }

@@ -1,7 +1,7 @@
 // Vex Collective defences and sensors: hex bases, angular-smooth armour, gold trim, orange glow.
 import * as THREE from 'three';
 import {P, G, toon, glow, loft, wing, fin, lathe, cyl, sph, cap, tor, barrel} from './lib.js';
-import {V3, vloft, mz, clamp01, ease, rbox, rod, dish, noseGeo, pingRing, uplinkRig} from './defense_a.js';
+import {mz, clamp01, ease, rbox} from './defense_a.js';
 export {cannon_turret, heavy_cannon_turret, long_cannon, sonar_station} from './vx_def.js';
 
 export const VC = {main: 0xc63c3c, gra: 0x34343c, gold: 0xe9c46a, dark: 0x1e1e24, metal: 0x707079, glow: 0xff7a2e, panel: 0x3a1c24};
@@ -21,85 +21,8 @@ const pod = (len, w, h, y = 0) => loft([{z: -len / 2, w: w * .55, h: h * .6, y, 
 const spire = (r, h) => lathe([[0, 0], [r, 0], [r * .3, h * .9], [0, h]], 4);
 
 // ---------- SHORT RANGE ----------
-export function mg_turret() {
-  const g = G();
-  hexPad(g, 2.8, 1.1);
-  P(g, lathe([[0, 0], [1.3, 0], [1.0, .7], [0, .7]], 6), D(), 0, 1.1, 0, 0, HEX);
-  const tur = G(); tur.position.y = 1.8; g.add(tur);
-  P(tur, loft([{z: -1.8, w: 1.2, h: .7, y: .5, tt: .35}, {z: -1.2, w: 2.3, h: 1.2, y: .55, tt: .35}, {z: .7, w: 2.1, h: 1.1, y: .55, tt: .4}, {z: 1.3, w: 1.2, h: .7, y: .5, tt: .4}, {z: 1.5, w: .5, h: .4, y: .5}]), M());
-  P(tur, loft([{z: .4, w: 1.3, h: .18, y: .98, n: 3}, {z: 1.1, w: .7, h: .12, y: .82, n: 3}]), GL());
-  P(tur, fin([[0, -.2], [1.0, -1.1], [1.0, -1.5], [0, -1.3]], .14), AU(), 0, 1.0);
-  for (const sx of [-1, 1]) P(tur, loft([{z: -1.0, w: .35, h: .5, n: 3}, {z: .6, w: .4, h: .55, n: 3}, {z: .9, w: .2, h: .3, n: 3}]), GR(), sx * 1.2, .45);
-  const bar = G(); bar.position.set(0, .45, 1.2); tur.add(bar);
-  P(bar, cyl(.42, .42, .9, 6), GR(), 0, 0, .3, Math.PI / 2);
-  const spin = G(); spin.position.z = .7; bar.add(spin);
-  const bg = barrel(.07, 2.2, 8);
-  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; P(spin, bg, ME(), Math.cos(a) * .24, Math.sin(a) * .24, 0); }
-  P(spin, cyl(.36, .36, .14, 6), AU(), 0, 0, 1.7, Math.PI / 2);
-  P(spin, cyl(.33, .33, .14, 6), D(), 0, 0, 2.15, Math.PI / 2);
-  g.userData = {muzzle: mz(bar, 0, 0, 3.0), turret: tur, barrel: bar, footprint: [5, 5],
-    anim: t => { spin.rotation.z = t * 12; tur.rotation.y = Math.sin(t * 1.1) * 1.1; bar.rotation.x = -.06 + Math.sin(t * 1.7) * .08; }};
-  return g;
-}
-
-export function missile_turret() {
-  const g = G();
-  hexPad(g, 2.9, 1.0);
-  P(g, lathe([[0, 0], [1.0, 0], [.7, 1.6], [.85, 1.9], [0, 1.9]], 6), GR(), 0, 1.0, 0, 0, HEX);
-  P(g, lathe([[.82, 1.0], [.86, 1.0], [.86, 1.15], [.82, 1.15]], 6), GL(), 0, 1.0, 0, 0, HEX);
-  const tur = G(); tur.position.y = 2.9; g.add(tur);
-  P(tur, lathe([[0, -.5], [.85, 0], [.65, .5], [0, .62]], 6), M(), 0, 0, 0, 0, HEX);
-  P(tur, sph(.22, 12, 8), GL(), 0, .1, .7);
-  P(tur, fin([[0, .1], [1.1, -.6], [1.1, -.9], [0, -.6]], .12), AU(), 0, .5);
-  const bar = G(); bar.rotation.x = -.3; tur.add(bar);
-  const muzzles = [];
-  for (const sx of [-1, 1]) {
-    const p = G(); p.position.set(sx * .7, 0, 0); p.rotation.z = sx * .22; bar.add(p);
-    P(p, wing(mirror([[0, 1.0], [2.1, .5], [2.1, -1.1], [0, -1.4]], sx), .16), M());
-    P(p, wing(mirror([[1.9, .45], [2.15, .45], [2.15, -1.05], [1.9, -1.05]], sx), .26), AU());
-    for (let j = 0; j < 3; j++) {
-      const x = sx * (.45 + j * .55);
-      P(p, cap(.15, 1.5, 8), GR(), x, -.24, -.2, Math.PI / 2);
-      P(p, noseGeo, AU(), x, -.24, .62).scale.setScalar(.75);
-      P(p, cyl(.1, .1, .05, 8), GL(), x, -.24, -1.18, Math.PI / 2);
-      muzzles.push(mz(p, x, -.24, 1.1));
-    }
-  }
-  g.userData = {muzzle: muzzles[0], muzzles, turret: tur, barrel: bar, footprint: [5.5, 5.5],
-    anim: t => { tur.rotation.y = Math.sin(t * .9) * 1.0; bar.rotation.x = -.3 + Math.sin(t * 1.3) * .1; }};
-  return g;
-}
 
 // ---------- MID RANGE ----------
-export function mortar_battery() {
-  const g = G();
-  hexPad(g, 4.8, .5);
-  P(g, lathe([[3.6, .4], [4.4, .4], [4.4, 1.2], [4.0, 1.7], [3.7, 1.7], [3.6, 1.3], [3.6, .4]], 6), GR(), 0, 0, 0, 0, HEX);
-  P(g, lathe([[3.9, 1.7], [4.05, 1.7], [4.05, 1.76], [3.9, 1.76]], 6), GL(), 0, 0, 0, 0, HEX);
-  P(g, lathe([[4.43, .6], [4.43, .85], [4.2, .85], [4.2, .6]], 6), AU(), 0, 0, 0, 0, HEX);
-  P(g, cyl(3.6, 3.6, .1, 6), D(), 0, .47, 0, 0, HEX);
-  for (const a of [2.2, 3.1, 4.0]) {
-    const x = Math.sin(a) * 2.7, z = Math.cos(a) * 2.7;
-    P(g, pod(1.3, .8, .7, 0), M(), x, .85, z, 0, a + Math.PI / 2);
-    P(g, cap(.05, .6, 6), GL(), x, 1.2, z, 0, 0, 0);
-  }
-  const tur = G(); tur.position.y = .5; g.add(tur);
-  P(tur, cyl(1.9, 2.1, .4, 6), GR(), 0, .2, 0, 0, HEX);
-  for (const sx of [-1, 1]) P(tur, fin([[0, 1.0], [2.0, .5], [2.0, -.5], [0, -1.0]], .3), M(), sx * 1.4, .4);
-  const bar = G(); bar.position.set(0, 1.95, 0); bar.rotation.x = -1.1; tur.add(bar);
-  P(bar, cyl(.22, .22, 3.0, 6), ME(), 0, 0, 0, 0, 0, Math.PI / 2);
-  P(bar, rbox(2.1, 2.1, 1.0, 3, .12), GR(), 0, 0, -.5);
-  const muzzles = [];
-  for (const [x, y] of [[-.5, .5], [.5, .5], [-.5, -.5], [.5, -.5]]) {
-    P(bar, barrel(.36, 3.0, 6), D(), x, y, -.8);
-    P(bar, barrel(.43, .4, 6), AU(), x, y, .6);
-    P(bar, tor(.36, .07, 6), GL(), x, y, 2.2);
-    muzzles.push(mz(bar, x, y, 2.5));
-  }
-  g.userData = {muzzle: muzzles[0], muzzles, turret: tur, barrel: bar, footprint: [9.5, 9.5],
-    anim: t => { tur.rotation.y = Math.sin(t * .5) * .6; bar.rotation.x = -1.1 + Math.sin(t * 1.1) * .08; }};
-  return g;
-}
 
 export function flak_battery() {
   const g = G();
@@ -218,30 +141,6 @@ export function missile_silo() {
 }
 
 // ---------- NAVAL ----------
-export function torpedo_launcher() {
-  const g = G(), b = G(); g.add(b);
-  P(b, lathe([[0, -.9], [2.6, -.9], [3.4, -.2], [3.4, .4], [3.0, .8], [0, .8]], 6), GR(), 0, 0, 0, 0, HEX);
-  P(b, lathe([[3.42, -.05], [3.42, .2], [3.2, .2], [3.2, -.05]], 6), AU(), 0, 0, 0, 0, HEX);
-  P(b, lathe([[0, .8], [2.7, .8], [2.45, 1.0], [0, 1.0]], 6), M(), 0, 0, 0, 0, HEX);
-  P(b, tor(2.0, .12, 6), GL(), 0, -.95, 0, Math.PI / 2);
-  const tur = G(); tur.position.y = 1.0; b.add(tur);
-  P(tur, cyl(1.3, 1.45, .35, 6), D(), 0, .17, 0, 0, HEX);
-  P(tur, pod(2.6, 2.2, .9, .75), GR());
-  P(tur, loft([{z: .1, w: 1.0, h: .12, y: 1.18, n: 3}, {z: .9, w: .5, h: .1, y: 1.05, n: 3}]), GL());
-  P(tur, spire(.3, 2.0), AU(), 0, 1.0, -.6);
-  const tip = P(tur, sph(.13, 10, 8), GL(), 0, 3.0, -.6);
-  const bar = G(); bar.position.set(0, .85, .4); bar.rotation.x = .08; tur.add(bar);
-  const muzzles = [];
-  for (const sx of [-1, 1]) {
-    P(bar, barrel(.32, 3.4, 6), M(), sx * .45, 0, 0);
-    P(bar, barrel(.38, .35, 6), AU(), sx * .45, 0, 1.2);
-    P(bar, tor(.3, .06, 6), GL(), sx * .45, 0, 3.42);
-    muzzles.push(mz(bar, sx * .45, 0, 3.7));
-  }
-  g.userData = {muzzle: muzzles[0], muzzles, turret: tur, barrel: bar, footprint: [7, 7],
-    anim: t => { b.position.y = Math.sin(t * 1.0) * .08; b.rotation.x = Math.sin(t * .8) * .02; tur.rotation.y = Math.sin(t * .8) * .7; blink(tip, t, 3); }};
-  return g;
-}
 
 // ---------- SENSORS ----------
 export function radar_tower() {
@@ -288,42 +187,5 @@ export function advanced_radar() {
   const orb = P(g, sph(.45, 16, 12), GL(), 0, 9.0);
   g.userData = {footprint: [10, 10], turret: pan,
     anim: t => { pan.rotation.y = t * .8; ring.rotation.y = -t * .5; ring.position.y = 8.9 + Math.sin(t * 1.2) * .2; orb.scale.setScalar(1 + .15 * Math.sin(t * 3)); }};
-  return g;
-}
-
-export function satellite_uplink() {
-  const g = G();
-  hexPad(g, 7, 1.0);
-  hexPad(g, 5.4, 1.6, 1.0);
-  for (const a of [Math.PI / 2, -Math.PI / 2]) P(g, pod(2.4, 1.1, 1.0, 0), M(), Math.sin(a) * 6.0, 1.4, Math.cos(a) * 6.0);
-  const yaw = G(); yaw.position.y = 2.6; g.add(yaw);
-  P(yaw, cyl(2.6, 2.9, .5, 6), D(), 0, .25, 0, 0, HEX);
-  for (const sx of [-1, 1]) P(yaw, fin([[0, -1.1], [4.0, -.4], [4.0, .4], [0, 1.1]], .5), M(), sx * 2.2, .5);
-  P(yaw, sph(.5, 14, 10), GL(), 0, .6, 0);
-  const pit = G(); pit.position.y = 4.1; yaw.add(pit);
-  P(pit, cyl(.4, .4, 4.6, 6), ME(), 0, 0, 0, 0, 0, Math.PI / 2);
-  P(pit, pod(1.6, 2.0, 1.2, 0), GR(), 0, 0, -1.3);
-  const dg = G(); dg.position.z = 1.2; pit.add(dg);
-  P(dg, dish(4.9, 1.45, .26, 12), GR(), 0, 0, 0, Math.PI / 2);
-  P(dg, tor(4.95, .17, 12), AU(), 0, 0, 1.53, 0, 0, Math.PI / 12);
-  P(dg, cyl(1.1, .6, 1.0, 6), D(), 0, 0, -.35, Math.PI / 2);
-  P(dg, cyl(.1, .26, 4.5, 6), AU(), 0, 0, 3.4, Math.PI / 2);
-  for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3 + Math.PI / 2; rod(dg, V3(Math.cos(a) * 1.6, Math.sin(a) * 1.6, .45), V3(0, 0, 4.4), .05, D(), 6); }
-  P(dg, sph(.42, 14, 10), GL(), 0, 0, 5.8);
-  P(dg, tor(.62, .08, 6), AU(), 0, 0, 5.8);
-  const tip = mz(dg, 0, 0, 6.2);
-  const orbit = G(); orbit.position.y = 18.5; g.add(orbit);
-  const sat = G(); sat.position.x = -6.5; sat.scale.setScalar(1.4); orbit.add(sat);
-  P(sat, lathe([[0, -1.2], [.55, -.45], [.55, .45], [0, 1.2]], 6), M(), 0, 0, 0, Math.PI / 2);
-  P(sat, tor(.57, .08, 6), GL());
-  for (const sx of [-1, 1]) {
-    P(sat, wing(mirror([[.45, .35], [3.2, -.35], [3.4, -1.0], [.45, -.6]], sx), .07), toon(VC.panel));
-    P(sat, wing(mirror([[3.15, -.3], [3.45, -.95], [3.6, -.9], [3.3, -.25]], sx), .08), AU());
-  }
-  P(sat, fin([[0, .2], [.7, -.3], [.7, -.5], [0, -.4]], .06), AU(), 0, .45);
-  P(sat, sph(.12, 8, 6), GL(), 0, 0, 1.25);
-  const rig = uplinkRig({g, orbit, sat, yaw, pit, tip, color: VC.glow, speed: .3});
-  rig(0);
-  g.userData = {footprint: [14, 14], turret: yaw, barrel: pit, muzzle: tip, satellite: sat, anim: t => rig(t)};
   return g;
 }

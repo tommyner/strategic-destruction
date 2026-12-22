@@ -5,8 +5,8 @@ Working title: Steel Horizon. Cel-shaded (toon + black outline) RTS in the spiri
 The preview is a static web page in `/home/claude/preview2/` (three.js 0.160 via import map, ES modules, no build step). It will later become the Godot 4.8 game, so keep data clean and portable.
 
 ## Factions (same unit ids, different designs)
-- **Aegis Union** (`a`): steel blue `#4f7fc4`, light grey-white `#d8dee6`, dark `#2c3340`, cyan glow `#7fe6ff`. Heavy, rounded, armoured, chunky but smooth. Tracks, big turrets, twin engines, classic warships. Slower, tougher, longer range, more expensive.
-- **Vex Collective** (`v`): crimson `#c63c3c`, graphite `#34343c`, gold trim `#e9c46a`, orange glow `#ff7a2e`. Sleek, swept, angular-but-smooth, hovering, reverse-knee walkers, delta wings, stealth hulls. Faster, more agile, lighter armour, shorter range, cheaper.
+- **Arganium** (`a`): steel blue `#4f7fc4`, light grey-white `#d8dee6`, dark `#2c3340`, cyan glow `#7fe6ff`. Heavy, rounded, armoured, chunky but smooth. Tracks, big turrets, twin engines, classic warships. Slower, tougher, longer range, more expensive.
+- **Cavexlion** (`v`): crimson `#c63c3c`, graphite `#34343c`, gold trim `#e9c46a`, orange glow `#ff7a2e`. Sleek, swept, angular-but-smooth, hovering, reverse-knee walkers, delta wings, stealth hulls. Faster, more agile, lighter armour, shorter range, cheaper.
 Both factions must be balanced; choose a faction for play style, not power.
 
 ## Art rules (apply to every model)
@@ -90,7 +90,7 @@ Owners: GAMEPLAY play_*.js, main.js, gallery.js · ECONOMY economy.js, economy_t
 
 ## Faction identity (ECONOMY defines numbers in `FACTION[f].perks`, GAMEPLAY implements)
 Raw stat gaps shrink to about ±10%. Each side gets one perk in each of the same six areas, equal in value:
-| Area | Aegis Union "Hold" | Vex Collective "Strike" |
+| Area | Arganium "Hold" | Cavexlion "Strike" |
 |---|---|---|
 | Armour | Brace: standing still 3 s gives damage reduction | Slip: moving at speed gives a chance-free damage reduction vs slow shells |
 | Attack | Focus: longer range when braced | Ambush: bonus damage on first hit after 6 s out of combat |
@@ -101,3 +101,36 @@ Raw stat gaps shrink to about ±10%. Each side gets one perk in each of the same
 
 ## Machine limits
 2 CPU cores shared by nine people. At most ~6 browser runs each, batch views, prefer node checks. Never kill processes you did not start.
+
+---
+# ROUND 5 (overrides anything above that conflicts)
+**Steel Horizon is an ORIGINAL game.** Own names, silhouettes, art, maps, interface, sound. Never recreate, imitate or refer to another game, film or brand, and never use one as the yardstick for a design.
+Safe copy from before this round: `/home/claude/preview2_r5start`. The game must stay playable after every edit.
+
+## Shared files: several people edit play_sim.js
+Use small exact-match edits (Edit tool) inside YOUR functions only. Never rewrite, reformat or restore a whole shared file. Re-read the lines right before editing. If an edit fails, re-read and retry.
+| Role | Owns |
+|---|---|
+| PLACE | play_sim.js: canPlace, laneOf, padOf, findSpot, padHeight, level, buildingY, startUpgrade, markBuilding, fp · play_world.js · play_input.js: building placement section, spots() · maps.js node creation |
+| MOVE | play_sim.js: orderGroup, arrived, stalled, paths, move, applyMove, fly, separate, factory · play_path.js · play_input.js: constructor, camera, pointer, keys sections |
+| CONTROL | play_sim.js: economy, think, workOn, autoHelp, idle, recycle, vision power checks, new setPower · play_render.js · play_upgrade.js · play_tab.js · hud.js, ui_*.js · play_input.js: command() |
+| AI | play_ai.js, play_data.js, economy.js numbers (UNITS adds four anti-air ids there) |
+| ART | models and catalogs not being edited by UNITS (see board), play_models.js, lib.js additions, gallery.js, main.js |
+| UNITS (running) | flak_bot, aa_buggy, aa_boat, aa_turret: models, catalogs, data, icons |
+| SOUND (running) | fx_sound.js, snd_*.js |
+| TESTER | TEAM.md, tools/qa_* |
+Put questions and API notes on TEAM.md as `[ROLE → ROLE]`. Two CPU cores for everyone: prefer node checks, at most ~6 browser runs each.
+
+## What the player reported while playing
+1. Placement is guesswork. The game should find the right spot by itself: the ghost snaps to the nearest legal place, spacing is automatic.
+2. "Blocked by a building" and too many restrictions. Factories may stand very close together, and almost any terrain is buildable.
+3. Placing a building sometimes makes the ground sink.
+4. Beams must be clearly visible while building, repairing or assisting, and stop the moment the work ends.
+5. All builders should be able to assist each other.
+6. Upgrading commanders and buildings must be easy to recognise.
+7. Unit movement is jerky; big groups get stuck or fail to find a way.
+8. The camera cuts out while moving. Known cause: W A S D stop panning once a unit is selected.
+9. Health bars on units should be shorter and thinner.
+10. Switch buildings off and on (solar, wind, reactors, extractors, metal makers, sensors, shields). Extractors use energy.
+11. On all-metal maps there should be no metal nodes at all.
+12. A sound for everything. More tier 1 anti-air.

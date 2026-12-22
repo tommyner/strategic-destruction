@@ -1,9 +1,8 @@
 // Aegis Union land units, round 3: engineers, hover and amphibious armour, radar/jammer and the Apex (T4) giants.
 // Owned by the land-units agent. All designs are original to Steel Horizon.
 import * as THREE from 'three';
-import {P, G, toon, glow, glass, loft, wing, fin, lathe, cyl, sph, cap, tor, barrel} from './lib.js';
-import {vloft, V3, muzzle, gc, at, merged, rod, hazard, limb, plate, halfDome, arcBand, wheelGeo, hubGeo, trackGeo, walkLegs,
-  aLeg, aTracks, aHull, aTurret, aWheels, M, L, D, ME, TR, M2, GL, HL, TL, AMB} from './land_a.js';
+import {P, G, toon, glass, loft, wing, fin, lathe, cyl, sph, cap, tor, barrel} from './lib.js';
+import {vloft, V3, muzzle, gc, at, merged, rod, hazard, plate, halfDome, walkLegs, aLeg, aTracks, aHull, aTurret, aWheels, M, L, D, ME, TR, M2, GL, HL, AMB} from './land_a.js';
 
 const GLS = () => glass(0x9fd8ff);
 const both = f => [-1, 1].flatMap(f);
@@ -250,32 +249,6 @@ export function amphibious_tank() {
   P(bar, merged('ambm', () => [at(barrel(.29, .55), 0, 0, 2.9), at(barrel(.27, .25), 0, 0, 1.1)]), D());
   const m = muzzle(bar, 0, 0, 3.6);
   g.userData = {muzzle: m, muzzles: [m, t1, t2], turret: T, barrel: bar, anim: t => { T.rotation.y = Math.sin(t * .6) * .45; for (const r of rot) r.rotation.z = t * 7; }};
-  return g;
-}
-
-export function heavy_amphibious_tank() {
-  const g = G();
-  aTracks(g, 13.4, 1.0, 3.15, 1.8, 7);
-  P(g, loft([{z: -7.0, w: 3, h: 1.4, y: 2.7}, {z: -6.2, w: 5.8, h: 2.4, y: 2.65, n: 2.8}, {z: -2.5, w: 6.8, h: 2.9, y: 2.7, n: 2.8}, {z: 3.0, w: 6.7, h: 2.8, y: 2.7, n: 2.8}, {z: 5.8, w: 5.2, h: 2.0, y: 2.45, n: 2.6}, {z: 7.3, w: 2.6, h: .9, y: 2.1}]), M());
-  P(g, merged('har', () => [-4.6, -1.9, .8, 3.4].map(z => at(gc('harr', () => loft([{z: -.12, w: 6.95, h: 3.02, n: 2.8}, {z: .12, w: 6.95, h: 3.02, n: 2.8}])), 0, 2.7, z, 0, 0, 0, z > 3 || z < -4 ? .985 : 1))), D());
-  P(g, merged('hab', () => both(s => [at(cap(.62, 7.2, 20), s * 3.5, 3.3, -.8, Math.PI / 2), at(cap(.34, 6.4, 16), s * 3.72, 2.2, -.8, Math.PI / 2)])), L());
-  P(g, merged('habs', () => both(s => [-4.0, -1.9, .3, 2.4].map(z => at(tor(.65, .07, 20), s * 3.5, 3.3, z)))), D());
-  P(g, merged('hapo', () => both(s => [0, 1, 2, 3].map(i => at(sph(.17, 12, 8), s * (2.75 - i * .2), 3.25 - i * .1, 4.0 + i * .5)))), GL());
-  P(g, merged('haf2', () => both(s => [at(loft([{z: 2.6, w: .8, h: 1.0, n: 3}, {z: 4.2, w: 1.3, h: 2.1, n: 3}, {z: 6.2, w: 1.2, h: 2.0, n: 3}, {z: 6.6, w: .95, h: 1.7, n: 3}]), s * 2.5, 2.1)])), M());
-  const t1 = tubes(g, 2, .36, 3.6, -2.5, 2.1, 4.2), t2 = tubes(g, 2, .36, 3.6, 2.5, 2.1, 4.2);
-  headlights(g, .95, 2.75, 6.85);
-  P(g, merged('has', () => both(s => [at(lathe([[.8, -.3], [.95, -.34], [1.0, 0], [.92, .36], [.8, .38], [.8, -.3]], 24), s * 1.5, 2.6, -7.1, Math.PI / 2)])), L());
-  const rot = [-1, 1].map(s => { const r = G(); r.position.set(s * 1.5, 2.6, -7.1); g.add(r); P(r, merged('hasc', () => [at(sph(.22, 10, 8)), at(barrel(.11, 1.6, 8)), ...[0, 1, 2, 3].map(i => at(at(wing([[-.16, .1], [.12, .1], [.28, .74], [-.18, .74]], .08), 0, 0, 0, Math.PI / 2 + .4), 0, 0, 0, 0, 0, i * 1.571))]), ME()); return r; });
-  // conning fin with two snorkels and a sensor head
-  P(g, gc('haf', () => vloft([{z: 3.6, w: 1.7, h: 3.0, n: 2.4}, {z: 5.2, w: 1.4, h: 2.5, n: 2.4}, {z: 5.7, w: .9, h: 1.7, n: 2.4}])), M(), 0, 0, -4.9);
-  P(g, gc('hafw', () => vloft([{z: 4.75, w: 1.56, h: 2.7, n: 2.4}, {z: 5.0, w: 1.5, h: 2.62, n: 2.4}])), GL(), 0, 0, -4.9);
-  snorkel(g, 2.3, .22, -.0, 5.5, -5.5);
-  P(g, merged('hapr', () => [at(cyl(.07, .1, 1.8, 10), 0, .9), at(sph(.26, 14, 10), 0, 1.9)]), D(), 0, 5.6, -4.4);
-  const T = gunHouse(g, {w: 3.9, l: 4.4, h: 1.5, y: 4.02, z: .2, n: 2, gap: .9, cal: .26, blen: 5.2});
-  P(g, tor(1.85, .24, 32), TR(), 0, 4.08, .2, Math.PI / 2);
-  P(T.bar, merged('hamc', () => both(s => [at(barrel(.42, .8), s * .45, 0, 4.5)])), D());
-  const A = aaMount(T.tur, .75, 0, 1.58, -.9);
-  g.userData = {muzzle: T.mzs[0], muzzles: [...T.mzs, t1, t2, A.mz], turret: T.tur, turrets: [A.t], barrel: T.bar, anim: t => { T.tur.rotation.y = Math.sin(t * .45) * .35; A.t.rotation.y = Math.sin(t) * 1.1; for (const r of rot) r.rotation.z = t * 6; }};
   return g;
 }
 

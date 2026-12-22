@@ -1,5 +1,5 @@
 // Aegis Union factories: heavy concrete and steel, rounded hangar roofs, blue/white.
-// Shape kit shared with factories_v.js; the buildings themselves are in factories_tiers_a.js (T1-3) and factories4_a.js (T4).
+// Shape helpers used by the older building models (defense, eco, vx files) and by art_kit.js. The factories themselves are in art_fac_a.js and art_fac_v.js.
 import * as THREE from 'three';
 import {mergeGeometries, toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js';
 import {P, G, toon, glow, glass, loft, lathe, cyl, sph} from './lib.js';
@@ -10,7 +10,6 @@ const M = () => toon(AC.main), L = () => toon(AC.light), D = () => toon(AC.dark)
 const CON = () => toon(0xb3b7bd), COD = () => toon(0x8a9098), ASP = () => toon(0x4a5059);
 const INNER = () => glow(0x1c5a78), INNERF = () => glow(0x133a50), LIN = () => toon(0x46505f);
 const GLW = () => glow(AC.glow), AMB = () => glow(0xffc35a), RED = () => glow(0xff4a3a);
-export {botLab, tankFactory, airfield, harbor, subYard, navalPlatform} from './factories_tiers_a.js';
 
 // ---------- shared helpers ----------
 export function rrShape(w, d, r = 0, ch = 0) {

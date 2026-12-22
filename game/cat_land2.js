@@ -4,8 +4,9 @@ import * as A0 from './land2_a.js';
 import * as V0 from './land2_v.js';
 import * as A5 from './land5_a.js';
 import * as V5 from './land5_v.js';
+import {A as NA, V as VN} from './art_land.js';
 import {wrap} from './land5_tags.js';
-const A = {...A0, ...A5}, V = {...V0, ...V5}; // round 4 redesigns win over the older versions
+const A = {...A0, ...A5, ...NA}, V = {...V0, ...V5, ...VN}; // the newest design wins
 const E = (id, cat, tier, label, a, v) => ({id, cat, tier, label, a: wrap(id, {...a, build: A[id]}, 'a'), v: wrap(id, {...v, build: V[id]}, 'v')});
 export const CATALOG = [
   E('commander_t4', 'Commander', 4, 'Commander Mk IV',
@@ -19,7 +20,7 @@ export const CATALOG = [
     {name: 'Heddle engineer', role: 'Hovering engineer with twin nano arms, works on land and water. Builds Tier 2 to 4.', stats: [2, 4, 1, 3]}),
   E('radar_vehicle', 'Light vehicles', 2, 'Mobile radar',
     {name: 'Longwatch radar truck', role: 'Six-wheeled truck with a turning radar reflector. Extends radar cover with your army.', stats: [2, 3, 0, 2]},
-    {name: 'Lidless radar skimmer', role: 'Hovering radar dish, keeps up with raiding parties.', stats: [1, 4, 0, 4]}),
+    {name: 'Lidless radar skimmer', role: 'Hovering skimmer with an open lattice antenna between two horns, keeps up with raiding parties.', stats: [1, 4, 0, 4]}),
   E('jammer_vehicle', 'Light vehicles', 2, 'Mobile radar jammer',
     {name: 'Hush jammer carrier', role: 'Tracked field coil that hides nearby friends from enemy radar.', stats: [3, 2, 0, 1]},
     {name: 'Murmur jammer skimmer', role: 'Hovering twin-prong emitter that hides nearby friends from enemy radar.', stats: [1, 4, 0, 4]}),

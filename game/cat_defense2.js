@@ -1,8 +1,13 @@
 // Round 3 defences and sensors (defence agent). Models: defense2_a.js (Aegis), defense2_v.js (Vex).
 // stats: [armour, speed (0 = static, hidden), range, agility]. sc: gallery scale, set where a long barrel or tall mast needs it.
-import * as A from './defense2_a.js';
-import * as V from './defense2_v.js';
+import * as A0 from './defense2_a.js';
+import * as NA from './art_def_a.js';
+import * as V2 from './defense2_v.js';
+import * as VN from './art_def_v.js';
+import {aa_turret as vexAA} from './vx_def.js';
 import {DEFS} from './economy.js';
+const A = {...A0, ...NA};
+const V = {...V2, ...VN, aa_turret: vexAA};
 // gallery copies of silos loop their launch sequence: `demo` only matters when something calls userData.anim (the match never does)
 const demo = f => () => { const g = f(); g.userData.demo = true; return g; };
 const e = (id, cat, tier, label, fp, a, v, o = {}) => {
@@ -12,11 +17,14 @@ const e = (id, cat, tier, label, fp, a, v, o = {}) => {
 const SR = 'Short-range turrets', MR = 'Mid-range defences', LR = 'Long-range guns', AR = 'Area protection', NV = 'Naval defences', SE = 'Sensors', AP = 'Apex weapons';
 export const CATALOG = [
   e('gatling_tower', SR, 1, 'Gatling tower', 4,
-    ['Sentinel gatling tower', 'Short range. A six-barrel rotary gun on a concrete tower; sees over walls and shreds light units.', [3, 0, 2, 4]],
+    ['Sentinel gatling tower', 'Short range. A six-barrel rotary gun on a four-legged watchtower; sees over walls and shreds light units.', [3, 0, 2, 4]],
     ['Wasp twin rotary', 'Short range. Two five-barrel rotary pods on a finned mast; turns very fast.', [2, 0, 2, 5]]),
+  e('aa_turret', SR, 1, 'AA gun turret', 4,
+    ['Skylark AA gun', 'Air targets only. Cheap twin autocannon in a round parapet; put two or three around whatever bombers would hit first.', [2, 0, 2, 5]],
+    ['Nettle AA fan', 'Air targets only. Cheap fan of three light guns; quick to track, best in groups.', [2, 0, 2, 5]]),
   e('wall_segment', SR, 1, 'Wall segment', 4,
-    ['Rampart wall', 'Armoured concrete wall. Segments join in straight lines and corners.', [5, 0, 0, 0]],
-    ['Ridgeback barrier', 'Angled armour barrier with a deflecting ridge. Segments join in straight lines and corners.', [4, 0, 0, 0]]),
+    ['Rampart wall', 'Armoured concrete wall. Every side joins the next segment, in lines and corners.', [5, 0, 0, 0]],
+    ['Ridgeback barrier', 'Angled armour barrier with a deflecting ridge. Every side joins the next segment, in lines and corners.', [4, 0, 0, 0]]),
   e('laser_turret', MR, 2, 'Laser turret', 6,
     ['Prism laser turret', 'Mid range. An instant beam that never misses fast targets; needs steady power.', [3, 0, 3, 4]],
     ['Glint beam turret', 'Mid range. Three prongs focus a crystal beam; quick to track.', [2, 0, 3, 5]]),

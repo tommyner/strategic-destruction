@@ -20,7 +20,7 @@ const GROUPS = [
   ['Cannons and artillery', [
     ['cannon', 'Tank cannon', 'Blast, dust kicked up, fast shell, armour hit.'],
     ['mortar', 'Mortar battery', 'Short range, very high arc, whistle.'],
-    ['howitzer', 'Howitzer', 'Vex mobile howitzer, mid-range arc.'],
+    ['howitzer', 'Howitzer', 'Cavexlion mobile howitzer, mid-range arc.'],
     ['arty', 'Long-range artillery', 'High arc, smoke trail, whistle, big blast and scorch.'],
     ['rail_arty', 'Rail artillery', 'Flat, very fast slug with a vapour lane.'],
     ['continental', 'Continental cannon', 'Giant gun: huge muzzle blast, shell high over the map.']]],
@@ -48,7 +48,7 @@ const GROUPS = [
     ['shield', 'Shield hits', 'Dome with ripples from every hit.'],
     ['shield_break', 'Shield breaks', 'The dome collapses, then comes back up.']]],
   ['Support', [
-    ['bodies', 'Projectile line-up', 'Every shell, rocket, missile, torpedo and bomb: Aegis above, Vex below.'],
+    ['bodies', 'Projectile line-up', 'Every shell, rocket, missile, torpedo and bomb: Arganium above, Cavexlion below.'],
     ['nano', 'Construction spray', 'Builder assembles a structure.'],
     ['mine_land', 'Land mine', 'A tall fountain of earth.']]],
   ['Strategic', [

@@ -1,15 +1,13 @@
 // Vex Collective economy buildings. Owned by the economy agent.
 // Sleek, swept, angular-but-smooth, floating parts; crimson + graphite, gold trim, orange glow.
 import * as THREE from 'three';
-import {P, G, toon, toonSoft, glow, glass, loft, wing, fin, lathe, cyl, sph, cap, tor, barrel} from './lib.js';
+import {P, G, toon, glow, loft, wing, fin, lathe, cyl, sph, cap, tor} from './lib.js';
 import {sunAt, windAt} from './economy.js';
-import {beam, claw, shell} from './eco2_v.js';
+import {claw, shell} from './eco2_v.js';
 export {adv_fusion} from './vx_eco.js';
-const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
 const VC = {main: 0xc63c3c, gra: 0x34343c, gold: 0xe9c46a, dark: 0x1e1e24, metal: 0x707079, glow: 0xff7a2e, cell: 0x2a1626, rock: 0x3b3534, lava: 0xff6a2a, steam: 0xf1ece6};
 const M = () => toon(VC.main), GR = () => toon(VC.gra), AU = () => toon(VC.gold), D = () => toon(VC.dark), ME = () => toon(VC.metal), GL = () => glow(VC.glow);
-const vloft = st => loft(st).rotateX(-Math.PI / 2);
 const TAU = Math.PI * 2;
 const ease = (cur, tgt, k) => cur + (tgt - cur) * k;
 const angLerp = (cur, tgt, max) => { const d = ((tgt - cur + Math.PI * 3) % TAU) - Math.PI; return cur + Math.max(-max, Math.min(max, d)); };
@@ -26,34 +24,8 @@ function pad(g, r, h = .5) {
 const strut = (len, w, d) => loft([{z: 0, w, h: d, n: 3, tt: .35}, {z: len * .7, w: w * .8, h: d * .8, n: 3, tt: .35}, {z: len, w: w * .3, h: d * .4, n: 3}]);
 // strut standing on a ring of radius r at angle a, leaning inward by `lean` rad (negative = outward)
 function lean(par, geo, mat, a, r, y, ln) { const k = G(); k.rotation.y = a; par.add(k); return P(k, geo, mat, 0, y, r, -Math.PI / 2 - ln, 0, 0); }
-function steamPuffs(par, x, y, z, n = 5, spread = .5) {
-  const puffs = [], mat = toonSoft(VC.steam);
-  for (let i = 0; i < n; i++) { const m = P(par, sph(1, 12, 8), mat, x, y, z); m.castShadow = false; m.visible = false; /* shown by anim only, so a baked still has no frozen puff */ puffs.push({m, ph: i / n}); }
-  return t => { for (const p of puffs) { const k = (t * .4 + p.ph) % 1; p.m.position.set(x + Math.sin(p.ph * 9 + t * .3) * spread * k * 2, y + k * 6.5, z + Math.cos(p.ph * 7) * spread * k); p.m.scale.setScalar(.3 + k * .85); p.m.visible = k < .92; } };
-}
 
 // ---------------- Metal ----------------
-// Tripod borer: three swept legs over the node, a spinning drill spike, floating gold collar.
-export function metal_extractor() {
-  const g = G(), h = pad(g, 3.2, .4);
-  P(g, lathe([[0, 0], [1.7, 0], [1.4, .55], [1.0, .55], [.9, .3], [0, .3]], 6), GR(), 0, h);
-  P(g, cyl(.95, .95, .1, 20), GL(), 0, h + .33);
-  for (let i = 0; i < 3; i++) {
-    const a = i / 3 * TAU + Math.PI / 3, s = Math.sin(a), c = Math.cos(a);
-    claw(g, [[2.35, h - .1, .75, .7], [2.55, h + 1.3, .62, .6], [1.7, h + 3.0, .5, .45], [.65, h + 3.7, .4, .4]], a, M());
-    claw(g, [[2.66, h + .4, .2, .2], [2.86, h + 1.4, .2, .2], [1.95, h + 3.1, .16, .16], [1.0, h + 3.8, .1, .12]], a, AU(), 10);
-    P(g, sph(.3, 14, 10), AU(), s * 2.4, h + .12, c * 2.4);
-  }
-  P(g, lathe([[0, 0], [.75, 0], [.95, .4], [.7, 1.0], [0, 1.1]], 6), GR(), 0, h + 3.2);
-  const drill = G(); drill.position.y = h; g.add(drill);
-  P(drill, lathe([[0, .1], [.7, .95], [.62, 1.5], [.3, 1.9], [.28, 3.4], [0, 3.4]], 8), ME());
-  const fl = loft([{z: 0, w: .1, h: .4, n: 3}, {z: 1.0, w: .06, h: .25, n: 3}], 12); for (let i = 0; i < 4; i++) { const a = i / 4 * TAU; P(drill, fl, AU(), Math.sin(a) * .45, .6, Math.cos(a) * .45, -1.25, a, 0); }
-  const collar = G(); collar.position.y = h + 4.9; g.add(collar);
-  P(collar, tor(.85, .13, 6), AU(), 0, 0, 0, Math.PI / 2); P(collar, tor(.62, .07, 24), GL(), 0, 0, 0, Math.PI / 2);
-  P(g, sph(.2, 12, 8), GL(), 0, h + 4.35);
-  g.userData = {footprint: [6, 6], anim: t => { drill.rotation.y = t * 4; collar.position.y = h + 4.9 + Math.sin(t * 1.6) * .15; collar.rotation.y = -t; }};
-  return g;
-}
 
 // Maw extractor: big angular housing with a fanned crown of blades that open and close, glowing magma throat.
 export function adv_metal_extractor() {
@@ -182,50 +154,6 @@ export function wind_turbine() {
   return g;
 }
 
-// Riptide kite: a sleek hexagonal float with a big ducted turbine ring tethered below the waterline.
-export function tidal_generator() {
-  const g = G(), float = G(); g.add(float);
-  P(float, lathe([[0, -.6], [3.4, -.6], [3.8, -.1], [3.6, .5], [2.6, .9], [0, 1]], 6), GR(), 0, 0, 0, 0, Math.PI / 6);
-  P(float, lathe([[3.62, .3], [3.7, .1], [3.4, .1], [3.3, .3]], 6), AU(), 0, 0, 0, 0, Math.PI / 6);
-  P(float, lathe([[0, 0], [1.6, 0], [1.2, 1.4], [.5, 2.2], [0, 2.3]], 6), M(), 0, .9);
-  P(float, cyl(.08, .08, 2.6, 6), D(), .9, 3.3, -.5);
-  P(float, sph(.16), GL(), .9, 4.6, -.5);
-  for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; P(float, cap(.08, .4, 6), GL(), Math.sin(a) * 3.42, .16, Math.cos(a) * 3.42, 0, a, Math.PI / 2); }
-  // tether + kite below waterline
-  const kite = G(); kite.position.y = -4.2; g.add(kite);
-  for (const sx of [-1, 1]) { const s = P(g, cyl(.06, .06, 3.8, 6), D(), sx * .9, -2.3, 0); s.rotation.z = sx * -.25; }
-  P(kite, lathe([[2.4, -.8], [2.7, -.3], [2.65, .6], [2.4, .9], [2.25, .9], [2.25, -.8]], 32), M(), 0, 0, 0, Math.PI / 2);
-  P(kite, tor(2.5, .06, 36), GL(), 0, 0, .9);
-  P(kite, wing([[-4.2, -.6], [-2.4, .5], [2.4, .5], [4.2, -.6], [2.4, -.9], [-2.4, -.9]], .18), GR(), 0, 1.6, 0, 0, 0, 0);
-  const rotor = G(); kite.add(rotor);
-  P(rotor, sph(.5, 12, 10), AU());
-  for (let i = 0; i < 4; i++) { const b = P(rotor, wing([[-.25, .3], [-.4, 2.1], [.25, 2.1], [.2, .3]], .09), GR()); b.rotation.order = 'ZYX'; b.rotation.set(Math.PI / 2, .5, i / 4 * TAU); }
-  g.userData = {footprint: [8, 8], waterline: 0, anim: t => { float.position.y = Math.sin(t * 1.1) * .1; kite.rotation.y = Math.sin(t * .4) * .25; kite.position.x = Math.sin(t * .4) * .5; rotor.rotation.z = t * 2.6; }};
-  return g;
-}
-
-// Fumarole spire: three angular vent stacks around a central crimson spire, gold pressure rings, steam.
-export function geothermal_plant() {
-  const g = G();
-  P(g, lathe([[0, 0], [5.4, 0], [5.0, .5], [3.6, .8], [1.4, .9], [0, .95]], 9), toon(VC.rock));
-  for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + .5; P(g, loft([{z: 0, w: .22, h: .06}, {z: 1.3, w: .1, h: .06}]), glow(VC.lava), Math.sin(a) * 3.65, .8, Math.cos(a) * 3.65, .19, a, 0, false); }
-  P(g, lathe([[0, 0], [4, 0], [3.7, .4], [3.3, .55], [0, .55]], 6), GR(), 0, .8);
-  P(g, lathe([[.0, 0], [1.6, 0], [1.2, 3.5], [.6, 6.5], [0, 7.4]], 6), M(), 0, 1.3);
-  P(g, lathe([[1.42, 1.4], [1.48, 1.4], [1.38, 2], [1.32, 2]], 6), AU(), 0, 1.3);
-  P(g, sph(.3, 10, 8), GL(), 0, 8.7);
-  const steams = [];
-  for (let i = 0; i < 3; i++) {
-    const a = i / 3 * TAU + Math.PI / 3, x = Math.sin(a) * 2.7, z = Math.cos(a) * 2.7;
-    P(g, lathe([[.75, 0], [.6, 2.5], [.5, 4], [.55, 4.2], [.4, 4.2]], 6), GR(), x, 1.3, z);
-    P(g, tor(.6, .09, 6), AU(), x, 3.3, z, Math.PI / 2);
-    P(g, tor(.5, .06, 12), GL(), x, 5.4, z, Math.PI / 2);
-    P(g, loft([{z: 0, w: .3, h: .3}, {z: 1.6, w: .25, h: .25}]), D(), x * .55, 3.0, z * .55, 0, a + Math.PI, 0);
-    steams.push(steamPuffs(g, x, 5.6, z, 3, .25));
-  }
-  g.userData = {footprint: [10, 10], anim: t => steams.forEach((s, i) => s(t + i * .33))};
-  return g;
-}
-
 // Ember core: a vertical angular cradle with an orange star floating between three blades, two counter-rotating rings.
 export function fusion_reactor() {
   const g = G(), h = pad(g, 7, .55);
@@ -250,39 +178,3 @@ export function fusion_reactor() {
 }
 
 // ---------------- Storage ----------------
-// Helix capacitor: a faceted energy crystal floating in a three-prong cradle, charge rings climbing it.
-export function energy_storage() {
-  const g = G(), h = pad(g, 4, .45);
-  P(g, lathe([[0, 0], [2.6, 0], [2.0, .9], [0, 1]], 6), GR(), 0, h);
-  for (let i = 0; i < 3; i++) { const a = i / 3 * TAU + Math.PI / 3; claw(g, [[2.5, h - .1, .9, .8], [3.0, h + 2, .75, .65], [2.5, h + 4.4, .5, .5], [1.4, h + 6.2, .12, .18]], a, M()); claw(g, [[2.85, h + .5, .2, .18], [3.31, h + 2.1, .2, .18], [2.74, h + 4.5, .16, .14], [1.9, h + 5.85, .06, .08]], a, AU(), 10); }
-  const crystal = G(); crystal.position.y = h + 4; g.add(crystal);
-  const cm = pulseMat(VC.glow);
-  P(crystal, lathe([[0, -2.4], [1.2, -.6], [1.2, .6], [0, 2.4]], 6), cm);
-  P(crystal, lathe([[0, -2.6], [1.36, -.62], [1.36, .62], [0, 2.6]], 6), shell(0xffb27a));
-  const rings = [];
-  for (let i = 0; i < 3; i++) { const r = P(g, tor(1.7, .1, 6), AU(), 0, h + 2.6 + i * 1.3, 0, Math.PI / 2); rings.push(r); }
-  g.userData = {footprint: [8, 8], anim: t => {
-    crystal.rotation.y = t * .7; crystal.position.y = h + 4 + Math.sin(t * 1.4) * .2;
-    rings.forEach((r, i) => { const k = (t * .35 + i / 3) % 1; r.position.y = h + 2 + k * 4; r.scale.setScalar(1 - Math.abs(k - .5) * .7); });
-    cm.color.setHSL(.07, 1, .5 + .15 * Math.sin(t * 3));
-  }};
-  return g;
-}
-
-// Hex strongbox: stacked angular vault with gold bands and a sliding top hatch.
-export function metal_storage() {
-  const g = G(), h = pad(g, 4, .45);
-  P(g, lathe([[0, 0], [2.95, 0], [3.05, .3], [2.75, 2.0], [0, 2.0]], 6), GR(), 0, h);
-  P(g, lathe([[0, 0], [2.5, 0], [2.1, 1.4], [1.5, 1.7], [0, 1.7]], 6), M(), 0, h + 1.9);
-  P(g, lathe([[2.75, .7], [3.02, .7], [2.93, 1.2], [2.65, 1.2]], 6), AU(), 0, h);
-  P(g, lathe([[2.15, 2.6], [2.38, 2.6], [2.24, 3.0], [2.0, 3.0]], 6), AU(), 0, h);
-  for (let i = 0; i < 6; i++) {
-    const a = i / 6 * TAU, b = a + Math.PI / 6;
-    claw(g, [[3.25, h - .1, .5, .5], [3.25, h + 1.4, .42, .44], [2.6, h + 3.0, .3, .32], [1.8, h + 4.1, .08, .12]], a, i % 2 ? GR() : M(), 14);
-    P(g, cap(.09, .55, 8), GL(), Math.sin(b) * 2.55, h + 1.55, Math.cos(b) * 2.55, 0, b, Math.PI / 2);
-  }
-  const hatch = G(); hatch.position.y = h + 3.7; g.add(hatch);
-  P(hatch, lathe([[0, 0], [1.25, 0], [1.4, .18], [.9, .55], [0, .65]], 6), GR()); P(hatch, tor(.5, .07, 6), GL(), 0, .62, 0, Math.PI / 2);
-  g.userData = {footprint: [8, 8], anim: t => { hatch.rotation.y = Math.sin(t * .5) * .5; hatch.position.y = h + 3.7 + Math.max(0, Math.sin(t * .5)) * .3; }};
-  return g;
-}

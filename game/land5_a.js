@@ -1,8 +1,8 @@
 // Aegis Union land units, round 4: vehicles redesigned so that every tier has its own silhouette from the game camera.
 // Owned by the units agent. All designs are original to Steel Horizon.
 import * as THREE from 'three';
-import {P, G, toon, glass, loft, wing, lathe, cyl, sph, cap, tor, barrel} from './lib.js';
-import {V3, muzzle, gc, at, merged, rod, hazard, vloft, plate, aTracks, aWheels, aTurret, aHull, M, L, D, ME, TR, M2, GL, HL, TL, AMB, dishOn, screen} from './land_a.js';
+import {P, G, glass, loft, wing, lathe, cyl, sph, cap, tor, barrel} from './lib.js';
+import {V3, muzzle, gc, at, merged, rod, hazard, vloft, aTracks, aWheels, aHull, aLeg, gait, M, L, D, ME, TR, M2, GL, HL, TL, AMB, dishOn, screen} from './land_a.js';
 import {gunHouse, aaMount, headlights, nanoArm, tubes, snorkel} from './land2_a.js';
 
 const both = f => [-1, 1].flatMap(f);
@@ -187,5 +187,49 @@ export function aa_vehicle() {
   const dish = G(); dish.position.set(0, 1.35, -.8); T.add(dish); P(dish, cyl(.08, .1, .7, 8), ME(), 0, .2);
   { const k = G(); k.position.y = .85; k.rotation.x = -.3; dish.add(k); dishOn(k, .8); }
   g.userData = {muzzle: mzs[0], muzzles: mzs, turret: T, barrel: bar, anim: t => { T.rotation.y = Math.sin(t * .8) * .6; dish.rotation.y = t * 2.4; bar.rotation.x = -.6 + Math.sin(t * 1.1) * .15; }};
+  return g;
+}
+
+// ---- tier 1 anti-air (all four share one sign: bare light barrels with amber tips, pointing at the sky) ----
+// T1 flak robot: no head, no arms. A drum-fed four-barrel flak cluster stands where the torso should be
+export function flak_bot() {
+  const g = G(), body = G(); g.add(body);
+  const legs = both(s => [aLeg(body, s * .78, 1.95, .82, {pad: L()})]);
+  P(body, loft([{z: -.85, w: 1.5, h: .7, y: 2.1, n: 3.2}, {z: .8, w: 1.6, h: .75, y: 2.1, n: 3.2}, {z: 1.05, w: 1.1, h: .45, y: 2.1, n: 3}]), D());
+  const T = G(); T.position.y = 2.42; body.add(T);
+  P(T, lathe([[0, 0], [1.0, 0], [1.18, .22], [1.18, .5], [.9, .78], [0, .82]], 26), M());
+  P(T, merged('A5fbb', () => both(s => [at(bx(.3, 1.35, 1.15), s * .92, .98, -.05)])), L()); // cradle cheeks
+  P(T, merged('A5fbd', () => both(s => [at(cyl(.52, .52, .5, 20), s * 1.32, .95, -.15, 0, 0, Math.PI / 2)])), D()); // ammo drums
+  P(T, merged('A5fbe', () => both(s => [at(cyl(.34, .34, .54, 16), s * 1.32, .95, -.15, 0, 0, Math.PI / 2)])), ME());
+  P(T, merged('A5fbv', () => [at(cap(.07, .8, 8), 0, .42, 1.12, 0, 0, Math.PI / 2)]), GL());
+  const bar = G(); bar.position.set(0, 1.2, 0); bar.rotation.x = -1.3; T.add(bar);
+  P(bar, merged('A5fbk', () => [at(bx(1.2, 1.0, 1.2), 0, 0, -.05), at(cyl(.2, .2, 1.9, 12), 0, 0, 0, 0, 0, Math.PI / 2)]), D());
+  const q = both(s => [-.24, .24].map(y => [s * .34, y]));
+  P(bar, merged('A5fbg', () => q.flatMap(([x, y]) => [at(barrel(.1, 2.5, 10), x, y, .45), at(barrel(.15, .5, 10), x, y, .45)])), L());
+  P(bar, merged('A5fbt', () => q.map(([x, y]) => at(barrel(.17, .42, 12), x, y, 2.6))), AMB());
+  P(bar, bx(1.05, .8, .16), M(), 0, 0, 1.55);
+  const mzs = q.map(([x, y]) => muzzle(bar, x, y, 3.1));
+  g.userData = {muzzle: mzs[0], muzzles: mzs, turret: T, barrel: bar, anim: (t, w = 1) => { T.rotation.y = Math.sin(t * .9) * .3; gait(body, legs, t, 3.4, .34, w); bar.rotation.x = -1.3 + Math.sin(t * 1.2) * .1; }};
+  return g;
+}
+// T1 anti-air buggy: open tube frame on four big wheels, long twin guns on a post over the rear axle
+export function aa_buggy() {
+  const g = G();
+  aWheels(g, [-1.75, 1.75], 1.35, .68, .62);
+  P(g, loft([{z: -2.5, w: 1.0, h: .5, y: 1.05, n: 3.4}, {z: -2.0, w: 1.5, h: .62, y: 1.05, n: 3.4}, {z: .9, w: 1.5, h: .62, y: 1.05, n: 3.4}, {z: 2.4, w: .95, h: .5, y: 1.0, n: 3.2}, {z: 2.95, w: .7, h: .25, y: .95, n: 3}]), M());
+  P(g, merged('A5bgr', () => [...both(s => [rod(V3(s * .72, 1.3, 1.2), V3(s * .6, 2.25, .45), .075, 8), rod(V3(s * .6, 2.25, .45), V3(s * .6, 2.25, -.5), .075, 8), rod(V3(s * .6, 2.25, -.5), V3(s * .75, 1.3, -.95), .075, 8), rod(V3(s * .7, 1.1, 1.75), V3(s * 1.2, .72, 1.75), .1, 8), rod(V3(s * .7, 1.1, -1.75), V3(s * 1.2, .72, -1.75), .1, 8)]), rod(V3(-.6, 2.25, .45), V3(.6, 2.25, .45), .075, 8), rod(V3(-.6, 2.25, -.5), V3(.6, 2.25, -.5), .075, 8)]), ME());
+  P(g, merged('A5bgs', () => both(s => [at(bx(.5, .8, .2), s * .34, 1.7, -.35, -.15), at(bx(.5, .16, .55), s * .34, 1.42, 0)])), D()); // seats
+  P(g, merged('A5bgf', () => both(s => [1.75, -1.75].map(z => at(loft([{z: -.75, w: .6, h: .1, y: 1.3, n: 4}, {z: -.3, w: .64, h: .12, y: 1.52, n: 4}, {z: .3, w: .64, h: .12, y: 1.52, n: 4}, {z: .75, w: .6, h: .1, y: 1.3, n: 4}], 14), s * 1.32, 0, z)))), L());
+  P(g, merged('A5bgfs', () => both(s => [1.75, -1.75].map(z => at(bx(.75, .1, .3), s * .95, 1.42, z)))), D());
+  headlights(g, .5, 1.42, 2.1); P(g, merged('A5bgl', () => both(s => [at(sph(.08, 8, 6), s * .55, 1.1, -2.42)])), TL());
+  const T = G(); T.position.set(0, 1.35, -1.55); g.add(T);
+  P(T, merged('A5bgp', () => [at(cyl(.5, .6, .25, 20), 0, .08), at(cyl(.2, .28, 1.2, 14), 0, .7)]), D());
+  P(T, merged('A5bgy', () => both(s => [at(bx(.14, .7, .7), s * .34, 1.45, 0)])), M());
+  const bar = G(); bar.position.set(0, 1.6, 0); bar.rotation.x = -1.3; T.add(bar);
+  P(bar, merged('A5bgk', () => [at(bx(.46, .55, 1.5), 0, 0, -.2), at(cyl(.13, .13, .95, 10), 0, 0, 0, 0, 0, Math.PI / 2), ...both(s => [at(cyl(.3, .3, .34, 16), s * .62, 0, -.35, 0, 0, Math.PI / 2), at(cyl(.1, .1, .6, 8), s * .4, 0, -.35, 0, 0, Math.PI / 2)])]), D());
+  P(bar, merged('A5bgg', () => both(s => [at(barrel(.085, 3.1, 10), s * .15, .02, .4), at(barrel(.13, .7, 10), s * .15, .02, .4)])), L()); P(bar, merged('A5bgt', () => both(s => [at(barrel(.14, .4, 12), s * .15, .02, 3.2)])), AMB());
+  P(bar, merged('A5bgi', () => [at(tor(.34, .05, 22), 0, .62, .35), at(cyl(.035, .035, .5, 6), 0, .36, .35)]), GL()); // ring sight
+  const mzs = both(s => [muzzle(bar, s * .15, .02, 3.7)]);
+  g.userData = {muzzle: mzs[0], muzzles: mzs, turret: T, barrel: bar, anim: t => { T.rotation.y = Math.sin(t * 1.0) * .7; bar.rotation.x = -1.3 + Math.sin(t * 1.3) * .14; }};
   return g;
 }

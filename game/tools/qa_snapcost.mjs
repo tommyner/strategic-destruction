@@ -1,0 +1,3 @@
+// TESTER: cost of the placement search the ghost runs on every frame
+const {make} = T; for (const map of ['greenvale', 'plated_expanse', 'coral_atolls']) { const s = make(map, 5, {}), c = s.w.starts[0], o = []; s.step(.05);
+  for (const id of ['metal_extractor', 'solar_tracker', 'bot_lab_t1', 'harbor_t1', 'geothermal_plant', 'coastal_gun', 'fusion_reactor']) { let mx = 0, sum = 0, n = 0, ok = 0; for (let i = 0; i < 40; i++) { const x = c.x + Math.cos(i) * i * 9, z = c.z + Math.sin(i) * i * 9, t = performance.now(), r = s.snapSpot(0, id, x, z, 0), q = performance.now() - t; mx = Math.max(mx, q); sum += q; n++; ok += !!r?.ok; } o.push(`${id} ${(sum / n).toFixed(1)}/${mx.toFixed(0)} ms ok ${ok}/${n}`); } console.log(map, o.join(' | ')); }

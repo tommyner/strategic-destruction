@@ -11,7 +11,7 @@ import {installBig} from './fx_big.js';
 export {Snd};
 
 const V = THREE.Vector3, Z = new V(0, 0, 1), Y = new V(0, 1, 0), QI = new THREE.Quaternion(), M4 = new THREE.Matrix4(), Q1 = new THREE.Quaternion();
-const S = new V(), T1 = new V(), T2 = new V(), T3 = new V(), NOP = () => {};
+const FARP = new V(), S = new V(), T1 = new V(), T2 = new V(), T3 = new V(), NOP = () => {};
 export const R = (a, b) => a + Math.random() * (b - a);
 export const rdir = (up = 0) => { const v = new V(R(-1, 1), R(up, 1), R(-1, 1)); return v.normalize(); };
 export const qFrom = d => new THREE.Quaternion().setFromUnitVectors(Y, T1.copy(d).normalize());
@@ -43,7 +43,7 @@ export class FX {
   constructor(scene, ground, snd, opts = {}) {
     this.scene = scene; this.ground = ground || (() => 0); this.snd = snd ? quiet(snd) : MUTE; this.shake = 0; this.quake = 0; this.quakeDecay = .42; this.screenFlash = 0;
     this.side = opts.side ?? 'a'; this._surfaceOf = opts.surface || null; this.terr = this.watr = null; this.pal = SURF; this.foam = 0xf4fbff; this.foam2 = 0xc9e6f2; // side: default faction look, see setSide
-    this.wl = opts.waterLevel ?? 0; this._isW = opts.isWater; this.quality = opts.quality ?? 1; this.time = 0;
+    this.wl = opts.waterLevel ?? 0; this._isW = opts.isWater; this.quality = opts.quality ?? 1; this.time = 0; this._late = 0; this._dl = 1; this.lod = 1; this._cost = 0; this._gap = 16; this._last = 0; // _late: how far into the running step a delayed shot was due
     this.wind = new V(2.2, 0, .6); this.cam = null; this.camP = new V(0, 1e4, 0); this.hot = false; // hot: the "water" is lava
     this.U = {uSunV: {value: new V(0, 1, 0)}, uSunC: {value: new V(2.6, 2.5, 2.3)}, uAmb: {value: new V(1, 1, 1)}, uTime: {value: 0}, uPx: {value: .002}};
     this.sunD = new V(-.4, .8, .4).normalize(); this.envT = 0; this.sunL = this.hemiL = null;
@@ -102,7 +102,16 @@ export class FX {
   // spawn count, thinned as the pool fills up
   N(c, list = 'smoke') {
     const f = list === 'spark' ? this.ns / SMAX : list === 'deb' ? this.deb.length / DMAX : this.np / PMAX, r = f < .3 ? 1 : Math.max(.1, 1 - (f - .3) * 1.35);
-    const x = c * this.quality * r; return Math.floor(x) + (Math.random() < x % 1 ? 1 : 0);
+    const x = c * this.quality * r * this.lod * this._dl; return Math.floor(x) + (Math.random() < x % 1 ? 1 : 0);
+  }
+  // detail by distance: a small blast far away needs fewer puffs. Used by the wrapped effects below the class
+  _far(p) { const q = at3(p, FARP), d = this.camP.distanceTo(q); return d < 240 ? 1 : Math.max(.3, 1 - (d - 240) / 700); }
+  // run several game steps and draw only the last one (one call per frame, whatever the game speed). Watches the frame rate and thins out effects smoothly when it drops
+  advance(total) {
+    const t0 = performance.now(), gap = t0 - this._last; this._last = t0; if (gap < 400) this._gap += (gap - this._gap) * .06;
+    const n = Math.min(10, Math.max(1, Math.ceil(total / .06))), L = [this.sprites, this.lines, this.trails, this.rings, this.shapes, this.bubs, this.discs];
+    for (let i = 0; i < n; i++) { const off = i < n - 1; for (const l of L) l.off = off; this.update(total / n); }
+    this._cost += (performance.now() - t0 - this._cost) * .06; const load = (this.np / PMAX + this.ns / SMAX) * .5, want = (this._gap > 26 || this._cost > 6) && load > .06 ? .35 : this._gap < 21 && this._cost < 4 ? 1 : this.lod; this.lod += Math.max(-.012, Math.min(.005, want - this.lod));
   }
   chance(rate, dt, list = 'smoke') { return this.N(rate * dt, list); }
   // ---------- particles ----------
@@ -128,7 +137,7 @@ export class FX {
   addShake(p, a) { const d = this.camP.distanceTo(p); this.shake = Math.min(1.8, this.shake + a * Math.max(0, Math.min(1, 1.35 - d / 420))); }
   after(t, f) { if (this.q.length < 4000) this.q.push({at: this.time + t, f}); }
   // persistent emitter: fn(k 0..1, dt, e) every frame for dur seconds (may be Infinity). Returns {stop()}.
-  emit(dur, fn) { const e = {t: 0, dur, fn, dead: false, stop() { this.dead = true; }}; if (this.em.length < 260) this.em.push(e); return e; }
+  emit(dur, fn) { const e = {t: 0, dur, fn, dead: false, stop() { this.dead = true; }}; if (this.em.length < 260) this.em.push(e); else e.dead = true; return e; }
   // fading shape: kind ring|bub|flash, from size s0 to s1, alpha a0 to 0 over max seconds. A ring without q lies on the ground.
   fade(kind, p, q, s0, s1, a0, max, col = 0xffffff, pow = 1.6, o = null) {
     if (kind === 'flash') return this.flash(p, s0 * 1.5, s1 * 1.5, a0, max, col);
@@ -166,7 +175,7 @@ export class FX {
   chunk(p, v, s, col, max, trail = false, hot = 0) {
     if (this.deb.length >= DMAX) return; const d = this.debFree.pop() || {p: new V(), v: new V(), ax: new V()};
     d.p.copy(p); d.v.copy(v); d.ax.set(R(-1, 1), R(-1, 1), R(-1, 1)).normalize(); d.s = s; d.c = rgb(col); d.max = max; d.life = 0; d.w = R(4, 12); d.wet = false; d.rest = 0; d.hot = hot;
-    d.tr = trail ? this.trails.add({w0: s * .55, w1: s * 1.7, life: 1.1, c0: 0x3a3634, c1: 0x8d8882, alpha: .8, step: 1.1, heat: .22, rise: .5}) : null; this.deb.push(d);
+    d.tr = trail && this.trails.list.length < 100 ? this.trails.add({w0: s * .55, w1: s * 1.7, life: 1.1, c0: 0x3a3634, c1: 0x8d8882, alpha: .8, step: 1.1, heat: .22, rise: .5}) : null; this.deb.push(d);
   }
   heatFlash(p, sc = 1, col = 0xffe0a0) { this.flash(p, sc * 2.4, sc * 5.4, .95, .15, col, 9); this.flash(p, sc * 2, sc * 7, .5, .3, col); }
   shockwave(p, sc = 1, o = {}) {
@@ -198,7 +207,7 @@ export class FX {
       for (let i = 0, n = this.N((7 + 4 * r) * G0.dust); i < n; i++) { const a = (i + R(-.4, .4)) / n * TAU, v = R(8, 13) * r; this.pf(x + Math.cos(a) * r * .6, gy + r * .2, z + Math.sin(a) * r * .6, Math.cos(a) * v, R(.3, 1.8) * r, Math.sin(a) * v, R(1, 2) * (.7 + .2 * sq), r * .5, r * R(1.1, 1.8), G0.l, G0.l, 3.3, 0, .6, .68); }
       for (let i = 0, n = this.N((3 + 2 * r) * G0.spout); i < n; i++) { const a = R(0, TAU), v = R(1.5, 5) * sq; for (let k = 0; k < 3; k++) this.pf(x, gy, z, Math.cos(a) * v * (1 + k * .15), R(9, 12) * sq * (1 + k * .22), Math.sin(a) * v * (1 + k * .15), R(.8, 1.3), r * (.42 - k * .09), r * (.8 - k * .18), G0.d, G0.l, 1.2, 17, 0, .92, 0, -1, sf - .3); }
       if (G0.k === 'metal') this.sparks(p, 16 * sc, Y, {speed: 30 * sq, spread: 1.1, col: [0xffffff, 0xffd98a, 0xffa030], life: [.4, 1]}); else if (G0.k === 'snow') this.sparks(p, 8 * sc, Y, {speed: 18 * sq, spread: .9, g: 16, col: 0xffffff, life: [.5, 1.1], w: .09});
-      this.shockwave(p, r, {col: G0.l}); this.scorch(p, r * 1.9, 14 + sc * 4); if (sc >= 1.8) this.smoulder(new V(x, sf, z), 3 + sc * 1.3, sc * .45);
+      this.shockwave(p, r, {col: G0.l}); this.scorch(p, r * 1.9, 14 + sc * 4); if (sc >= 1.8 && this.em.length < 180) this.smoulder(new V(x, sf, z), 3 + sc * 1.3, sc * .45);
     } else if (opt.air) { if (sc >= .9) this.shockwave(p, r * .7, {air: true}); } else if (water) this.ripple(x, z, r, r * 7, .55, 1.4);
     if (sc >= 1.3) this.fade('bub', p, null, r * .5, r * 5.5, .45, .3);
     for (let i = 0, n = this.N(3 + 5 * r, 'deb'), nt = Math.min(5, sc >= .9 ? 1 + sc : 0); i < n; i++) { const d = rdir(opt.air ? -.6 : .25), big = i < nt; this.chunk(p, d.multiplyScalar(R(10, 19) * (.45 + .55 * sq) * (big ? 1.25 : 1)), R(.14, .3) * (big ? 1.5 : 1) * r, (land ? this.surface(x, z) : SURF.soil).c[i % 4], R(1.6, 2.8), big); }
@@ -228,7 +237,7 @@ export class FX {
       this.ripple(x, z, .25, 2.2, .6, .9); return;
     }
     const gnd = y - this.ground(x, z) < 1.6, G0 = gnd && !o.metal ? this.surface(x, z) : null; this.flash(p, .45, 1.15, .9, .07, 0xffe0a0, 9);
-    if (!G0 || G0.k === 'metal') { this.sparks(p, 5, G0 ? Y : o.dir ? T3.copy(o.dir).negate() : null, {speed: 20}); if (Math.random() < .25) this.snd.ricochet({p}); if (Math.random() < .4) this.pf(x, y, z, 0, 1, 0, .5, .12, .4, 0x6a6a6e, 0xb0b0b0, 2, 0, .5, .5); return; }
+    if (!G0 || G0.k === 'metal') { this.sparks(p, 5, G0 ? Y : o.dir ? T3.copy(o.dir).negate() : null, {speed: 20}); if ((o.metal || G0) && Math.random() < .25) this.snd.ricochet({p}); if (Math.random() < .4) this.pf(x, y, z, 0, 1, 0, .5, .12, .4, 0x6a6a6e, 0xb0b0b0, 2, 0, .5, .5); return; }
     // a narrow spurt of earth, sand or snow and a small cloud at its foot
     this.pf(x, y + .1, z, R(-1, 1), R(.6, 2), R(-1, 1), R(.5, .9), .2, R(.55, .85), G0.l, G0.l, 2, 0, .5, .55);
     for (let i = 0; i < 3; i++) this.pf(x, y, z, R(-.5, .5), R(4, 8) * (1 + i * .15), R(-.5, .5), R(.4, .6), .15, R(.24, .36) * (1 - i * .15), G0.d, G0.l, 1.5, 17, 0, .9, 0, -1, y - .3);
@@ -254,12 +263,12 @@ export class FX {
   // ---------- projectiles ----------
   // how much a straight path from a to b must bulge upward to clear the ground
   _lift(a, b) { let h = 0; const L = a.distanceTo(b); if (L < 25) return 0; for (let i = 1; i < 9; i++) { const u = i / 9, y = a.y + (b.y - a.y) * u, g = this.surf(a.x + (b.x - a.x) * u, a.z + (b.z - a.z) * u) + .8; if (g > y) h = Math.max(h, (g - y) / (4 * u * (1 - u))); } return Math.min(h, L * .3); }
-  _proj(type, s = 1, side = this.side) { const pr = {side, p: new V(), v: new V(0, 0, 1), q: new THREE.Quaternion(), t: 0, type, s, tr: null, dead: false, tick: null}; this.proj.push(pr); return pr; }
+  _proj(type, s = 1, side = this.side) { const pr = {side, p: new V(), v: new V(0, 0, 1), q: new THREE.Quaternion(), t: -this._late, type, s, tr: null, dead: false, tick: null}; this.proj.push(pr); return pr; }
   _face(pr) { if (pr.v.lengthSq() > 1e-8) pr.q.setFromUnitVectors(Z, S.copy(pr.v).normalize()); }
   bullet(from, to, speed = 170, o = {}) {
     const a = at3(from), b = at3(to), L = Math.max(.01, a.distanceTo(b)), T = L / speed, h = this._lift(a, b), len = o.len ?? 7, w = o.w ?? .13, c = rgb(o.col ?? SIDE[this._sd(o)].tr), pr = this._proj(null); pr.p.copy(a); pr.v.copy(b).sub(a).multiplyScalar(1 / T);
     pr.tick = dt => {
-      pr.t += dt; const u = Math.min(1, pr.t / T), u0 = Math.max(0, u - len / L), y = k => a.y + (b.y - a.y) * k + 4 * h * k * (1 - k); pr.p.set(a.x + (b.x - a.x) * u, y(u), a.z + (b.z - a.z) * u);
+      pr.t += dt; if (o.track) at3(o.track, b); /* a moving target: the round ends on it */ const u = Math.max(0, Math.min(1, pr.t / T)), u0 = Math.max(0, u - len / L), y = k => a.y + (b.y - a.y) * k + 4 * h * k * (1 - k); pr.p.set(a.x + (b.x - a.x) * u, y(u), a.z + (b.z - a.z) * u);
       if (pr.t - dt < T) this.lines.put(a.x + (b.x - a.x) * u0, y(u0), a.z + (b.z - a.z) * u0, pr.p.x, pr.p.y, pr.p.z, w * .4, w, c[0], c[1], c[2], 1, .5 + w * 7, .7, .5, .1);
       if (u >= 1) { if (o.onHit) o.onHit(b); else if (o.hit !== false) this.hitSmall(b, {metal: o.metal, dir: pr.v}); return false; } return true;
     };
@@ -290,11 +299,16 @@ export class FX {
     const l = pr.v.length() || 1, x = pr.p.x - pr.v.x / l * back, y = pr.p.y - pr.v.y / l * back, z = pr.p.z - pr.v.z / l * back, f = R(.85, 1.15) * s, c = rgb(col), L = (pr.side === 'v' ? 2.7 : 1.9) * f;
     this.lines.put(x - pr.v.x / l * L, y - pr.v.y / l * L, z - pr.v.z / l * L, x, y, z, .03 * s, .25 * s, c[0], c[1], c[2], 1, .8, 1, .7, 0); this.glow(x, y, z, 1.15 * f, col, .75);
   }
-  missile(from, to, T = 1.6, sc = .8, o = {}) {
+  missile(from, to, T = 1.6, sc = .8, o = {}) { // o.g: fly the exact ballistic arc of a barrage rocket (leaves in the launcher's direction)
+    if (o.g) {
+      const f = this._sd(o), F = SIDE[f], a = at3(from), b = at3(to), s = .75 + Math.min(1.2, sc * .35), tr = this.trails.add({w0: .2 * s, w1: .85 * s, life: 1.7, c0: F.s0, c1: F.s1, alpha: .75, step: Math.max(1.5, a.distanceTo(b) / T * .045), heat: F.heat});
+      const pr = this._arc(o.body ?? 'rocket', a, b, T, Math.max(o.g, 8 * this._lift(a, b) / (T * T)), s, pr => { if (pr.t < T * .7) this._burner(pr, 1.2 * s, s); this._tail(pr, 1.3 * s); }, p => { if (o.onHit) o.onHit(p); else this.explode(p, sc); }, f);
+      pr.tr = tr; this.trails.push(tr, a.x, a.y, a.z, this.time); this.flash(a, 1, 2.2, 1, .1, F.fl, 9); this.snd.rocket({p: a, f}); return pr;
+    }
     const f = this._sd(o), F = SIDE[f], a = at3(from), b = at3(to), dx = b.x - a.x, dz = b.z - a.z, L = a.distanceTo(b), sd = R(-.2, .2), c = new V(a.x + dx * .3 - dz * sd, a.y + (b.y - a.y) * .3 + Math.max(L * R(.14, .26), this._lift(a, b) * 1.6), a.z + dz * .3 + dx * sd), s = .75 + Math.min(1.4, sc * .4);
     const tr = this.trails.add({w0: .24 * s, w1: 1.05 * s, life: 2, c0: F.s0, c1: F.s1, alpha: .8, step: Math.max(1.5, L / T * .045), heat: F.heat}), pr = this._proj(o.body ?? (sc < .75 ? 'rocket' : 'missile'), s, f); pr.tr = tr; this.trails.push(tr, a.x, a.y, a.z, this.time); pr.p.copy(a); pr.v.copy(c).sub(a); this._face(pr);
     pr.tick = dt => {
-      pr.t += dt; const u = Math.min(1, (pr.t / T) ** 1.25), i = 1 - u, p = pr.p, x = p.x, y = p.y, z = p.z;
+      pr.t += dt; const u = Math.min(1, (Math.max(0, pr.t) / T) ** 1.25), i = 1 - u, p = pr.p, x = p.x, y = p.y, z = p.z;
       p.set(a.x * i * i + 2 * c.x * i * u + b.x * u * u, a.y * i * i + 2 * c.y * i * u + b.y * u * u, a.z * i * i + 2 * c.z * i * u + b.z * u * u); void x; void y; void z;
       pr.v.set((c.x - a.x) * i + (b.x - c.x) * u, (c.y - a.y) * i + (b.y - c.y) * u, (c.z - a.z) * i + (b.z - c.z) * u); this._face(pr); this._burner(pr, 1.3 * s, s); this._tail(pr, 1.4 * s);
       if (u >= 1) { if (o.onHit) o.onHit(b); else this.explode(b, sc); return false; } return true;
@@ -302,25 +316,28 @@ export class FX {
     this.snd.missile({p: a, f, v: .7}); return pr;
   }
   _tail(pr, back) { if (!pr.tr) return; const l = pr.v.length() || 1; this.trails.push(pr.tr, pr.p.x - pr.v.x / l * back, pr.p.y - pr.v.y / l * back, pr.p.z - pr.v.z / l * back, this.time); }
+  // o.to and o.T: the exact point and moment of impact (the fall is fitted to them)
   bomb(from, vel, sc = 1.4, o = {}) { // leaves the bay level, wobbles, then noses over and falls point first
-    const pr = this._proj('bomb', o.scale ?? .75 + sc * .22, this._sd(o)); at3(from, pr.p); pr.v.copy(vel); let w = false; const nose = pr.v.clone(); if (nose.lengthSq() < 1e-4) nose.set(0, -1, 0); nose.normalize(); const ph = R(0, 6), side = new V(-nose.z, 0, nose.x), roll = R(-1.2, 1.2);
+    const pr = this._proj('bomb', o.scale ?? .75 + sc * .22, this._sd(o)); at3(from, pr.p); pr.v.copy(vel); const a0 = pr.p.clone(), v0 = o.T ? this.ballistic(a0, at3(o.to), o.T, 30) : null; if (v0) pr.v.copy(v0); let w = false; const nose = pr.v.clone(); if (nose.lengthSq() < 1e-4) nose.set(0, -1, 0); nose.normalize(); const ph = R(0, 6), side = new V(-nose.z, 0, nose.x), roll = R(-1.2, 1.2);
     pr.tick = dt => {
-      const p = pr.p, x0 = p.x, y0 = p.y, z0 = p.z; pr.t += dt; pr.v.y -= 30 * dt; p.addScaledVector(pr.v, dt); nose.lerp(S.copy(pr.v).normalize(), 1 - Math.exp(-3.2 * dt)).normalize();
+      const p = pr.p, x0 = p.x, y0 = p.y, z0 = p.z; pr.t += dt; if (v0) { const t = Math.min(o.T, pr.t); p.set(a0.x + v0.x * t, a0.y + v0.y * t - 15 * t * t, a0.z + v0.z * t); pr.v.set(v0.x, v0.y - 30 * t, v0.z); } else { pr.v.y -= 30 * dt; p.addScaledVector(pr.v, dt); } nose.lerp(S.copy(pr.v).normalize(), 1 - Math.exp(-3.2 * dt)).normalize();
       const wb = .22 * Math.exp(-pr.t * 1.3); T1.copy(nose).addScaledVector(side, Math.sin(pr.t * 7 + ph) * wb); T1.y += Math.cos(pr.t * 6 + ph) * wb; pr.q.setFromUnitVectors(Z, T1.normalize()).multiply(Q1.setFromAxisAngle(Z, pr.t * roll)); const top = this.surf(p.x, p.z);
       if (!w && pr.v.y < 0) { const h = p.y - top, tt = (pr.v.y + Math.sqrt(pr.v.y * pr.v.y + 60 * Math.max(0, h))) / 30; if (tt < 1.6 && this.time - (this._lw || 0) > .5) { w = true; this._lw = this.time; this.snd.whistle(tt, {p, f: 1300}); } }
-      if (p.y <= top) { const k = Math.max(0, Math.min(1, (y0 - top) / Math.max(.001, y0 - p.y))); p.set(x0 + (p.x - x0) * k, top, z0 + (p.z - z0) * k); if (o.onHit) o.onHit(p.clone()); else if (this.isWater(p.x, p.z)) this.splash(p, sc); else this.explode(p, sc); return false; } return true;
+      if (v0 ? pr.t >= o.T : p.y <= top) { const k = Math.max(0, Math.min(1, (y0 - top) / Math.max(.001, y0 - p.y))); if (v0) p.copy(at3(o.to)); else p.set(x0 + (p.x - x0) * k, top, z0 + (p.z - z0) * k); if (o.onHit) o.onHit(p.clone()); else if (this.isWater(p.x, p.z)) this.splash(p, sc); else this.explode(p, sc); return false; } return true;
     };
     return pr;
   }
+  // to: a position or a function (a moving ship): the torpedo keeps after it and hits after exactly o.T seconds. From a tube above water it drops in first
   torpedo(from, to, o = {}) {
-    const a = at3(from), b = at3(to), d = new V(b.x - a.x, 0, b.z - a.z), L = Math.max(.1, d.length()); d.divideScalar(L); const spd = o.speed ?? 26, y1 = Math.min(b.y, this.wl - .9);
-    this.snd.torpedoLaunch({p: a}); if (a.y > this.wl) this.hitSplash(a, .8);
-    for (let i = 0, n = this.N(7); i < n; i++) this.pf(a.x + R(-1, 1), this.wl + .1, a.z + R(-1, 1), R(-1, 1), R(1, 3), R(-1, 1), R(.7, 1.2), .25, .65, this.foam, this.foam2, 1.2, 3, 0, .5); this.ripple(a.x, a.z, .8, 5, .5, 1.4);
-    const pr = this._proj('torp', o.scale ?? 1.1, this._sd(o)), wake = this.trails.add({w0: .3, w1: 1.9, life: 3.2, c0: this.foam, c1: this.foam2, alpha: .85, step: 1.8, rise: 0, wind: 0, flat: true}); pr.tr = wake; let s = 0, acc = 0; pr.v.copy(d); this._face(pr); pr.p.copy(a);
+    const a = at3(from), b = at3(to), L = Math.max(.1, Math.hypot(b.x - a.x, b.z - a.z)), T = o.T ?? Math.max(.6, L / (o.speed ?? 26)), h = a.y - this.wl, td = h > .2 ? Math.min(T * .5, Math.sqrt(h / 12.5)) : 0, y0 = Math.min(a.y, this.wl - .5), hold = h > .2 ? Math.min(.5, td * .5) : 0;
+    this.snd.torpedoLaunch({p: a}); let wet = false; const enter = p => { wet = true; if (!this.isWater(p.x, p.z)) return; if (td) this.hitSplash(p, 1); for (let i = 0, n = this.N(5); i < n; i++) this.pf(p.x + R(-1, 1), this.wl + .1, p.z + R(-1, 1), R(-1, 1), R(1, 3), R(-1, 1), R(.7, 1.2), .25, .65, this.foam, this.foam2, 1.2, 3, 0, .5); this.ripple(p.x, p.z, .8, 5, .5, 1.4); };
+    const pr = this._proj('torp', o.scale ?? 1.1, this._sd(o)), mk = () => this.trails.add({w0: .3, w1: 1.9, life: 3.2, c0: this.foam, c1: this.foam2, alpha: .85, step: 1.8, rise: 0, wind: 0, flat: true}); let acc = 0; pr.p.copy(a); pr.v.set(b.x - a.x, 0, b.z - a.z); this._face(pr); if (!td) enter(a);
     pr.tick = dt => {
-      pr.t += dt; s = Math.min(L, s + Math.min(spd, 8 + pr.t * spd * 1.5) * dt); pr.p.set(a.x + d.x * s, a.y + (y1 - a.y) * Math.min(1, s / Math.min(L, 14)), a.z + d.z * s); this.trails.push(wake, pr.p.x, this.wl + .38, pr.p.z, this.time);
-      if ((acc += dt) > .07) { acc = 0; if (this.N(1)) this._jet(pr.p.x + R(-.25, .25), this.wl, pr.p.z + R(-.25, .25), R(-1, 1), R(1.6, 3), R(-1, 1), .4, .09, this.foam); }
-      if (s >= L - .6) { if (o.onHit) o.onHit(b); else { this.uwBlast(new V(b.x, y1, b.z), o.sc ?? 2.2); if (b.y > this.wl - 2.5) this.explode(new V(b.x, this.wl + 1.4, b.z), 1.1, {noWater: true, sound: false}); } return false; } return pr.t < 60;
+      pr.t += dt; at3(to, b); const p = pr.p, t = Math.max(0, Math.min(T, pr.t)), u = (t / T) ** 1.2, x = a.x + (b.x - a.x) * u, z = a.z + (b.z - a.z) * u, y1 = Math.min(b.y, this.wl - .9); let y;
+      if (t < td) y = a.y - h * (t / td) ** 2; else { if (!wet) enter(T2.set(x, this.wl, z).clone()); const k = Math.min(1, (t - td) / Math.max(.3, (T - td) * .45)), e = k * k * (3 - 2 * k), s0 = td ? this.wl - .1 : y0; y = s0 + (y1 - s0) * e; if (this.isWater(x, z)) y = Math.max(y, Math.min(this.wl - .5, this.ground(x, z) + .5)); }
+      pr.v.set(x - p.x, y - p.y, z - p.z); if (pr.v.lengthSq() > 1e-6) this._face(pr); p.set(x, y, z);
+      if (t >= td) { const w = this.isWater(x, z); if (w) { if (!pr.tr || pr.tr.dead) pr.tr = mk(); this.trails.push(pr.tr, x, this.wl + .38, z, this.time); } else if (pr.tr) { pr.tr.done = true; pr.tr = null; } if (w && (acc += dt) > .07) { acc = 0; if (this.N(1)) this._jet(x + R(-.25, .25), this.wl, z + R(-.25, .25), R(-1, 1), R(1.6, 3), R(-1, 1), .4, .09, this.foam); } }
+      if (pr.t >= T) { if (o.onHit) o.onHit(b.clone()); else { this.uwBlast(new V(b.x, y1, b.z), o.sc ?? 2.2); if (b.y > this.wl - 2.5) this.explode(new V(b.x, this.wl + 1.4, b.z), 1.1, {noWater: true, sound: false}); } return false; } return true;
     };
     return pr;
   }
@@ -355,11 +372,12 @@ export class FX {
       this.beam(a, b, {w: .13 * sc, glow: o.sniper ? .5 : 1.2, col, dur: o.sniper ? .22 : .45, coreDur: .16}); this.muzzle(a, d, (o.sniper ? .8 : 1.1) * sc, {col: o.sniper ? undefined : col, noDust: o.sniper});
       const q = qFrom(d); if (!o.sniper) for (let i = 0; i < 3; i++) this.fade('ring', a.clone().addScaledVector(d, 1 + i * 2.4), q, .3, (3.4 - i * .8) * sc, .6 - i * .12, .3 + i * .06, i ? 0xffffff : col);
       const tr = this.trails.add({w0: .1 * sc, w1: .55 * sc, life: o.sniper ? .7 : 1.3, c0: 0xe8f6ff, c1: 0xffffff, alpha: o.sniper ? .35 : .6, step: L / 40, rise: .2}); if (tr) { this.trails.push(tr, a.x, a.y, a.z, this.time); for (let i = 1; i <= 5; i++) this.trails.push(tr, a.x + d.x * L * i / 5, a.y + d.y * L * i / 5, a.z + d.z * L * i / 5, this.time); tr.done = true; }
-      this.railHit(b, d, sc, col);
+      this.railHit(b, d, sc, col, o.metal);
     };
     if (charge > 0) this.after(charge, go); else go();
   }
-  railHit(b, d, sc = 1, col = 0x7fdcff) {
+  railHit(b, d, sc = 1, col = 0x7fdcff, metal = true) {
+    if (metal) this.snd.clang({p: b, rate: sc > 1.2 ? .8 : 1});
     this.flash(b, 2 * sc, 4.4 * sc, 1, .14, col, 9); this.sparks(b, 14 * sc, d.clone().negate(), {speed: 26, col: [0xffffff, col, 0xffb43a]}); this.fade('ring', b, qFrom(d), .3, 3 * sc, .7, .28, col);
     for (let i = 0, n = this.N(3 * sc); i < n; i++) this.pf(b.x, b.y, b.z, R(-1, 1) - d.x * 2, R(1, 3), R(-1, 1) - d.z * 2, R(.9, 1.6), .4 * sc, 1.2 * sc, 0x5d5d62, 0xb9b9b9, 2, -.5, .8, .75, .4);
     if (b.y - this.surf(b.x, b.z) < 1) { this.scorch(b, 1.1 * sc); this.hitSmall(b); } this.light(b, 110 * sc, col); this.addShake(b, .12 * sc);
@@ -394,9 +412,9 @@ export class FX {
         if (f === 'v') { const j = .9 * sc / l; this.lines.put(p.x - pr.v.x * j, p.y - pr.v.y * j, p.z - pr.v.z * j, p.x + pr.v.x * j, p.y + pr.v.y * j, p.z + pr.v.z * j, .62 * sc * q, .16 * sc, c[0], c[1], c[2], 1, 1.2, 1, .7, 1); } // Vex: a burning dart
         else { this.glow(p.x, p.y, p.z, 1.05 * sc * q, col, 1, 10); const sl = Math.hypot(pr.v.x, pr.v.z) || 1; for (let i = 0; i < 3; i++) { const an = pr.t * 13 + i * TAU / 3, r = 1.25 * sc, h = Math.cos(an) * r; this.glow(p.x - pr.v.z / sl * h, p.y + Math.sin(an) * r, p.z + pr.v.x / sl * h, .34 * sc, 0xffffff, 1, 10); } } // Aegis: an orb with three circling sparks
         this.lines.put(p.x - pr.v.x * k, p.y - pr.v.y * k, p.z - pr.v.z * k, p.x, p.y, p.z, .05, .5 * sc, c[0], c[1], c[2], .9, 1, .6, .7, 0);
-      }, p => { if (o.onHit) o.onHit(p); else this.plasmaHit(p, sc * (o.arc ? 1.6 : 1), col); }); pr.tr = tr; this.trails.push(tr, a.x, a.y, a.z, this.time);
+      }, p => { if (o.onHit) o.onHit(p); else this.plasmaHit(p, sc * (o.arc ? 1.6 : 1), col); }); pr.tr = tr; this.trails.push(tr, a.x, a.y, a.z, this.time); return pr;
     };
-    for (let i = 0; i < n; i++) if (i) this.after(i * (o.interval ?? .14), one); else one();
+    for (let i = 1; i < n; i++) this.after(i * (o.interval ?? .14), one); return one();
   }
   halo(col) { return new THREE.MeshBasicMaterial({color: col, transparent: true, opacity: .5, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false}); }
   plasmaHit(p, sc = 1, col = COL.blue) {
@@ -437,17 +455,19 @@ export class FX {
   }
   // homing anti-air missile: always arrives, however the target turns. o: {speed, sc, T, onHit(target)}
   aaMissile(from, target, o = {}) {
-    const a = at3(from), e = at3(target), L = a.distanceTo(e), T = o.T ?? Math.max(.35, .3 + L / (o.speed ?? 80)), s = o.scale ?? .9, f = this._sd(o), F = SIDE[f], cr = !o.body && s >= 1.25, c = new V(a.x + (e.x - a.x) * .18, a.y + Math.max(6, L * .16), a.z + (e.z - a.z) * .18), pr = this._proj(o.body ?? (cr ? 'cruise' : 'missile'), cr ? s * .85 : s, f); this.snd.missile({p: a, f}); this.flash(a, 1, 2.4, .9, .1, F.fl, 9); if (a.y - this.surf(a.x, a.z) < 6) this.dust(a, .5, 0xd8d8d8);
-    pr.tr = this.trails.add({w0: .24, w1: s, life: 2.2, c0: F.s0, c1: F.s1, alpha: .8, step: Math.max(1.5, L / T * .045), heat: F.heat}); pr.p.copy(a); pr.v.copy(c).sub(a); this._face(pr);
+    const a = at3(from), e = at3(target), L = a.distanceTo(e), T = o.T ?? Math.max(.35, .3 + L / (o.speed ?? 80)), s = o.scale ?? .9, f = this._sd(o), F = SIDE[f], cr = !o.body && s >= 1.25, c = o.dir ? a.clone().addScaledVector(at3(o.dir).normalize(), Math.max(6, L * .3)) : new V(a.x + (e.x - a.x) * .18, a.y + Math.max(6, L * .16), a.z + (e.z - a.z) * .18), pr = this._proj(o.body ?? (cr ? 'cruise' : 'missile'), cr ? s * .85 : s, f); this.snd.missile({p: a, f}); this.flash(a, 1, 2.4, .9, .1, F.fl, 9); let wet = a.y < this.wl - .3 && this.isWater(a.x, a.z); if (wet) this.foamPatch(a.x, a.z, 3 * s, .7, 2.4); else if (a.y - this.surf(a.x, a.z) < 6) this.dust(a, .5, 0xd8d8d8);
+    pr.tr = this.trails.add({w0: .24, w1: s, life: 2.2, c0: F.s0, c1: F.s1, alpha: .8, step: Math.max(1.5, L / T * .045), heat: F.heat}); pr.p.copy(a); pr.v.copy(c).sub(a); this._face(pr); let hop = 0, lift = 0;
     pr.tick = dt => {
-      pr.t += dt; at3(target, e); const u = Math.min(1, (pr.t / T) ** 1.35), i = 1 - u, p = pr.p; p.set(a.x * i * i + 2 * c.x * i * u + e.x * u * u, a.y * i * i + 2 * c.y * i * u + e.y * u * u, a.z * i * i + 2 * c.z * i * u + e.z * u * u);
-      pr.v.set((c.x - a.x) * i + (e.x - c.x) * u, (c.y - a.y) * i + (e.y - c.y) * u, (c.z - a.z) * i + (e.z - c.z) * u); this._face(pr); this._burner(pr, (cr ? 1.7 : 1.35) * s, s); this._tail(pr, (cr ? 1.8 : 1.45) * s);
-      if (u >= 1) { this.explode(p.clone(), o.sc ?? .7, {air: true}); (o.onHit || (t => this.aircraftHit(t, {dur: 1.6})))(target); return false; } return true;
+      pr.t += dt; at3(target, e); const u = Math.min(1, (Math.max(0, pr.t) / T) ** 1.35), i = 1 - u, p = pr.p; p.set(a.x * i * i + 2 * c.x * i * u + e.x * u * u, a.y * i * i + 2 * c.y * i * u + e.y * u * u, a.z * i * i + 2 * c.z * i * u + e.z * u * u);
+      if (!wet && u > .06 && u < .94) { const g = this.ground(p.x, p.z) + 1.2; if (p.y < g) hop = Math.max(hop, g - p.y); } if (hop) { lift += (hop - lift) * Math.min(1, dt * 9); p.y += lift * Math.min(1, u * 12, (1 - u) * 8); } // follow the ground over a rise
+      if (wet && p.y >= this.wl) { wet = false; this.hitSplash(p, 1.6 * s); this.snd.splash(.5, {p}); }
+      pr.v.set((c.x - a.x) * i + (e.x - c.x) * u, (c.y - a.y) * i + (e.y - c.y) * u, (c.z - a.z) * i + (e.z - c.z) * u); this._face(pr); if (!wet) { this._burner(pr, (cr ? 1.7 : 1.35) * s, s); this._tail(pr, (cr ? 1.8 : 1.45) * s); }
+      if (u >= 1) { if (!o.noBlast) this.explode(p.clone(), o.sc ?? .7, {air: true}); (o.onHit || (t => this.aircraftHit(t, {dur: 1.6})))(target); return false; } return true;
     };
     return pr;
   }
   // an aircraft is hit: air burst plus a trail of fire and black smoke that follows it. Returns the trail {stop()}.
-  aircraftHit(obj, o = {}) { const p = at3(obj); this.sparks(p, 14, null, {speed: 22}); this.flash(p, 1.5, 3.5, 1, .12, 0xffd890, 9); this.snd.clang({p}); return this.burnTrail(obj, o.dur ?? 6, o.sc ?? 1); }
+  aircraftHit(obj, o = {}) { const p = at3(obj); this.sparks(p, 14, null, {speed: 22}); this.flash(p, 1.5, 3.5, 1, .12, 0xffd890, 9); this.snd.clang({p}); return this.em.length > 120 ? {stop: NOP} : this.burnTrail(obj, o.dur ?? 6, o.sc ?? 1); } // in a mass fight the bursts are enough
   burnTrail(obj, dur = 6, sc = 1, off = null) {
     const p = new V(), l = new V(1e9, 0, 0), tr = this.trails.add({w0: .6 * sc, w1: 2.1 * sc, life: 2.4, c0: 0x2a2828, c1: 0x6a6664, alpha: .85, step: 2, heat: .3, rise: 1}); let still = 0;
     const em = this.emit(dur, (k, dt) => {
@@ -459,8 +479,8 @@ export class FX {
   }
   // depth charge: lobbed off a ship, sinks, detonates under water. o: {depth, fuse, sc}
   depthCharge(from, to, o = {}) {
-    const a = at3(from), b = at3(to), sc = o.sc ?? 2, T = o.T ?? (1.1 + a.distanceTo(b) / 40); b.y = this.wl; this.snd.depthCharge({p: a}); this.pf(a.x, a.y, a.z, 0, 3, 0, 1, .4, 1.3, 0xaaa7a2, 0xe2e2e2, 2, -.3, .8, .7);
-    const f = this._sd(o); return this._arc('dc', a, b, T, 25, .95, pr => { pr.q.setFromAxisAngle(S.set(1, 0, 0), pr.t * 6); }, () => {
+    const a = at3(from), b = at3(to), sc = o.sc ?? 2, T = o.T ?? (1.1 + a.distanceTo(b) / 40); b.y = this.surf(b.x, b.z); this.snd.depthCharge({p: a}); this.pf(a.x, a.y, a.z, 0, 3, 0, 1, .4, 1.3, 0xaaa7a2, 0xe2e2e2, 2, -.3, .8, .7);
+    const f = this._sd(o); return this._arc('dc', a, b, T, o.g ?? 25, .95, pr => { pr.q.setFromAxisAngle(S.set(1, 0, 0), pr.t * 6); }, () => {
       if (!this.isWater(b.x, b.z)) { b.y = this.surf(b.x, b.z); this.explode(b, sc * .6); return; }
       this.hitSplash(b, .9); this.snd.splash(.4, {p: b}); const dive = this._proj('dc', .95, f), fuse = o.fuse ?? 1.3; dive.p.copy(b); let ac = 0;
       dive.tick = dt => { dive.t += dt; dive.p.y = Math.max(this.wl - (o.depth ?? 7), this.ground(b.x, b.z) + .3, dive.p.y - dt * 6); if ((ac += dt) > .1) { ac = 0; this.pf(b.x + R(-.4, .4), this.wl + .1, b.z + R(-.4, .4), 0, R(.3, .8), 0, R(.6, 1), .15, .38, this.foam, this.foam2, 1, 0, 0, .5); } if (dive.t >= fuse) { this.uwBlast(dive.p, sc); if (o.onHit) o.onHit(dive.p); return false; } return true; };
@@ -571,7 +591,7 @@ export class FX {
 
   update(dt) {
     this.time += dt; const time = this.time; this.U.uTime.value = time; this._env(dt);
-    { const q = this.q, n = q.length; let w = 0, due = null; for (let i = 0; i < n; i++) { const x = q[i]; if (time >= x.at) (due || (due = [])).push(x); else q[w++] = x; } q.length = w; if (due) { due.sort((a, b) => a.at - b.at); for (const x of due) x.f(); } }
+    { const q = this.q, n = q.length; let w = 0, due = null; for (let i = 0; i < n; i++) { const x = q[i]; if (time >= x.at) (due || (due = [])).push(x); else q[w++] = x; } q.length = w; if (due) { due.sort((a, b) => a.at - b.at); for (const x of due) { this._late = Math.max(0, Math.min(dt - 1e-7, dt - (time - x.at))); x.f(); } this._late = 0; } }
     { const E = this.em; for (let i = 0; i < E.length; i++) { const e = E[i]; if (e.dead) continue; e.t += dt; e.fn(Math.min(1, e.t / e.dur), dt, e); if (e.t >= e.dur) e.dead = true; } let w = 0; for (let i = 0; i < E.length; i++) if (!E[i].dead) E[w++] = E[i]; E.length = w; }
     { const L = this.proj; for (let i = 0; i < L.length; i++) { const o = L[i]; if (!o.dead && !o.tick(dt)) o.dead = true; else if (!o.dead && o.type) this.shapes.put(o.type, o.p, o.q, o.s * Math.max(1, Math.min(1.6, this.camP.distanceTo(o.p) / 170)), o.side); } // a little larger from far away, so shots stay readable
       let w = 0; for (let i = 0; i < L.length; i++) { const o = L[i]; if (!o.dead) L[w++] = o; else { if (o.tr) o.tr.done = true; if (o.m) this.scene.remove(o.m); } } L.length = w; }
@@ -626,3 +646,7 @@ export class FX {
   dispose() { this.clear(); for (const d of this.domes) { d.removeFromParent(); d.material.dispose(); } this.domes = []; for (const l of this.layers) { this.scene.remove(l.mesh); l.mesh.geometry.dispose(); l.mesh.material.dispose(); } }
 }
 installBig(FX, {R, rdir, qFrom, at3, rgb});
+// thin out what is far away: every effect at a place knows its distance to the camera
+for (const k of ['explode', 'splash', 'hitSmall', 'flak', 'muzzle', 'plasmaHit', 'uwBlast', 'armorHit', 'railHit', 'dust', 'unitWreck', 'mineBlast']) {
+  const f = FX.prototype[k]; FX.prototype[k] = function (p, a, b, c, d) { const o = this._dl; this._dl = Math.min(o, this._far(p)); try { return f.call(this, p, a, b, c, d); } finally { this._dl = o; } };
+}
