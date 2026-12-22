@@ -46,3 +46,28 @@ Also run `node --check` on each file you write (copy to a `.mjs` path first).
 
 ## Reporting
 When done, reply with: files written, ids covered, anything unfinished, and anything another agent must know. Keep it short.
+
+---
+# ROUND 3 (lead: read this fully, it overrides anything above that conflicts)
+
+**This is an ORIGINAL game, Steel Horizon.** Own name, factions, units, art, maps, interface and sound. Never copy names, designs, looks, levels, text or music from any existing game, film or brand, and never describe something as a version of one. Invent.
+
+The playtest now works end to end (setup → build → fight → win/lose). `/home/claude/preview2_good_v3` is the last good copy. **Never leave a file you own in a broken state**: write new content in new files first, then switch the catalog over. The usage limit can cut you off at any moment, so finish and wire up one thing at a time, most important first.
+
+## New ids (both factions, fixed names: use exactly these)
+Tiers now go 1–4. Tier 4 = "Apex": huge, slow to build, very expensive.
+- **Land** (`cat_land2.js`, models `land2_a.js`/`land2_v.js`): `commander_t4` T4 (~20 tall); `adv_builder_bot` T2, `adv_builder_vehicle` T2 (engineers that build T2–T4); `hover_tank` T2, `heavy_hover_tank` T3; `amphibious_tank` T2, `heavy_amphibious_tank` T3 (sealed "submarine tanks" that drive on the sea floor: snorkel, sealed hull, torpedo tubes + gun; domain `amphib`); `radar_vehicle` T2 (mobile radar), `jammer_vehicle` T2 (hides nearby friends from radar); `apex_walker` T4 (colossal walker ~28 tall), `land_dreadnought` T4 (rolling fortress ~36 long, several turrets).
+- **Air and sea** (`cat_airsea2.js`, models `air2_a/v.js`, `sea2_a/v.js`): `adv_builder_plane` T2; `sky_fortress` T4 (flying battleship ~40); `stealth_bomber` T3; `builder_sub` T1 (construction submarine with nano arms, builds underwater/water structures); `heavy_sub` T3; `apex_sub` T4 (~50); `carrier` T3 (radar + AA + flight deck); `flagship` T4 (~65, giant guns).
+- **Factories** (`cat_factories.js`, models `factories4_a/v.js`): `bot_lab_t4`, `tank_factory_t4`, `airfield_t4`, `harbor_t4`, `sub_yard_t4`, `naval_platform_t4`, footprint 40×40.
+- **Defences and sensors** (`cat_defense2.js`, models `defense2_a/v.js`): `gatling_tower` T1, `wall_segment` T1 (4×4), `naval_mine_field` T1, `laser_turret` T2, `coastal_gun` T2, `shield_generator` T3, `anti_missile` T3; long guns: `rail_artillery` T3 (flat fast shots, very long), `rapid_howitzer` T3 (six-barrel, long), `continental_cannon` T4 (map-crossing giant gun); `apex_turret` T4; `doomsday_silo` T4 (the ultimate weapon: giant silo, `openDoors(k01)`, `userData.missile`); sensors: `sonar_buoy` T1, `advanced_sonar` T2, `radar_jammer` T2, `deep_sonar_array` T3, `long_range_radar` T3, `orbital_network` T4 (whole-map radar + sonar + periodic vision sweep).
+- **Economy** (`cat_eco2.js`, models `eco2_a/v.js`): `apex_extractor` T3 (upgrade of adv_metal_extractor), `adv_metal_maker` T2, `adv_solar` T2, `adv_wind_turbine` T2, `apex_reactor` T4, `adv_energy_storage` T2, `adv_metal_storage` T2.
+
+Placement: `sonar_buoy`, `advanced_sonar`, `deep_sonar_array`, `naval_mine_field`: water. `coastal_gun`: shore. Others: land/any. New catalogs export `CATALOG` like the old ones; the lead has already wired empty ones in.
+Weapon types available in fx: mg cannon shell artillery missile rocket bomb torpedo flak laser rail plasma beam depth_charge nuke; new: `interceptor`, `doomsday`.
+
+## Quality bar
+Smooth, believable, detailed, correct: nothing floating, no gaps, no parts poking through, no z-fighting, barrels leave the turret centre-line, wheels touch the ground, wings symmetrical, outlines even. Every weapon in `economy.js` that a model has must be visible on it. Look at your models from front, side, rear and above.
+Performance: the game draws many units, so stay under ~120 parts for common units, ~250 for T4, share geometries (cache them at module level) and materials.
+
+## Tools
+`python3 tools/shot.py …` as above. `python3 tools/play_human.py` starts a match with real mouse clicks. Machine has 2 cores shared by everyone: at most ~6 browser runs each, batch your views. Use node for logic tests.

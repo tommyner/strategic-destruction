@@ -2,7 +2,7 @@
 // Owned by the air-and-naval agent. Uses the kit from air_a.js.
 import * as THREE from 'three';
 import {P, G, toon, glow, glass, loft, wing, fin, lathe, cyl, sph, cap, tor, barrel} from './lib.js';
-import {cg, mz, V3, limb, stAt, band, belt, wings2, fins2, pylon, bomb, missile, nozzle, canopy, flyBob, pulse, bay, NL, vloft} from './air_a.js';
+import {mg, cg, mz, V3, limb, stAt, band, belt, wings2, fins2, pylon, bomb, missile, nozzle, canopy, flyBob, pulse, bay, NL, vloft} from './air_a.js';
 
 export const VC = {main: 0xc63c3c, gra: 0x34343c, gold: 0xe9c46a, dark: 0x1e1e24, metal: 0x707079, glow: 0xff7a2e, hot: 0xffa24a};
 const M = () => toon(VC.main), GR = () => toon(VC.gra), AU = () => toon(VC.gold), D = () => toon(VC.dark), ME = () => toon(VC.metal);
@@ -72,8 +72,8 @@ export function strike_fighter() {
   wings2(b, [[0, -4.8], [2.4, -6.2], [2.4, -6.9], [0, -6.9]], .15, GR(), 1.4);
   const noz = [];
   for (const sx of [-1, 1]) {
-    P(b, loft([{z: -6.4, w: 1.05, h: .75, n: 5}, {z: -7.4, w: .98, h: .5, n: 5}]), D(), sx * .75, -.05);
-    const n = P(b, loft([{z: -7.2, w: .8, h: .3, n: 5}, {z: -7.38, w: .8, h: .3, n: 5}]), glow(VC.hot), sx * .75, -.05);
+    P(b, loft([{z: -7.4, w: .98, h: .5, n: 5}, {z: -6.4, w: 1.05, h: .75, n: 5}]), D(), sx * .75, -.05);
+    const n = P(b, loft([{z: -7.48, w: .8, h: .3, n: 5}, {z: -7.2, w: .8, h: .3, n: 5}]), glow(VC.hot), sx * .75, -.05);
     noz.push({id: sx, userData: {glow: n}});
     const it = [{z: -1.2, w: .8, h: .9, y: -.15, n: 1.6}, {z: 2.5, w: 1.0, h: 1.1, y: -.12, n: 1.6}, {z: 2.8, w: 1.0, h: 1.1, y: -.1, n: 1.6}];
     P(b, loft(it), GR(), sx * 1.55); band(b, it, 2.72, AU(), sx * 1.55, .08, .04);
@@ -137,7 +137,7 @@ export function heavy_bomber() {
   const right = [[0, 7.4], [15, -3.4], [15, -4.9], [11.2, -3.3], [8, -6.1], [4.6, -3.6], [2.2, -6.4], [0, -5.0]];
   const full = [...right, ...right.slice(1, -1).reverse().map(([x, z]) => [-x, z])];
   P(b, wing(full, .6), M());
-  wings2(b, [[5, .9], [12.2, -2.2], [11.2, -3.3], [8, -5.4], [5, -2.9]], .1, toon(0xa53030), 0, .33);
+  wings2(b, [[5, .9], [12.2, -2.2], [11.2, -3.3], [8, -5.4], [5, -2.9]], .12, toon(0xa53030), 0, .38);
   wings2(b, [[2.6, -5.6], [4.6, -3.25], [8, -5.75], [11.2, -2.95], [14.4, -4.45], [14.4, -4.7], [11.2, -3.25], [8, -6.05], [4.6, -3.55], [2.4, -6.25]], .1, GR(), 0, .33);
   const goldR = [[.1, 7.15], [14.8, -3.35], [14.8, -3.65], [.1, 6.75]];
   wings2(b, goldR, .12, AU(), 0, .33);
@@ -219,7 +219,7 @@ export function builder_plane() {
   for (const sx of [-1, 1]) {
     const x = sx * 3.8;
     const ring = P(b, cg('wfr', () => tor(1.25, .26, 32)), GR(), x, .32, -.5, Math.PI / 2); ring.scale.z = 1.5;
-    P(b, cyl(1.2, 1.2, .05, 28), glow(0xff9a4a), x, .12, -.5);
+    P(b, mg('wfd', () => [[cyl(1.2, 1.2, .05, 28), 0, .26, 0], [cyl(1.15, 1.15, .06, 28), 0, -.24, 0]]), glow(0xff9a4a), x, 0, -.5); P(b, cg('wfl', () => tor(1.24, .1, 28).rotateX(Math.PI / 2)), AU(), x, -.2, -.5);
     const f = G(); f.position.set(x, .42, -.5); b.add(f); fans.push(f);
     P(f, cyl(.25, .25, .3, 14), ME());
     for (let i = 0; i < 7; i++) P(f, cg('wfb', () => wing([[0, -.14], [1.1, -.1], [1.1, .14], [0, .18]], .05)), D(), 0, 0, 0, .25, i * Math.PI * 2 / 7, 0).rotation.order = 'YXZ';
@@ -235,7 +235,8 @@ export function builder_plane() {
   P(arm, sph(.14, 10, 8), GL(), 0, -1.33, 2.92);
   P(arm, tor(.24, .04, 16), GL(), 0, -1.3, 2.88, 1.25);
   lights(b, 5.6, 0, -1.8);
-  g.userData = {muzzle: mz(arm, 0, -1.35, 3.0), anim: t => { flyBob(b, t, .7); fans[0].rotation.y = t * 18; fans[1].rotation.y = -t * 18; arm.rotation.x = Math.sin(t * 1.4) * .15; pulse(noz, t); }};
+  const tip = mz(arm, 0, -1.35, 3.0);
+  g.userData = {muzzle: tip, nano: tip, anim: t => { flyBob(b, t, .7); fans[0].rotation.y = t * 18; fans[1].rotation.y = -t * 18; arm.rotation.x = Math.sin(t * 1.4) * .15; pulse(noz, t); }};
   return g;
 }
 
@@ -269,7 +270,7 @@ export function light_gunship() {
   wings2(b, [[0, .5], [1.4, .35], [1.4, -.45], [0, -.6]], .16, GR(), .65, 1.6);
   const dd = [-1, 1].map(sx => duct(b, sx * 2.9, 1.7, -.1, .9, .15));
   const mzs = [gunPod(b, -.5, .95, 1.0, 1.6, .2), gunPod(b, .5, .95, 1.0, 1.6, .2)];
-  for (const sx of [-1, 1]) limb(b, V3(sx * .4, 1.0, -1), V3(sx * .8, .1, -1.2), .06, D()), P(b, cyl(.07, .07, 1.6, 8), D(), sx * .8, .1, -.6, Math.PI / 2);
+  for (const sx of [-1, 1]) limb(b, V3(sx * .4, 1.0, -1), V3(sx * .8, .1, -1.2), .06, D()), limb(b, V3(sx * .4, 1.0, .1), V3(sx * .8, .1, 0), .06, D()), P(b, cyl(.07, .07, 1.6, 8), D(), sx * .8, .1, -.6, Math.PI / 2);
   lights(b, 3.9, 1.7, -.1);
   g.userData = {muzzle: mzs[0], muzzles: mzs, anim: t => {
     dd[0].f.rotation.y = t * 22; dd[1].f.rotation.y = -t * 22; for (const d of dd) d.d.rotation.x = .15 + Math.sin(t * .9) * .08;
@@ -320,8 +321,8 @@ export function heavy_gunship() {
   for (const z of [4.4, 1.2, -1.8, -4]) band(b, st, z, D());
   belt(b, st, 1.6, .16, GR(), .05, -5.8, 6.5); belt(b, st, 2.7, .1, AU(), .05, -4.6, 5.4);
   canopy(b, 0, 2.75, 4.5, .85, .5, 1.3, GS(), AU(), [-.3, .3]);
-  P(b, loft([{z: -6.2, w: 2.2, h: .4, y: 1.1, n: 4}, {z: 5, w: 2.4, h: .4, y: 1.0, n: 4}]), GR());
-  slit(b, 0, .78, -.6, 9, .07);
+  P(b, loft([{z: -5.6, w: 1.0, h: .4, y: 1.15, n: 4}, {z: -4.4, w: 2.2, h: .6, y: .95, n: 4}, {z: 3.2, w: 2.4, h: .6, y: .85, n: 4}, {z: 4.7, w: 1.3, h: .4, y: 1.05, n: 4}]), GR());
+  slit(b, 0, .58, -.4, 5.6, .07);
   fins2(b, [[0, -3.6], [2.0, -5.4], [2.0, -6.0], [0, -5.6]], .16, AU(), .9, 3.0, 0, .55);
   const dd = [];
   for (const sx of [-1, 1]) for (const [z, y] of [[3.2, 2.6], [-3.4, 2.9]]) {

@@ -2,6 +2,9 @@
 // Framework-free DOM overlay: createHUD(root, styleId, opts) puts an absolutely positioned layer over `root`
 // (any container that holds the game canvas). Only panels take pointer events; the battlefield stays clickable.
 // API (SPEC.md): setResources, setSelection, setBuildMenu, setMinimap, message, setTime, setOrders, destroy.
+// alert(text, seconds?, {kind: 'danger'|'warn'|'friendly', id, icon, sub, done}) -> {set(seconds), text(t), close()}: big warning banner with countdown.
+//   Calling it again with the same id (default: the text) updates the banner instead of adding one. set() takes over the clock (use it with
+//   game time); without set() it counts down in real time. At 0 it shows `done` and closes. dismissAlert(id) removes one, or all without an id.
 // Extras: setStyle(id), setFaction('a'|'v'), onMinimap(fn), el, minimapCanvas.
 // Conventions: setTime.dayFrac 0 = midnight, .25 sunrise, .5 noon, .75 sunset; sunElev in radians (optional,
 // derived from dayFrac when missing); windDir in radians, compass bearing the wind blows TOWARD (0 = north/up on
@@ -32,7 +35,7 @@ const HEAD = { // panel headings (styles that show them use [data-h])
   modern: {}, cartoon: {sel: 'Selected', ord: 'Orders', build: 'Build'}
 };
 const TABS = [['eco', 'Economy', 'Eco'], ['fac', 'Factories', 'Fact'], ['def', 'Defence', 'Def'], ['sen', 'Sensors', 'Sens']];
-const KEYS = 'QWERTASDFGZXCVBYHN';
+const KEYS = 'QWERTASDFGZXCVYUIOPHJKLNM'; // B is the build key itself
 export const FACTIONS = {
   a: {name: 'Aegis Union', acc: '#4f7fc4', glow: '#7fe6ff', hi: '#d8dee6', dark: '#2c3340'},
   v: {name: 'Vex Collective', acc: '#c63c3c', glow: '#ff7a2e', hi: '#e9c46a', dark: '#34343c'}
@@ -47,7 +50,7 @@ const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 let uid = 0;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const fmt = n => { n = +n || 0; const a = Math.abs(n); return a >= 1e5 ? (n / 1e3).toFixed(0) + 'k' : a >= 1e4 ? (n / 1e3).toFixed(1) + 'k' : Math.round(n).toLocaleString('en-US'); };
-const fmtS = n => { n = +n || 0; return n >= 9950 ? Math.round(n / 1000) + 'k' : n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : String(Math.round(n)); };
+const fmtS = n => { n = +n || 0; return n >= 999500 ? (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : n >= 9950 ? Math.round(n / 1000) + 'k' : n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : String(Math.round(n)); };
 const fmtR = n => { n = +n || 0; return Math.abs(n) >= 100 ? Math.round(n).toLocaleString('en-US') : n.toFixed(1); };
 const costOf = c => typeof c === 'number' ? {m: c, e: 0} : {m: c?.m || 0, e: c?.e || 0};
 const tierB = t => t ? `<span class="tb t${t}">T${t}</span>` : '';
@@ -60,7 +63,7 @@ export function createHUD(root, styleId = 'classic', opts = {}) {
   injectCSS();
   if (getComputedStyle(root).position === 'static') root.style.position = 'relative';
   const id = ++uid, t0 = performance.now();
-  const S = {style: LAYOUT[styleId] ? styleId : 'classic', faction: opts.faction || 'a', res: null, sel: [], selPick: null, selSig: '',
+  const S = {style: LAYOUT[styleId] ? styleId : 'classic', faction: opts.faction || 'a', res: null, sel: [], selPick: null, selSig: null, alerts: [], buildHtml: null, scroll: {},
     build: [], buildPick: null, tab: 'eco', orders: DEFAULT_ORDERS.map(o => ({...o})), orderPick: null, time: null, feed: [],
     draw: null, mmFns: opts.onMinimap ? [opts.onMinimap] : [], armed: false, menuOpen: false};
   const el = document.createElement('div'); el.className = 'shh';
@@ -118,9 +121,12 @@ export function createHUD(root, styleId = 'classic', opts = {}) {
     },
     build() {
       const d = document.createElement('div'); d.className = 'pn b-build';
-      d.innerHTML = `<div class="tabs" role="tablist">${TABS.map(([k, n, sn]) => `<button role="tab" data-k="${k}" title="${n}"><span class="tn">${n}</span><span class="ts">${sn}</span><span class="tc"></span></button>`).join('')}</div><div class="bgrid"></div>`;
+      d.innerHTML = `<div class="tabs" role="tablist">${TABS.map(([k, n, sn]) => `<button role="tab" data-k="${k}" title="${n}"><span class="tn">${n}</span><span class="ts">${sn}</span><span class="tc"></span></button>`).join('')}</div><div class="bwrap"><div class="bgrid"></div><button class="bmore up" tabindex="-1" aria-label="Scroll up">${svg('chevron')}</button><button class="bmore dn" tabindex="-1" aria-label="Show more">${svg('chevron')}</button></div>`;
       d.querySelector('.tabs').onclick = e => { const b = e.target.closest('button'); if (b) { S.tab = b.dataset.k; renderBuild(); } };
       const g = d.querySelector('.bgrid');
+      g.addEventListener('scroll', () => { S.scroll[S.tab] = g.scrollTop; hideTip(); moreHint(); }, {passive: true});
+      d.querySelector('.bmore.up').onclick = () => g.scrollBy({top: -g.clientHeight * .85, behavior: 'smooth'});
+      d.querySelector('.bmore.dn').onclick = () => g.scrollBy({top: g.clientHeight * .85, behavior: 'smooth'});
       g.onclick = e => { const b = e.target.closest('.bi'); if (b) pickBuild(b.dataset.id, e, false); };
       g.oncontextmenu = e => { const b = e.target.closest('.bi'); if (b) { e.preventDefault(); pickBuild(b.dataset.id, e, true); } };
       g.onpointerover = e => { const b = e.target.closest('.bi'); if (b) showTip(b); };
@@ -146,8 +152,9 @@ export function createHUD(root, styleId = 'classic', opts = {}) {
     pause.onclick = () => toggleMenu(false);
     R.canvas = R.mini.querySelector('canvas'); R.ctx = R.canvas.getContext('2d');
     R.resEls = {m: R.res.querySelector('[data-r=m]'), e: R.res.querySelector('[data-r=e]')};
-    S.selSig = '';
-    renderRes(); renderTime(); renderSel(); renderOrders(); renderBuild(); renderFeed(); fit(); sizeCanvas();
+    { const a = document.createElement('div'); a.className = 'dock d-alert'; a.innerHTML = '<div class="al" role="alert"></div>'; el.appendChild(a); R.alerts = a.firstChild; }
+    S.selSig = null; S.buildHtml = null;
+    renderRes(); renderTime(); renderSel(); renderOrders(); renderBuild(); renderFeed(); renderAlerts(); fit(); sizeCanvas(); moreHint();
     if (S.menuOpen) toggleMenu(true);
   }
   function applyFaction() {
@@ -201,7 +208,7 @@ export function createHUD(root, styleId = 'classic', opts = {}) {
     const sig = list.length === 1 ? ['one', u0.id, u0.label, u0.sub, u0.tier, u0.vet || 0, u0.info || '', u0.progress != null, S.faction, S.style].join('|') : groups.map(g => g.id + g.n).join(',');
     if (sig !== S.selSig) {
       S.selSig = sig; box.parentElement.dataset.n = list.length > 1 ? 'many' : list.length ? 'one' : 'none';
-      if (!list.length) box.innerHTML = `<div class="none">${svg('move')}<b>Nothing selected</b><span>Drag a box or click a unit</span></div>`;
+      if (!list.length) box.innerHTML = `<div class="none">${svg('move')}<b>Nothing selected</b><span>Click a unit or draw a box</span></div>`;
       else if (list.length === 1) {
         const u = list[0], v = Math.max(0, Math.min(3, u.vet || 0));
         box.innerHTML = `<div class="card"><div class="cp">${svg(u.icon || iconFor(u.id))}${tierB(u.tier)}</div>
@@ -244,13 +251,21 @@ export function createHUD(root, styleId = 'classic', opts = {}) {
       b.querySelector('.tc').textContent = qn ? qn : '';
     });
     const items = itemsOf(S.tab);
-    R.build.querySelector('.bgrid').innerHTML = items.map((it, i) => {
+    const html = items.map((it, i) => {
       const c = costOf(it.cost);
       return `<button class="bi${it.locked ? ' lk' : ''}${it.queued ? ' qd' : ''}" data-id="${esc(it.id)}" data-i="${i}" aria-label="${esc(it.label)}${it.locked ? ' (locked)' : ''}">
         <span class="bic">${svg(it.icon || iconFor(it.id))}</span>${tierB(it.tier)}<kbd>${KEYS[i] || ''}</kbd>
         <span class="bl">${esc(it.label)}</span><span class="bc"><span class="cm">${fmtS(c.m)}</span><span class="ce">${fmtS(c.e)}</span></span>
         ${it.queued ? `<span class="qn">${it.queued}</span>` : ''}${it.locked ? `<span class="lki">${svg('lock')}</span>` : ''}</button>`;
     }).join('') || '<div class="empty">Select a builder to see what it can build</div>';
+    // only touch the page when something changed, so hovering and clicking survive frequent updates
+    const key = S.tab + '|' + html; if (key === S.buildHtml) return;
+    const g = R.build.querySelector('.bgrid'); S.buildHtml = key; g.innerHTML = html; g.scrollTop = S.scroll[S.tab] || 0; moreHint();
+    if (R.tip && !R.tip.hidden) { const b = S.tipId && g.querySelector(`.bi[data-id="${CSS_ESC(S.tipId)}"]`); b ? showTip(b) : hideTip(); }
+  }
+  function moreHint() {
+    const g = R.build?.querySelector('.bgrid'); if (!g) return; const w = g.parentElement, up = g.scrollTop > 4, dn = g.scrollTop + g.clientHeight < g.scrollHeight - 4;
+    w.classList.toggle('ms', g.scrollHeight > g.clientHeight + 4); w.classList.toggle('mu', up); w.classList.toggle('md', dn);
   }
   function pickBuild(bid, e, remove) {
     const it = S.build.find(x => x.id === bid); if (!it) return;
@@ -262,7 +277,7 @@ export function createHUD(root, styleId = 'classic', opts = {}) {
   const CSS_ESC = s => (window.CSS?.escape ? window.CSS.escape(s) : s);
   function showTip(b) {
     const it = S.build.find(x => x.id === b.dataset.id); if (!it || !R.tip) return;
-    const c = costOf(it.cost);
+    const c = costOf(it.cost); S.tipId = it.id;
     R.tip.innerHTML = `<div class="th">${svg(it.icon || iconFor(it.id))}<b>${esc(it.label)}</b>${tierB(it.tier)}</div>
       ${it.desc ? `<p>${esc(it.desc)}</p>` : ''}
       <div class="tr"><span class="cm">${svg('metal')}${fmt(c.m)}</span><span class="ce">${svg('energy')}${fmt(c.e)}</span>${it.time ? `<span class="tt" title="Build time with the current builder">${svg('clock')}${it.time >= 60 ? Math.floor(it.time / 60) + 'm ' + String(Math.round(it.time % 60)).padStart(2, '0') + 's' : Math.round(it.time) + 's'}</span>` : ''}</div>
@@ -291,15 +306,44 @@ export function createHUD(root, styleId = 'classic', opts = {}) {
     renderFeed();
     setTimeout(() => { const n = R.feed?.querySelector(`[data-k="${key}"]`); n?.classList.add('out'); setTimeout(() => { S.feed = S.feed.filter(m => m.key !== key); n?.remove(); }, 600); }, 9000);
   }
+  // ---------- alert banners ----------
+  function renderAlerts() {
+    if (!R.alerts) return;
+    R.alerts.innerHTML = S.alerts.map((a, i) => `<div class="ab k-${a.kind}" data-i="${i}"><span class="abi">${svg(a.icon)}</span><div class="abt"><b>${esc(a.text)}</b>${a.sub ? `<span>${esc(a.sub)}</span>` : ''}</div>${a.left != null ? '<span class="abc"></span>' : ''}<i class="abp"><i></i></i></div>`).join('');
+    el.classList.toggle('has-alert', S.alerts.length > 0); tickAlerts(0);
+  }
+  function tickAlerts(dt) {
+    let gone = false;
+    S.alerts.forEach((a, i) => {
+      if (a.over != null) { a.over -= dt; if (a.over <= 0) { a.dead = gone = true; return; } }
+      else if (a.left != null) { if (!a.manual) a.left = Math.max(0, a.left - dt); if (a.left <= 0) a.over = a.done ? 3 : 1.6; }
+      const n = R.alerts?.children[i]; if (!n) return; const c = n.querySelector('.abc'), s = Math.ceil(a.left ?? 0);
+      if (c) { const t = a.over != null ? (a.done || '0:00') : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (c.textContent !== t) c.textContent = t; }
+      n.querySelector('.abp i').style.width = (a.left != null ? Math.min(1, a.left / (a.total || 1)) * 100 : 100).toFixed(1) + '%'; n.classList.toggle('hot', a.left != null && a.left <= 10);
+    });
+    if (gone) { S.alerts = S.alerts.filter(a => !a.dead); renderAlerts(); }
+  }
+  function alert(text, seconds = null, o = {}) {
+    const id = o.id ?? text; let a = S.alerts.find(x => x.id === id && !x.dead);
+    const kind = ['danger', 'warn', 'friendly'].includes(o.kind) ? o.kind : 'danger';
+    if (!a) { a = {id, total: seconds}; S.alerts.push(a); if (S.alerts.length > 3) S.alerts.shift(); a.fresh = true; }
+    const same = !a.fresh && a.text === text && a.kind === kind && a.sub === o.sub && (a.left != null) === (seconds != null); a.fresh = false;
+    Object.assign(a, {text, kind, sub: o.sub, done: o.done, icon: o.icon || (kind === 'warn' ? 'warn' : kind === 'friendly' ? 'launch' : 'nuke')});
+    if (seconds != null) { a.left = Math.max(0, seconds); a.total = Math.max(a.total || 0, seconds); if (a.left > 0) a.over = null; } else { a.left = null; a.over = o.hold ?? 8; }
+    if (same) tickAlerts(0); else renderAlerts();
+    return {set(s) { a.manual = true; a.left = Math.max(0, s); a.total = Math.max(a.total || 0, s); if (s > 0) a.over = null; tickAlerts(0); }, text(t) { a.text = t; renderAlerts(); }, close() { dismissAlert(id); }};
+  }
+  function dismissAlert(id) { S.alerts = id === undefined ? [] : S.alerts.filter(a => a.id !== id); renderAlerts(); }
   // ---------- minimap ----------
   function sizeCanvas() {
     const c = R.canvas; if (!c) return; const r = c.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1);
     const w = Math.max(1, Math.round(r.width * d)), h = Math.max(1, Math.round(r.height * d));
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
   }
-  let raf = 0, last = 0;
+  let raf = 0, last = 0, lastA = performance.now();
   function loop(now) {
     raf = requestAnimationFrame(loop);
+    if (now - lastA > 100) { const d = Math.min(1, (now - lastA) / 1000); lastA = now; if (S.alerts.length) tickAlerts(d); }
     if (now - last < 66 || !S.draw || !R.ctx) return; last = now;
     const c = R.canvas, d = c.width / Math.max(1, c.clientWidth);
     R.ctx.setTransform(d, 0, 0, d, 0, 0);
@@ -314,7 +358,7 @@ export function createHUD(root, styleId = 'classic', opts = {}) {
     el.dataset.compact = w / (13 * s) < 92 ? '1' : '';
     el.dataset.short = h / (13 * s) < 56 ? '1' : '';
   }
-  const ro = new ResizeObserver(() => { fit(); sizeCanvas(); hideTip(); }); ro.observe(el);
+  const ro = new ResizeObserver(() => { fit(); sizeCanvas(); hideTip(); moreHint(); }); ro.observe(el);
   // ---------- hotkeys (opt-in) ----------
   function onKey(e) {
     if (e.target.closest?.('input,textarea,select,[contenteditable]') || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -343,11 +387,11 @@ export function createHUD(root, styleId = 'classic', opts = {}) {
     },
     setMinimap(fn) { S.draw = fn; last = 0; },
     onMinimap(fn) { S.mmFns.push(fn); },
-    message,
+    message, alert, dismissAlert,
     setTime(t) { S.time = {...S.time, ...t}; renderTime(); },
     setOrders(buttons, onPick) { if (buttons) S.orders = buttons.map(o => ({...o})); if (onPick) S.orderPick = onPick; renderOrders(); },
     setStyle(sid) { if (!LAYOUT[sid] || sid === S.style) return; S.style = sid; hideTip(); mount(); },
-    setFaction(f) { if (!FACTIONS[f]) return; S.faction = f; el.dataset.f = f; applyFaction(); S.selSig = ''; renderSel(); },
+    setFaction(f) { if (!FACTIONS[f]) return; S.faction = f; el.dataset.f = f; applyFaction(); S.selSig = null; renderSel(); },
     get style() { return S.style; }, get faction() { return S.faction; },
     destroy() { cancelAnimationFrame(raf); ro.disconnect(); removeEventListener('keydown', onKey); el.remove(); }
   };

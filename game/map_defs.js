@@ -68,8 +68,9 @@ export const DEFS = [
     let h = 4 + N.fbm(u * 2, v * 2, 5) * 6;
     const k = N.u01(u * 4.5 + 3, v * 4.5 - 2, 3); h += sm(.62, .7, k) * (20 + N.n(u * 9, v * 9) * 8);
     h += sm(.6, 1, abs(v)) * N.ridge(u * 3, v * 3) * 24;
-    h = carve(h, abs(v - .18 * sin(u * 3.2 + 1) - .06 * sin(u * 8)), .05, -3, .08);
-    return carve(h, polyDist(u, v, [[-.25, .75], [-.3, .45], [-.1, .2]]), .025, -2.5, .05);
+    const ford = max(gauss(u + .55, 0, .055), gauss(u - .12, 0, .05), gauss(u - .66, 0, .055)); // log fords for tanks
+    h = carve(h, abs(v - .18 * sin(u * 3.2 + 1) - .06 * sin(u * 8)), .05, lerp(-3.4, -1, ford), .08);
+    return carve(h, polyDist(u, v, [[-.25, .75], [-.3, .45], [-.1, .2]]), .025, -1.8, .05);
   },
   pal: pal({grass1: 0x4fa83a, grass2: 0x3a8a30, dirt: 0x6a5232, sand: 0xb89a62, rock: 0x6a7262, rock2: 0x7a8270, seabed: 0x5a5a3a}),
   water: water({shallow: 0x8aa860, deep: 0x3a5a3a, foam: 0xe8f0c8, depth: 5, alpha: .88, wave: .12}), shade: {rockSlope: .3},
@@ -88,7 +89,8 @@ export const DEFS = [
       const d = hyp(u - x, v - z) * (1 + .3 * N.n(u * 4 + x * 9, v * 4 + z * 7));
       h = max(h, -12 + 22 * sm(r * 1.35, r * .3, d) + 10 * sm(r * .65, 0, d) * N.u01(u * 5, v * 5));
     }
-    const dc = hyp(u, v); return max(h, -5 + 5.5 * sm(.07, 0, abs(dc - .4)) + 1.6 * N.n(u * 9, v * 9));
+    const dc = hyp(u, v), reef = sm(.09, 0, abs(dc - .4)) * sm(-.35, .15, N.n(u * 5 + 2, v * 5)); // broken ring reef, deep water inside and out
+    return max(h, lerp(-14, .6 + 1.6 * N.n(u * 9, v * 9), reef));
   },
   pal: pal({grass1: 0x7ad04a, grass2: 0x5ab83a, sand: 0xf6e6b0, seabed: 0xe8dca8, rock: 0x9a8a78, rock2: 0xaa9a88}),
   water: water({shallow: 0x5ff0e0, deep: 0x1a6ac0, depth: 11, alpha: .78, wave: .3}), shade: {sandH: 2.6},
@@ -122,7 +124,7 @@ export const DEFS = [
   height(u, v, N) {
     let h = -9 + N.fbm(u * 2.5, v * 2.5, 4) * 4;
     const k = N.u01(u * 3.2 + 7, v * 3.2 - 3, 4);
-    h = max(h, lerp(-9, -2.2, sm(.47, .55, k)));
+    h = max(h, lerp(-9, -2.2, sm(.5, .56, k)));
     const plate = sm(.56, .6, k); h = lerp(h, 6 + N.fbm(u * 6, v * 6, 3) * 3, plate);
     h += sm(.68, .76, N.u01(u * 7, v * 7, 2)) * 22 * plate;
     return homes(h, u, v, P4(.68), .27, 7);
@@ -176,7 +178,8 @@ export const DEFS = [
     const r = N.ridge(u * 2 + 3, v * 2 + 1, 4);
     let h = 26 + N.fbm(u * 3, v * 3, 3) * 4;
     h = lerp(h, 4 + N.fbm(u * 6, v * 6, 2) * 1.5, sm(.5, .7, r));
-    h = min(h, lerp(-3, 40, sm(.035, .16, abs(v - .25 * sin(u * 2.1) - .1 * sin(u * 5)))));
+    const ford = max(gauss(u + .6, 0, .06), gauss(u, 0, .06), gauss(u - .62, 0, .06));
+    h = min(h, lerp(lerp(-3, -.9, ford), 40, sm(.035, .16, abs(v - .25 * sin(u * 2.1) - .1 * sin(u * 5)))));
     return homes(terrace(h, 5, .85), u, v, P4(.7), .2, 26);
   },
   pal: pal({grass1: 0xc0a058, grass2: 0xb09050, dirt: 0xc88a50, sand: 0xe6b070, rock: 0xb0583a, rock2: 0xd08050, seabed: 0x8a6a4a}), lushK: -.2,
@@ -242,8 +245,9 @@ export const DEFS = [
   height(u, v, N) {
     let h = lerp(14, 1, sm(-.9, .6, v)) + N.fbm(u * 3, v * 3, 5) * 4;
     h = lerp(h, -8, sm(.62, .85, v + .06 * N.n(u * 4, 3)));
-    h = carve(h, polyDist(u, v, [[.05, -1.1], [-.05, -.6], [.04, -.25], [0, -.1]]), .05, -3, .06);
-    for (const b of [[[0, -.1], [-.25, .15], [-.5, .45], [-.62, .9]], [[0, -.1], [.05, .25], [-.05, .5], [.02, .9]], [[0, -.1], [.3, .12], [.45, .4], [.62, .9]]]) h = carve(h, polyDist(u, v, b), .03, -2.5, .05);
+    const ford = max(gauss(u, v + .46, .07), gauss(u + .4, v - .32, .07), gauss(u - .4, v - .3, .07), gauss(u, v - .38, .07)); // ferry points
+    h = carve(h, polyDist(u, v, [[.05, -1.1], [-.05, -.6], [.04, -.25], [0, -.1]]), .05, lerp(-3.4, -1, ford), .06);
+    for (const b of [[[0, -.1], [-.25, .15], [-.5, .45], [-.62, .9]], [[0, -.1], [.05, .25], [-.05, .5], [.02, .9]], [[0, -.1], [.3, .12], [.45, .4], [.62, .9]]]) h = carve(h, polyDist(u, v, b), .03, lerp(-3.2, -1, ford), .05);
     return h - 3 * sm(.62, .72, N.u01(u * 7, v * 7)) * sm(-.2, .3, v);
   },
   pal: pal({grass1: 0x7ac850, grass2: 0x5aa840, dirt: 0x7a6a48, sand: 0xd8c890, seabed: 0x6a7a5a}),
@@ -397,7 +401,7 @@ export const DEFS = [
   height(u, v, N) {
     let h = 5 + N.fbm(u * 2, v * 2, 5) * 9 + sm(.66, .74, N.u01(u * 5, v * 5, 2)) * 22 * N.u01(u * 9, v * 9, 2);
     for (const [x, z] of [[-.3, -.2], [.35, .3], [.1, -.55], [-.45, .5]]) h = lerp(h, -2, sm(.07, .03, hyp(u - x, v - z)));
-    return carve(h, polyDist(u, v, [[-1, -.75], [-.4, -.4], [.1, -.1], [.6, .2], [1, .55]]), .02, -1.5, .05);
+    return carve(h, polyDist(u, v, [[-1.6, -.42], [-1, -.3], [-.4, -.2], [.1, -.02], [.6, .15], [1, .3], [1.6, .5]]), .02, -1.5, .05);
   },
   pal: pal({grass1: 0xd0b858, grass2: 0xb8a048, dirt: 0xb08a50, sand: 0xdcc080, rock: 0x9a8070, rock2: 0xb09080, seabed: 0x8a7a50}),
   water: water({shallow: 0x7ab8a0, deep: 0x3a7a7a, depth: 3}), shade: {},

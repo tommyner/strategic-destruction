@@ -158,27 +158,68 @@ kit('scrap', () => ({sway: 0, parts: [{geo: merge([piece(new THREE.BoxGeometry(3
 kit('ore', () => { const R = rng(171), c = []; for (let i = 0; i < 6; i++) { const a = R() * 6.28, r = 1.6 + R() * 2.4; c.push(piece(new THREE.OctahedronGeometry(.6 + R() * .6, 0), 0xffffff, {x: Math.cos(a) * r, y: .4, z: Math.sin(a) * r, sy: 1.6, rx: R(), rz: R(), shade: .3})); } return {sway: 0, parts: [{geo: merge(c), tint: true, outline: true}]}; });
 kit('mushroom', () => ({sway: .005, parts: [{geo: piece(cyl(.4, .7, 4.5, 8), 0xe8dcc8, {y: 2.2}), outline: true}, {geo: piece(new THREE.SphereGeometry(2.6, 14, 7, 0, 6.28, 0, 1.4), 0xffffff, {y: 3.6, sy: .55, shade: .3}), tint: true, outline: true}]}));
 kit('heather', () => ({sway: .02, shadow: false, parts: [{geo: merge([piece(blob(.8, 1, .3, 181, .6), 0xffffff, {y: .35, shade: .3}), piece(blob(.6, 1, .3, 182, .6), 0xffffff, {x: .7, y: .3, shade: .3})]), tint: true}]}));
+// metal deposit: dark rock base, faceted bright steel shards, glowing seams (tinted per map)
+const shard = (r, h, o) => { const g = merge([piece(new THREE.CylinderGeometry(r * .8, r, h, 5, 1).toNonIndexed(), 0xffffff, {y: h / 2, shade: .22}), piece(new THREE.ConeGeometry(r * .8, r * 1.1, 5, 1).toNonIndexed(), 0xffffff, {y: h + r * .55})]); g.computeVertexNormals(); return piece(g, o.col ?? 0xdfe9f4, {...o, shade: .18}); };
+kit('nodeore', () => {
+  const base = [], sh = [], glow = [], R = rng(301);
+  for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283 + R() * .3, r = 3.1 + R() * 1.1; base.push(piece(blob(1.25 + R() * .5, 1, .3, 310 + i, .6), 0x4b525d, {x: Math.cos(a) * r, y: .35, z: Math.sin(a) * r, shade: .25})); }
+  base.push(piece(blob(3.4, 1, .16, 330, .32), 0x596170, {y: .3, shade: .25}));
+  for (const [x, z, r, h, rx, rz] of [[0, 0, 1.15, 3.2, .06, -.05], [1.7, .6, .85, 2.1, .16, -.42], [-1.5, 1, .8, 2.3, .34, .36], [-.5, -1.8, .9, 1.9, -.46, .1], [1.5, -1.5, .6, 1.4, -.4, -.4], [-2.4, -.7, .55, 1.1, -.1, .6], [.4, 2.3, .6, 1.3, .55, -.05]]) sh.push(shard(r, h, {x, y: .5, z, rx, rz, ry: R() * 6}));
+  for (const [x, z, r, h, rx, rz] of [[.95, 1.3, .34, 1.9, .3, -.3], [-1.15, -.5, .36, 2.3, -.12, .3], [.9, -.75, .3, 2.2, -.3, -.2], [-2.3, 1.9, .26, 1, .4, .5], [2.7, -.4, .28, 1.1, 0, -.6]]) glow.push(shard(r, h, {x, y: .6, z, rx, rz, col: 0xffffff}));
+  return {sway: 0, parts: [{geo: merge(base), outline: true}, {geo: merge(sh), outline: true}, {geo: merge(glow), kind: 'glow', color: 0xffffff, tint: true}]};
+});
+// surface buoy that marks a deposit on the sea floor
+kit('nodebuoy', () => ({sway: 0, parts: [
+  {geo: merge([piece(cyl(1.5, 1.9, 1.1, 14), 0xf2a63a, {y: .35}), piece(cyl(1.95, 1.7, .5, 14), 0x3a424e, {y: -.3}), piece(cyl(.75, 1.35, 1.2, 14), 0xf4f7fa, {y: 1.4}), piece(cyl(.14, .14, 2.6, 6), 0x3a424e, {y: 3}), piece(cyl(.62, .62, .18, 10), 0x3a424e, {y: 4.1})]), outline: true},
+  {geo: piece(new THREE.SphereGeometry(.62, 10, 8), 0xffffff, {y: 4.75}), kind: 'glow', color: 0xffffff, tint: true}]}));
+// geothermal vent: low cracked cone with a glowing throat
+kit('ventcone', () => {
+  const R = rng(341), c = [], gl = [];
+  c.push(piece(new THREE.CylinderGeometry(2.5, 5, 1.8, 16, 1, true), 0x51474a, {y: .7, shade: .2}), piece(new THREE.CylinderGeometry(2.5, 1.7, .9, 16, 1, true).scale(-1, 1, 1), 0x2e2628, {y: 1.15}));
+  for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + R() * .3, r = 4.3 + R() * .9; c.push(piece(blob(.9 + R() * .6, 1, .3, 350 + i, .75), i % 2 ? 0x5d5254 : 0x463c3e, {x: Math.cos(a) * r, y: .3, z: Math.sin(a) * r, shade: .2})); }
+  gl.push(piece(new THREE.CircleGeometry(2.2, 16).rotateX(-Math.PI / 2), 0xffffff, {y: 1.05}));
+  for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283 + .5; gl.push(piece(new THREE.BoxGeometry(2.9, .16, .3), 0xffffff, {x: Math.cos(a) * 3.55, y: .98, z: Math.sin(a) * 3.55, ry: -a, rz: 0, sy: 1}).applyMatrix4(new M4())); }
+  // tilt the cracks onto the cone slope
+  for (let i = 1; i < gl.length; i++) { const p = gl[i].attributes.position; for (let k = 0; k < p.count; k++) { const rr = Math.hypot(p.getX(k), p.getZ(k)); p.setY(k, p.getY(k) - .98 + 1.68 - (rr - 2.5) * .72); } }
+  return {sway: 0, parts: [{geo: merge(c), outline: true}, {geo: merge(gl), kind: 'glow', color: 0xffffff, tint: true}]};
+});
 export const KITS = Object.keys(kits);
 
+const ZERO = new M4().makeScale(0, 0, 0);
 // Build instanced meshes for a list of placements of one kit. pts: [{x,y,z,s,ry,c(THREE.Color)?}]
-export function instanceKit(name, pts, {shadow = true} = {}) {
+// The group carries userData.hide(i) / show(i) / tint(i, colour), i = index in pts.
+export function instanceKit(name, pts, {shadow = true, cull = false} = {}) {
   const K = kits[name], g = new THREE.Group(); g.name = 'veg:' + name;
+  g.userData = {hide() {}, show() {}, tint() {}};
   if (!K || !pts.length) return g;
-  const n = pts.length, m = new M4(), q = new Q(), s = new V3(), p = new V3(), up = new V3(0, 1, 0);
-  let shared = null;
+  const n = pts.length, m = new M4(), q = new Q(), s = new V3(), p = new V3(), up = new V3(0, 1, 0), tinted = [];
+  let shared = null, sphere = null;
+  const compose = i => { const o = pts[i]; q.setFromAxisAngle(up, o.ry); if (o.tilt) q.multiply(new Q().setFromEuler(new E(o.tilt[0], 0, o.tilt[1]))); s.set(o.s, o.s * (o.sy ?? 1), o.s); p.set(o.x, o.y, o.z); return m.compose(p, q, s); };
+  if (cull) { const b = new THREE.Box3(); let ms = 1; for (const o of pts) { b.expandByPoint(p.set(o.x, o.y, o.z)); ms = Math.max(ms, o.s * (o.sy ?? 1)); } sphere = b.getBoundingSphere(new THREE.Sphere()); sphere.radius += 15 * ms; }
+  const place = im => { if (sphere) { im.boundingSphere = sphere; im.frustumCulled = true; } else im.frustumCulled = false; g.add(im); };
   for (const part of K.parts) {
     const kind = part.kind || 'toon', mat = vegMaterial(kind, K.sway, part.color ?? 0xffffff);
     const im = new THREE.InstancedMesh(part.geo, mat, n);
-    if (!shared) {
-      for (let i = 0; i < n; i++) { const o = pts[i]; q.setFromAxisAngle(up, o.ry); if (o.tilt) q.multiply(new Q().setFromEuler(new E(o.tilt[0], 0, o.tilt[1]))); s.set(o.s, o.s * (o.sy ?? 1), o.s); p.set(o.x, o.y, o.z); m.compose(p, q, s); im.setMatrixAt(i, m); }
-      shared = im.instanceMatrix;
-    } else im.instanceMatrix = shared;
-    if (part.tint) { for (let i = 0; i < n; i++) im.setColorAt(i, pts[i].c || tmpC.set(0xffffff)); im.instanceColor.needsUpdate = true; }
-    im.frustumCulled = false; im.castShadow = K.shadow !== false && shadow && kind !== 'glow'; im.receiveShadow = kind !== 'glow';
-    g.add(im);
-    if (part.outline) { const ol = new THREE.InstancedMesh(outlineGeo(part.geo), vegOutline(K.sway), n); ol.instanceMatrix = shared; ol.frustumCulled = false; g.add(ol); }
+    if (!shared) { for (let i = 0; i < n; i++) im.setMatrixAt(i, compose(i)); shared = im.instanceMatrix; } else im.instanceMatrix = shared;
+    if (part.tint) { for (let i = 0; i < n; i++) im.setColorAt(i, pts[i].c || tmpC.set(0xffffff)); im.instanceColor.needsUpdate = true; tinted.push(im); }
+    im.castShadow = K.shadow !== false && shadow && kind !== 'glow'; im.receiveShadow = kind !== 'glow';
+    place(im);
+    if (part.outline) { const ol = new THREE.InstancedMesh(outlineGeo(part.geo), vegOutline(K.sway), n); ol.instanceMatrix = shared; place(ol); }
   }
+  g.userData = {
+    hide(i) { ZERO.toArray(shared.array, i * 16); shared.needsUpdate = true; },
+    show(i) { compose(i).toArray(shared.array, i * 16); shared.needsUpdate = true; },
+    tint(i, c) { for (const im of tinted) { im.setColorAt(i, tmpC.set(c)); im.instanceColor.needsUpdate = true; } }
+  };
   return g;
+}
+// Same, split into square tiles so off-screen parts are skipped. refs[i] = {g, k} finds instance k of tile group g for point i.
+export function tiledKit(name, pts, tile, opts = {}) {
+  const g = new THREE.Group(), refs = new Array(pts.length), cells = new Map(); g.name = 'veg:' + name;
+  const one = pts.length < 90;
+  pts.forEach((o, i) => { const k = one ? '0' : Math.floor(o.x / tile) + ',' + Math.floor(o.z / tile); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(i); });
+  for (const ids of cells.values()) { const t = instanceKit(name, ids.map(i => pts[i]), {...opts, cull: true}); ids.forEach((i, k) => { refs[i] = {g: t, k}; }); g.add(t); }
+  return {group: g, refs};
 }
 const olCache = new WeakMap();
 function outlineGeo(geo) {

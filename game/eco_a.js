@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import {P, G, toon, toonSoft, glow, glass, loft, wing, fin, lathe, cyl, sph, cap, tor, barrel} from './lib.js';
 import {sunAt, windAt} from './economy.js';
+import {beam, shell, ingots} from './eco2_a.js';
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
 const AC = {main: 0x4f7fc4, light: 0xd8dee6, dark: 0x2c3340, metal: 0x8d96a3, glow: 0x7fe6ff, cell: 0x1d3a6e, rock: 0x4a4440, lava: 0xff8a3a, steam: 0xf4f7fa, hazard: 0xf2c14e};
 const M = () => toon(AC.main), L = () => toon(AC.light), D = () => toon(AC.dark), ME = () => toon(AC.metal), GL = () => glow(AC.glow);
@@ -21,7 +23,7 @@ function pad(g, r, h = .5) {
 const pulseMat = c => new THREE.MeshBasicMaterial({color: c, toneMapped: false});
 function steamPuffs(par, x, y, z, n = 5, spread = .6) {
   const puffs = [], mat = toonSoft(AC.steam);
-  for (let i = 0; i < n; i++) { const m = P(par, sph(1, 12, 8), mat, x, y, z); m.castShadow = false; puffs.push({m, ph: i / n}); }
+  for (let i = 0; i < n; i++) { const m = P(par, sph(1, 12, 8), mat, x, y, z); m.castShadow = false; m.visible = false; /* shown by anim only, so a baked still has no frozen puff */ puffs.push({m, ph: i / n}); }
   return t => { for (const p of puffs) { const k = (t * .35 + p.ph) % 1; p.m.position.set(x + Math.sin(p.ph * 9 + t * .3) * spread * k * 2, y + k * 7, z + Math.cos(p.ph * 7) * spread * k); p.m.scale.setScalar(.35 + k * .95); p.m.visible = k < .92; } };
 }
 
@@ -76,34 +78,23 @@ export function adv_metal_extractor() {
 }
 
 export function metal_maker() {
-  const g = G(), h = pad(g, 4, .5);
-  // rounded block body
-  P(g, loft([{z: -2.6, w: 5.2, h: 3.4, y: 1.7, n: 4}, {z: -2.2, w: 6, h: 3.8, y: 1.9, n: 4}, {z: 2.2, w: 6, h: 3.8, y: 1.9, n: 4}, {z: 2.6, w: 5.2, h: 3.4, y: 1.7, n: 4}]), M(), 0, h);
-  P(g, loft([{z: -2.3, w: 6.1, h: .5, y: 3.6, n: 4}, {z: 2.3, w: 6.1, h: .5, y: 3.6, n: 4}]), L(), 0, h);
-  // glowing conversion core in a window
-  const core = pulseMat(AC.glow);
-  P(g, cyl(1.1, 1.1, 2.6, 20), glass(0x9fe8ff), 0, h + 2, 2.5, Math.PI / 2);
-  const coreM = P(g, sph(.75, 16, 12), core, 0, h + 2, 2.6);
-  P(g, tor(1.2, .18, 24), D(), 0, h + 2, 3.0);
-  // energy intake coils on the sides
-  for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) P(g, tor(.6, .14, 16), L(), sx * 3.05, h + 1.2 + i * .8, -.6, 0, Math.PI / 2);
-  // press hammers on top
-  const presses = [];
-  for (const sx of [-1.3, 1.3]) {
-    P(g, cyl(.75, .75, .6, 16), D(), sx, h + 4.1, -.6);
-    const p = G(); p.position.set(sx, h + 4.4, -.6); g.add(p);
-    P(p, cyl(.35, .35, 1.8, 12), ME(), 0, .9); P(p, cyl(.8, .8, .5, 16), L(), 0, 1.9);
-    presses.push(p);
-  }
-  P(g, cyl(.4, .5, 2.4, 14), ME(), 0, h + 4.9, 1.2);
-  P(g, tor(.5, .1, 14), GL(), 0, h + 6.1, 1.2, Math.PI / 2);
-  // metal output chute with ingots
-  P(g, loft([{z: 0, w: 1.6, h: .8, n: 4}, {z: 1.8, w: 1.6, h: .5, n: 4}]), D(), -2.2, h + .6, 2.4, .25);
-  for (let i = 0; i < 3; i++) P(g, loft([{z: 0, w: .7, h: .35, n: 5, tt: .3}, {z: .9, w: .7, h: .35, n: 5, tt: .3}]), ME(), -2.2, h + .5 - i * .18, 3.4 + i * .3);
+  const g = G(), h = pad(g, 4, .5), core = pulseMat(AC.glow);
+  // armoured furnace drum
+  P(g, lathe([[0, 0], [2.5, 0], [2.65, .35], [2.65, 2.7], [2.1, 3.5], [1.1, 3.8], [0, 3.8]], 32), M(), 0, h, -.7);
+  for (const y of [.45, 2.35]) P(g, lathe([[2.55, 0], [2.8, 0], [2.8, .4], [2.55, .4]], 32), L(), 0, h + y, -.7);
+  // glowing port
+  P(g, cyl(1.05, 1.15, .5, 26), D(), 0, h + 1.65, 1.95, Math.PI / 2); P(g, tor(.95, .13, 26), L(), 0, h + 1.65, 2.2);
+  const coreM = P(g, sph(.72, 18, 12), core, 0, h + 1.65, 2.05);
+  // energy coils on both sides
+  const coil = tor(.6, .15, 18); for (const sx of [-1, 1]) { P(g, cyl(.42, .42, 1.0, 16), D(), sx * 2.9, h + 1.55, -.7, 0, 0, Math.PI / 2); for (let i = 0; i < 3; i++) P(g, coil, ME(), sx * (2.75 + i * .28), h + 1.55, -.7, 0, Math.PI / 2); }
+  // two press hammers and the stack
+  const presses = [], sleeve = cyl(.55, .6, .7, 18), rod = cyl(.26, .26, 1.5, 12), head = lathe([[0, 0], [.6, 0], [.6, .35], [.35, .6], [0, .6]], 18);
+  for (const sx of [-1.15, 1.15]) { P(g, sleeve, D(), sx, h + 3.6, -.3); const p = G(); p.position.set(sx, h + 3.9, -.3); g.add(p); P(p, rod, ME(), 0, .4); P(p, head, L(), 0, 1.0); presses.push(p); }
+  P(g, cyl(.42, .55, 2.0, 16), D(), 0, h + 4.4, -1.6); P(g, tor(.46, .1, 16), GL(), 0, h + 5.35, -1.6, Math.PI / 2);
+  ingots(g, 0, h, 3.05, 0, 2);
   g.userData = {footprint: [8, 8], anim: t => {
-    const k = .5 + .5 * Math.sin(t * 3);
-    coreM.scale.setScalar(.85 + .25 * k); core.color.setHSL(.52, 1, .5 + .25 * k);
-    presses.forEach((p, i) => { p.position.y = h + 4.4 - Math.abs(Math.sin(t * 2.2 + i * 1.6)) * .9; });
+    const k = .5 + .5 * Math.sin(t * 3); coreM.scale.setScalar(.88 + .18 * k); core.color.setHSL(.52, 1, .5 + .2 * k);
+    presses.forEach((p, i) => { p.position.y = h + 3.9 - Math.abs(Math.sin(t * 2.2 + i * 1.6)) * .55; });
   }};
   return g;
 }
@@ -207,7 +198,7 @@ export function tidal_generator() {
 export function geothermal_plant() {
   const g = G();
   P(g, lathe([[0, 0], [5.4, 0], [5.0, .5], [3.5, .8], [1.5, .9], [0, .95]], 10), toon(AC.rock));
-  for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + .3; P(g, loft([{z: 0, w: .25, h: .06}, {z: 2.2, w: .12, h: .06}]), glow(AC.lava), Math.sin(a) * 3.4, .78, Math.cos(a) * 3.4, -.15, a, 0, false); }
+  for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + .3; P(g, loft([{z: 0, w: .25, h: .06}, {z: 1.0, w: .12, h: .06}]), glow(AC.lava), Math.sin(a) * 4.0, .74, Math.cos(a) * 4.0, .19, a, 0, false); }
   P(g, lathe([[0, 0], [4.2, 0], [4.2, .4], [3.8, .6], [0, .6]], 8), L(), 0, .8, 0, 0, Math.PI / 8);
   // hyperboloid cooling tower
   P(g, lathe([[2.6, 0], [2.2, 1.6], [1.75, 3.6], [1.7, 4.6], [1.85, 5.6], [1.7, 5.6], [1.55, 4.6], [1.6, 3.6], [2.05, 1.6], [2.45, 0]], 28), L(), -1.4, 1.3, -.8);
@@ -229,7 +220,7 @@ export function geothermal_plant() {
 
 // Tokamak-style reactor: armoured round hall, a ring torus and a glowing core visible through vents; two cooling stacks.
 export function fusion_reactor() {
-  const g = G(), h = pad(g, 6.6, .6);
+  const g = G(), h = pad(g, 7, .6);
   P(g, lathe([[0, 0], [5.4, 0], [5.6, .6], [5.2, 2.2], [4.4, 2.9], [0, 3]], 32), M(), 0, h);
   P(g, lathe([[5.45, .9], [5.55, .9], [5.4, 1.6], [5.3, 1.6]], 32), L(), 0, h);
   for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; P(g, loft([{z: 0, w: .5, h: .2, n: 4}, {z: .01, w: .5, h: .2, n: 4}]), D(), Math.sin(a) * 5.45, h + 1.25, Math.cos(a) * 5.45, 0, a, 0); }
@@ -239,14 +230,14 @@ export function fusion_reactor() {
   for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; P(torus, tor(.85, .14, 14), D(), Math.sin(a) * 3, 0, Math.cos(a) * 3, 0, a, 0); }
   P(torus, tor(3, .3, 40), core, 0, .55, 0, Math.PI / 2);
   const coreM = P(g, sph(1.4, 20, 14), core, 0, h + 3.8);
-  P(g, sph(1.75, 20, 14), glass(0xbff3ff), 0, h + 3.8);
+  P(g, sph(1.75, 20, 14), shell(0xbff3ff), 0, h + 3.8);
   for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + Math.PI / 4; P(g, loft([{z: 0, w: .6, h: .6, n: 3}, {z: 2.4, w: .45, h: .45, n: 3}]), ME(), Math.sin(a) * 1.4, h + 3.1, Math.cos(a) * 1.4, -.5, a, 0); }
   for (const sx of [-1, 1]) {
-    P(g, lathe([[1.1, 0], [.95, 2], [.8, 4], [.85, 4.4], [0, 4.4]], 20), L(), sx * 4.6, h + 2, -3);
-    P(g, tor(.86, .1, 18), GL(), sx * 4.6, h + 5.8, -3, Math.PI / 2);
+    P(g, lathe([[1.1, 0], [.95, 2.4], [.8, 5.4], [.88, 6], [0, 6]], 20), L(), sx * 4.7, h, -4.0);
+    P(g, tor(.86, .1, 18), GL(), sx * 4.7, h + 5.95, -4.0, Math.PI / 2);
   }
-  P(g, loft([{z: 0, w: 2.6, h: 1.8, y: .9, n: 4}, {z: 2, w: 2.6, h: 1.8, y: .9, n: 4}]), D(), 0, h, 5.2);
-  P(g, loft([{z: 0, w: 1.8, h: .2, n: 4}, {z: .01, w: 1.8, h: .2, n: 4}]), toon(AC.hazard), 0, h + 1.4, 7.22);
+  P(g, loft([{z: 0, w: 2.6, h: 1.8, y: .9, n: 4}, {z: 2, w: 2.6, h: 1.8, y: .9, n: 4}]), D(), 0, h, 4.3);
+  P(g, loft([{z: 0, w: 1.8, h: .2, n: 4}, {z: .01, w: 1.8, h: .2, n: 4}]), toon(AC.hazard), 0, h + 1.3, 6.3);
   g.userData = {footprint: [14, 14], anim: t => { torus.rotation.y = t * .5; const k = .5 + .5 * Math.sin(t * 2.4); coreM.scale.setScalar(.9 + .15 * k); core.color.setHSL(.52, 1, .55 + .2 * k); }};
   return g;
 }
@@ -273,7 +264,7 @@ export function adv_fusion() {
   const core = pulseMat(AC.glow);
   const cy = h + 8.2;
   const coreM = P(g, sph(2.2, 24, 16), core, 0, cy);
-  P(g, sph(2.7, 24, 16), glass(0xbff3ff), 0, cy);
+  P(g, sph(2.7, 24, 16), shell(0xbff3ff), 0, cy);
   const ring1 = G(), ring2 = G(), ring3 = G(); ring1.position.y = ring2.position.y = ring3.position.y = cy; g.add(ring1, ring2, ring3);
   P(ring1, tor(4.2, .42, 48), L());
   for (let i = 0; i < 8; i++) P(ring1, sph(.55, 12, 10), M(), Math.sin(i / 8 * TAU) * 4.2, Math.cos(i / 8 * TAU) * 4.2, 0);
@@ -315,7 +306,7 @@ export function energy_storage() {
 export function metal_storage() {
   const g = G(), h = pad(g, 4, .5);
   P(g, lathe([[0, 0], [3.3, 0], [3.4, .3], [3.3, 2.6], [3.0, 3.2], [2.2, 3.7], [1.2, 3.9], [0, 3.95]], 28), M(), 0, h);
-  for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; P(g, loft([{z: 0, w: .4, h: 2.6, y: 1.3, n: 4}, {z: .35, w: .4, h: 2.6, y: 1.3, n: 4}]), L(), Math.sin(a) * 3.3, h + .2, Math.cos(a) * 3.3, 0, a, 0); }
+  for (let i = 0; i < 8; i++) { const a = (i + .5) / 8 * TAU; P(g, loft([{z: 0, w: .4, h: 2.6, y: 1.3, n: 4}, {z: .35, w: .4, h: 2.6, y: 1.3, n: 4}]), L(), Math.sin(a) * 3.3, h + .2, Math.cos(a) * 3.3, 0, a, 0); }
   P(g, tor(3.32, .16, 32), D(), 0, h + 2.7, 0, Math.PI / 2);
   // big vault hatch facing +z
   P(g, cyl(1.3, 1.3, .3, 24), L(), 0, h + 1.6, 3.35, Math.PI / 2);
@@ -326,7 +317,6 @@ export function metal_storage() {
   // top hopper
   P(g, cyl(.9, 1.1, .8, 18), D(), 0, h + 4.2);
   P(g, tor(.9, .12, 18), GL(), 0, h + 4.6, 0, Math.PI / 2);
-  for (let i = 0; i < 3; i++) P(g, loft([{z: 0, w: .7, h: .35, n: 5, tt: .3}, {z: 1, w: .7, h: .35, n: 5, tt: .3}]), ME(), -2.8 + i * .2, h + .2 + i * .36, 3.2 - i * .1, 0, .6, 0);
   g.userData = {footprint: [8, 8], anim: t => { wheel.rotation.z = Math.sin(t * .5) * .4; }};
   return g;
 }

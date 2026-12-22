@@ -5,6 +5,8 @@ const gradTex = vals => { const t = new THREE.DataTexture(new Uint8Array(vals), 
 export const terrGrad = gradTex([88, 160, 220, 255]);
 export const vegGrad = gradTex([80, 165, 235, 255]);
 
+const ENC = 'vec3 enc(vec3 c){ return mix(c * 12.92, 1.055 * pow(max(c, vec3(.0001)), vec3(1. / 2.4)) - .055, step(.0031308, c)); }'; // linear to screen
+export const dayU = {value: new THREE.Vector4(1, 1, 1, 1)}; // rgb tint of unlit surfaces by time of day, a = daylight 0..1
 const NOISE = `
 float mh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float mn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
@@ -109,24 +111,40 @@ export function waterMaterial(o, hTex, size, N) {
   Object.assign(uniforms, {
     uH: {value: hTex}, uSize: {value: size}, uN: {value: N}, uLevel: {value: o.level}, uTime: {value: 0},
     uShallow: {value: C(o.shallow)}, uDeep: {value: C(o.deep)}, uFoam: {value: C(o.foam)}, uTint: {value: C(o.tint ?? 0xffffff)},
-    uStyle: {value: o.style}, uAlpha: {value: o.alpha ?? .82}, uDepth: {value: o.depth ?? 9}, uWave: {value: o.wave ?? .25}
+    uHalf: {value: size / 2}, uDay: dayU, uStyle: {value: o.style}, uAlpha: {value: o.alpha ?? .82}, uDepth: {value: o.depth ?? 9}, uWave: {value: o.wave ?? .25}
   });
   return new THREE.ShaderMaterial({
-    uniforms, fog: true, transparent: o.style !== 1, depthWrite: o.style === 1,
-    vertexShader: `uniform float uTime, uWave; varying vec3 vW;
+    uniforms, fog: true, transparent: o.style !== 1, depthWrite: o.style === 1, defines: o.vdepth ? {VDEPTH: 1} : {},
+    vertexShader: `uniform float uTime, uWave, uHalf; varying vec3 vW;
+#ifdef VDEPTH
+attribute float aDepth; varying float vD;
+#endif
 #include <fog_pars_vertex>
 void main(){ vec4 w = modelMatrix * vec4(position, 1.);
-  w.y += uWave * (sin(w.x * .08 + uTime * 1.1) * .5 + sin(w.z * .11 - uTime * .9) * .35 + sin((w.x + w.z) * .045 + uTime * .6) * .45);
+  // waves fade out at the map border so the inner and outer water meet without a crack
+  w.y += uWave * smoothstep(0., 30., abs(max(abs(w.x), abs(w.z)) - uHalf)) * (sin(w.x * .08 + uTime * 1.1) * .5 + sin(w.z * .11 - uTime * .9) * .35 + sin((w.x + w.z) * .045 + uTime * .6) * .45);
   vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
+#ifdef VDEPTH
+  vD = aDepth;
+#endif
 #include <fog_vertex>
 }`,
-    fragmentShader: `uniform sampler2D uH; uniform float uSize, uN, uLevel, uTime, uStyle, uAlpha, uDepth;
-uniform vec3 uShallow, uDeep, uFoam, uTint; varying vec3 vW;
+    fragmentShader: `uniform sampler2D uH;
+#ifdef VDEPTH
+varying float vD;
+#endif
+ uniform float uSize, uN, uLevel, uTime, uStyle, uAlpha, uDepth;
+uniform vec3 uShallow, uDeep, uFoam, uTint; uniform vec4 uDay; varying vec3 vW;
 #include <fog_pars_fragment>
 ${NOISE}
+${ENC}
 void main(){
   vec2 uv = vW.xz / uSize + .5; vec2 tc = (uv * uN + .5) / (uN + 1.);
+#ifdef VDEPTH
+  float d = vD;
+#else
   float d = uLevel - texture2D(uH, tc).r;
+#endif
   vec2 p = vW.xz; float t = uTime;
   float n = mn(p * .05 + t * vec2(.04, .03)) * .6 + mn(p * .17 - t * vec2(.06, .02)) * .4;
   vec3 col; float a;
@@ -144,7 +162,7 @@ void main(){
     float k = clamp(d / uDepth, 0., 1.);
     k = floor(k * 4. + n * .2) / 4.;
     col = mix(uShallow, uDeep, clamp(k, 0., 1.));
-    float foam = 1. - smoothstep(.15, .55 + n * .6, d);
+    float foam = 1. - smoothstep(.15, .55 + n * .6, d); if (uStyle > 1.5 && uStyle < 2.5) foam = (1. - smoothstep(.03, .1 + n * .1, d)) * .6;
     float ring = step(.8, sin(d * 2.4 - t * 1.7 + n * 4.)) * (1. - smoothstep(.6, 3.2 + n, d));
     float glint = step(.93, sin(p.x * .21 + p.y * .13 + t * 1.4 + n * 7.)) * step(.58, mn(p * .07 + vec2(t * .04, t * .03))) * .55;
     if (uStyle > 2.5) { // alien: glowing caustic lines
@@ -155,9 +173,11 @@ void main(){
     col = mix(col, uFoam, max(max(foam, ring * .75), glint * (1. - k * .3)));
     a = mix(uAlpha * .45, uAlpha, clamp(d / (uDepth * .5), 0., 1.));
     a = max(a, max(foam, ring * .7));
-    gl_FragColor = vec4(col * uTint, a);
+    gl_FragColor = vec4(enc(col * uTint * (uStyle > 2.5 ? mix(vec3(1.), uDay.rgb, .5) : uDay.rgb)), a);
   }
-#include <fog_fragment>
+#ifdef USE_FOG
+  { float ff = smoothstep(fogNear, fogFar, vFogDepth); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, ff); gl_FragColor.a = mix(gl_FragColor.a, 1., ff); }
+#endif
 }`
   });
 }
@@ -167,21 +187,24 @@ export function skyMaterial(s) {
   const C = c => new THREE.Color(c);
   return new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: {top: {value: C(s.top)}, hor: {value: C(s.horizon)}, bot: {value: C(s.bottom ?? s.horizon)}, sunDir: {value: new THREE.Vector3(0, 1, 0)},
+    uniforms: {top: {value: C(s.top)}, hor: {value: C(s.horizon)}, bot: {value: C(s.bottom ?? s.horizon)}, haze: {value: C(s.fogCol ?? s.horizon)}, uDay: dayU, sunDir: {value: new THREE.Vector3(0, 1, 0)},
       sunCol: {value: C(s.sunGlow ?? s.sunCol ?? 0xffffff)}, stars: {value: s.stars ?? 0}, aurora: {value: s.aurora ?? 0}, flash: {value: 0}, time: {value: 0}},
     vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position.z = gl_Position.w * .99999; }',
-    fragmentShader: `uniform vec3 top, hor, bot, sunDir, sunCol; uniform float stars, aurora, flash, time; varying vec3 vD;
+    fragmentShader: `uniform vec3 top, hor, bot, haze, sunDir, sunCol; uniform vec4 uDay; uniform float stars, aurora, flash, time; varying vec3 vD;
 ${NOISE}
+${ENC}
 void main(){ vec3 d = normalize(vD); float y = d.y;
   vec3 c = y > 0. ? mix(hor, top, pow(smoothstep(0., .55, y), .8)) : mix(hor, bot, smoothstep(0., .25, -y));
   float s = max(dot(d, normalize(sunDir)), 0.);
   c += sunCol * (pow(s, 600.) * 2.5 + pow(s, 24.) * .28 + pow(s, 4.) * .12);
-  if (stars > 0.) { vec2 q = vec2(atan(d.z, d.x) * 60., d.y * 90.); float h = mh(floor(q)); vec2 f = fract(q) - .5;
-    c += vec3(step(.985, h) * (1. - smoothstep(.05, .25, length(f))) * stars * smoothstep(.0, .2, y)); }
+  float st = max(stars, (1. - uDay.a) * .9);
+  if (st > 0.) { vec2 q = vec2(atan(d.z, d.x) * 60., d.y * 90.); float h = mh(floor(q)); vec2 f = fract(q) - .5;
+    c += vec3(step(.985, h) * (1. - smoothstep(.05, .25, length(f))) * st * smoothstep(.0, .2, y)) / max(uDay.rgb, vec3(.05)); }
   if (aurora > 0.) { float b = mn(vec2(atan(d.z, d.x) * 4. + time * .05, time * .1)); float band = smoothstep(.25, .0, abs(y - .32 - b * .18));
     float rays = .6 + .4 * sin(atan(d.z, d.x) * 70. + b * 10.); c += mix(vec3(.2, 1., .6), vec3(.6, .3, 1.), b) * band * rays * aurora * .55; }
+  c = mix(c, haze, smoothstep(.12, .015, y)); c *= uDay.rgb; // meets the distance fog of the far terrain
   c = mix(c, vec3(.85, .9, 1.), flash);
-  gl_FragColor = vec4(c, 1.); }`
+  gl_FragColor = vec4(enc(c), 1.); }`
   });
 }
 
@@ -235,8 +258,11 @@ ${SWAY}
 }`,
     fragmentShader: `uniform vec3 c;
 #include <fog_pars_fragment>
+${ENC}
 void main(){ gl_FragColor = vec4(c, 1.);
-#include <fog_fragment>
+#ifdef USE_FOG
+  { float ff = smoothstep(fogNear, fogFar, vFogDepth); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, ff); gl_FragColor.a = mix(gl_FragColor.a, 1., ff); }
+#endif
 }`
   });
   olMats.set(k, m); return m;

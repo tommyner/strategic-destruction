@@ -98,6 +98,46 @@ export const FALLBACK = {
   metal_storage: B(1, 300, 600, 2900, 1800, 8, {storage: {m: 3000}})
 };
 
+// Round-3 ids: safety net in the economy.js scale, used only while economy.js has no entry for them.
+const LONG = {ground: true, sea: true};
+const adv = (dom, m, e, bt, hp, sp, bp, size, x = {}) => U(dom, 2, m, e, bt, hp, sp, 170, [], {buildPower: bp, buildRange: 80, builds: BUILD_ALL, size, ...x});
+const NEW = {
+  commander_t4: U('land', 4, 20000, 240000, 300000, 32000, 3.8, 320, [W('plasma', 1100, 280, 2, {aoe: 18}), W('missile', 260, 300, 1.2, AA), W('beam', 9000, 140, 8, {energyPerShot: 1500})], {commander: true, buildPower: 1100, buildRange: 130, builds: BUILD_ALL, income: {m: 12, e: 160}, storage: {m: 5000, e: 5000}, radar: 900, size: 18, deathAoe: 320}),
+  adv_builder_bot: adv('land', 420, 5000, 9000, 1500, 5, 260, 7), adv_builder_vehicle: adv('land', 480, 5600, 10000, 2400, 6.5, 300, 10),
+  adv_builder_plane: adv('air', 520, 14000, 12000, 900, 30, 200, 15, {alt: 34}), builder_sub: U('sub', 1, 240, 2000, 5000, 1100, 6.5, 140, [], {buildPower: 140, buildRange: 80, builds: BUILD_ALL, size: 18, sonar: 200}),
+  hover_tank: U('hover', 2, 300, 3600, 5000, 2000, 11, 160, [W('cannon', 170, 140, 1.7)], {size: 9}), heavy_hover_tank: U('hover', 3, 1900, 26000, 36000, 11000, 7, 200, [W('plasma', 420, 190, 2.2, {aoe: 8}), W('missile', 110, 220, 1.6, AA)], {size: 15}),
+  amphibious_tank: U('amphib', 2, 340, 4000, 5500, 2600, 7, 150, [W('cannon', 170, 135, 1.8), W('torpedo', 260, 170, 4, {sub: true, ground: false})], {size: 10}),
+  heavy_amphibious_tank: U('amphib', 3, 2200, 28000, 40000, 14000, 5, 190, [W('cannon', 520, 180, 2.4, {aoe: 6}), W('torpedo', 520, 210, 4, {sub: true, ground: false, salvo: 2})], {size: 15}),
+  radar_vehicle: U('land', 2, 220, 5000, 6000, 700, 8, 200, [], {radar: 900, size: 8, upkeep: {e: 25}}), jammer_vehicle: U('land', 2, 240, 6000, 6500, 700, 8, 130, [], {jamRadius: 200, size: 8, upkeep: {e: 40}}),
+  apex_walker: U('land', 4, 32000, 420000, 480000, 120000, 3, 340, [W('plasma', 2400, 340, 2.6, {aoe: 26}), W('beam', 1400, 240, 1.6), W('missile', 320, 320, .9, AA)], {size: 24, deathAoe: 200}),
+  land_dreadnought: U('land', 4, 30000, 380000, 450000, 140000, 2.6, 320, [W('shell', 2600, 420, 4, {aoe: 24, salvo: 2}), W('cannon', 600, 260, 1.4), W('flak', 120, 300, .4, AA)], {size: 32, deathAoe: 180}),
+  sky_fortress: U('air', 4, 28000, 460000, 450000, 70000, 10, 340, [W('shell', 1800, 340, 3, {aoe: 20, salvo: 2}), W('missile', 260, 320, .8, AA), W('mg', 20, 180, .1)], {hover: true, alt: 58, size: 38}),
+  stealth_bomber: U('air', 3, 1900, 52000, 34000, 3000, 55, 220, [W('bomb', 900, 25, 9, {aoe: 34, salvo: 6})], {alt: 60, size: 24, stealth: .8, radarStealth: true}),
+  heavy_sub: U('sub', 3, 4200, 52000, 55000, 13000, 6, 200, [W('torpedo', 900, 260, 3.5, {sub: true, ground: false, salvo: 2}), W('missile', 700, 700, 10, {aoe: 18})], {size: 34, sonar: 500}),
+  apex_sub: U('sub', 4, 24000, 320000, 380000, 60000, 5, 240, [W('torpedo', 1800, 340, 3, {sub: true, ground: false, salvo: 3}), W('missile', 1600, 1400, 9, {aoe: 26, salvo: 2})], {size: 48, sonar: 800, deathAoe: 120}),
+  carrier: U('sea', 3, 5200, 70000, 60000, 26000, 5.5, 320, [W('missile', 260, 420, 2.4, {salvo: 2}), W('flak', 80, 300, .4, AA)], {size: 48, radar: 1200, sonar: 300}),
+  flagship: U('sea', 4, 34000, 440000, 500000, 130000, 4, 340, [W('shell', 3000, 950, 5, {aoe: 28, salvo: 3}), W('cannon', 500, 320, 1.4), W('flak', 130, 320, .4, AA)], {size: 62, radar: 800, sonar: 400, deathAoe: 200}),
+  gatling_tower: B(1, 260, 2200, 3400, 2400, 4, {weapons: [W('mg', 9, 130, .07)]}), wall_segment: B(1, 8, 0, 200, 2500, 4, {blocksMovement: true, sight: 10}),
+  naval_mine_field: B(1, 90, 900, 1600, 150, 10, {placement: 'water', stealth: .9, sight: 20, weapons: [W('depth_charge', 600, 12, 30, {sub: true, ground: false, aoe: 18, trigger: 'proximity', charges: 6})]}),
+  laser_turret: B(2, 650, 9000, 11000, 3800, 6, {weapons: [W('laser', 45, 240, .5, {energyPerShot: 20})]}), coastal_gun: B(2, 1600, 14000, 19000, 6500, 8, {placement: 'shore', weapons: [W('shell', 500, 600, 5, {aoe: 12})]}),
+  shield_generator: B(3, 5000, 70000, 80000, 5000, 8, {upkeep: {e: 300}, shield: {radius: 100, hp: 12000, regen: 120}}),
+  anti_missile: B(3, 3000, 50000, 60000, 4000, 10, {weapons: [W('interceptor', 0, 500, 2, {ground: false, sea: false, stockpile: {m: 400, e: 12000, buildTime: 6000}})]}),
+  rail_artillery: B(3, 9000, 120000, 120000, 9000, 12, {weapons: [W('rail', 2600, 900, 6, {minRange: 80, energyPerShot: 1200})]}), rapid_howitzer: B(3, 8000, 95000, 110000, 9500, 12, {weapons: [W('artillery', 480, 750, 5, {aoe: 20, salvo: 6, minRange: 120})]}),
+  continental_cannon: B(4, 30000, 420000, 420000, 18000, 20, {weapons: [W('shell', 6000, 3000, 9, {aoe: 45, minRange: 300, energyPerShot: 4000})]}), apex_turret: B(4, 16000, 220000, 240000, 45000, 14, {weapons: [W('plasma', 1800, 360, 1.6, {aoe: 18}), W('flak', 120, 340, .4, AA)]}),
+  doomsday_silo: B(4, 45000, 700000, 700000, 22000, 24, {weapons: [W('doomsday', 60000, 99999, 0, {aoe: 260, sub: true, air: true, stockpile: {m: 15000, e: 400000, buildTime: 300000}})]}),
+  sonar_buoy: B(1, 30, 400, 700, 160, 4, {placement: 'water', sonar: 280, upkeep: {e: 5}}), advanced_sonar: B(2, 380, 10000, 9000, 1400, 8, {placement: 'water', sonar: 1000, upkeep: {e: 50}}),
+  radar_jammer: B(2, 420, 14000, 10000, 1200, 6, {jamRadius: 260, upkeep: {e: 80}}), deep_sonar_array: B(3, 2600, 50000, 60000, 3600, 14, {placement: 'water', sonar: 99999, upkeep: {e: 250}}),
+  long_range_radar: B(3, 2600, 52000, 60000, 3600, 12, {radar: 3000, upkeep: {e: 220}}), orbital_network: B(4, 14000, 260000, 240000, 9000, 20, {radar: 99999, sonar: 99999, upkeep: {e: 900}, sweep: {radius: 150, period: 45}}),
+  apex_extractor: B(3, 4200, 60000, 60000, 6000, 10, {placement: 'node', income: {m: 24}, upkeep: {e: 110}, upgradeFrom: 'adv_metal_extractor'}), adv_metal_maker: B(2, 420, 14000, 12000, 1300, 10, {income: {m: 10}, upkeep: {e: 520}, converter: true}),
+  adv_solar: B(2, 900, 6000, 12000, 1800, 14, {income: {e: 240}, solar: true}), adv_wind_turbine: B(2, 380, 3000, 7000, 900, 10, {income: {e: 220}, wind: true}), apex_reactor: B(4, 30000, 260000, 360000, 20000, 28, {placement: 'any', income: {e: 14000}, storage: {e: 30000}, deathAoe: 300}),
+  adv_energy_storage: B(2, 900, 12000, 12000, 3600, 12, {storage: {e: 40000}}), adv_metal_storage: B(2, 1200, 8000, 12000, 5000, 12, {storage: {m: 20000}})
+};
+for (const k of ['bot_lab', 'tank_factory', 'airfield', 'harbor', 'sub_yard', 'naval_platform']) {
+  const t3 = FALLBACK[k + '_t3'], top = {bot_lab: ['apex_walker'], tank_factory: ['land_dreadnought'], airfield: ['sky_fortress'], harbor: ['battleship', 'carrier'], sub_yard: ['apex_sub'], naval_platform: ['flagship']}[k];
+  NEW[k + '_t4'] = {...t3, tier: 4, cost: {m: 32000, e: 240000}, buildTime: 260000, hp: 34000, footprint: [40, 40], buildPower: 1000, produces: [...t3.produces, ...top], upgradeTo: null};
+}
+for (const [k, v] of Object.entries(NEW)) FALLBACK[k] ??= v;
+
 // ---------- merge with economy.js ----------
 let ECO = null;
 export function setEconomy(mod) { ECO = mod || null; }
@@ -112,10 +152,15 @@ function normWeapon(w, fb) {
   o.type = String(o.type || fb?.type || 'cannon').toLowerCase();
   o.dmg = num(o.dmg ?? o.damage, fb?.dmg ?? 20); o.range = num(o.range, fb?.range ?? 120); o.reload = num(o.reload, fb?.reload ?? 1);
   if (!(o.reload > 0) && !o.stockpile) o.reload = 1;
-  if (!(o.reload > .1) && o.stockpile) { o.reload = num(o.stockpile.buildTime, 12000) / 100; o.energyPerShot = num(o.stockpile.e, 0); o.metalPerShot = num(o.stockpile.m, 0); }
-  if (o.range >= 50000) { o.strategic = true; o.buildingsOnly = true; o.minRange = Math.max(o.minRange || 0, 400); }
+  // stockpiled weapons build their rounds with resources; strategic ones are launched by hand (order 'launch')
+  if (o.stockpile) { const s = o.stockpile; o.stock = {m: num(s.m, 0), e: num(s.e, 0), buildTime: Math.max(100, num(s.buildTime, 12000)), max: num(s.max ?? s.cap, /doom/.test(o.type) ? 1 : /intercept/.test(o.type) ? 4 : 2)}; o.reload = 1; }
+  o.interceptor = /intercept/.test(o.type); o.doomsday = /doom/.test(o.type);
+  o.strategic = !o.interceptor && (o.range >= 50000 || /nuke|doom/.test(o.type));
+  if (o.strategic && !o.stock) o.stock = {m: 1500, e: 50000, buildTime: 18000, max: 1};
+  o.torp = /torp/.test(o.type); o.flat = /^(mg|cannon|laser|beam|rail|gatling)/.test(o.type);
   o.aoe = num(o.aoe, 0); o.salvo = Math.max(1, Math.round(num(o.salvo ?? o.count, 1)));
-  if (o.air === undefined && o.ground === undefined && o.sea === undefined && o.sub === undefined) { o.ground = true; o.sea = true; }
+  if (o.interceptor) o.air = o.ground = o.sea = o.sub = false;
+  else if (o.air === undefined && o.ground === undefined && o.sea === undefined && o.sub === undefined) { o.ground = true; o.sea = true; }
   for (const k of ['air', 'ground', 'sea', 'sub']) o[k] = !!o[k];
   if (o.type.includes('torp') || o.type.includes('depth')) o.sub = true;
   o.reload = Math.max(.08, o.reload);
@@ -134,6 +179,7 @@ export function getDef(id, f = 'a') {
   }
   if (!fb && !ext) { cache.set(key, null); return null; }
   const d = {...(fb || {}), ...(ext || {})};
+  if (ext) for (const k of ['deathAoe', 'deathBoom', 'radarStealth', 'jamRadius', 'sweep', 'upkeep', 'income', 'storage', 'shield', 'stealth', 'converter', 'size']) if (ext[k] === undefined && k !== 'size') delete d[k];
   d.id = id; d.f = f;
   d.kind = d.kind || (d.speed ? 'unit' : 'building');
   d.domain = d.domain || (d.kind === 'building' ? 'building' : 'land');
@@ -170,13 +216,31 @@ export function getDef(id, f = 'a') {
   d.hover = d.hover ?? fb?.hover ?? false;
   d.commander = !!(d.commander || id.startsWith('commander'));
   d.solar = d.rule === 'solar' || (d.solar ?? id.includes('solar')); d.wind = d.rule === 'wind' || (d.wind ?? id.includes('wind'));
-  d.converter = d.rule === 'convert' || (d.converter ?? (id === 'metal_maker'));
+  d.converter = d.rule === 'convert' || (d.converter ?? /metal_maker/.test(id));
   d.tidal = d.rule === 'tidal' || id.includes('tidal');
+  if (d.rule && d.rule !== 'convert') d.converter = false;
   d.extractor = d.rule === 'metal' || id.includes('metal_extractor') || d.placement === 'node';
   d.deathAoe = num(d.deathAoe, 0); d.stealth = typeof d.stealth === 'number' ? d.stealth : d.stealth ? .35 : 0;
   d.factory = !!(d.produces && d.produces.length);
   d.builder = !!(d.buildPower && d.builds && d.builds.length && d.kind === 'unit');
-  d.maxRange = d.weapons.reduce((a, w) => Math.max(a, w.range), 0);
+  const jam = d.jamRadius ?? d.jammer ?? d.jam ?? d.radarJam; d.jam = num(typeof jam === 'object' ? jam?.radius : jam, 0);
+  d.shield = d.shield ? {radius: num(d.shield.radius, 120), hp: num(d.shield.hp, 10000), regen: num(d.shield.regen, 100), down: num(d.shield.down ?? d.shield.rebootTime, 20)} : null;
+  // a dome must fit the small preview maps: cap the radius so one generator covers a base quarter, not half the map
+  if (d.shield) d.shield.radius = Math.min(d.shield.radius, 110);
+  d.sweep = d.sweep || d.visionSweep || null; d.counterJam = num(d.counterJam, 0);
+  d.sweep = d.sweep ? {radius: Math.min(170, num(d.sweep.radius, 150)), period: num(d.sweep.period, 40)} : null;
+  d.wall = id.startsWith('wall'); d.mine = d.weapons.some(w => w.trigger === 'proximity') || id.includes('mine_field');
+  d.silo = d.weapons.some(w => w.strategic); d.doomsday = d.weapons.some(w => w.doomsday); d.antiMissile = d.weapons.some(w => w.interceptor);
+  d.air = d.domain === 'air'; d.sea = d.domain === 'sea' || d.domain === 'sub';
+  // the weapon the main turret belongs to (a machine gun listed first does not own a cannon turret)
+  d.mainW = 0; if (d.weapons[0]?.type === 'mg') { const k = d.weapons.findIndex(w => /cannon|shell|plasma/.test(w.type)); if (k > 0) d.mainW = k; }
+  d.turreted = !(d.domain === 'sub' || (d.air && id !== 'sky_fortress') || d.silo || (id === 'scout_car' && f === 'v'));
+  d.turretSpeed = Math.max(.8, 3.6 - d.size * .09);
+  const direct = d.weapons.filter(w => !w.strategic && !w.interceptor && w.trigger !== 'proximity');
+  d.armed = direct.length > 0;
+  d.maxRange = direct.reduce((a, w) => Math.max(a, w.range), 0);
+  // how close it drives when attacking: main gun range, not the longest anti-air range
+  { const g = direct.filter(w => w.ground || w.sea || w.sub), big = g.length ? g : direct; d.fightRange = big.length ? Math.max(...big.map(w => w.range)) : 0; }
   d.label = d.label || d.name || id.replace(/_/g, ' ').replace(/\bt(\d)\b/, 'T$1').replace(/^./, c => c.toUpperCase());
   cache.set(key, d); return d;
 }
@@ -215,9 +279,14 @@ export function solarOutput(elev, align) {
   return safe(ECO?.solarOutput, [elev, align], () => elev <= 0 ? 0 : Math.pow(Math.sin(elev), .7) * (.35 + .65 * align));
 }
 export function windOutput(strength, align, height) {
+  // very high ground must not push a normal breeze over the storm cut-out: cap the height bonus just below it
+  if (strength < 1.1) height = Math.min(height, 14 * (Math.pow(1.1 / Math.max(.2, strength), 5) - 1));
+  // storm gusts brake the rotors to part load instead of switching a whole wind park off at once
+  if (strength >= 1.1) { strength = 1.05; height = 0; align *= .75; }
   return safe(ECO?.windOutput, [strength, align, height], () => Math.max(0, strength) * (.25 + .75 * align) * (1 + Math.max(0, height) * .004));
 }
 
+export const isUpgradeOnly = id => /_t[234]$/.test(id);
 export const ROLE = {
   army: ['assault_bot', 'rocket_bot', 'heavy_bot', 'sniper_bot', 'titan', 'scout_car', 'light_tank', 'aa_vehicle', 'main_tank', 'heavy_tank', 'artillery_vehicle', 'rocket_artillery', 'super_tank', 'siege_artillery',
     'fighter', 'bomber', 'strike_fighter', 'heavy_bomber', 'light_gunship', 'medium_gunship', 'heavy_gunship', 'patrol_boat', 'destroyer', 'cruiser', 'battleship', 'attack_sub', 'missile_sub'],

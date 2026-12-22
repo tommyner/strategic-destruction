@@ -40,7 +40,16 @@ body.play-full #panel{display:none}body.play-full #view,body.play-full #overlays
 .pl-btn{font:inherit;color:#e2eaf2;background:#17212c;border:1px solid #2a3a4b;border-radius:8px;padding:10px 16px;cursor:pointer;margin:4px;min-height:44px}
 .pl-btn.pri{background:#ffcf5a;color:#14161b;border-color:#ffcf5a;font-weight:700}
 .pl-stats{display:grid;grid-template-columns:auto 1fr 1fr;gap:4px 14px;text-align:left;margin:12px 0;font-size:13px}
-.pl-tag{position:absolute;right:10px;bottom:10px;background:#0c1117cc;border:1px solid #2a3a4b;border-radius:6px;padding:4px 10px;font-size:12px;pointer-events:none;z-index:6;white-space:nowrap}
+.pl-tag{position:static;align-self:flex-end;background:#0c1117cc;border:1px solid #2a3a4b;border-radius:6px;padding:4px 10px;font-size:12px;pointer-events:none;z-index:6;white-space:nowrap}
+.pl-side{position:absolute;right:10px;top:84px;display:flex;flex-direction:column;gap:6px;align-items:flex-end;z-index:7;pointer-events:none;max-width:250px}.pl-side[hidden]{display:none}
+.pl-root[data-hud=tactical] .pl-side{right:auto;left:10px;align-items:flex-start}.pl-root[data-hud=tactical] .pl-tag{align-self:flex-start}
+.pl-root[data-hud=holo] .pl-side{right:auto;left:10px;top:104px;align-items:flex-start}.pl-root[data-hud=holo] .pl-tag{align-self:flex-start}
+.pl-idle{font:inherit;font-size:12px;color:#e2eaf2;background:#0c1117dd;border:1px solid #ffcf5a;border-radius:6px;padding:6px 10px;cursor:pointer;pointer-events:auto;min-height:32px}
+.pl-idle:hover{background:#221f12}.pl-idle kbd,.pl-hint kbd{font:600 11px ui-monospace,monospace;background:#223040;border-radius:3px;padding:1px 5px;margin-left:4px}
+.pl-hint{background:#0c1117e6;border:1px solid #2a3a4b;border-left:3px solid #ffcf5a;border-radius:6px;padding:8px 10px;font-size:12px;pointer-events:auto;width:236px}
+.pl-hint b{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}.pl-hint button{font:inherit;color:#8ea0b2;background:none;border:0;cursor:pointer;padding:4px 6px}
+.pl-hint button:hover{color:#fff}.pl-hint li{margin:3px 0;list-style:none;color:#c9d6e2}.pl-hint li.ok{color:#6f8193;text-decoration:line-through}.pl-hint ul{margin:0;padding:0}
+.pl-tip{position:absolute;left:50%;top:74px;transform:translateX(-50%);background:#0c1117dd;border:1px solid #ffcf5a;border-radius:6px;padding:6px 14px;font-size:13px;z-index:7;pointer-events:none;white-space:nowrap}
 .pl-fb{position:absolute;inset:0;pointer-events:none}.pl-fb>*{pointer-events:auto;position:absolute;background:#0c1117dd;border:1px solid #2a3a4b;border-radius:6px;padding:6px 8px;font-size:12px}
 .pl-fb .res{top:6px;left:6px}.pl-fb .sel{bottom:6px;left:6px;max-width:300px}.pl-fb .bld{bottom:6px;left:320px;right:200px;display:flex;flex-wrap:wrap;gap:4px}
 .pl-fb .bld button,.pl-fb .ord button{font:inherit;font-size:11px;color:#e2eaf2;background:#17212c;border:1px solid #2a3a4b;border-radius:4px;padding:4px 6px;cursor:pointer}
@@ -85,13 +94,17 @@ export default async function create(ctx) {
     <h3>Building</h3><ul style="margin:0 0 8px;padding-left:18px;font-size:13px">
     <li>Select a builder, pick from the build menu, left-click to place (Shift for more, [ ] rotate)</li>
     <li>Factory selected: left-click a unit to queue, right-click to remove, right-click the map for a rally point</li></ul>
-    <h3>Game</h3><ul style="margin:0;padding-left:18px;font-size:13px"><li>Esc: pause menu · + / −: game speed</li></ul>
+    <h3>Game</h3><ul style="margin:0;padding-left:18px;font-size:13px"><li>Esc: cancel, then deselect, then pause menu · + / −: game speed</li><li>B then a letter: build hotkey (Tab changes the page) · I: next idle builder · T: repair · L: launch a missile</li><li>Drag with walls to place a line</li></ul>
     <p style="color:#8ea0b2;font-size:12px;margin-top:12px">Modules: economy ${ecoReady() ? 'loaded' : 'fallback'}, maps ${maps?.MAPS?.length ? maps.MAPS.length + ' loaded' : 'fallback'}, HUD ${hudM ? 'loaded' : 'fallback'}, effects ${fxM ? 'loaded' : 'missing'}.</p>`;
 
   const root = document.createElement('div'); root.className = 'pl-root'; overlay.appendChild(root);
   const ov = document.createElement('canvas'); ov.className = 'pl-ov'; root.appendChild(ov);
   const hudRoot = document.createElement('div'); hudRoot.className = 'pl-hud'; root.appendChild(hudRoot);
-  const tag = document.createElement('div'); tag.className = 'pl-tag'; tag.hidden = true; root.appendChild(tag);
+  const tag = document.createElement('div'); tag.className = 'pl-tag'; tag.hidden = true;
+  const side = document.createElement('div'); side.className = 'pl-side'; side.hidden = true; root.appendChild(side); side.appendChild(tag);
+  const idleB = document.createElement('button'); idleB.className = 'pl-idle'; idleB.hidden = true; idleB.onclick = () => { G?.input.nextIdle(); idleB.blur(); }; side.appendChild(idleB);
+  const hint = document.createElement('div'); hint.className = 'pl-hint'; hint.hidden = true; side.appendChild(hint);
+  const tip = document.createElement('div'); tip.className = 'pl-tip'; tip.hidden = true; root.appendChild(tip);
   const setupEl = document.createElement('div'); setupEl.className = 'pl-setup'; root.appendChild(setupEl);
   let modal = null;
 
@@ -142,19 +155,22 @@ export default async function create(ctx) {
     view.setReveal(!!cfg.reveal || !!cfg.autoplay);
     // pre-bake commanders so the first frames do not hitch
     for (const t of sim.teams) bank.proto('commander_t1', t.faction);
+    for (const id of ['metal_extractor', 'solar_tracker', 'wind_turbine', 'bot_lab_t1', 'tank_factory_t1', 'builder_bot', 'builder_vehicle']) bank.proto(id, cfg.faction);
+    // the other models of the first two tiers are prepared one by one in quiet moments, so new types do not stutter in
+    const warm = [...bank.cat.keys()].map(id => [id, getDef(id, cfg.faction)?.tier ?? 9]).filter(q => q[1] <= 2).sort((a, b) => a[1] - b[1]).flatMap(q => [[q[0], cfg.faction], [q[0], enemy]]);
     const hud = hudM ? hudM.createHUD(hudRoot, cfg.hud, {faction: cfg.faction, onMenu: a => { if (a === 'quit') stop(); else if (a === 'resume') setPause(false); else setPause(true); }}) : fallbackHUD(hudRoot);
     const ais = [new AI(sim, 1, cfg.difficulty)]; if (cfg.autoplay) ais.push(new AI(sim, 0, cfg.difficulty));
-    G = {sim, wl, bank, fx, view, hud, ais, team, acc: 0, speed: 1, paused: false, hudT: 0, selSig: '', mm: null, flashes: [], fps: 0, frames: 0, fpsT: 0, sunI: wl.render.sun?.intensity ?? 2.4, hemiI: wl.render.hemi?.intensity ?? 1.2, over: false};
+    G = {sim, wl, bank, fx, view, hud, ais, team, acc: 0, speed: 1, paused: false, hudT: 0, selSig: '', mm: null, warm, warmT: 3, flashes: [], fps: 0, frames: 0, fpsT: 0, sunI: wl.render.sun?.intensity ?? 2.4, hemiI: wl.render.hemi?.intensity ?? 1.2, over: false};
     const input = new Input({dom: renderer.domElement, overlay: ov, camera, view, sim, team, bank, scene, paused: () => G?.paused || G?.over,
       cb: {onPause: () => setPause(!G.paused), onSelect: () => { G.selSig = ''; updateHUD(true); }, onMode: m => { G.mode = m; }, onMsg: (t, k) => hud.message(t, k),
-        onUpgrade: () => upgradeSel(), onSpeed: d => setSpeed(d), onFlash: (x, z, c) => G.flashes.push({x, z, c, t: 0})}});
-    G.input = input; input.active = shown;
+        onUpgrade: () => upgradeSel(), onSpeed: d => setSpeed(d), onArmed: v => { hudRoot.querySelector('.shh')?.classList.toggle('armed', v); }, onBuildKey: k => buildKey(k), onBuildTab: d => buildTab(d),
+        onPlace: d => { const raw = wl.render.raw; raw?.highlightNodes?.(d?.placement === 'node'); raw?.highlightVents?.(d?.placement === 'vent'); }, onFlash: (x, z, c) => G.flashes.push({x, z, c, t: 0})}});
+    G.input = input; input.active = shown; root.dataset.hud = cfg.hud; side.hidden = false; startHints();
     view.onMsg = (t, k) => hud.message(t, k === 'warn' ? 'warn' : k);
     view.onOver = w => gameOver(w);
     hud.onMinimap?.((x, y) => input.jump(sim.w.x0 + x * sim.w.size, sim.w.z0 + y * sim.w.size));
-    G.mm = minimap(sim, view, input); hud.setMinimap(G.mm);
+    G.mm = minimap(sim, view, input, wl.render.raw); hud.setMinimap(G.mm);
     hud.message(`${FACTIONS[cfg.faction].name} vs ${FACTIONS[enemy].name} AI (${D.label}) on ${wl.meta?.name || cfg.map}`, 'info');
-    hud.message('Select your commander (H) and build metal extractors and power first', 'info');
     setupEl.hidden = true; document.body.classList.add('play-full'); tag.hidden = false;
     if (btn) { btn.disabled = false; btn.textContent = 'Start game'; }
     updateHUD(true);
@@ -162,10 +178,10 @@ export default async function create(ctx) {
   }
   function stop(silent) {
     if (!G) { if (!silent) { setupEl.hidden = false; renderSetup(); } return; }
-    G.input.dispose(); G.view.dispose(); G.hud.destroy(); G.fx?.clear?.();
+    G.input.dispose(); G.view.dispose(); G.hud.destroy(); G.fx?.clear?.(); G.fx?.dispose?.();
     for (const p of G.bank.protos.values()) for (const m of p.meshes) { scene.remove(m); m.dispose(); }
     G.wl.render.dispose?.(); scene.clear(); scene.fog = null; scene.background = null;
-    modal?.remove(); modal = null; G = null; document.body.classList.remove('play-full'); tag.hidden = true;
+    modal?.remove(); modal = null; G = null; document.body.classList.remove('play-full'); tag.hidden = true; side.hidden = true; hint.hidden = true; tip.hidden = true;
     const c = ov.getContext('2d'); c.clearRect(0, 0, ov.width, ov.height);
     if (!silent) { setupEl.hidden = false; renderSetup(); }
   }
@@ -197,6 +213,29 @@ export default async function create(ctx) {
     if (n) G.hud.message(`Upgrade started (${n})`, 'info'); else G.hud.message('Nothing selected can upgrade right now', 'warn');
   }
 
+  // ---------- build hotkeys (B, then the letter shown on the button) ----------
+  function buildKey(k) { const b = [...hudRoot.querySelectorAll('.b-build .bi')].find(x => x.querySelector('kbd')?.textContent === k); if (b) b.click(); }
+  function buildTab(d) { const t = [...hudRoot.querySelectorAll('.b-build .tabs button')].filter(b => !b.disabled), i = t.findIndex(b => b.classList.contains('on')); if (t.length) t[(i + d + t.length) % t.length].click(); }
+  // ---------- first-minutes hints ----------
+  const own = f => G.sim.list.reduce((n, e) => n + (e.alive && e.team === G.team && e.built >= 1 && f(e) ? 1 : 0), 0);
+  const HINTS = [
+    ['Select your commander <kbd>H</kbd>', () => own(e => e.def.kind === 'building') > 0 || selection().some(e => e.def.commander)],
+    ['Build 2 metal extractors on glowing nodes', () => own(e => e.def.extractor) >= 2],
+    ['Build 3 solar panels or wind turbines', () => own(e => e.def.solar || e.def.wind || e.def.tidal) >= 3],
+    ['Build a bot lab or tank factory', () => own(e => e.def.factory) >= 1],
+    ['Click the factory, queue 2 builders', () => own(e => e.def.builder && !e.def.commander) >= 2],
+    ['Add a radar tower and 2 turrets', () => own(e => e.def.radar && e.def.kind === 'building') >= 1 && own(e => e.def.armed && e.def.kind === 'building') >= 2],
+    ['Upgrade a factory to T2 <kbd>U</kbd>, then build engineers', () => G.sim.teams[G.team].tech >= 2],
+    ['Box-select your army, <kbd>A</kbd> + click to attack', () => G.sim.teams[G.team].kills > 0]];
+  let hintDone = 0, hintOff = false; try { hintOff = localStorage.getItem('sh-hints') === 'off'; } catch (e) { /* private mode */ }
+  function startHints() { hintDone = 0; hint.dataset.n = ''; hint.hidden = hintOff || cfg.autoplay; }
+  function updateHints() {
+    if (hint.hidden || !G) return; while (hintDone < HINTS.length && HINTS[hintDone][1]()) hintDone++;
+    if (hint.dataset.n === String(hintDone)) return; hint.dataset.n = hintDone; if (hintDone >= HINTS.length) { hint.hidden = true; return; }
+    hint.innerHTML = `<b>First steps ${hintDone}/${HINTS.length}<button title="Hide these hints" aria-label="Hide hints">Hide</button></b><ul>${HINTS.map(([t], i) => i < hintDone - 1 || i > hintDone + 2 ? '' : `<li class="${i < hintDone ? 'ok' : ''}">${i === hintDone ? '▸ ' : ''}${t}</li>`).join('')}</ul>`;
+    hint.querySelector('button').onclick = () => { hint.hidden = true; hintOff = true; try { localStorage.setItem('sh-hints', 'off'); } catch (e) { /* private mode */ } };
+  }
+
   // ---------- HUD sync ----------
   function selection() { return G ? [...G.view.selected].map(id => G.sim.get(id)).filter(Boolean) : []; }
   function updateHUD(force) {
@@ -205,16 +244,18 @@ export default async function create(ctx) {
     hud.setTime({dayFrac: env.day, sunElev: env.sunElev, windDir: Math.PI - env.windDir, windStrength: Math.min(1, env.windStrength)});
     const sel = selection(); G.view.selected = new Set(sel.map(e => e.id));
     hud.setSelection(sel.slice(0, 60).map(e => ({id: e.type, label: e.def.label, sub: (e.team === team ? '' : 'Enemy · ') + FACTIONS[e.f].name, tier: e.def.tier, vet: Math.min(3, Math.floor((e.kills || 0) / 3)), hp: e.hp, maxHp: e.def.hp,
-      info: info(e), progress: e.built < 1 ? e.built : e.upgrade ? e.upgrade.p : e.def.factory && e.prod ? sim.get(e.prod)?.built : undefined})),
+      info: info(e), progress: e.built < 1 ? e.built : e.upgrade ? e.upgrade.p : e.def.factory && e.prod ? sim.get(e.prod)?.built : e.def.weapons.some(w => w.stock) && !e.ammo ? e.ammoP : undefined})),
       id => { G.input.setSelection(selection().filter(e => e.type === id).map(e => e.id)); });
     const own = sel.filter(e => e.team === team && e.built >= 1);
-    const sig = own.map(e => e.type + (e.def.factory ? e.queue.join() + (e.prod || '') : '')).join('|') + '|' + T.tech + '|' + Math.floor(T.m / 50) + Math.floor(T.e / 500);
+    const sig = own.map(e => e.type + (e.def.factory ? e.queue.join() + (e.prod || '') : '') + (e.upgrade ? 'u' : '') + (e.def.silo ? e.ammo + ':' + !!e.launching : '')).join('|') + '|' + T.tech + '|' + Math.floor(T.m / 50) + Math.floor(T.e / 500);
     if (sig !== G.selSig || force) {
       G.selSig = sig;
       const b = own.find(e => e.def.builder), facs = own.filter(e => e.def.factory);
       if (b) {
-        const ids = b.def.builds.filter(id => !/_t[23]$/.test(id) && getDef(id, b.f));
-        hud.setBuildMenu(ids.map(id => { const d = getDef(id, b.f); return {id, label: d.label, tier: d.tier, cost: d.cost, time: Math.round(d.buildTime / b.def.buildPower), locked: d.tier > T.tech, lockedReason: `Needs tech tier ${d.tier}: upgrade your commander or a factory`, desc: desc(d)}; }), (id, it, o) => { if (!o?.remove) G.input.startPlace(id); });
+        // what this builder can start now on this map; items one tier up stay visible as locked goals
+        const legal = new Set(sim.legalBuilds(b)), next = b.def.builds.filter(id => { const d = getDef(id, b.f); return d && !/_t[234]$/.test(id) && d.tier === T.tech + 1 && (sim.hasWater || !/water|shore/.test(d.placement)) && (d.placement !== 'vent' || sim.hasVents); });
+        const ids = [...b.def.builds.filter(id => legal.has(id)), ...next];
+        hud.setBuildMenu(ids.map(id => { const d = getDef(id, b.f); return {id, label: d.label, tier: d.tier, cost: d.cost, time: Math.round(d.buildTime / b.def.buildPower), locked: d.tier > T.tech, lockedReason: `Needs tech tier ${d.tier}: upgrade a factory or your commander (U)`, desc: desc(d)}; }), (id, it, o) => { if (!o?.remove) G.input.startPlace(id); });
       } else if (facs.length) {
         const f = facs[0], ids = f.def.produces.filter(id => getDef(id, f.f));
         hud.setBuildMenu(ids.map(id => { const d = getDef(id, f.f); const q = facs.reduce((a, x) => a + x.queue.filter(z => z === id).length + (sim.get(x.prod)?.type === id ? 1 : 0), 0);
@@ -222,18 +263,22 @@ export default async function create(ctx) {
           (id, it, o) => { for (const x of facs) o?.remove ? sim.dequeueUnit(x.id, id, o.shift ? 5 : 1) : sim.queueUnit(x.id, id, o?.shift ? 5 : 1); G.selSig = ''; updateHUD(); });
       } else hud.setBuildMenu([], () => {});
       const up = own.find(e => e.def.upgradeTo), upD = up && getDef(up.def.upgradeTo, up.f);
-      const orders = own.some(e => e.def.kind === 'unit') ? ['move', 'attack', 'patrol', 'guard', 'stop', ...(own.some(e => e.def.builder) ? ['reclaim', 'repair'] : [])] : own.some(e => e.def.factory) ? ['stop'] : [];
-      const L = {move: ['Move', 'M'], attack: ['Attack-move', 'A'], patrol: ['Patrol', 'P'], guard: ['Guard', 'G'], stop: ['Stop', 'S'], reclaim: ['Reclaim', 'R'], repair: ['Repair', '']};
-      const btns = orders.map(id => ({id, label: L[id][0], key: L[id][1]}));
-      if (upD) btns.push({id: 'upgrade', label: `Upgrade to T${upD.tier} (${upD.cost.m} m)`, key: 'U', icon: 'up', disabled: !!up.upgrade});
+      const orders = own.some(e => e.def.kind === 'unit') ? ['move', 'attack', 'patrol', 'guard', 'stop', ...(own.some(e => e.def.builder) ? ['reclaim', 'repair'] : [])] : own.some(e => e.def.factory) ? ['stop'] : own.some(e => e.def.silo) ? ['launch'] : [];
+      const L = {move: ['Move', 'M'], attack: ['Attack-move', 'A'], patrol: ['Patrol', 'P'], guard: ['Guard', 'G'], stop: ['Stop', 'S'], reclaim: ['Reclaim', 'R'], repair: ['Repair', 'T'], launch: ['Launch missile', 'L']};
+      const btns = orders.map(id => ({id, label: L[id][0], key: L[id][1], disabled: id === 'launch' && !own.some(e => sim.canLaunch(e.id))}));
+      if (upD) btns.push({id: 'upgrade', label: `Upgrade to T${upD.tier} · ${upD.cost.m} m / ${upD.cost.e} e`, key: 'U', icon: 'up', disabled: !!up.upgrade});
       hud.setOrders(btns, id => { if (id === 'stop') { sim.order([...G.view.selected], {type: 'stop'}); } else if (id === 'upgrade') upgradeSel(); else G.input.setMode(id); });
     }
   }
-  function desc(d) { const w = d.weapons; return [d.kind === 'unit' ? `${d.domain}, speed ${d.speed}` : `footprint ${d.footprint?.join('×')}`, `${Math.round(d.hp)} hp`, w.length ? `range ${Math.round(d.maxRange)}` : '', d.income?.m ? `+${d.income.m} metal/s` : '', d.income?.e ? `+${d.income.e} energy/s` : '', d.radar ? `radar ${d.radar >= 50000 ? 'map-wide' : d.radar}` : '', d.buildPower ? `build power ${d.buildPower}` : ''].filter(Boolean).join(' · '); }
+  function desc(d) { const w = d.weapons.filter(x => !x.strategic), note = d.note || (d.silo ? 'Builds a missile, then you pick the target' : ''); return [d.kind === 'unit' ? `${d.domain}, speed ${d.speed}` : `footprint ${d.footprint?.join('×')}`, `${Math.round(d.hp)} hp`, w.length ? `range ${Math.round(d.maxRange)}` : '', d.income?.m ? `+${d.income.m} metal/s` : '', d.income?.e ? `+${d.income.e} energy/s` : '', d.radar ? `radar ${d.radar >= 50000 ? 'map-wide' : d.radar}` : '', d.sonar ? `sonar ${d.sonar >= 50000 ? 'map-wide' : d.sonar}` : '', d.jam ? `hides friends within ${d.jam}` : '', d.shield ? `shield ${d.shield.hp} hp, radius ${d.shield.radius}` : '', d.upkeep?.e ? `uses ${d.upkeep.e} energy/s` : '', d.buildPower ? `build power ${d.buildPower}` : '', note].filter(Boolean).join(' · '); }
   function info(e) {
     const s = G.sim, d = e.def;
     if (e.built < 1) return `Under construction ${Math.round(e.built * 100)}%`;
     if (e.upgrade) return `Upgrading ${Math.round(e.upgrade.p * 100)}%`;
+    if (d.silo) return e.launching ? 'Launching' : e.ammo ? `${e.ammo} ready · press L and click a target` : `Building missile ${Math.round(e.ammoP * 100)}%`;
+    if (d.antiMissile) return `${e.ammo} interceptors ready${e.ammo < 4 ? `, next ${Math.round(e.ammoP * 100)}%` : ''}`;
+    if (d.shield) return e.shDown > 0 ? `Shield down, ${Math.ceil(e.shDown)} s` : `Shield ${Math.round(e.sh)} / ${d.shield.hp}`;
+    if (d.mine) return `${e.charges} mines left`;
     if (d.factory) return e.capped ? 'Unit cap reached' : e.prod ? `Building ${s.get(e.prod)?.def.label || ''} (${e.queue.length} queued)` : e.queue.length ? `${e.queue.length} queued` : 'Idle';
     if (d.extractor) return `Yield ${Math.round((e.yieldF ?? 0) * 100)}% · +${(d.income.m * (e.yieldF ?? 0)).toFixed(1)} metal/s`;
     if (d.solar || d.wind) return `Aligned ${Math.round((e.align ?? 0) * 100)}%`;
@@ -242,11 +287,11 @@ export default async function create(ctx) {
     return d.kind === 'unit' ? 'Idle' : '';
   }
   // ---------- minimap ----------
-  function minimap(sim, view, input) {
+  function minimap(sim, view, input, worldRaw) {
     const N = 128, base = document.createElement('canvas'); base.width = base.height = N; const bx = base.getContext('2d'), img = bx.createImageData(N, N);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const x = sim.w.x0 + (i + .5) / N * sim.w.size, z = sim.w.z0 + (j + .5) / N * sim.w.size, h = sim.ground(x, z), k = (j * N + i) * 4;
-      const c = h < 0 ? [40 + h * 2, 110 + h * 3, 170 + h * 2] : h < 2 ? [200, 190, 140] : [70 + h * 2.2, 130 + h * 1.2, 60 + h * 1.5];
+      const raw = worldRaw?.colorAt?.(x, z), c = raw ? (Math.max(...raw) <= 1 ? raw.map(q => q * 255) : raw) : h < 0 ? [40 + h * 2, 110 + h * 3, 170 + h * 2] : h < 2 ? [200, 190, 140] : [70 + h * 2.2, 130 + h * 1.2, 60 + h * 1.5];
       img.data[k] = c[0]; img.data[k + 1] = c[1]; img.data[k + 2] = c[2]; img.data[k + 3] = 255;
     }
     bx.putImageData(img, 0, 0);
@@ -265,6 +310,8 @@ export default async function create(ctx) {
         c.fillStyle = v === 1 ? '#ffffffaa' : view.selected.has(e.id) ? '#ffffff' : TC[e.team] || '#fff';
         if (e.def.kind === 'building') c.fillRect(x - r / 2, y - r / 2, r, r); else { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
       }
+      for (const p of view.pings) { const k = (view.time - p.t) % 1; c.strokeStyle = '#ff5050'; c.lineWidth = 2; c.beginPath(); c.arc((p.x - sim.w.x0) * sx, (p.z - sim.w.z0) * sz, 3 + k * 14, 0, 7); c.stroke(); }
+      for (const q of sim.strikes) if (q.doom || q.team === G.team) { c.strokeStyle = '#ff3b2a'; c.lineWidth = 1.5; c.beginPath(); c.arc((q.x - sim.w.x0) * sx, (q.z - sim.w.z0) * sz, q.aoe * sx, 0, 7); c.stroke(); }
       // camera view outline
       const pts = [[0, 0], [W, 0], [W, H], [0, H]].map(([px, py]) => input.pick(px, py) || null);
       if (pts.every(Boolean)) { c.strokeStyle = '#fff'; c.lineWidth = 1; c.beginPath(); pts.forEach((p, i) => { const x = (p.x - sim.w.x0) * sx, y = (p.z - sim.w.z0) * sz; i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.closePath(); c.stroke(); }
@@ -279,6 +326,7 @@ export default async function create(ctx) {
   function frame(dt, t) {
     if (!G) { renderer.setClearColor(0x0a0f15); renderer.clear(); return; }
     const {sim, view, input, wl} = G;
+    view.rate = G.paused ? 0 : G.speed;
     if (!G.paused) {
       G.acc += dt * G.speed; let n = 0;
       while (G.acc >= STEP && n < 12) { stepSim(1); G.acc -= STEP; n++; }
@@ -292,22 +340,41 @@ export default async function create(ctx) {
     if (hemi) hemi.intensity = G.hemiI;
     wl.render.update?.(dt, t, new THREE.Vector3(input.cam.x, 0, input.cam.z));
     if (sun) {
-      sun.intensity *= .12 + .88 * dayK; const az = sim.env.sunAz, e = Math.max(.12, el);
+      sun.intensity *= .3 + .7 * dayK; const az = sim.env.sunAz, e = Math.max(.12, el);
       sun.position.set(Math.sin(az) * Math.cos(e), Math.sin(e), Math.cos(az) * Math.cos(e)).multiplyScalar(sim.w.size * .9); sun.target.position.set(0, 0, 0);
       sun.color.setHSL(.09 + .04 * dayK, .5 - .3 * dayK, .75 + .2 * dayK);
     }
-    if (hemi) hemi.intensity *= .45 + .55 * dayK;
+    if (hemi) hemi.intensity *= .72 + .28 * dayK;
     view.focus = new THREE.Vector3(input.cam.x, 0, input.cam.z); view.fxRange = Math.max(350, input.cam.dist * 2.2);
     view.frame(dt, G.paused ? 1 : Math.min(1, G.acc / STEP));
-    G.fx?.update(G.paused ? 0 : dt * Math.min(G.speed, 2));
+    // effects run on game time, so shells land when the damage happens at every speed
+    if (G.fx) { const total = G.paused ? 0 : dt * G.speed, n = Math.min(8, Math.max(1, Math.ceil(total / .06))); for (let i = 0; i < n; i++) G.fx.update(total / n); }
     snd.setEar?.(view.focus.clone().setY(input.cam.dist * .4), new THREE.Vector3(Math.cos(input.cam.yaw), 0, -Math.sin(input.cam.yaw)));
     // ground flashes for orders
-    view.drawOverlay({box: input.box, cursorText: input.place ? (input.place.ok ? (input.place.yieldF != null && getDef(input.place.id, sim.teams[G.team].faction)?.extractor ? `Yield ${Math.round(input.place.yieldF * 100)}%` : '') : input.place.reason) : input.mode ? input.mode : '', mx: input.mouse.x * ov.width / Math.max(1, ov.clientWidth), my: input.mouse.y * ov.height / Math.max(1, ov.clientHeight)});
+    const strikeW = input.mode === 'launch' ? selection().map(e => sim.strikeWeapon(e)).find(Boolean) : null, gp = strikeW ? input.pick(input.mouse.x, input.mouse.y) : null;
+    view.drawOverlay({box: input.box, place: input.place, nodes: input.spots(), wall: input.wall, strike: gp ? {x: gp.x, z: gp.z, aoe: strikeW.aoe} : null, cursorText: input.place ? (input.place.ok ? (input.place.yieldF != null && getDef(input.place.id, sim.teams[G.team].faction)?.extractor ? `Yield ${Math.round(input.place.yieldF * 100)}%` : '') : input.place.reason) : input.mode ? input.mode : '', mx: input.mouse.x * ov.width / Math.max(1, ov.clientWidth), my: input.mouse.y * ov.height / Math.max(1, ov.clientHeight)});
     drawFlashes(dt);
     const off = G.fx?.shakeOffset?.(); if (off) camera.position.add(off);
     renderer.render(scene, camera); if (off) camera.position.sub(off);
-    if ((G.hudT -= dt) <= 0) { G.hudT = .25; updateHUD(); tag.textContent = `${fmtT(sim.t)}${G.speed !== 1 ? ' · ×' + G.speed : ''}${G.ais.length > 1 ? ' · autoplay' : ''}${G.mode ? ' · ' + G.mode + ' (right-click cancels)' : ''}${sim.teams[G.team].stall ? ' · STALLING' : ''}`; }
+    if ((G.hudT -= dt) <= 0) { G.hudT = .25; updateHUD(); tag.textContent = `${fmtT(sim.t)}${G.speed !== 1 ? ' · ×' + G.speed : ''}${G.ais.length > 1 ? ' · autoplay' : ''}${sim.teams[G.team].stall ? ' · STALLING' : ''}`; }
+    if ((G.sideT = (G.sideT || 0) - dt) <= 0) { G.sideT = .5; sidePanel(); }
+    strikeAlerts();
+    if ((G.warmT -= dt) <= 0) { G.warmT = .7; while (G.warm.length) { const [id, f] = G.warm.shift(); if (!G.bank.protos.has(id + '|' + f)) { G.bank.proto(id, f); break; } } }
     G.frames++; G.fpsT += dt; if (G.fpsT > 1) { G.fps = G.frames / G.fpsT; G.frames = 0; G.fpsT = 0; }
+  }
+  const MODE_TIP = {place: 'Left-click to build · Shift places more · [ ] rotates · right-click or Esc cancels', wall: 'Drag to place a line of walls · right-click or Esc cancels', move: 'Move: left-click a point · right-click cancels', attack: 'Attack: left-click an enemy or the ground · right-click cancels', patrol: 'Patrol: left-click the far point · right-click cancels', guard: 'Guard: left-click a friendly unit · right-click cancels', reclaim: 'Reclaim: left-click trees or wrecks · right-click cancels', repair: 'Repair: left-click a friendly unit or building · right-click cancels', launch: 'Launch: left-click the target · right-click cancels'};
+  function sidePanel() {
+    const {sim, input} = G, n = input.idleBuilders().length; idleB.hidden = !n || G.ais.length > 1; idleB.innerHTML = `${n} idle builder${n > 1 ? 's' : ''}<kbd>I</kbd>`; updateHints();
+    // dim the map's own markers where a node or vent is taken
+    const raw = G.wl.render.raw; if (!raw?.setNodeUsed) return; const B = sim.list.filter(e => e.alive && (e.def.placement === 'node' || e.def.placement === 'vent')), on = p => B.some(e => Math.abs(e.x - p.x) < 5 && Math.abs(e.z - p.z) < 5), used = G.used ||= new Map();
+    sim.w.nodes.forEach((p, i) => { const u = on(p); if (used.get('n' + i) !== u) { used.set('n' + i, u); raw.setNodeUsed(i, u); } }); (sim.w.vents || []).forEach((p, i) => { const u = on(p); if (used.get('v' + i) !== u) { used.set('v' + i, u); raw.setVentUsed?.(i, u); } });
+  }
+  // mode tip and countdown banners for strategic missiles, driven by game time
+  function strikeAlerts() {
+    const {sim, hud, input} = G, L = G.alerts ||= new Map(), m = input.place ? (input.place.def?.wall ? 'wall' : 'place') : input.mode || ''; tip.hidden = !m; if (tip.dataset.m !== m) { tip.dataset.m = m; tip.textContent = MODE_TIP[m] || ''; }
+    if (!hud.alert) return;
+    for (const q of sim.strikes) { const mine = q.team === G.team, left = Math.max(0, q.hit - sim.t); if (!L.has(q.id)) L.set(q.id, hud.alert(q.doom ? 'Doomsday missile' : 'Strategic missile', left, {kind: mine ? 'friendly' : 'danger', id: 'strike' + q.id, sub: mine ? 'Our missile is on its way' : q.doom ? 'Impact area is marked on the map. Move out!' : 'Incoming!', hold: true})); L.get(q.id)?.set?.(left); }
+    for (const [id, a] of L) if (!sim.strikes.some(q => q.id === id)) { a?.close?.(); L.delete(id); }
   }
   function drawFlashes(dt) {
     const c = ov.getContext('2d'), v = new THREE.Vector3();

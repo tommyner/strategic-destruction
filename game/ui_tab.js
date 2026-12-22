@@ -6,15 +6,15 @@ import {STYLES, createHUD, FACTIONS, DEFAULT_ORDERS} from './hud.js';
 export const kind = 'html';
 
 const BUILD_IDS = {
-  eco: ['metal_extractor', 'adv_metal_extractor', 'metal_maker', 'solar_tracker', 'wind_turbine', 'tidal_generator', 'geothermal_plant', 'fusion_reactor', 'adv_fusion', 'energy_storage', 'metal_storage'],
-  fac: ['bot_lab_t1', 'tank_factory_t1', 'airfield_t1', 'harbor_t1', 'sub_yard_t1', 'naval_platform_t1', 'bot_lab_t2', 'tank_factory_t2', 'airfield_t2', 'harbor_t2', 'bot_lab_t3', 'tank_factory_t3'],
-  def: ['mg_turret', 'cannon_turret', 'missile_turret', 'torpedo_launcher', 'heavy_cannon_turret', 'mortar_battery', 'flak_battery', 'long_cannon', 'plasma_artillery', 'missile_silo'],
-  sen: ['radar_tower', 'sonar_station', 'advanced_radar', 'satellite_uplink']
+  eco: ['metal_extractor', 'metal_maker', 'solar_tracker', 'wind_turbine', 'tidal_generator', 'energy_storage', 'metal_storage', 'adv_metal_extractor', 'adv_metal_maker', 'adv_solar', 'adv_wind_turbine', 'geothermal_plant', 'fusion_reactor', 'adv_energy_storage', 'adv_metal_storage', 'apex_extractor', 'adv_fusion', 'apex_reactor'],
+  fac: ['bot_lab', 'tank_factory', 'airfield', 'harbor', 'sub_yard', 'naval_platform'].flatMap(f => [1, 2, 3, 4].map(t => `${f}_t${t}`)).sort((a, b) => a.slice(-1) - b.slice(-1)),
+  def: ['mg_turret', 'gatling_tower', 'cannon_turret', 'missile_turret', 'wall_segment', 'torpedo_launcher', 'naval_mine_field', 'heavy_cannon_turret', 'laser_turret', 'mortar_battery', 'flak_battery', 'coastal_gun', 'long_cannon', 'shield_generator', 'anti_missile', 'rail_artillery', 'rapid_howitzer', 'plasma_artillery', 'missile_silo', 'apex_turret', 'continental_cannon', 'doomsday_silo'],
+  sen: ['radar_tower', 'sonar_station', 'sonar_buoy', 'advanced_radar', 'advanced_sonar', 'radar_jammer', 'long_range_radar', 'deep_sonar_array', 'satellite_uplink', 'orbital_network']
 };
 // fallback numbers if economy.js is missing an id
-const FALL = {T: {1: [80, 900, 20], 2: [600, 9000, 90], 3: [4000, 60000, 400]}};
-const nice = id => id.replace(/_t([123])$/, ' T$1').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
-const tierOf = id => /_t3$|adv_fusion|plasma|missile_silo|satellite/.test(id) ? 3 : /_t2$|adv_|geothermal|fusion|heavy_cannon|mortar|flak|long_cannon|advanced_radar/.test(id) ? 2 : 1;
+const FALL = {T: {1: [80, 900, 20], 2: [600, 9000, 90], 3: [4000, 60000, 400], 4: [24000, 400000, 1500]}};
+const nice = id => id.replace(/_t([1234])$/, ' T$1').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
+const tierOf = id => /_t4$|apex_(turret|reactor)|continental|doomsday|orbital/.test(id) ? 4 : /_t3$|adv_fusion|plasma|missile_silo|satellite|apex_ext|shield|anti_missile|rail_art|rapid_how|deep_sonar|long_range/.test(id) ? 3 : /_t2$|adv_|geothermal|fusion|heavy_cannon|mortar|flak|long_cannon|advanced_|laser|coastal|jammer/.test(id) ? 2 : 1;
 
 const NOTES = [
   ['Radar contact: aircraft approaching from the north-east', 'warn'], ['Metal extractor complete', 'good'], ['Commander under attack!', 'alert'],
@@ -35,8 +35,8 @@ export default async function create(ctx) {
     const desc = d.note || (d.income && (d.income.m || d.income.e) ? `Produces ${[d.income.m ? `+${d.income.m} metal/s` : '', d.income.e ? `+${d.income.e} energy/s` : ''].filter(Boolean).join(' and ')}.` : '')
       || (d.radar ? `Radar range ${d.radar > 9999 ? 'map-wide' : d.radar + ' m'}.` : d.sonar ? `Sonar range ${d.sonar} m.` : '')
       || (d.weapons?.length ? `Range ${Math.max(...d.weapons.map(w => w.range || 0))} m.` : '') || (d.produces ? `Builds ${d.produces.length} unit types.` : '');
-    items.push({id, cat, label: d.label ? (/_t[23]$/.test(id) ? `${d.label} T${t}` : d.label) : nice(id), tier: t, cost: d.cost || {m: f[0], e: f[1]}, time: d.buildTime && BP ? Math.max(1, Math.round(d.buildTime / BP)) : f[2], desc,
-      locked: t >= 3, lockedReason: 'Needs a Tier 3 builder (upgrade the commander)', queued: 0});
+    items.push({id, cat, label: d.label ? (/_t[234]$/.test(id) && !/T[234]|Apex/.test(d.label) ? `${d.label} T${t}` : d.label) : nice(id), tier: t, cost: d.cost || {m: f[0], e: f[1]}, time: d.buildTime && BP ? Math.max(1, Math.round(d.buildTime / BP)) : f[2], desc,
+      locked: t >= 4, lockedReason: 'Needs a Tier 4 engineer or commander', queued: 0});
   }
   const byId = Object.fromEntries(items.map(i => [i.id, i]));
   byId.solar_tracker.queued = 2; byId.wind_turbine.queued = 1; byId.mg_turret.queued = 3;
@@ -56,7 +56,7 @@ export default async function create(ctx) {
   ctx.panel.innerHTML = `<h2>Interface style</h2><div class="acts uit-styles">${STYLES.map(s => `<button class="act" data-s="${s.id}"><b>${s.name}</b><span>${s.blurb}</span></button>`).join('')}</div>
     <h2>Faction accent</h2><div class="cats uit-f">${Object.entries(FACTIONS).map(([k, f]) => `<button class="cat" data-f="${k}"><span class="uit-sw" style="background:${f.acc}"></span>${f.name}</button>`).join('')}</div>
     <h2>Selection</h2><div class="cats uit-sel"><button class="cat" data-k="commander">Commander</button><button class="cat" data-k="group">Group of 14</button><button class="cat" data-k="building">Building</button><button class="cat" data-k="none">Nothing</button></div>
-    <h2>Try a situation</h2><div class="cats uit-sim"><button class="cat" data-x="stall">Energy stall</button><button class="cat" data-x="flood">Metal overflow</button><button class="cat" data-x="night">Skip to night</button><button class="cat" data-x="alerts">Alert burst</button></div>
+    <h2>Try a situation</h2><div class="cats uit-sim"><button class="cat" data-x="stall">Energy stall</button><button class="cat" data-x="flood">Metal overflow</button><button class="cat" data-x="night">Skip to night</button><button class="cat" data-x="alerts">Alert burst</button><button class="cat" data-x="launch">Strategic launch</button><button class="cat" data-x="own">Own launch ready</button></div>
     <h2>Screen size</h2><div class="cats uit-size"><button class="cat" data-z="fill">Fill this area</button><button class="cat" data-z="1280x720">1280 × 720</button><button class="cat" data-z="1024x640">1024 × 640</button><button class="cat" data-z="1920x1080">1920 × 1080</button></div>
     <h3>How to test</h3><p class="uit-help">Hover a build button for its details; click queues it, right-click removes one. Click or drag on the minimap to move the camera. Keys: <b>B</b> then <b>Q W E R T…</b> builds, <b>Tab</b> switches build tab, <b>M A P G S E R F H</b> give orders, <b>F10</b> opens the menu. The whole HUD scales with the screen size.</p>`;
   const P = s => ctx.panel.querySelector(s);
@@ -68,6 +68,8 @@ export default async function create(ctx) {
     const b = e.target.closest('[data-x]'); if (!b) return; const x = b.dataset.x;
     if (x === 'stall') { st.stall = !st.stall; if (st.stall) st.e = Math.min(st.e, 900); hud?.message(st.stall ? 'Energy demand exceeds supply — production slowed' : 'Energy demand back to normal', st.stall ? 'alert' : 'good'); }
     if (x === 'flood') { st.flood = !st.flood; if (st.flood) st.m = st.mMax * .97; }
+    if (x === 'launch') hud?.alert('Strategic launch detected', 25, {sub: 'Doomsday missile inbound to grid D4', done: 'Impact'});
+    if (x === 'own') hud?.alert('Doomsday silo armed', null, {kind: 'friendly', sub: 'Select the silo and pick a target', hold: 8});
     if (x === 'night') st.day = .86;
     if (x === 'alerts') NOTES.filter(n => n[1] !== 'good').slice(0, 4).forEach((n, i) => setTimeout(() => hud?.message(n[0], n[1]), i * 350));
     syncPanel();

@@ -3,16 +3,17 @@
 // Models come from the unit/structure catalogs when they exist, with the first-preview models as fallback.
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {P, G, toon, toonSoft, cyl, sph, glow} from './lib.js';
+import {G, toon, toonSoft, cyl, sph, outlineGeo, outlineMat} from './lib.js';
 import * as A from './models_a.js';
 import * as Vx from './models_v.js';
 import * as PR from './fx_props.js';
-import {FX, at3} from './fx.js';
+import {FX} from './fx.js';
 
 const V = THREE.Vector3;
 const GROUPS = [
   ['Small arms', [
     ['mg', 'Machine gun', 'Layered burst, tracers every third round, dirt kicks.'],
+    ['gatling', 'Gatling tower', 'Spin-up, dense stream, spent cases, smoking barrels.'],
     ['chaingun', 'Rotary chaingun', 'Spin-up, then a stream walked across a line.'],
     ['sniper', 'Sniper rifle', 'Supersonic crack, vapour line, shock ring.'],
     ['armor', 'Rounds on armour', 'Machine gun on a tank: ricochets and sparks.']]],
@@ -20,7 +21,9 @@ const GROUPS = [
     ['cannon', 'Tank cannon', 'Blast, dust kicked up, fast shell, armour hit.'],
     ['mortar', 'Mortar battery', 'Short range, very high arc, whistle.'],
     ['howitzer', 'Howitzer', 'Vex mobile howitzer, mid-range arc.'],
-    ['arty', 'Long-range artillery', 'High arc, smoke trail, whistle, big blast and scorch.']]],
+    ['arty', 'Long-range artillery', 'High arc, smoke trail, whistle, big blast and scorch.'],
+    ['rail_arty', 'Rail artillery', 'Flat, very fast slug with a vapour lane.'],
+    ['continental', 'Continental cannon', 'Giant gun: huge muzzle blast, shell high over the map.']]],
   ['Missiles and rockets', [
     ['rocket_arty', 'Rocket artillery salvo', 'Twelve unguided rockets arcing into an area.'],
     ['missiles', 'Missile salvo', 'Gunship fires guided missiles with smoke trails.'],
@@ -34,15 +37,23 @@ const GROUPS = [
     ['naval_guns', 'Naval guns', 'Destroyer shells the shore.'],
     ['water_miss', 'Shells into the sea', 'Near misses throw up white columns.'],
     ['torpedo', 'Torpedo', 'Bubble trail, wake, underwater blast under the hull.'],
-    ['depth_charge', 'Depth charges', 'Lobbed off the stern, sink, blow up under water.']]],
+    ['depth_charge', 'Depth charges', 'Lobbed off the stern, sink, blow up under water.'],
+    ['mine', 'Naval mine', 'Sharp column of water and steel splinters.'],
+    ['amphib', 'Amphibious tank', 'Foam and bubbles above a tank on the sea floor.']]],
   ['Energy weapons', [
     ['laser', 'Laser beam', 'Sustained beam that tracks its target.'],
     ['rail', 'Rail gun', 'Charge whine, then a bright line and a shock ring.'],
     ['plasma_blue', 'Plasma artillery (blue)', 'Glowing bolts on a high arc.'],
     ['plasma_orange', 'Plasma bolts (orange)', 'Rapid direct-fire plasma.'],
-    ['shield', 'Shield hits', 'Rounds splash on a commander\'s shield.']]],
+    ['shield', 'Shield hits', 'Dome with ripples from every hit.'],
+    ['shield_break', 'Shield breaks', 'The dome collapses, then comes back up.']]],
+  ['Support', [
+    ['nano', 'Construction spray', 'Builder assembles a structure.'],
+    ['mine_land', 'Land mine', 'A tall fountain of earth.']]],
   ['Strategic', [
     ['silo', 'Missile silo strike', 'Launch, smoke column, map-wide arc, huge blast.'],
+    ['interceptor', 'Interceptor', 'Anti-missile battery kills an incoming warhead in the air.'],
+    ['doomsday', 'DOOMSDAY', 'The ultimate weapon: warning glow, white flash, shock dome, towering cloud, ash.'],
     ['demolish', 'Building destroyed', 'Secondary blasts, collapse, burning rubble.'],
     ['wreck', 'Unit destroyed', 'Blast, cook-off, smouldering wreck.']]]
 ];
@@ -50,13 +61,42 @@ const ACTIONS = GROUPS.flatMap(g => g[1]);
 
 // ---------- terrain ----------
 function hgt(x, z) {
-  let h = 1.6 * Math.sin(x * .07) * Math.cos(z * .06) + .8 * Math.sin(x * .15 + z * .1) + 2.2;
-  if (x < -75) h += (-75 - x) * .12 * (1 + .5 * Math.sin(z * .05));
-  if (x > 32) h -= (x - 32) * .55;
-  return Math.max(h, -9);
+  let h = 1.3 * Math.sin(x * .07) * Math.cos(z * .06) + .6 * Math.sin(x * .15 + z * .1) + 3.9;
+  if (x < -75) h += Math.min(150, -75 - x) * .12 * (1 + .5 * Math.sin(z * .05));
+  if (x > 32) h -= (x - 32) * .4;
+  const e = Math.max(Math.abs(z) - 210 + 18 * Math.sin(x * .03), -x - 290 + 14 * Math.sin(z * .04)); if (e > 0) h -= e * .45;
+  return Math.max(h, -12);
+}
+// the same height in GLSL, so that beach and foam follow the shore exactly at every pixel
+const HGT = `float hgt(vec2 p){ float x = p.x, z = p.y; float h = 1.3 * sin(x * .07) * cos(z * .06) + .6 * sin(x * .15 + z * .1) + 3.9;
+  if (x < -75.) h += min(150., -75. - x) * .12 * (1. + .5 * sin(z * .05)); if (x > 32.) h -= (x - 32.) * .4;
+  float e = max(abs(z) - 210. + 18. * sin(x * .03), -x - 290. + 14. * sin(z * .04)); if (e > 0.) h -= e * .45; return max(h, -12.); }
+float mh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float mn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mh(i), mh(i + vec2(1., 0.)), f.x), mix(mh(i + vec2(0., 1.)), mh(i + vec2(1., 1.)), f.x), f.y); }
+float edge(float v, float f){ float w = fwidth(v) * 1.2 + f; return smoothstep(-w, w, v); }`;
+function groundMat() {
+  const m = toonSoft(0xffffff).clone(), C = c => { const k = new THREE.Color(c); return `vec3(${k.r.toFixed(4)}, ${k.g.toFixed(4)}, ${k.b.toFixed(4)})`; };
+  m.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(transformed, 1.)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;\n' + HGT).replace('#include <color_fragment>', `
+{ vec2 p = vW.xz; float n = mn(p * .045) * .65 + mn(p * .13 + 4.) * .35, n2 = mn(p * .5), h = hgt(p) + (n - .5) * .7;
+  vec3 c = mix(${C(0x7cc653)}, ${C(0x69b445)}, edge(n - .53, .02)); c = mix(c, ${C(0x5aa33d)}, edge(n - .7, .02)); c = mix(c, ${C(0xc9b27a)}, edge(mn(p * .03 + 20.) * .7 + n2 * .1 - .6, .015));
+  c = mix(c, ${C(0x86a04c)}, edge(h - 11., .2)); float s = edge(1.55 - h, .01); c = mix(c, ${C(0xefdca2)}, s); c *= 1. - .16 * (1. - smoothstep(0., .12, abs(h - 1.6))) * step(-1., h); c = mix(c, ${C(0xd8c185)}, edge(.42 - hgt(p), .02)); c = mix(c, ${C(0x5d9aa0)}, smoothstep(-.4, -3.5, h));
+  c *= .965 + .05 * step(.55, n2); diffuseColor.rgb *= c; }`);
+  }; m.customProgramCacheKey = () => 'fxground'; return m;
+}
+function waterMat() {
+  const u = THREE.UniformsUtils.merge([THREE.UniformsLib.fog]); u.t = {value: 0};
+  return new THREE.ShaderMaterial({uniforms: u, fog: true, transparent: true, depthWrite: false, vertexShader: 'varying vec3 vW;\n#include <fog_pars_vertex>\nvoid main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
+    fragmentShader: `uniform float t; varying vec3 vW;\n#include <fog_pars_fragment>\n${HGT}
+void main(){ vec2 p = vW.xz; float d = -hgt(p), n = mn(p * .06 + t * vec2(.05, .03)) * .6 + mn(p * .19 - t * vec2(.07, .02)) * .4; float k = clamp(d / 11., 0., 1.);
+  vec3 c = mix(vec3(.36, .82, .90), vec3(.16, .60, .88), edge(k - .16 + (n - .5) * .1, .03)); c = mix(c, vec3(.11, .49, .80), edge(k - .5 + (n - .5) * .16, .03)); c = mix(c, vec3(.09, .43, .74), edge(k - .92 + (n - .5) * .1, .03));
+  float foam = 1. - smoothstep(.1 + n * .35, .22 + n * .4, d + .08 * sin(t * 1.3 + p.y * .08)); float w1 = d - 1.1 - .35 * sin(t * .8 + n * 5.); foam = max(foam, (1. - smoothstep(.05, .12, abs(w1))) * step(.42, n) * .7);
+  float gl = smoothstep(.93, .97, sin(p.x * .23 + p.y * .15 + t * 1.3 + n * 7.)) * smoothstep(.56, .6, mn(p * .08 + t * .04)) * .26; c = mix(c, vec3(1.), max(foam, gl)); float a = max(mix(.45, .84, smoothstep(0., 5., d)), foam);
+  gl_FragColor = vec4(c, a);\n#include <fog_fragment>\n}`});
 }
 function baseScene(sky) {
-  const s = new THREE.Scene(); s.background = new THREE.Color(sky); s.fog = new THREE.Fog(sky, 200, 520);
+  const s = new THREE.Scene(); s.background = new THREE.Color(sky); s.fog = new THREE.Fog(sky, 420, 1500);
   s.add(new THREE.HemisphereLight(0xffffff, 0x667755, 1.25));
   const d = new THREE.DirectionalLight(0xfff4e0, 2.6); d.position.set(-60, 110, 50); d.castShadow = true;
   d.shadow.mapSize.set(2048, 2048); Object.assign(d.shadow.camera, {left: -140, right: 140, top: 110, bottom: -110, near: 10, far: 360});
@@ -85,6 +125,10 @@ const SLOTS = {
   a_rock: ['rocket_artillery', 'a', () => PR.rocketTruck('a'), 9, -58, -6, E_ + .15], a_arty: ['artillery_vehicle', 'a', A.artillery, 12, -70, -24, E_ - .25],
   a_mortar: ['mortar_battery', 'a', () => PR.mortarPit('a'), 8, -48, -30, E_], a_plasma: ['plasma_artillery', 'a', () => PR.plasmaGun('a'), 10, -92, -6, E_],
   a_silo: ['missile_silo', 'a', () => PR.silo('a'), 13, -104, -50, E_], a_ship: ['destroyer', 'a', A.warship, 34, 72, -26, 0, 0],
+  a_gat: ['gatling_tower', 'a', () => PR.mortarPit('a'), 6, -20, -18, E_], a_rail: ['rail_artillery', 'a', () => PR.plasmaGun('a'), 14, -80, 20, E_],
+  a_cont: ['continental_cannon', 'a', () => PR.plasmaGun('a'), 26, -122, 18, E_], a_doom: ['doomsday_silo', 'a', () => PR.silo('a'), 30, -150, -34, E_],
+  a_build: ['builder_vehicle', 'a', A.tank, 7, -64, 48, 0], a_site: ['energy_storage', 'a', () => PR.factory('a'), 9, -64, 66, 0],
+  v_am: ['anti_missile', 'v', () => PR.rocketTruck('v'), 10, 2, -76, W_], v_mine: ['naval_mine_field', 'v', null, 9, 62, -4, 0, 0], a_amph: ['amphibious_tank', 'a', A.tank, 9, 54, 74, 0],
   a_bomber: ['bomber', 'a', A.fighter, 20, -200, 30, E_, 32], a_hbomb: ['heavy_bomber', 'a', big(A.fighter, 1.6), 28, -200, 0, E_, 44],
   v_bot: ['assault_bot', 'v', Vx.robot, 5.5, 6, 24, W_], v_cmd: ['commander_t1', 'v', Vx.commander, 9, 18, 38, W_],
   v_tank: ['main_tank', 'v', Vx.tank, 9.5, 14, 6, W_], v_arty: ['artillery_vehicle', 'v', Vx.artillery, 11, 24, -18, W_],
@@ -92,41 +136,36 @@ const SLOTS = {
   v_jet: ['fighter', 'v', Vx.fighter, 13, 40, 0, 0, 34], v_sub: ['attack_sub', 'v', Vx.sub, 22, 74, 34, Math.PI, -3.5]
 };
 function place(key) {
-  const [id, side, fb, size, x, z, ry, y] = SLOTS[key], m = build(id, side, fb);
+  const [id, side, fb, size, x, z, ry, y] = SLOTS[key], m = build(id, side, fb || (() => { const g = G(), k = new THREE.Mesh(sph(1, 14, 10), toon(0x3a3f46)); k.position.y = -.2; g.add(k); return g; }));
   const box = new THREE.Box3().setFromObject(m), sz = box.getSize(new V()), k = size / Math.max(sz.x, sz.z, sz.y * .6, .01);
   const h = G(); h.add(m); h.scale.setScalar(k); h.rotation.y = ry; h.position.set(x, y ?? hgt(x, z), z);
-  h.userData = {key, id, box: box.clone(), ud: m.userData || {}, home: h.position.clone(), yaw0: ry, aim: null};
+  h.userData = {key, id, box: box.clone(), ud: m.userData || {}, home: h.position.clone(), yaw0: ry, aim: null, s0: k};
   return h;
 }
 
 let E = null, renderer, snd, $;
 function buildEffects() {
-  const s = baseScene(0x9fd6ff), cam = new THREE.PerspectiveCamera(42, 1, .5, 1200);
+  const s = baseScene(0x9fd6ff), cam = new THREE.PerspectiveCamera(42, 1, 1, 3500);
   cam.position.set(-40, 92, 140);
-  const ctl = new OrbitControls(cam, renderer.domElement); ctl.target.set(-12, 0, -4); ctl.enableDamping = true; ctl.maxPolarAngle = 1.4; ctl.minDistance = 25; ctl.maxDistance = 380;
-  const geo = new THREE.PlaneGeometry(300, 200, 120, 80).rotateX(-Math.PI / 2), p = geo.attributes.position, col = [];
-  const c = new THREE.Color();
-  for (let i = 0; i < p.count; i++) {
-    const y = hgt(p.getX(i), p.getZ(i)); p.setY(i, y);
-    c.set(y < -.5 ? 0x5f9aa0 : y < .9 ? 0xf0dc9a : y < 2.6 ? 0x7ccf4e : y < 6 ? 0x5fb043 : y < 10 ? 0x6e9e44 : 0x8f8a74); col.push(c.r, c.g, c.b);
+  const ctl = new OrbitControls(cam, renderer.domElement); ctl.target.set(-12, 0, -4); ctl.enableDamping = true; ctl.maxPolarAngle = 1.45; ctl.minDistance = 20; ctl.maxDistance = 900;
+  const geo = new THREE.PlaneGeometry(760, 620, 304, 248).rotateX(-Math.PI / 2), p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) { p.setX(i, p.getX(i) - 120); p.setY(i, hgt(p.getX(i), p.getZ(i))); }
+  geo.computeVertexNormals(); const ter = new THREE.Mesh(geo, groundMat()); ter.receiveShadow = true; s.add(ter);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color: 0x4d8a98})); floor.position.y = -12.2; s.add(floor);
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000).rotateX(-Math.PI / 2), waterMat()); water.renderOrder = 2; water.name = 'water'; s.add(water);
+  // trees: three instanced parts with outlines
+  let seed = 3; const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }, spots = [];
+  for (let i = 0; i < 260 && spots.length < 130; i++) {
+    const x = -280 + rnd() * 305, z = -190 + rnd() * 380, y = hgt(x, z); if (y < 2 || Math.abs(z - 8) < 24 && x > -60 && x < 30 || Math.hypot(x - 10, z + 150) < 26) continue;
+    let ok = true; for (const k in SLOTS) if (Math.hypot(x - SLOTS[k][4], z - SLOTS[k][5]) < SLOTS[k][3] * .7 + 5) ok = false; if (ok) spots.push([x, y, z, .8 + rnd() * .7, rnd()]);
   }
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
-  const ter = new THREE.Mesh(geo, toonSoft(0xffffff, {vertexColors: true})); ter.receiveShadow = true; s.add(ter);
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(260, 300).rotateX(-Math.PI / 2), toon(0x3fb5ff, {transparent: true, opacity: .72}));
-  water.position.set(162, 0, 0); s.add(water);
-  let seed = 3; const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
-  const trunk = cyl(.35, .5, 2.4, 8), crown = sph(1.7, 12, 9), crown2 = sph(1.2, 12, 9);
-  for (let i = 0; i < 60; i++) {
-    const x = -140 + rnd() * 165, z = -90 + rnd() * 180, y = hgt(x, z);
-    if (y < 1.2 || Math.abs(z - 8) < 20 && x > -55 && x < 30 || Math.hypot(x + 104, z + 50) < 16 || Math.hypot(x - 26, z + 46) < 14 || Math.hypot(x + 92, z + 6) < 9) continue;
-    const t = G(); t.position.set(x, y, z); t.scale.setScalar(.8 + rnd() * .7);
-    P(t, trunk, toon(0x7a5232), 0, 1.2); P(t, crown, toon(rnd() < .5 ? 0x4fae3b : 0x66c24a), 0, 3.4); P(t, crown2, toon(0x5fbf45), .9, 4.2); s.add(t);
-  }
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), c = new THREE.Color(), tree = (g, dx, dy, cols) => { const m = new THREE.InstancedMesh(g, toon(0xffffff), spots.length), o = new THREE.InstancedMesh(outlineGeo(g), outlineMat, spots.length); spots.forEach(([x, y, z, k, r], i) => { m.setMatrixAt(i, M.compose(new V(x + dx * k, y + dy * k, z), Q, new V(k, k, k))); m.setColorAt(i, c.set(cols[Math.floor(r * cols.length)])); }); o.instanceMatrix = m.instanceMatrix; m.castShadow = m.receiveShadow = true; m.frustumCulled = o.frustumCulled = false; s.add(m, o); };
+  tree(cyl(.35, .5, 2.8, 8), 0, 1, [0x7a5232]); tree(sph(1.7, 14, 10), 0, 3.4, [0x4fae3b, 0x66c24a]); tree(sph(1.2, 12, 9), .9, 4.2, [0x5fbf45, 0x55b040]);
   const u = {}; for (const k in SLOTS) { u[k] = place(k); s.add(u[k]); }
   u.a_bomber.visible = u.a_hbomb.visible = false;
   const fx = new FX(s, hgt, snd, {waterLevel: 0});
   const dome = fx.shieldDome(u.v_cmd.position.clone().add(new V(0, 4.5, 0)), 7.5, 0xff9a4a); dome.visible = false;
-  E = {scene: s, cam, ctl, fx, u, t: 0, battle: false, next: 0, dome, jet: {st: 'fly', a: 0}, focus: null, follow: true, nextSilo: 25};
+  E = {scene: s, cam, ctl, fx, u, water, t: 0, battle: false, next: 0, dome, jet: {st: 'fly', a: 0}, focus: null, follow: true, nextSilo: 25};
 }
 
 // ---------- helpers ----------
@@ -202,11 +241,23 @@ function fire(a, auto = false) {
     case 'rail': { focus(-12, 6, 75); const t = centre('a_tank', .5); aim('v_tank', t); fx.rail(() => mz('v_tank'), t, {col: 0xffa04a}); later(.22, () => fx.armorHit(t, new V(1, 0, 0), {sc: 1.2})); break; }
     case 'plasma_blue': { focus(-30, -20, 150); const t = centre('v_fac', .2); aim('a_plasma', t, .5); fx.plasma(() => mz('a_plasma'), gnd(t.clone()), {col: 'blue', n: 3, interval: .45, arc: true, spread: 8, sc: 1.1}); break; }
     case 'plasma_orange': { focus(-12, 22, 75); fx.plasma(() => mz('v_bot'), () => near(centre('a_bot', .5), 2), {col: 'orange', n: 6, interval: .15, speed: 80, sc: .6}); break; }
-    case 'shield': { focus(-6, 32, 85); E.dome.visible = true; busy.dome = E.t + 4;
+    case 'shield': { focus(-6, 32, 85); E.dome.userData.set(1); busy.dome = E.t + 4;
       const c = E.dome.position, t = c.clone().add(new V(-7.5, -1.5, 0));
       fx.mgBurst(() => mz('a_bot'), t, {n: 12, rate: 11, spread: 1.5, hit: false});
       for (let i = 0; i < 12; i++) later(i / 11 + .12, () => fx.shieldHit(t.clone().add(new V(0, (Math.random() - .5) * 4, (Math.random() - .5) * 5)), c, 7.5, {col: 0xff9a4a, sc: .6}));
       aim('a_tank', c); later(.4, () => { const m = mz('a_tank'); fx.muzzle(m, c.clone().sub(m).normalize(), 1.3); snd.cannon({p: m}); fx.shell(m, t, 1, {onHit: p => fx.shieldHit(p, c, 7.5, {col: 0xff9a4a, sc: 1.6})}); }); break; }
+    case 'gatling': { focus(-8, 4, 75); const t = gnd(centre('v_tank').add(new V(-5, 0, 0))); aim('a_gat', t); fx.gatling(() => mz('a_gat', 0), t, {dur: 1.8, walk: new V(0, 0, 14)}); break; }
+    case 'rail_arty': { focus(-26, 0, 130); const t = gnd(new V(18, 0, 16)); aim('a_rail', t, .06); fx.railArtillery(() => mz('a_rail'), t, {charge: .35, T: .22}); break; }
+    case 'continental': { if (!once('cont', 6)) return; focus(-50, 0, 210); const t = gnd(new V(4, 0, -140)); aim('a_cont', t, .7); later(.05, () => fx.continentalCannon(mz('a_cont'), t, {T: 5})); later(3.4, () => focus(4, -130, 170)); break; }
+    case 'mine': { focus(62, -4, 90); const m = u.v_mine; fx.mineBlast(new V(m.position.x, -1, m.position.z), 1.8); break; }
+    case 'mine_land': { focus(-14, -4, 80); fx.mineBlast(gnd(new V(-14, 0, -2)), 1.6); break; }
+    case 'amphib': { focus(56, 70, 85); E.amph = 7; if (E.wake) E.wake.stop(); E.wake = fx.underwaterTrail(u.a_amph, {dur: 7}); break; }
+    case 'nano': { focus(-64, 58, 60); const h = u.a_site; fx.nano(() => mz('a_build'), () => centre('a_site', .5), 0x7fe6ff, {dur: 4, w: 3}); fx.emit(4, k => { h.scale.y = h.userData.s0 * (.08 + .92 * k); }); break; }
+    case 'interceptor': { if (!once('silo', 11)) return; focus(-30, -60, 230); const h = fx.strategicStrike(mz('a_silo'), new V(20, 0, -80), {sc: 4.5, T: 6}); later(5.2, () => fx.interceptor(() => mz('v_am', 0), h, {T: 1.1})); break; }
+    case 'doomsday': { if (!once('doom', 36)) return; if (E.follow) E.track = true; const h = u.a_doom.userData.ud, t = gnd(new V(10, 0, -150));
+      if (h.openDoors) { fx.emit(1.2, k => h.openDoors(k)); later(9, () => fx.emit(1.5, k => h.openDoors(1 - k))); } if (h.missile) h.missile.visible = false;
+      E.silo = fx.doomsday(mz('a_doom'), t, 9, {onImpact: () => { E.track = false; if (h.missile) later(20, () => { h.missile.visible = true; }); }}); later(5.5, () => { if (E.follow) { E.track = false; E.focus = {t: new V(0, 55, -120), dist: 520}; } }); break; }
+    case 'shield_break': { focus(-6, 32, 85); E.dome.visible = true; busy.dome = E.t + 4; E.dome.userData.set(1); later(.6, () => fx.shieldBreak(E.dome)); later(2, () => fx.shieldRaise(E.dome)); break; }
     case 'silo': { if (!once('silo', 16)) return; if (E.follow) E.track = true;
       E.silo = fx.strategicStrike(mz('a_silo'), new V(40, 0, -58), {sc: 4.5, T: 6, onImpact: () => { E.track = false; E.focus = E.follow ? {t: new V(30, 0, -50), dist: 220} : null; }}); break; }
     case 'demolish': { if (!once('fac', 14)) return; focus(20, -40, 110); const h = u.v_fac;
@@ -238,7 +289,8 @@ function updateEffects(dt) {
   E.t += dt; const {u, fx} = E;
   for (const k in u) { const h = u[k], an = h.userData.ud.anim; if (typeof an === 'function' && h.visible) { try { an(E.t, 0); } catch (e) { h.userData.ud.anim = null; } } applyAim(h); }
   if (!u.v_tank.userData.aim) aim('v_tank', u.a_tank.position.clone().add(new V(0, 2, 0)));
-  updateJet(dt);
+  updateJet(dt); E.water.material.uniforms.t.value = E.t;
+  if (E.amph > 0) { E.amph -= dt; const h = u.a_amph, d = Math.min(1, E.amph) * 7 * dt; h.position.z -= d; h.rotation.y = Math.PI; h.position.y = hgt(h.position.x, h.position.z); if (E.amph <= 0) { h.position.copy(h.userData.home); } }
   if (E.dome.visible && E.t > (busy.dome || 0)) E.dome.visible = false;
   if (E.run) { // bomber stick
     const r = E.run; r.t += dt; const x = -150 + r.t * 70; u.a_bomber.position.set(x, 32, -2);
@@ -252,7 +304,7 @@ function updateEffects(dt) {
   }
   if (E.battle && E.t > E.next) {
     E.next = E.t + .7 + Math.random() * .9;
-    const pool = ['mg', 'mg', 'chaingun', 'cannon', 'cannon', 'arty', 'mortar', 'howitzer', 'rocket_arty', 'missiles', 'torpedo', 'flak', 'aa_missile', 'bombs', 'carpet', 'strafe', 'naval_guns', 'water_miss', 'depth_charge', 'laser', 'rail', 'plasma_blue', 'plasma_orange', 'sniper', 'armor', 'shield', 'wreck', 'demolish'];
+    const pool = ['mg', 'mg', 'chaingun', 'cannon', 'cannon', 'arty', 'mortar', 'howitzer', 'rocket_arty', 'missiles', 'torpedo', 'flak', 'aa_missile', 'bombs', 'carpet', 'strafe', 'naval_guns', 'water_miss', 'depth_charge', 'laser', 'rail', 'plasma_blue', 'plasma_orange', 'sniper', 'armor', 'shield', 'wreck', 'demolish', 'gatling', 'gatling', 'rail_arty', 'continental', 'mine', 'mine_land', 'nano', 'interceptor'];
     let a = pool[Math.floor(Math.random() * pool.length)]; if (E.t > E.nextSilo) { a = 'silo'; E.nextSilo = E.t + 45; }
     const f = E.follow; E.follow = false; fire(a, true); E.follow = f;
   }
@@ -270,17 +322,15 @@ export default async function create(ctx) {
   $('.sound').addEventListener('change', e => { snd.on = e.target.checked; });
   $('.vol').addEventListener('input', e => { snd.setVolume ? snd.setVolume(+e.target.value) : 0; });
   $('.follow').addEventListener('change', e => { E.follow = e.target.checked; if (!E.follow) { E.focus = null; E.track = false; } });
-  ctx.overlay.innerHTML = '<div class="hint">Drag to turn · scroll to zoom</div><div class="fxflash" style="position:absolute;inset:0;background:#fffbe8;opacity:0;pointer-events:none"></div>';
-  const flash = ctx.overlay.querySelector('.fxflash');
+  ctx.overlay.innerHTML = '<div class="hint">Drag to turn · scroll to zoom</div>';
   await loadCatalogs();
   buildEffects();
   return {
-    api: {fire, advance(sec) { for (let t = 0; t < sec; t += 1 / 30) tick(1 / 30); }, stats: () => E.fx.stats(), fx: () => E.fx, actions: () => ACTIONS.map(a => a[0])},
+    api: {fire, advance(sec) { for (let t = 0; t < sec; t += 1 / 30) tick(1 / 30); }, look(x, z, dist = 100, y = 0, pitch = .7, yaw = 0) { E.follow = false; E.focus = null; E.ctl.target.set(x, y, z); E.cam.position.set(x + Math.sin(yaw) * Math.cos(pitch) * dist, y + Math.sin(pitch) * dist, z + Math.cos(yaw) * Math.cos(pitch) * dist); E.ctl.update(); }, stats: () => E.fx.stats(), fx: () => E.fx, actions: () => ACTIONS.map(a => a[0])},
     show() { E.ctl.enabled = true; }, hide() { E.ctl.enabled = false; },
     resize(w, h) { E.cam.aspect = w / h; E.cam.updateProjectionMatrix(); },
     frame(dt) {
       tick(dt);
-      flash.style.opacity = Math.min(.9, E.fx.screenFlash).toFixed(3);
       const off = E.fx.shakeOffset(); E.cam.position.add(off); renderer.render(E.scene, E.cam); E.cam.position.sub(off);
     }
   };

@@ -416,4 +416,29 @@ export class Snd {
     for (const s of [...oscs, sh, vib, lfo]) { s.start(t); s.stop(e + .15); }
     this.tone(.09, 3200, 300, .12, 'sine', 0, o);
   }
+  // ---------- round 3 ----------
+  rumble(dur = 8, vol = .5, o) { // very low rolling thunder that swells and dies away
+    if (!this.live()) return; const c = this.ctx, {head, t} = this.bus(o, .3), s = c.createBufferSource(); s.buffer = this.noise; s.loop = true; s.playbackRate.value = .45;
+    const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(190, t); f.frequency.exponentialRampToValueAtTime(60, t + dur);
+    const g = c.createGain(); g.gain.setValueAtTime(.001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(1.2, dur * .15)); g.gain.exponentialRampToValueAtTime(vol * .45, t + dur * .5); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+    const lf = c.createOscillator(), lg = c.createGain(); lf.frequency.value = .9; lg.gain.value = 26; lf.connect(lg).connect(f.frequency); s.connect(f).connect(g).connect(head); s.start(t, Math.random()); s.stop(t + dur + .05); lf.start(t); lf.stop(t + dur + .05);
+  }
+  gatling(dur = 1.4, o = {}) { this.motor(dur + .25, o); const rate = 24, n = Math.floor(dur * rate); for (let i = 0; i < n; i++) this.play('mini', {send: .3, v: 1.1, ...o, rate: .82, delay: (o.delay || 0) + .28 + i / rate, gap: 0, jit: .03, vj: .08, pri: i === 0}); }
+  interceptor(o) { this.play('launch', {send: .4, rate: 1.45, pri: true, gap: .04, ...o}); this.tone(.35, 700, 2600, .05, 'sine', 0, o); }
+  interceptHit(o) { this.play('flak', {send: .5, rate: .7, pri: true, v: 1.3, ...o}); this.play('ex2', {send: .6, pri: true, rate: 1.15, ...o}); }
+  mine(o = {}) { if (o.water) this.uwBoom(1.8, {...o, rate: 1.2}); else this.play('ex1', {send: .35, pri: true, rate: 1.1, ...o}); this.play('clang', {send: .3, rate: .7, v: .6, ...o}); }
+  railArty(o) { this.play('rail', {send: .5, pri: true, rate: .68, v: 1.2, ...o}); this.play('arty', {send: .5, pri: true, rate: 1.35, v: .7, ...o}); }
+  continental(o) { this.play('arty', {send: .6, pri: true, rate: .62, v: 1.5, jit: 0, ...o}); this.play('ex3', {send: .6, pri: true, rate: .7, ...o}); this.rumble(4, .3, o); }
+  alarm(dur = 4, o) { // two-tone warning horn
+    if (!this.live()) return; const c = this.ctx, {head, t} = this.bus(o, .4), a = c.createOscillator(), b = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain(); a.type = 'sawtooth'; b.type = 'square'; f.type = 'lowpass'; f.frequency.value = 1500;
+    for (let k = 0; k < dur; k += .9) for (const [d, fr] of [[0, 392], [.45, 311]]) { a.frequency.setValueAtTime(fr, t + k + d); b.frequency.setValueAtTime(fr * .5, t + k + d); }
+    g.gain.setValueAtTime(.001, t); g.gain.exponentialRampToValueAtTime(.07, t + .1); g.gain.setValueAtTime(.07, t + dur - .2); g.gain.exponentialRampToValueAtTime(.001, t + dur); a.connect(f); b.connect(f); f.connect(g).connect(head); for (const s of [a, b]) { s.start(t); s.stop(t + dur + .05); }
+  }
+  doomsdayLaunch(o) { this.play('silo', {send: .6, pri: true, jit: 0, rate: .72, v: 1.5, ...o}); this.rumble(8, .45, o); }
+  doomsdayImpact(o) { this.play('nuke', {send: .8, pri: true, jit: 0, vj: 0, rate: .7, v: 1.7, ...o}); this.play('nuke', {send: .8, pri: true, jit: 0, rate: .5, v: 1.1, gap: 0, ...o, delay: 1.6}); this.rumble(20, .7, o); this.rumble(9, .45, {...o, delay: 7}); }
+  nano(dur = .6, o) { // soft construction shimmer, at most a few at a time
+    if (!this.live()) return; const now = this.ctx.currentTime; if (now - (this.last.nano || -9) < .22) return; this.last.nano = now; this.nz(dur, 2600, 4200, 5, .035, 'bandpass', 0, o); this.tone(dur, 620 + Math.random() * 160, 900, .012, 'triangle', 0, o); this.tone(dur * .7, 1240, 1500, .007, 'sine', dur * .2, o);
+  }
+  shieldUp(o) { this.tone(.9, 90, 420, .14, 'sine', 0, o); this.tone(.9, 180, 850, .05, 'triangle', 0, o); this.nz(.8, 400, 3000, 2, .06, 'bandpass', 0, o); }
+  shieldDown(o) { this.play('zap', {send: .5, rate: .55, pri: true, v: 1.3, ...o}); this.tone(.8, 420, 60, .16, 'sawtooth', 0, o); }
 }

@@ -23,16 +23,16 @@ export function buildSky(def, size, sunDir) {
     const n = cl.n * 5, im = new THREE.InstancedMesh(geo, mat, n), m = new THREE.Matrix4(), q = new THREE.Quaternion();
     let k = 0;
     for (let i = 0; i < cl.n; i++) {
-      const a = R() * Math.PI * 2, r = size * (cl.inner ?? .85) + R() * size * .9, cx = Math.cos(a) * r, cz = Math.sin(a) * r, cy = (cl.y ?? .25) * size + R() * size * .12, sc = size * .035 * (cl.scale ?? 1);
+      const a = R() * Math.PI * 2, r = size * Math.max(1.25, cl.inner ?? 1.25) + R() * size * .9, cx = Math.cos(a) * r, cz = Math.sin(a) * r, cy = (cl.y ?? .25) * size + R() * size * .12, sc = size * .024 * (cl.scale ?? 1);
       for (let j = 0; j < 5; j++) { const s = sc * (1.6 - Math.abs(j - 2) * .3) * (.7 + R() * .5); m.compose(new THREE.Vector3(cx + (j - 2) * sc * 1.5, cy + R() * sc * .5, cz + (R() - .5) * sc * 1.5), q, new THREE.Vector3(s * 1.3, s * .7, s)); im.setMatrixAt(k++, m); }
     }
     im.frustumCulled = false; g.add(im);
     const og = geo.clone(); og.deleteAttribute('uv'); og.deleteAttribute('normal'); const olg = mergeVertices(og); olg.computeVertexNormals();
-    const ol = new THREE.InstancedMesh(olg, vegOutline(0, .045), n);
+    const ol = new THREE.InstancedMesh(olg, vegOutline(0, .022), n);
     ol.instanceMatrix = im.instanceMatrix; ol.frustumCulled = false; g.add(ol);
     g.userData.clouds = [im, ol];
   }
-  g.userData.mat = sm;
+  g.userData.mat = sm; g.userData.dome = dome;
   return g;
 }
 

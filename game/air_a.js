@@ -2,12 +2,22 @@
 // Owned by the air-and-naval agent.
 import * as THREE from 'three';
 import {P, G, toon, glow, glass, loft, wing, fin, lathe, cyl, sph, cap, tor, barrel} from './lib.js';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {vloft} from './models_a.js';
 export {vloft};
 
 // ============================== kit ==============================
 const gc = new Map();
 export const cg = (k, f) => { let g = gc.get(k); if (!g) gc.set(k, g = f()); return g; };
+// merged geometry, cached by key. parts: [geo, x, y, z, rx, ry, rz, order, scale]. One mesh + one outline instead of many.
+export const mg = (key, parts) => cg('mg_' + key, () => mergeGeometries(parts().map(([geo, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, ord = 'XYZ', sc = 1]) => {
+  const src = geo.index ? geo.toNonIndexed() : geo, o = new THREE.BufferGeometry();
+  o.setAttribute('position', src.getAttribute('position').clone()); o.setAttribute('normal', src.getAttribute('normal').clone());
+  return o.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, ord)), new THREE.Vector3(sc, sc, sc)));
+})));
+const range = n => Array.from({length: n}, (_, i) => i);
+// fan disc turning about z: n pitched blades from radius r0 to R, merged into one mesh. Vertical axis: put it in a group turned -90 deg about x.
+export const fanGeo = (n, r0, R, chord, pitch = .4) => mg(`fan${n}_${r0}_${R}_${chord}_${pitch}`, () => { const g = wing([[-chord * .4, r0], [chord * .4, r0], [chord * .5, R], [-chord * .5, R]], .045); return range(n).map(i => [g, 0, 0, 0, Math.PI / 2, pitch, i * Math.PI * 2 / n, 'ZYX']); });
 export const mz = (par, x = 0, y = 0, z = 0) => { const o = new THREE.Object3D(); o.position.set(x, y, z); par.add(o); return o; };
 export const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const UP = V3(0, 1, 0);
@@ -39,9 +49,20 @@ export function xAt(s, yt) {
 }
 // horizontal stripe hugging a hull at height yt (boot topping, armour belt, deck edge)
 export function belt(par, st, yt, th, mat, grow = .07, z0 = -1e9, z1 = 1e9) {
-  const a = Math.max(z0, st[0].z), b = Math.min(z1, st[st.length - 1].z), zs = [];
-  for (let i = 0; i <= 24; i++) zs.push(a + (b - a) * i / 24);
-  return P(par, loft(zs.map(z => ({z, w: 2 * xAt(stAt(st, z), yt) + grow, h: th, y: yt, n: 8})), 24), mat);
+  const lo = st[0].z, hi = st[st.length - 1].z, a = Math.max(z0, lo), b = Math.min(z1, hi), zs = [];
+  for (let i = 0; i <= 16; i++) zs.push(a + (b - a) * i / 16);
+  for (const s of st) if (s.z > a && s.z < b) zs.push(s.z);   // hit every station, so corners follow the hull exactly
+  const X = z => 2 * xAt(stAt(st, z), yt);
+  zs.sort((p, q) => p - q); const zz = zs.filter((z, i) => !i || z - zs[i - 1] > .02);
+  while (zz.length > 3 && X(zz[zz.length - 1]) === 0) zz.pop();   // stripe leaves the surface: stop there, no drip
+  while (zz.length > 3 && X(zz[0]) === 0) zz.shift();
+  const R = zz.map((z, i) => {   // widen on slanted faces so the stripe keeps an even height over the surface
+    const p = zz[Math.max(0, i - 1)], q = zz[Math.min(zz.length - 1, i + 1)], sl = Math.max(Math.abs((X(z) - X(p)) / ((z - p) || 1)), Math.abs((X(q) - X(z)) / ((q - z) || 1))) / 2;
+    const k = grow < .1 ? Math.min(3.5, Math.hypot(1, sl)) : Math.min(1, (z - a) / 1.5, (b - z) / 1.5);
+    return {z, w: X(z) + grow * k, h: th, y: yt, n: 8};
+  });
+  if (grow < .1) { if (zz[zz.length - 1] === hi && X(hi) > .1) R[R.length - 1].z += grow * .6; if (zz[0] === lo && X(lo) > .1) R[0].z -= grow * .6; }
+  return P(par, loft(R, 20), mat);
 }
 // mirrored pair of flat surfaces; pts for the right side, x measured from the root at +x
 export function wings2(par, pts, th, mat, x = 0, y = 0, z = 0, dih = 0) {
@@ -57,15 +78,11 @@ export function pylon(par, x, y, z, len, h, mat) {
 // free-fall bomb (nose +z), ~3 long at s = 1: ogive nose, fuze, arming band, cruciform fins in a ring
 export function bomb(par, x, y, z, s, body, acc, finMat = body, strakes = null) {
   const b = G(); b.position.set(x, y, z); b.scale.setScalar(s); par.add(b);
-  P(b, cg('bmb', () => lathe([[0, -1.5], [.12, -1.5], [.15, -1.3], [.24, -.85], [.3, -.3], [.31, .2], [.3, .62], [.26, .95], [.19, 1.2], [.1, 1.38], [.05, 1.46], [0, 1.47]], 20).rotateX(Math.PI / 2)), body);
-  P(b, cg('bmbBand', () => cyl(.318, .318, .1, 20).rotateX(Math.PI / 2)), acc, 0, 0, .7);
-  P(b, cg('bmbBand2', () => cyl(.315, .315, .05, 20).rotateX(Math.PI / 2)), acc, 0, 0, .45);
-  P(b, cg('bmbFuze', () => cyl(.035, .05, .14, 8).rotateX(Math.PI / 2)), acc, 0, 0, 1.5);
   const fg = cg('bmbFin', () => wing([[.12, -.9], [.47, -1.25], [.47, -1.6], [.13, -1.52]], .05));
-  for (let i = 0; i < 4; i++) P(b, fg, finMat, 0, 0, 0, 0, 0, i * Math.PI / 2 + Math.PI / 4);
-  P(b, cg('bmbRing', () => tor(.47, .035, 20)), finMat, 0, 0, -1.43);
-  P(b, cg('bmbLug', () => cyl(.04, .04, .14, 6)), finMat, 0, .33, .15);
-  if (strakes) { const sg = cg('bmbStr', () => wing([[.25, .4], [.62, -.1], [.62, -.4], [.25, -.6]], .05)); for (const a of [0, Math.PI]) P(b, sg, strakes, 0, 0, 0, 0, 0, a); }
+  P(b, cg('bmb', () => lathe([[0, -1.5], [.12, -1.5], [.15, -1.3], [.24, -.85], [.3, -.3], [.31, .2], [.3, .62], [.26, .95], [.19, 1.2], [.1, 1.38], [.05, 1.46], [0, 1.47]], 16).rotateX(Math.PI / 2)), body);
+  P(b, mg('bmbAcc', () => [[cyl(.318, .318, .1, 16).rotateX(Math.PI / 2), 0, 0, .7], [cyl(.315, .315, .05, 16).rotateX(Math.PI / 2), 0, 0, .45], [cyl(.035, .05, .14, 8).rotateX(Math.PI / 2), 0, 0, 1.5]]), acc);
+  P(b, mg('bmbTail', () => [...range(4).map(i => [fg, 0, 0, 0, 0, 0, i * Math.PI / 2 + Math.PI / 4]), [tor(.47, .035, 16), 0, 0, -1.43], [cyl(.04, .04, .2, 6), 0, .36, .15]]), finMat);
+  if (strakes) P(b, cg('bmbStr', () => wing([[-.25, .4], [.25, .4], [.62, -.1], [.62, -.4], [.25, -.6], [-.25, -.6], [-.62, -.4], [-.62, -.1]], .05)), strakes);
   return b;
 }
 // missile (nose +z), centred on z; userData.tip = Object3D at the nose
@@ -75,7 +92,7 @@ export function missile(par, x, y, z, len, r, body, tip, finMat = body) {
   P(g, cg(k + 'n', () => lathe([[0, len * .755], [r, len * .755], [r * .82, len * .88], [r * .4, len * .97], [0, len]], 16).rotateX(Math.PI / 2)), tip);
   const tf = cg(k + 'f', () => wing([[r * .8, len * .03], [r * 3.3, 0], [r * 3.3, len * .1], [r * .8, len * .2]], Math.max(.04, r * .35)));
   const mf = cg(k + 'm', () => wing([[r * .8, len * .5], [r * 2.2, len * .55], [r * 2.2, len * .6], [r * .8, len * .66]], Math.max(.035, r * .3)));
-  for (let i = 0; i < 4; i++) { P(g, tf, finMat, 0, 0, 0, 0, 0, i * Math.PI / 2 + Math.PI / 4); P(g, mf, finMat, 0, 0, 0, 0, 0, i * Math.PI / 2 + Math.PI / 4); }
+  P(g, mg(k + 'fins', () => range(4).flatMap(i => [tf, mf].map(q => [q, 0, 0, 0, 0, 0, i * Math.PI / 2 + Math.PI / 4]))), finMat);
   g.userData.tip = mz(g, 0, 0, len); return g;
 }
 // jet nozzle facing -z with a hot core; userData.glow = the core disc
@@ -98,7 +115,10 @@ export function rotor(par, x, y, z, n, R, chord, blade, hub, tipMat) {
   P(r, lathe([[0, -.35], [.45, -.35], [.5, -.1], [.42, .15], [.2, .32], [0, .35]], 18), hub);
   const bg = wing([[.35, -chord * .5], [R * .9, -chord * .45], [R, -chord * .15], [R, chord * .3], [R * .9, chord * .5], [.35, chord * .5]], .09);
   const tg = wing([[R * .88, -chord * .47], [R, -chord * .15], [R, chord * .3], [R * .88, chord * .5]], .1);
-  for (let i = 0; i < n; i++) { const a = i * Math.PI * 2 / n; P(r, bg, blade, 0, .05, 0, 0, a, 0); if (tipMat) P(r, tg, tipMat, 0, .06, 0, 0, a, 0); P(r, cyl(.09, .09, .5, 8), hub, Math.cos(a) * .45, .05, -Math.sin(a) * .45, 0, a, Math.PI / 2); }
+  const k = `rot${n}_${R}_${chord}`, an = range(n).map(i => i * Math.PI * 2 / n);
+  P(r, mg(k, () => an.map(a => [bg, 0, .05, 0, 0, a, 0])), blade);
+  if (tipMat) P(r, mg(k + 't', () => an.map(a => [tg, 0, .06, 0, 0, a, 0])), tipMat);
+  P(r, mg(k + 'h', () => an.map(a => [cyl(.09, .09, .5, 8), Math.cos(a) * .45, .05, -Math.sin(a) * .45, 0, a, Math.PI / 2])), hub);
   return r;
 }
 // propeller turning about z (blades in the xy plane), spinner pointing +z
@@ -106,7 +126,7 @@ export function prop(par, x, y, z, n, R, chord, blade, spinner) {
   const p = G(); p.position.set(x, y, z); par.add(p);
   P(p, lathe([[0, -.3], [R * .16, -.3], [R * .15, .1], [R * .08, .45], [0, .6]], 18).rotateX(Math.PI / 2), spinner);
   const bg = wing([[-chord * .5, R * .12], [chord * .5, R * .12], [chord * .45, R * .8], [chord * .2, R], [-chord * .3, R]], .07);
-  for (let i = 0; i < n; i++) { const m = P(p, bg, blade); m.rotation.order = 'ZYX'; m.rotation.set(Math.PI / 2, .35, i * Math.PI * 2 / n); }
+  P(p, mg(`prop${n}_${R}_${chord}`, () => range(n).map(i => [bg, 0, 0, 0, Math.PI / 2, .35, i * Math.PI * 2 / n, 'ZYX'])), blade);
   return p;
 }
 // tail rotor / fenestron fan turning about x
@@ -202,7 +222,7 @@ export function strike_fighter() {
   canopy(b, 0, .78, 3.5, .52, .5, 2.4, GS(), D(), [-.55, -.05, .45]);
   P(b, loft([{z: -4.4, w: .5, h: .25, y: .74}, {z: -.5, w: 1.0, h: .55, y: .78}, {z: 1.2, w: .9, h: .6, y: .8}, {z: 1.5, w: .4, h: .3, y: .8}]), L());
   wings2(b, [[0, 2.4], [2.2, -.6], [5.6, -2.8], [5.6, -3.6], [0, -4.4]], .26, M(), 1.6, -.05);
-  wings2(b, [[0, 4.8], [.65, 2.1], [.4, 1.6], [0, 2.0]], .14, M(), 1.5, -.02);
+  wings2(b, [[.2, 6.0], [1.0, 4.3], [1.75, 2.9], [1.75, 1.2], [.2, 1.2]], .14, M(), 0, .02);   // chines running into the intakes
   wings2(b, [[.4, -3.75], [5.2, -3.15], [5.2, -3.5], [.4, -4.28]], .09, L(), 1.6, .09);
   P(b, fin([[0, -3], [3.4, -5.6], [3.4, -6.6], [0, -6.8]], .22), M(), 0, .7);
   P(b, fin([[2.9, -5.2], [3.4, -5.6], [3.4, -6.6], [2.9, -6.5]], .24), L(), 0, .7);
@@ -232,6 +252,7 @@ export function bomber() {
   P(b, loft(st), L());
   for (const z of [9.2, 6, 1.5, -5, -7.5]) band(b, st, z, D());
   belt(b, st, -.35, .14, M(), .06, -8, 10.6);
+  P(b, cg('canS', () => sph(1, 26, 16)), toon(0x6fb0d6), 0, -.18, 10.8).scale.set(.7, .7, 1.02);
   canopy(b, 0, -.18, 10.8, .78, .78, 1.1, GS(), D(), [-.2, .35]);
   canopy(b, 0, 1.05, 8.4, .92, .55, 1.5, GS(), D(), [-.3, .25]);
   wings2(b, [[0, 2.6], [10.5, -1.0], [10.5, -2.6], [0, -2.4]], .42, M(), 1.1, .95, 0, -.03);
@@ -245,7 +266,7 @@ export function bomber() {
     P(b, cyl(.62, .62, .06, 20), D(), x, -.45, 3.36, Math.PI / 2);
     const f = G(); f.position.set(x, -.45, 3.33); b.add(f); fans.push(f);
     P(f, lathe([[0, 0], [.22, 0], [.12, .35], [0, .45]], 14).rotateX(Math.PI / 2), ME());
-    for (let i = 0; i < 8; i++) blade(f, cg('fanb', () => wing([[-.08, .15], [.08, .15], [.1, .6], [-.1, .6]], .04)), ME(), i * Math.PI / 4, .4);
+    P(f, fanGeo(8, .15, .6, .2), ME());
     noz.push(nozzle(b, x, -.45, -1.75, .48, .7, ME(), AC.hot, D()));
     pylon(b, sx * 7.4, .8, -1.0, 2.0, .32, D());
     aBomb(b, sx * 7.4, .14, -.9, .85);
@@ -289,7 +310,7 @@ export function heavy_bomber() {
     P(b, cyl(.66, .66, .06, 20), D(), x, y0, le + .86, Math.PI / 2);
     const f = G(); f.position.set(x, y0, le + .84); b.add(f); fans.push(f);
     P(f, lathe([[0, 0], [.24, 0], [.12, .38], [0, .5]], 14).rotateX(Math.PI / 2), ME());
-    for (let i = 0; i < 8; i++) blade(f, cg('fanb2', () => wing([[-.09, .15], [.09, .15], [.11, .64], [-.11, .64]], .04)), ME(), i * Math.PI / 4, .4);
+    P(f, fanGeo(8, .15, .64, .22), ME());
     noz.push(nozzle(b, x, y0, le - 4.55, .5, .75, ME(), AC.hot, D()));
   }
   for (const sx of [-1, 1]) {
@@ -303,7 +324,7 @@ export function heavy_bomber() {
   const bombBay = bay(b, -1.8, -8.2, 5.6, 1.1, .9, D(), L(), M());
   for (const z of [-6.5, -3.1, .3, 3.7]) for (const sx of [-1, 1]) aBomb(b, sx * .55, -2.14, z, .93);
   const turs = [];
-  for (const [z, y, ry, sc] of [[8.3, 1.85, 0, 1], [-14.0, 1.45, Math.PI, .9], [2, -1.88, Math.PI, .85]]) {
+  for (const [z, y, ry, sc] of [[8.3, 1.85, 0, 1], [-14.0, 1.45, Math.PI, .9], [8.6, -1.76, Math.PI, .85]]) {
     const t = G(); t.position.set(0, y, z); t.rotation.set(0, ry, y < 0 ? Math.PI : 0); t.scale.setScalar(sc); b.add(t); turs.push(t);
     P(t, cyl(.78, .78, .16, 18), D());
     P(t, cg('hbt', () => new THREE.SphereGeometry(.72, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2)), M());
@@ -311,7 +332,7 @@ export function heavy_bomber() {
     for (const sx of [-1, 1]) P(t, barrel(.07, 1.7), ME(), sx * .22, .25, .4);
   }
   P(b, cyl(.035, .035, 1.6, 6), D(), 0, 2.4, 6, .3); P(b, cyl(.035, .035, 1.2, 6), D(), 0, -2.2, 9, -.3);
-  g.userData = {muzzle: mz(turs[0], .22, .25, 2.1), muzzles: turs.map(t => mz(t, -.22, .25, 2.1)), bombBay, anim: t => {
+  g.userData = {muzzle: mz(turs[0], .22, .25, 2.1), muzzles: turs.map(t => mz(t, -.22, .25, 2.1)), bombBay, turrets: [...turs], anim: t => {
     flyBob(b, t, .45); pulse(noz, t); for (const f of fans) f.rotation.z = t * 20;
     turs[0].rotation.y = Math.sin(t * .5) * .8; turs[1].rotation.y = Math.PI + Math.sin(t * .6) * .5;
   }};
@@ -367,7 +388,7 @@ export function builder_plane() {
   for (const sx of [-1, 1]) {
     const nc = vloft([{z: -.6, w: 1.0, h: 1.4}, {z: 0, w: 1.3, h: 1.9}, {z: 1.8, w: 1.25, h: 1.8}, {z: 2.4, w: .9, h: 1.2}]);
     P(b, nc, L(), sx * 5.4, .2, .3);
-    P(b, cyl(.66, .66, .12, 20), M(), sx * 5.4, 1.3, .3);
+    P(b, vloft([{z: 1.05, w: 1.36, h: 1.95}, {z: 1.22, w: 1.36, h: 1.95}]), M(), sx * 5.4, .2, .3);
     rots.push(rotor(b, sx * 5.4, 2.85, .3, 3, 2.7, .55, D(), ME(), BY()));
     P(b, NL(), glow(sx > 0 ? 0x55ff77 : 0xff4a4a), sx * 6.05, 1.0, .3);
     P(b, loft([{z: -1.6, w: .5, h: .6, n: 3}, {z: -1, w: .9, h: 1.0, n: 3}, {z: 1.4, w: .9, h: 1.0, n: 3}, {z: 1.9, w: .5, h: .6, n: 3}]), M(), sx * 1.45, -.7, -.2);   // cargo pods
@@ -383,7 +404,8 @@ export function builder_plane() {
   P(arm, cyl(.22, .12, .4, 12), D(), 0, -1.35, 2.75, 1.0);
   P(arm, sph(.14, 10, 8), GLA(), 0, -1.48, 2.95);
   P(arm, tor(.24, .04, 16), GLA(), 0, -1.45, 2.92, 1.0);
-  g.userData = {muzzle: mz(arm, 0, -1.5, 3.0), anim: t => { flyBob(b, t, .6); rots[0].rotation.y = t * 14; rots[1].rotation.y = -t * 14; arm.rotation.x = Math.sin(t * 1.3) * .15; }};
+  const tip = mz(arm, 0, -1.5, 3.0);
+  g.userData = {muzzle: tip, nano: tip, anim: t => { flyBob(b, t, .6); rots[0].rotation.y = t * 14; rots[1].rotation.y = -t * 14; arm.rotation.x = Math.sin(t * 1.3) * .15; }};
   return g;
 }
 
@@ -398,7 +420,7 @@ function skids(par, x, y, z0, z1, mat, strut) {
 function rocketPod(par, x, y, z, len, r, body, face) {
   P(par, lathe([[0, -len / 2], [r * .7, -len / 2], [r, -len / 2 + .2], [r, len / 2 - .05], [r * .9, len / 2], [0, len / 2]], 18).rotateX(Math.PI / 2), body, x, y, z);
   P(par, cyl(r * .8, r * .8, .04, 18), face, x, y, z + len / 2, Math.PI / 2);
-  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; P(par, cg('rpH', () => cyl(.06, .06, .05, 8)), toon(0x111317), x + Math.cos(a) * r * .5, y + Math.sin(a) * r * .5, z + len / 2 + .01, Math.PI / 2); }
+  P(par, mg('rpH' + r, () => range(7).map(i => { const a = i * Math.PI / 3, k = i < 6 ? r * .52 : 0; return [cyl(.06, .06, .05, 8), Math.cos(a) * k, Math.sin(a) * k, 0, Math.PI / 2]; })), toon(0x111317), x, y, z + len / 2 + .01);
   return mz(par, x, y, z + len / 2 + .1);
 }
 
@@ -410,7 +432,7 @@ export function light_gunship() {
   band(b, st, -.3, D()); belt(b, st, 1.05, .14, L(), .05, -1.6, 2.9);
   canopy(b, 0, 1.75, 1.85, .84, .82, 1.25, GS(), D(), [-.1]);
   P(b, loft([{z: -1.6, w: .7, h: .5, y: 2.6}, {z: -.8, w: 1.1, h: .8, y: 2.7}, {z: .6, w: 1.0, h: .75, y: 2.7}, {z: 1.0, w: .5, h: .3, y: 2.65}]), L());
-  const boom = [{z: -1.2, w: .75, h: .85, y: 2.0}, {z: -5.2, w: .34, h: .44, y: 2.3}, {z: -5.6, w: .3, h: .4, y: 2.35}];
+  const boom = [{z: -5.6, w: .3, h: .4, y: 2.35}, {z: -5.2, w: .34, h: .44, y: 2.3}, {z: -1.2, w: .75, h: .85, y: 2.0}];
   P(b, loft(boom), M()); band(b, boom, -3.2, D());
   P(b, fin([[-.5, -5.0], [1.3, -5.5], [1.5, -6.6], [-.6, -6.7], [-.75, -5.8]], .34), M(), 0, 2.3);
   P(b, tor(.48, .1, 20), D(), 0, 2.45, -5.95, 0, Math.PI / 2);
@@ -435,7 +457,7 @@ export function medium_gunship() {
   belt(b, st, 1.0, .14, L(), .05, -2.4, 5);
   canopy(b, 0, 2.0, 3.55, .56, .52, .95, GS(), D(), [-.2, .35]);
   canopy(b, 0, 2.5, 2.0, .6, .56, 1.0, GS(), D(), [-.1, .4]);
-  const boom = [{z: -2.2, w: 1.0, h: 1.2, y: 1.9}, {z: -8, w: .4, h: .55, y: 2.45}, {z: -8.5, w: .3, h: .4, y: 2.5}];
+  const boom = [{z: -8.5, w: .3, h: .4, y: 2.5}, {z: -8, w: .4, h: .55, y: 2.45}, {z: -2.2, w: 1.0, h: 1.2, y: 1.9}];
   P(b, loft(boom), M()); band(b, boom, -5, D());
   P(b, fin([[-.3, -7.4], [2.0, -8.3], [2.1, -9.0], [-.3, -8.6]], .22), M(), 0, 2.4);
   wings2(b, [[0, -6.6], [1.5, -7.0], [1.5, -7.5], [0, -7.5]], .14, M(), .15, 2.3);
@@ -458,7 +480,7 @@ export function medium_gunship() {
     limb(b, V3(sx * .75, .9, 1.2), V3(sx * 1.05, .3, 1.3), .07, D());
     P(b, cyl(.3, .3, .2, 14), D(), sx * 1.12, .3, 1.3, 0, 0, Math.PI / 2);
   }
-  P(b, cyl(.15, .15, .1, 10), D(), 0, 1.6, -7.5, 0, 0, Math.PI / 2);
+  P(b, cyl(.2, .2, .14, 12), D(), 0, 1.72, -7.7, 0, 0, Math.PI / 2); limb(b, V3(0, 2.3, -7.2), V3(.13, 1.72, -7.7), .05, ME());
   const chin = G(); chin.position.set(0, .72, 4.0); b.add(chin);
   P(chin, sph(.36, 14, 10), D());
   P(chin, barrel(.07, 1.6), ME(), 0, -.05, .2); P(chin, barrel(.11, .5), D(), 0, -.05, .25);

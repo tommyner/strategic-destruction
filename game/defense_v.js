@@ -71,7 +71,7 @@ export function missile_turret() {
   P(tur, lathe([[0, -.5], [.85, 0], [.65, .5], [0, .62]], 6), M(), 0, 0, 0, 0, HEX);
   P(tur, sph(.22, 12, 8), GL(), 0, .1, .7);
   P(tur, fin([[0, .1], [1.1, -.6], [1.1, -.9], [0, -.6]], .12), AU(), 0, .5);
-  const bar = G(); tur.add(bar);
+  const bar = G(); bar.rotation.x = -.3; tur.add(bar);
   const muzzles = [];
   for (const sx of [-1, 1]) {
     const p = G(); p.position.set(sx * .7, 0, 0); p.rotation.z = sx * .22; bar.add(p);
@@ -133,8 +133,8 @@ export function mortar_battery() {
   }
   const tur = G(); tur.position.y = .5; g.add(tur);
   P(tur, cyl(1.9, 2.1, .4, 6), GR(), 0, .2, 0, 0, HEX);
-  for (const sx of [-1, 1]) P(tur, fin([[0, 1.0], [1.8, .5], [1.8, -.5], [0, -1.0]], .3), M(), sx * 1.4, .4);
-  const bar = G(); bar.position.set(0, 1.7, 0); tur.add(bar);
+  for (const sx of [-1, 1]) P(tur, fin([[0, 1.0], [2.0, .5], [2.0, -.5], [0, -1.0]], .3), M(), sx * 1.4, .4);
+  const bar = G(); bar.position.set(0, 1.95, 0); bar.rotation.x = -1.1; tur.add(bar);
   P(bar, cyl(.22, .22, 3.0, 6), ME(), 0, 0, 0, 0, 0, Math.PI / 2);
   P(bar, rbox(2.1, 2.1, 1.0, 3, .12), GR(), 0, 0, -.5);
   const muzzles = [];
@@ -160,7 +160,7 @@ export function flak_battery() {
   const ring = G(); ring.position.set(0, 2.5, -.6); tur.add(ring);
   P(ring, tor(.75, .09, 6), AU());
   for (const sx of [-1, 1]) P(tur, fin([[0, -.4], [1.1, -1.4], [1.1, -1.8], [0, -1.5]], .14), AU(), sx * .7, 1.5, 0, 0, 0, sx * -.6);
-  const bar = G(); bar.position.set(0, 1.1, .8); tur.add(bar);
+  const bar = G(); bar.position.set(0, 1.1, .8); bar.rotation.x = -.6; tur.add(bar);
   P(bar, rbox(1.4, 1.0, 1.2, 3, .1), GR());
   const spins = [], muzzles = [];
   for (const sx of [-1, 1]) {
@@ -175,7 +175,7 @@ export function flak_battery() {
   }
   g.userData = {muzzle: muzzles[0], muzzles, turret: tur, barrel: bar, footprint: [8, 8],
     anim: t => { spins.forEach((s, i) => s.rotation.z = t * (i ? -16 : 16)); ring.rotation.y = t * 2; ring.rotation.x = Math.PI / 2 + Math.sin(t) * .4;
-      tur.rotation.y = Math.sin(t * 1.2) * 1.2; bar.rotation.x = -.8 + Math.sin(t * 1.5) * .1; }};
+      tur.rotation.y = Math.sin(t * 1.2) * 1.2; bar.rotation.x = -.6 + Math.sin(t * 1.5) * .1; }};
   return g;
 }
 
@@ -225,7 +225,7 @@ export function plasma_artillery() {
   for (const sx of [-1, 1]) {
     P(tur, fin([[0, -1.0], [2.4, -3.2], [2.4, -4.0], [0, -3.6]], .2), AU(), sx * 1.9, 2.9, 0, 0, 0, sx * -.6);
     P(tur, wing(mirror([[2.5, 1.4], [3.2, .4], [3.2, -3.4], [2.5, -4.0]], sx), .26), GR(), 0, 1.3);
-    P(tur, cap(.09, 4.0, 6), GL(), sx * 2.9, 1.9, -1.2, Math.PI / 2);
+    P(tur, cap(.09, 4.0, 6), GL(), sx * 2.85, 1.47, -1.3, Math.PI / 2);
   }
   const orb = P(tur, sph(1.0, 20, 14), GL(), 0, 3.9, -3.4);
   const cage = [];
@@ -285,11 +285,11 @@ export function missile_silo() {
   const openDoors = k => {
     const kd = ease(k / .55), km = ease((k - .45) / .55);
     for (const h of petals) h.rotation.x = 1.95 * kd;
-    mis.position.y = rest + (top - rest) * km;
+    mis.visible = km > .001; mis.position.y = mis.visible ? rest + (top - rest) * km : top;
   };
-  openDoors(1);
-  g.userData = {muzzle: mz(mis, 0, 10.2, 0), missile: mis, openDoors, footprint: [15, 15],
-    anim: t => { openDoors(clamp01((.5 - .5 * Math.cos(t * .55)) * 1.5 - .25)); tips.forEach((m, i) => blink(m, t, 4, i * 2)); }};
+  openDoors(0);
+  const u = g.userData = {muzzle: mz(mis, 0, 10.2, 0), missile: mis, openDoors, footprint: [15, 15], demo: false,
+    anim: t => { if (u.demo) openDoors(clamp01((.5 - .5 * Math.cos(t * .55)) * 1.5 - .25)); tips.forEach((m, i) => blink(m, t, 4, i * 2)); }};
   return g;
 }
 
@@ -300,14 +300,13 @@ export function torpedo_launcher() {
   P(b, lathe([[3.42, -.05], [3.42, .2], [3.2, .2], [3.2, -.05]], 6), AU(), 0, 0, 0, 0, HEX);
   P(b, lathe([[0, .8], [2.7, .8], [2.45, 1.0], [0, 1.0]], 6), M(), 0, 0, 0, 0, HEX);
   P(b, tor(2.0, .12, 6), GL(), 0, -.95, 0, Math.PI / 2);
-  P(b, spire(.35, 2.6), AU(), 0, 1.0, -2.0);
-  const tip = P(b, sph(.13, 10, 8), GL(), 0, 3.7, -2.0);
   const tur = G(); tur.position.y = 1.0; b.add(tur);
   P(tur, cyl(1.3, 1.45, .35, 6), D(), 0, .17, 0, 0, HEX);
   P(tur, pod(2.6, 2.2, .9, .75), GR());
   P(tur, loft([{z: .1, w: 1.0, h: .12, y: 1.18, n: 3}, {z: .9, w: .5, h: .1, y: 1.05, n: 3}]), GL());
-  P(tur, fin([[0, -.4], [.9, -1.2], [.9, -1.5], [0, -1.3]], .12), AU(), 0, 1.15);
-  const bar = G(); bar.position.set(0, .7, .4); bar.rotation.x = .3; tur.add(bar);
+  P(tur, spire(.3, 2.0), AU(), 0, 1.0, -.6);
+  const tip = P(tur, sph(.13, 10, 8), GL(), 0, 3.1, -.6);
+  const bar = G(); bar.position.set(0, .85, .4); bar.rotation.x = .08; tur.add(bar);
   const muzzles = [];
   for (const sx of [-1, 1]) {
     P(bar, barrel(.32, 3.4, 6), M(), sx * .45, 0, 0);
@@ -396,7 +395,7 @@ export function satellite_uplink() {
   const yaw = G(); yaw.position.y = 2.6; g.add(yaw);
   P(yaw, cyl(2.6, 2.9, .5, 6), D(), 0, .25, 0, 0, HEX);
   for (const sx of [-1, 1]) P(yaw, fin([[0, -1.1], [4.0, -.4], [4.0, .4], [0, 1.1]], .5), M(), sx * 2.2, .5);
-  P(yaw, sph(.35, 12, 8), GL(), 0, 1.0, 0);
+  P(yaw, sph(.5, 14, 10), GL(), 0, .6, 0);
   const pit = G(); pit.position.y = 4.1; yaw.add(pit);
   P(pit, cyl(.4, .4, 4.6, 6), ME(), 0, 0, 0, 0, 0, Math.PI / 2);
   P(pit, pod(1.6, 2.0, 1.2, 0), GR(), 0, 0, -1.3);

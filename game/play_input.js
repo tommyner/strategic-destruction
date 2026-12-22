@@ -9,10 +9,10 @@ export class Input {
     const c = {x: w.x0 + w.size / 2, z: w.z0 + w.size / 2}; this.cam.yaw = Math.atan2(this.cam.x - c.x, this.cam.z - c.z);
     this.keys = new Set(); this.mouse = {x: -1, y: -1, in: false}; this.box = null; this.groups = {}; this.mode = null; this.place = null;
     this.lastClick = {t: 0, id: 0}; this.drag = null; this.active = true; this.ghost = null; this.edgePan = true;
-    this.ray = new THREE.Raycaster();
+    this.ray = new THREE.Raycaster(); this.armed = false;
     const on = (el, ev, fn, opt) => { el.addEventListener(ev, fn, opt); (this.offs ||= []).push(() => el.removeEventListener(ev, fn, opt)); };
     on(this.dom, 'pointerdown', e => this.down(e)); on(window, 'pointermove', e => this.move(e)); on(window, 'pointerup', e => this.up(e));
-    on(this.dom, 'wheel', e => { if (!this.active) return; e.preventDefault(); this.cam.dist = Math.max(40, Math.min(w.size * .95, this.cam.dist * (e.deltaY > 0 ? 1.12 : 1 / 1.12))); }, {passive: false});
+    on(this.dom, 'wheel', e => { if (!this.active) return; e.preventDefault(); this.cam.dist = Math.max(32, Math.min(w.size * .9, this.cam.dist * (e.deltaY > 0 ? 1.12 : 1 / 1.12))); }, {passive: false});
     on(this.dom, 'contextmenu', e => { if (this.active) e.preventDefault(); });
     on(this.dom, 'pointerleave', () => { this.mouse.in = false; });
     on(window, 'keydown', e => this.key(e, true)); on(window, 'keyup', e => this.key(e, false));
@@ -39,7 +39,7 @@ export class Input {
     const cam = this.camera;
     cam.position.set(c.x + Math.sin(c.yaw) * Math.cos(pitch) * c.dist, this.camGround + Math.sin(pitch) * c.dist, c.z + Math.cos(c.yaw) * Math.cos(pitch) * c.dist);
     cam.lookAt(c.x, this.camGround, c.z); cam.far = Math.max(2500, w.size * 3); cam.near = Math.max(.5, c.dist / 300); cam.updateProjectionMatrix();
-    if (this.place && this.mouse.in) this.updateGhost();
+    this.view.camYaw = c.yaw; if (this.place && this.mouse.in) this.updateGhost();
   }
   jump(x, z) { this.cam.x = x; this.cam.z = z; }
   // world point under a screen pixel (CSS px), by ray-marching the height field
@@ -75,7 +75,7 @@ export class Input {
     if (e.button === 1) { e.preventDefault(); this.drag = {k: 'rot', x: p.x, y: p.y, yaw: this.cam.yaw, pitch: this.cam.pitch}; return; }
     if (e.button === 2) { this.drag = {k: 'r', x: p.x, y: p.y}; return; }
     if (e.button !== 0) return;
-    if (this.place) { this.doPlace(e.shiftKey); return; }
+    if (this.place) { if (this.place.def?.wall) { const g = this.pick(p.x, p.y); if (g) this.drag = {k: 'wall', x: p.x, y: p.y, gx: g.x, gz: g.z}; return; } this.doPlace(e.shiftKey); return; }
     if (this.mode) { this.doMode(p, e.shiftKey); return; }
     this.drag = {k: 'box', x: p.x, y: p.y};
   }
@@ -85,6 +85,7 @@ export class Input {
     const dpr = this.overlay.width / Math.max(1, this.overlay.clientWidth);
     if (this.drag?.k === 'rot') { this.cam.yaw = this.drag.yaw - (p.x - this.drag.x) * .008; this.cam.pitch = Math.max(.35, Math.min(1.45, this.drag.pitch + (p.y - this.drag.y) * .005)); return; }
     if (this.drag?.k === 'box' && Math.hypot(p.x - this.drag.x, p.y - this.drag.y) > 5) this.box = {x0: Math.min(this.drag.x, p.x) * dpr, y0: Math.min(this.drag.y, p.y) * dpr, x1: Math.max(this.drag.x, p.x) * dpr, y1: Math.max(this.drag.y, p.y) * dpr};
+    if (this.drag?.k === 'wall') { const g = this.pick(p.x, p.y); if (g) this.wall = this.wallLine(this.drag, g); return; }
     if (p.inside && !this.drag) { const h = this.pickEntity(p.x, p.y); this.view.hover = h ? h.id : 0; }
   }
   up(e) {
@@ -92,6 +93,7 @@ export class Input {
     const p = this.local(e), d = this.drag; this.drag = null;
     if (!d) return;
     if (d.k === 'r' && e.button === 2) { if (this.place || this.mode) { this.cancel(); return; } if (Math.hypot(p.x - d.x, p.y - d.y) < 8) this.command(p, e.shiftKey); return; }
+    if (d.k === 'wall') { const l = this.wall || this.wallLine(d, {x: d.gx, z: d.gz}); this.wall = null; this.placeWall(l, e.shiftKey); return; }
     if (d.k !== 'box' || e.button !== 0) return;
     const own = x => x.team === this.team;
     if (this.box) {
@@ -114,6 +116,7 @@ export class Input {
     const sel = this.sel().filter(x => x.team === this.team); if (!sel.length) return;
     const g = this.pick(p.x, p.y), en = this.pickEntity(p.x, p.y), s = this.sim, ids = sel.map(x => x.id);
     const builders = sel.filter(x => x.def.builder);
+    const silo = sel.length === 1 && sel[0].def.silo; if (silo) { this.cb.onMsg?.(s.canLaunch(sel[0].id) ? 'Press L, then left-click the target to launch' : 'The missile is not ready yet', 'info'); return; }
     if (en && en.team !== this.team) { s.order(ids, {type: 'attack', target: en.id}, queue); this.cb.onFlash?.(en.x, en.z, '#ff5050'); return; }
     if (en && en.team === this.team && builders.length && (en.built < 1 || en.hp < en.def.hp || en.upgrade || (en.def.factory && en.prod))) { s.order(builders.map(b => b.id), {type: en.def.factory && en.built >= 1 ? 'guard' : 'repair', target: en.id}, queue); return; }
     if (!g) return;
@@ -122,12 +125,21 @@ export class Input {
     if (en && en.team === this.team && !this.view.selected.has(en.id) && en.def.kind === 'unit') { s.order(ids, {type: 'guard', target: en.id}, queue); return; }
     s.orderGroup(ids, 'move', g.x, g.z, queue); this.cb.onFlash?.(g.x, g.z, '#7dff8a');
   }
+  // all idle builders, for the button and the I key; each press goes to the next one
+  idleBuilders() { return this.sim.list.filter(e => e.alive && e.team === this.team && e.def.builder && e.built >= 1 && !e.orders.length && !e.upgrade && !e.work); }
+  nextIdle() { const l = this.idleBuilders(); if (!l.length) { this.cb.onMsg?.('No idle builders', 'info'); return; } this.idleI = ((this.idleI ?? -1) + 1) % l.length; const e = l[this.idleI]; this.jump(e.x, e.z); this.setSelection([e.id]); }
+  // free / taken metal nodes or vents, shown while a building that needs them is being placed
+  spots() {
+    const d = this.place?.def, W = this.sim.w; if (!d || (d.placement !== 'node' && d.placement !== 'vent') || (d.placement === 'node' && W.metalKind === 'everywhere')) return null;
+    return ((d.placement === 'node' ? W.nodes : W.vents) || []).map(n => ({x: n.x, z: n.z, free: !this.sim.list.some(e => e.alive && e.def.kind === 'building' && Math.abs(e.x - n.x) < 5 && Math.abs(e.z - n.z) < 5 && !(e.team === this.team && e.def.upgradeTo === this.place.id))}));
+  }
   setMode(m) { this.mode = m; this.place = null; this.clearGhost(); this.cb.onMode?.(m); }
   doMode(p, queue) {
     const s = this.sim, ids = this.sel().filter(x => x.team === this.team).map(x => x.id), g = this.pick(p.x, p.y), en = this.pickEntity(p.x, p.y), m = this.mode;
     if (!queue) this.setMode(null);
     if (!ids.length) return;
-    if (m === 'attack') { if (en && en.team !== this.team) s.order(ids, {type: 'attack', target: en.id}, queue); else if (g) s.orderGroup(ids, 'fight', g.x, g.z, queue); }
+    if (m === 'launch') { if (g) { const t = en && en.team !== this.team ? en : g; for (const id of ids) if (this.sim.canLaunch(id)) { this.sim.launch(id, t.x, t.z); break; } } }
+    else if (m === 'attack') { if (en && en.team !== this.team) s.order(ids, {type: 'attack', target: en.id}, queue); else if (g) s.orderGroup(ids, 'fight', g.x, g.z, queue); }
     else if (m === 'move' && g) s.orderGroup(ids, 'move', g.x, g.z, queue);
     else if (m === 'patrol' && g) s.orderGroup(ids, 'patrol', g.x, g.z, queue);
     else if (m === 'guard' && en && en.team === this.team) s.order(ids, {type: 'guard', target: en.id}, queue);
@@ -140,21 +152,33 @@ export class Input {
     fs.forEach((f, i) => this.sim.order(ids, {type: 'reclaim', fid: f.id}, queue || i > 0));
   }
   // ---------- building placement ----------
+  // wall segments every 4 m along the longer axis, so neighbours always touch
+  wallLine(d, g) {
+    const sn = v => Math.round(v / 4) * 4, x0 = sn(d.gx), z0 = sn(d.gz), x1 = sn(g.x), z1 = sn(g.z), m = Math.max(Math.abs(x1 - x0), Math.abs(z1 - z0)) / 4, out = [];
+    for (let i = 0; i <= Math.min(40, m); i++) { const x = sn(x0 + (x1 - x0) * i / (m || 1)), z = sn(z0 + (z1 - z0) * i / (m || 1)); out.push({x, z, ok: this.sim.canPlace(this.team, this.place.id, x, z, 0).ok}); }
+    return out;
+  }
+  placeWall(l, shift) {
+    const id = this.place?.id, b = this.sel().filter(x => x.team === this.team && x.def.builder && x.def.builds.includes(id)).map(x => x.id), ok = l.filter(q => q.ok), z = l[l.length - 1]; if (!b.length) { this.cancel(); return; }
+    if (!ok.length) { this.cb.onMsg?.("Can't build walls here", 'warn'); return; }
+    const yaw = Math.abs(l[0].x - z.x) >= Math.abs(l[0].z - z.z) ? 0 : Math.PI / 2; ok.forEach((q, i) => this.sim.order(b, {type: 'build', id, x: q.x, z: q.z, yaw}, shift || i > 0));
+    if (!shift) this.cancel();
+  }
   startPlace(id) {
     this.mode = null; this.clearGhost(); const f = this.sim.teams[this.team].faction;
     const c = {x: this.sim.w.x0 + this.sim.w.size / 2, z: this.sim.w.z0 + this.sim.w.size / 2}, st = this.sim.w.starts[this.team];
-    const yaw = Math.round(Math.atan2(c.x - st.x, c.z - st.z) / (Math.PI / 2)) * Math.PI / 2;
-    this.place = {id, yaw, ok: false}; this.ghost = this.bank.ghost(id, f); this.ghost.rotation.y = yaw; this.scene.add(this.ghost); this.cb.onMode?.('place');
+    const def = this.bank.getDef(id, f), yaw = def.solar || def.wind || def.wall ? 0 : Math.round(Math.atan2(c.x - st.x, c.z - st.z) / (Math.PI / 2)) * Math.PI / 2;
+    this.place = {id, def, yaw, ok: false}; this.ghost = this.bank.ghost(id, f); this.ghost.rotation.y = yaw; this.scene.add(this.ghost); this.cb.onMode?.('place'); this.cb.onPlace?.(def);
     if (this.mouse.in) this.updateGhost(); else this.ghost.visible = false;
   }
-  clearGhost() { if (this.ghost) this.scene.remove(this.ghost); this.ghost = null; }
+  clearGhost() { this.cb.onPlace?.(null); if (this.ghost) this.scene.remove(this.ghost); this.ghost = null; }
   updateGhost() {
     const g = this.pick(this.mouse.x, this.mouse.y); if (!g || !this.ghost) return; this.ghost.visible = true;
     const x = Math.round(g.x / 2) * 2, z = Math.round(g.z / 2) * 2, r = this.sim.canPlace(this.team, this.place.id, x, z, this.place.yaw);
     Object.assign(this.place, {x: r.x ?? x, z: r.z ?? z, ok: r.ok, reason: r.reason, yieldF: r.yieldF});
     const d = this.bank.getDef(this.place.id, this.sim.teams[this.team].faction);
     this.ghost.position.set(this.place.x, d?.placement === 'water' ? 0 : Math.max(0, this.sim.ground(this.place.x, this.place.z)), this.place.z);
-    this.ghost.rotation.y = this.place.yaw; this.bank.setGhostOk(this.ghost, r.ok);
+    this.ghost.rotation.y = r.yaw ?? this.place.yaw; this.bank.setGhostOk(this.ghost, r.ok);
   }
   doPlace(shift) {
     const pl = this.place; if (!pl) return; this.updateGhost();
@@ -165,14 +189,18 @@ export class Input {
     this.cb.onFlash?.(pl.x, pl.z, '#7dff8a');
     if (!shift) this.cancel();
   }
-  cancel() { this.place = null; this.mode = null; this.clearGhost(); this.cb.onMode?.(null); }
+  cancel() { this.place = null; this.mode = null; this.wall = null; this.armed = false; this.cb.onArmed?.(false); if (this.drag?.k === 'wall') this.drag = null; this.clearGhost(); this.cb.onMode?.(null); }
   // ---------- keys ----------
   key(e, down) {
     if (!this.active || e.target.closest?.('input,select,textarea')) return;
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (!down) { this.keys.delete(k); return; }
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) e.preventDefault();
-    if (k === 'Escape') { if (this.place || this.mode) this.cancel(); else this.cb.onPause?.(); return; }
+    if (this.armed && (k === 'Tab' || k === 'Escape' || /^[a-z]$/.test(k))) { // B was pressed: the next letter picks a building from the menu
+      e.preventDefault(); if (k === 'Tab') { this.cb.onBuildTab?.(e.shiftKey ? -1 : 1); return; }
+      this.armed = false; this.cb.onArmed?.(false); if (k !== 'Escape') this.cb.onBuildKey?.(k.toUpperCase()); return;
+    }
+    if (k === 'Escape') { if (this.place || this.mode) this.cancel(); else if (this.view.selected.size && !this.paused?.()) this.setSelection([]); else this.cb.onPause?.(); return; }
     if (this.paused?.()) return;
     const sel = this.ownUnitsSelected();
     if (/^[0-9]$/.test(k)) {
@@ -181,6 +209,10 @@ export class Input {
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (k === 'b') { if (this.sel().some(x => x.team === this.team && (x.def.builder || x.def.factory))) { this.armed = true; this.keys.clear(); this.cb.onArmed?.(true); } return; }
+    if (k === 'i' || k === '.') { this.nextIdle(); return; }
+    if (k === 'l') { if (this.sel().some(x => x.team === this.team && this.sim.canLaunch(x.id))) this.setMode('launch'); return; }
+    if (k === 't' && sel) { this.setMode('repair'); return; }
     if (k === 'a' && sel) { this.setMode('attack'); return; }
     if (k === 's' && sel) { this.sim.order([...this.view.selected], {type: 'stop'}); return; }
     if (k === 'm' && sel) { this.setMode('move'); return; }

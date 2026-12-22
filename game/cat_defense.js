@@ -3,8 +3,10 @@
 import * as A from './defense_a.js';
 import * as V from './defense_v.js';
 const fp = f => `Footprint ${f[0]}×${f[1]}`;
-const e = (id, cat, tier, label, a, v) => ({id, cat, tier, label,
-  a: {...a, build: A[id], size: a.size ?? fp(a.fp)}, v: {...v, build: V[id], size: v.size ?? fp(v.fp)}});
+// gallery silos loop their launch; doors are closed by default and the match never calls anim
+const demo = f => () => { const g = f(); g.userData.demo = true; return g; };
+const e = (id, cat, tier, label, a, v, sc) => ({id, cat, tier, label, ...(sc ? {sc} : {}),
+  a: {...a, build: id === 'missile_silo' ? demo(A[id]) : A[id], size: a.size ?? fp(a.fp)}, v: {...v, build: id === 'missile_silo' ? demo(V[id]) : V[id], size: v.size ?? fp(v.fp)}});
 const SR = 'Short-range turrets', MR = 'Mid-range defences', LR = 'Long-range guns', NV = 'Naval defences', SE = 'Sensors';
 export const CATALOG = [
   e('mg_turret', SR, 1, 'Machine-gun nest',
@@ -27,10 +29,10 @@ export const CATALOG = [
     {name: 'Scatterstorm flak array', role: 'Mid range anti-air. Twin rotary flak pods guided by a sensor orb.', stats: [3, 0, 3, 4], fp: [8, 8]}),
   e('long_cannon', LR, 2, 'Long-range cannon',
     {name: 'Thunderhead cannon', role: 'Long range. Mid-to-late game heavy gun emplacement; shells bases from far behind the front.', stats: [5, 0, 4, 1], fp: [12, 12]},
-    {name: 'Lance rail battery', role: 'Long range. Rail cannon: faster shells, a bit shorter range.', stats: [3, 0, 4, 2], fp: [12, 12]}),
+    {name: 'Lance rail battery', role: 'Long range. Rail cannon: faster shells, a bit shorter range.', stats: [3, 0, 4, 2], fp: [12, 12]}, .5),
   e('plasma_artillery', LR, 3, 'Plasma artillery',
     {name: 'Maelstrom plasma gun', role: 'Very long range, late game. Coil-accelerated plasma shells reach across most of the map.', stats: [5, 0, 5, 1], fp: [15, 15]},
-    {name: 'Sunspear plasma lance', role: 'Very long range, late game. Open twin-prong accelerator with a floating ring array.', stats: [3, 0, 5, 2], fp: [15, 15]}),
+    {name: 'Sunspear plasma lance', role: 'Very long range, late game. Open twin-prong accelerator with a floating ring array.', stats: [3, 0, 5, 2], fp: [15, 15]}, .36),
   e('missile_silo', LR, 3, 'Strategic missile silo',
     {name: 'Sovereign strategic silo', role: 'Map-wide strike. Blast doors open and a heavy missile rises; huge blast, long reload.', stats: [5, 0, 5, 0], fp: [14, 14]},
     {name: 'Nightfall iris silo', role: 'Map-wide strike. Six iris petals fold open to launch; slightly faster reload.', stats: [4, 0, 5, 0], fp: [15, 15]}),

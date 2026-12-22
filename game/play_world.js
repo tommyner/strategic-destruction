@@ -42,7 +42,7 @@ function fallbackMap(id) {
   };
   const N = 160, W = N + 1, step = S / N, H = new Float32Array(W * W);
   for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) H[j * W + i] = raw(-half + i * step, -half + j * step);
-  const height = (x, z) => {
+  let height = (x, z) => {
     const fx = Math.max(0, Math.min(N - 1e-4, (x + half) / step)), fz = Math.max(0, Math.min(N - 1e-4, (z + half) / step)), i = Math.floor(fx), j = Math.floor(fz), a = fx - i, b = fz - j, k = j * W + i;
     return (H[k] * (1 - a) + H[k + 1] * a) * (1 - b) + (H[k + W] * (1 - a) + H[k + W + 1] * a) * b;
   };
@@ -68,6 +68,7 @@ function fallbackMap(id) {
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
   const ter = new THREE.Mesh(geo, toonSoft(0xffffff, {vertexColors: true})); ter.receiveShadow = true; ter.name = 'terrain'; group.add(ter);
+  const hf = heightField(geo, S, 0); height = hf.height;
   const water = new THREE.Mesh(new THREE.PlaneGeometry(S * 1.6, S * 1.6).rotateX(-Math.PI / 2), toon(plate ? 0x3f8fb0 : 0x3fb5ff, {transparent: true, opacity: .72}));
   water.position.y = 0; water.renderOrder = 2; group.add(water);
   // nodes and vents
@@ -78,10 +79,52 @@ function fallbackMap(id) {
   sun.position.set(-half * .5, S * .8, half * .3); group.add(hemi, sun, sun.target);
   const fog = new THREE.Fog(0x9fd6ff, S * .9, S * 3);
   return {
-    meta, render: {group, sun, hemi, update() {}, dispose() { group.traverse(o => o.geometry?.dispose?.()); group.removeFromParent(); }, apply(scene) { scene.fog = fog; scene.background = new THREE.Color(0x9fd6ff); }},
-    world: {size: S, x0: -half, z0: -half, height, metalAt, metalKind: meta.metal, nodes, vents, starts, wind: {dir: .7, strength: .6}, trees, hasWater: true},
+    meta, render: {group, sun, hemi, update() { hf.refresh(); }, dispose() { group.traverse(o => o.geometry?.dispose?.()); group.removeFromParent(); }, apply(scene) { scene.fog = fog; scene.background = new THREE.Color(0x9fd6ff); }},
+    world: {size: S, x0: -half, z0: -half, height, metalAt, metalKind: meta.metal, nodes, vents, starts, wind: {dir: .7, strength: .6}, trees, hasWater: true, flatten: hf.flatten},
     trees
   };
+}
+
+// Editable height field on top of a terrain mesh: fast lookups for the sim, and building pads can be levelled (sim + visuals together).
+// geo: PlaneGeometry-style vertices in rows (W x W) with world size S centred on 0; base: y offset (water level) subtracted for the sim.
+function heightField(geo, S, base) {
+  const pos = geo.attributes.position, W = Math.round(Math.sqrt(pos.count)), N = W - 1, half = S / 2, step = S / N, H = new Float32Array(W * W);
+  for (let k = 0; k < H.length; k++) H[k] = pos.getY(k) - base;
+  const hf = {dirty: false,
+    height(x, z) {
+      const fx = Math.max(0, Math.min(N - 1e-4, (x + half) / step)), fz = Math.max(0, Math.min(N - 1e-4, (z + half) / step)), i = Math.floor(fx), j = Math.floor(fz), a = fx - i, b = fz - j, k = j * W + i;
+      return (H[k] * (1 - a) + H[k + 1] * a) * (1 - b) + (H[k + W] * (1 - a) + H[k + W + 1] * a) * b;
+    },
+    // level a w x d pad at height y, blending into the surroundings
+    flatten(x, z, w, d, y) {
+      const hw = w / 2 + step * .8, hd = d / 2 + step * .8, bl = Math.max(7, step * 2.5), i0 = Math.max(1, Math.floor((x - hw - bl + half) / step)), i1 = Math.min(N - 1, Math.ceil((x + hw + bl + half) / step)), j0 = Math.max(1, Math.floor((z - hd - bl + half) / step)), j1 = Math.min(N - 1, Math.ceil((z + hd + bl + half) / step));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const px = -half + i * step, pz = -half + j * step, o = Math.hypot(Math.max(0, Math.abs(px - x) - hw), Math.max(0, Math.abs(pz - z) - hd)); if (o >= bl) continue;
+        const q = o / bl, t = 1 - q * q * (3 - 2 * q), k = j * W + i; H[k] += (y - H[k]) * t; pos.setY(k, H[k] + base);
+      }
+      hf.dirty = true;
+    },
+    refresh() { if (!hf.dirty) return; hf.dirty = false; pos.needsUpdate = true; geo.computeVertexNormals(); geo.attributes.normal.needsUpdate = true; }};
+  return hf;
+}
+
+// Vegetation of a maps.js map: every plant can be hidden under a building; real trees are also reclaimable sim features.
+const TREEISH = /tree|pine|palm|oak|fir|birch|acacia|jungle|autumn|maple|willow|cypress|dead|snag|bamboo|alien|mushroom|cactus|saguaro|mangrove|baobab|conifer|spruce|broad/i;
+function vegetation(root, base) {
+  const all = [], trees = [], veg = root.getObjectByName('vegetation'), m = new THREE.Matrix4(), zero = new THREE.Matrix4().makeScale(0, 0, 0);
+  for (const g of veg?.children || []) {
+    const ims = g.children.filter(c => c.isInstancedMesh); if (!ims.length) continue; const kind = g.name.replace(/^veg:/, ''), isTree = TREEISH.test(kind);
+    for (let i = 0; i < ims[0].count; i++) {
+      ims[0].getMatrixAt(i, m); const e = m.elements, s = Math.hypot(e[0], e[1], e[2]), p = {ims, i, x: e[12], z: e[14], y: e[13] - base, s, gone: false};
+      if (isTree) { trees.push({x: p.x, z: p.z, s, r: 2.5 * s, e: Math.round(25 + 25 * s), v: 0, ref: p}); }
+      all.push(p);
+    }
+  }
+  const drop = p => { if (p.gone) return; p.gone = true; for (const im of new Set(p.ims.map(x => x.instanceMatrix))) { zero.setPosition(p.x, -500, p.z); zero.toArray(im.array, p.i * 16); im.needsUpdate = true; } };
+  const black = new THREE.Color(.16, .13, .11);
+  return {trees, hide: i => { const t = trees[i]; if (t) drop(t.ref); },
+    burn: i => { const t = trees[i]; if (t) for (const im of t.ref.ims) if (im.instanceColor) { im.setColorAt(t.ref.i, black); im.instanceColor.needsUpdate = true; } },
+    clear(x, z, w, d) { for (const p of all) if (!p.gone && Math.abs(p.x - x) < w / 2 && Math.abs(p.z - z) < d / 2) drop(p); }};
 }
 
 // opts: {maps: maps.js module or null, snd}
@@ -94,11 +137,12 @@ export function loadWorld(mapId, mod, opts = {}) {
       let minH = 1e9; for (let j = 0; j <= 64; j++) for (let i = 0; i <= 64; i++) minH = Math.min(minH, m.height(-half + i * S / 64, -half + j * S / 64));
       const base = hasW ? m.waterLevel : minH - 1;
       m.group.position.y = -base;
-      const height = (x, z) => m.height(x, z) - base;
+      const ter = m.group.getObjectByName('terrain'), hf = ter?.geometry?.attributes?.position ? heightField(ter.geometry, S, base) : null;
+      const height = hf ? hf.height : (x, z) => m.height(x, z) - base, veg = m.trees && m.hideTree ? {trees: m.trees.map(t => ({x: t.x, z: t.z, r: t.r, s: t.s ?? 1, e: t.e, m: t.m || 0, v: 0})), hide: i => m.hideTree(i), burn: i => m.burnTree?.(i), clear: (x, z, w, d) => m.clearArea?.(x, z, w, d)} : vegetation(m.group, base);
       return {
-        meta, render: {group: m.group, sun: m.sun, hemi: m.hemi, update: (dt, t, f) => m.update?.(dt, t, f), dispose: () => m.dispose?.(), apply: s => m.apply?.(s), light: m.light, raw: m},
-        world: {size: S, x0: -half, z0: -half, height, metalAt: (x, z) => m.metalAt(x, z), metalKind: meta?.metal || 'nodes', nodes: m.nodes || [], vents: m.vents || [], starts: m.starts, wind: m.wind || {dir: .6, strength: .6}, trees: [], hasWater: hasW},
-        trees: []
+        meta, render: {group: m.group, sun: m.sun, hemi: m.hemi, update: (dt, t, f) => { hf?.refresh(); m.update?.(dt, t, f); }, dispose: () => m.dispose?.(), apply: s => m.apply?.(s), light: m.light, raw: m},
+        world: {size: S, x0: -half, z0: -half, height, metalAt: (x, z) => m.metalAt(x, z), metalKind: meta?.metal || 'nodes', nodes: m.nodes || [], vents: m.vents || [], starts: m.starts, wind: m.wind || {dir: .6, strength: .6}, trees: veg.trees, hasWater: hasW, flatten: hf ? hf.flatten : null},
+        trees: [], veg
       };
     } catch (e) { console.warn('maps.js buildMap failed, using built-in map:', e); }
   }
