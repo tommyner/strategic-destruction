@@ -1,0 +1,388 @@
+// Economy & tech tab. Owned by the economy agent. HTML only (kind 'html'); all numbers come from economy.js.
+import * as E from './economy.js';
+export const kind = 'html';
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const fmtR = n => n >= E.GLOBAL ? 'map' : fmt(n);
+const fmt = (n, d = 0) => n == null || !isFinite(n) ? '—' : Math.abs(n) >= 10000 ? (n / 1000).toFixed(0) + 'k' : Math.abs(n) >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : (+n).toFixed(d).replace(/\.0+$/, '');
+const secs = s => s >= 90 ? `${Math.floor(s / 60)} min ${String(Math.round(s % 60)).padStart(2, '0')} s` : `${fmt(s, 1)} s`;
+const DEG = Math.PI / 180;
+const GROUPS = {
+  commander: ['Commander', '#ffcf5a'], builder: ['Builders', '#9be37a'], robot: ['Robots', '#7fb6ff'], vehicle: ['Vehicles', '#7fd0c8'], artillery: ['Artillery', '#ff9e6b'],
+  aircraft: ['Aircraft', '#b9a3ff'], gunship: ['Gunships', '#e3a3ff'], ship: ['Ships', '#6fc3ff'], sub: ['Submarines', '#5fd6b2'],
+  factory: ['Factories', '#e0c38a'], defence: ['Defences', '#ff7f7f'], sensor: ['Sensors', '#9fe8ff'], eco: ['Economy', '#f2d16b']
+};
+const GK = Object.keys(GROUPS);
+const FAMILIES = [['commander', 'Commander'], ['bot_lab', 'Bot lab'], ['tank_factory', 'Tank factory'], ['airfield', 'Airfield'], ['harbor', 'Harbor (shore)'], ['sub_yard', 'Sub yard (water)'], ['naval_platform', 'Naval platform (water)']];
+const TGT = {ground: 'G', sea: 'S', air: 'A', sub: 'U'};
+const TGTN = {ground: 'ground', sea: 'sea', air: 'air', sub: 'submarine'};
+
+const CSS = `
+.eco{max-width:1180px;margin:0 auto;padding:22px 26px 60px;color:var(--ink)}
+.eco h1{font-size:24px;margin:0 0 4px;letter-spacing:.2px}.eco .sub{color:var(--dim);margin:0 0 18px;max-width:820px}
+.eco section{margin:0 0 34px;scroll-margin-top:12px}
+.eco h2{font-size:17px;margin:0 0 4px}.eco h2+p{color:var(--dim);margin:0 0 14px;max-width:860px}
+.eco h3{font-size:14px;margin:0 0 8px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:8px}
+.kpi{background:#121a23;border:1px solid var(--line);border-radius:8px;padding:10px 12px}.kpi b{display:block;font-size:20px}.kpi span{color:var(--dim);font-size:12px}
+.tree{display:grid;grid-template-columns:150px repeat(3,minmax(0,1fr));gap:10px 18px;align-items:start}
+.tree .th{font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:.8px;padding:0 4px 2px;border-bottom:1px solid var(--line)}
+.tree .rl{font-weight:600;font-size:13px;padding-top:10px;color:#c9d6e2}
+.tc{position:relative;background:#111922;border:1px solid var(--line);border-radius:8px;padding:8px;min-height:44px}
+.tc.empty{background:transparent;border-style:dashed;opacity:.45}
+.tc.up::before{content:'';position:absolute;left:-19px;top:21px;width:15px;height:2px;background:#5e7891}
+.tc.up::after{content:'';position:absolute;left:-7px;top:17px;border:5px solid transparent;border-left:7px solid #5e7891}
+.node{display:flex;justify-content:space-between;gap:6px;align-items:baseline;font-weight:600;font-size:13px;cursor:pointer;border-radius:5px;padding:2px 4px}
+.node:hover,.chip:hover{background:#1d2a38}.node small{font-weight:400;color:var(--dim);font-size:11px;white-space:nowrap}
+.upc{font-size:11px;color:#9fb6cc;margin:2px 4px 6px}.upc em{font-style:normal;color:var(--acc)}
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chip{font:inherit;font-size:12px;color:var(--ink);background:#0c1219;border:1px solid var(--line);border-left:3px solid var(--g);border-radius:4px;padding:3px 7px;cursor:pointer;min-height:26px}
+.chip.sel,.node.sel{outline:2px solid var(--acc)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 0 0;font-size:12px;color:var(--dim)}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.tw{overflow:auto;border:1px solid var(--line);border-radius:8px;max-height:640px}
+table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:12.5px}
+.t th{position:sticky;top:0;background:#16212c;color:#c9d6e2;text-align:left;font-weight:600;padding:7px 8px;border-bottom:1px solid var(--line);cursor:pointer;white-space:nowrap;user-select:none;z-index:1}
+.t th:hover{color:#fff}.t th.on::after{content:' ▾';color:var(--acc)}.t th.on.asc::after{content:' ▴'}
+.t td{padding:6px 8px;border-bottom:1px solid #1b2733;vertical-align:top}.t tr:hover td{background:#131d27}.t tr.sel td{background:#2a2614}
+.t td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.t th.n{text-align:right}
+.t .nm{font-weight:600;cursor:pointer}.t .nm small{display:block;font-weight:400;color:var(--dim)}
+.fa{color:#8fb4ea}.fv{color:#f08a8a}.dual{display:block;line-height:1.35}
+.wp{display:inline-block;background:#0c1219;border:1px solid var(--line);border-radius:4px;padding:0 5px;margin:0 3px 3px 0;font-size:11.5px;white-space:nowrap}
+.wp b{color:var(--acc);font-weight:600}.tg{color:var(--dim);font-size:10.5px;letter-spacing:.5px}
+.gtag{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px;background:var(--g)}
+.calcs{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px}
+.card{background:#111922;border:1px solid var(--line);border-radius:10px;padding:14px}
+.card p.k{color:var(--dim);font-size:12.5px;margin:0 0 10px}
+.row{display:grid;grid-template-columns:118px 1fr 64px;gap:8px;align-items:center;margin:6px 0;font-size:12.5px;color:#c9d6e2}
+.row input[type=range]{width:100%;accent-color:#ffcf5a}.row output{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink)}
+.row select{font:inherit;color:var(--ink);background:#0c1219;border:1px solid var(--line);border-radius:5px;padding:4px 6px;grid-column:2/4}
+.res{display:flex;gap:18px;align-items:baseline;margin:10px 0 6px;flex-wrap:wrap}.res div b{font-size:22px;display:block}.res div span{font-size:11.5px;color:var(--dim)}
+.meter{height:8px;background:#05080b;border-radius:4px;overflow:hidden;margin:2px 0 8px}.meter i{display:block;height:100%;background:#ffcf5a;border-radius:4px}
+svg.ch{width:100%;height:auto;display:block;margin-top:6px}svg.ch text{fill:#8ea0b2;font-size:10px}
+.note{font-size:12px;color:var(--dim);margin:6px 0 0}
+.seg{display:flex;gap:4px;margin:4px 0 8px}.seg button{flex:1;font:inherit;font-size:12.5px;color:var(--ink);background:#0f151c;border:1px solid var(--line);border-radius:6px;padding:6px 8px;cursor:pointer;min-height:34px}
+.seg button.on{border-color:var(--acc);background:#2a2614}
+.bal{display:grid;grid-template-columns:1fr 1fr;gap:14px}.bal ul{margin:6px 0;padding-left:18px}.bal li{margin:3px 0}
+table.mul{border-collapse:collapse;width:100%;font-size:12.5px}.mul td,.mul th{padding:5px 8px;border-bottom:1px solid #1b2733;text-align:left}.mul th.n{text-align:right}.mul td.n{text-align:right;font-variant-numeric:tabular-nums}
+.bars .br{display:grid;grid-template-columns:120px 1fr 1fr;gap:8px;align-items:center;font-size:12px;margin:4px 0}
+.bars .bx{height:16px;background:#05080b;border-radius:3px;position:relative}.bars .bx i{position:absolute;left:0;top:0;bottom:0;border-radius:3px}.bars .bx span{position:absolute;right:4px;top:0;font-size:11px;line-height:16px;color:#fff}
+.tip{position:fixed;pointer-events:none;background:#0c1117f2;border:1px solid var(--line);border-radius:6px;padding:6px 9px;font-size:12px;z-index:50;max-width:280px}
+.pf input[type=search]{width:100%;font:inherit;color:var(--ink);background:#0c1219;border:1px solid var(--line);border-radius:6px;padding:7px 9px;min-height:36px}
+.pf .fl{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}.pf .fl button{font:inherit;font-size:12px;color:var(--ink);background:#0f151c;border:1px solid var(--line);border-left:3px solid var(--g,#5e7891);border-radius:5px;padding:4px 8px;cursor:pointer;min-height:30px}
+.pf .fl button.off{opacity:.38}.pf .jump{display:grid;grid-template-columns:1fr 1fr;gap:5px}.pf .jump a{color:var(--ink);text-decoration:none;background:#0f151c;border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-size:12.5px}
+.pf .jump a:hover{border-color:#4a6580}
+.det{background:#0f151c;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:12.5px}.det h4{margin:0 0 2px;font-size:15px}.det .dl{display:grid;grid-template-columns:96px 1fr;gap:3px 8px;margin:8px 0}.det .dl span{color:var(--dim)}
+.det .chips{margin-top:4px}.det p{margin:6px 0;color:#b9c6d3}
+@media(max-width:900px){.tree{grid-template-columns:96px repeat(3,minmax(0,1fr));gap:8px}.bal{grid-template-columns:1fr}}
+`;
+
+// scope every rule under .econ-tab so nothing leaks into other tabs (handles rules nested one level in @media)
+const ROOT = 'econ-tab';
+const scoped = css => css.replace(/([^{}]+)\{([^{}]*)\}/g, (all, sel, body) => sel.trim().startsWith('@') ? all :
+  sel.split(',').map(s => `.${ROOT} ${s.trim()}`).join(',') + '{' + body + '}');
+
+export default async function create(ctx) {
+  const {panel, page} = ctx;
+  page.classList.add(ROOT); panel.classList.add(ROOT);
+  const S = {fac: 'a', q: '', tiers: new Set([1, 2, 3]), groups: new Set(Object.keys(GROUPS)), sort: 'tier', asc: true, sel: null};
+  let NAMES = {};
+  const nm = (id, f = S.fac === 'v' ? 'v' : 'a') => NAMES[id]?.[f] || E.DEFS[id]?.label || id;
+  const G = id => GROUPS[E.DEFS[id]?.group] || ['', '#5e7891'];
+  const chip = id => `<button class="chip${S.sel === id ? ' sel' : ''}" data-id="${id}" style="--g:${G(id)[1]}" title="${esc(E.DEFS[id].label)} · T${E.DEFS[id].tier}">${esc(nm(id))}</button>`;
+  const costTxt = (id, f) => { const d = E.stat(id, f); return `${fmt(d.cost.m)} m · ${fmt(d.cost.e)} e`; };
+
+  // ---------- panel ----------
+  panel.innerHTML = `<div class="pf">
+    <h2>Faction</h2><div class="seg" data-k="fac"><button data-v="a">Aegis</button><button data-v="v">Vex</button><button data-v="both">Compare</button></div>
+    <h2>Jump to</h2><div class="jump"><a href="#eco-tree">Tech tree</a><a href="#eco-table">All units &amp; buildings</a><a href="#eco-rules">Resource rules</a><a href="#eco-balance">Faction balance</a></div>
+    <h2>Filter</h2><input type="search" placeholder="Search name, id or weapon…" aria-label="Search">
+    <div class="fl" data-k="tier">${[1, 2, 3].map(t => `<button data-v="${t}">Tier ${t}</button>`).join('')}</div>
+    <div class="fl" data-k="group">${Object.entries(GROUPS).map(([k, [n, c]]) => `<button data-v="${k}" style="--g:${c}">${n}</button>`).join('')}</div>
+    <h2>Selected</h2><div class="det"><p>Click any unit or building in the tree or the table.</p></div></div>`;
+  const det = panel.querySelector('.det');
+  panel.querySelector('.jump').addEventListener('click', e => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); page.querySelector(a.getAttribute('href'))?.scrollIntoView({behavior: 'smooth'}); });
+  panel.querySelector('[data-k=fac]').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setFaction(b.dataset.v); });
+  panel.querySelector('input[type=search]').addEventListener('input', e => { S.q = e.target.value.trim().toLowerCase(); renderTable(); });
+  panel.querySelector('[data-k=tier]').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const t = +b.dataset.v; S.tiers.has(t) ? S.tiers.delete(t) : S.tiers.add(t); syncPanel(); renderTable(); });
+  panel.querySelector('[data-k=group]').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const g = b.dataset.v; S.groups.has(g) ? S.groups.delete(g) : S.groups.add(g); syncPanel(); renderTable(); });
+  det.addEventListener('click', e => { const c = e.target.closest('[data-id]'); if (c) select(c.dataset.id); });
+  function syncPanel() {
+    panel.querySelectorAll('[data-k=fac] button').forEach(b => b.classList.toggle('on', b.dataset.v === S.fac));
+    panel.querySelectorAll('[data-k=tier] button').forEach(b => b.classList.toggle('off', !S.tiers.has(+b.dataset.v)));
+    panel.querySelectorAll('[data-k=group] button').forEach(b => b.classList.toggle('off', !S.groups.has(b.dataset.v)));
+  }
+
+  // ---------- page skeleton ----------
+  const st = E.START;
+  page.innerHTML = `<style>${scoped(CSS)}</style><div class="eco">
+  <h1>Economy &amp; tech tree</h1>
+  <p class="sub">A flow economy: metal and energy drain continuously while something is being built, so you never pay up front. Build faster by adding build power (more builders assisting); if income can't keep up, every job slows down together. Commanders and factories upgrade in place, T1 → T2 → T3, and every tier costs several times more and takes several times longer.</p>
+  <div class="kpis">
+    <div class="kpi"><b>${fmt(st.m)} m · ${fmt(st.e)} e</b><span>Start resources and caps (commander storage)</span></div>
+    <div class="kpi"><b>+${E.DEFS.commander_t1.income.m} m/s · +${E.DEFS.commander_t1.income.e} e/s</b><span>Commander income (T2 ×2, T3 ×4)</span></div>
+    <div class="kpi"><b>${E.DEFS.commander_t1.buildPower} / ${E.DEFS.bot_lab_t1.buildPower} / ${E.DEFS.builder_bot.buildPower}</b><span>Build power: commander / T1 factory / builder robot</span></div>
+    <div class="kpi"><b>seconds = work ÷ build power</b><span>Drain per second = cost ÷ seconds</span></div>
+  </div></div>`;
+  const root = page.querySelector('.eco');
+  const sec = (id, title, intro) => { const s = document.createElement('section'); s.id = id; s.innerHTML = `<h2>${title}</h2><p>${intro}</p><div class="body"></div>`; root.append(s); return s.querySelector('.body'); };
+  const treeEl = sec('eco-tree', 'Tech tree', 'Columns are tiers. Each factory and the commander upgrades in place (arrow = upgrade price and time using its own build power; helpers can assist). Chips are what each tier newly unlocks. A builder may start any item of a tier up to your highest commander or factory tier.');
+  const tableEl = sec('eco-table', 'All units and buildings', 'Click a column to sort; use the panel to filter or compare both factions (Aegis on top, Vex below). Build time is seconds with 100 build power; divide by 1.2 for a T1 factory, by 3 for the commander. DPS sums every weapon.');
+  const rulesEl = sec('eco-rules', 'Resource rules', 'How each source produces. The playtest uses these exact functions from economy.js.');
+  const balEl = sec('eco-balance', 'Faction balance', 'Same unit roles on both sides; the difference is how they win. Choose a faction for play style, not power.');
+
+  // ---------- tech tree ----------
+  function renderTree() {
+    const f = S.fac === 'v' ? 'v' : 'a';
+    let h = '<div class="tree"><div></div>' + [1, 2, 3].map(t => `<div class="th">${E.TIER_NAMES[t]}</div>`).join('');
+    for (const [fam, label] of FAMILIES) {
+      h += `<div class="rl">${label}</div>`;
+      let prev = [];
+      for (const t of [1, 2, 3]) {
+        const id = `${fam}_t${t}`, d = E.DEFS[id];
+        if (!d) { h += '<div class="tc empty"></div>'; continue; }
+        const list = fam === 'commander' ? d.buildsByTier[t] : d.produces.filter(x => !prev.includes(x));
+        if (fam !== 'commander') prev = d.produces;
+        let up = '';
+        if (d.upgradeFrom) { const s = E.stat(id, f), from = E.DEFS[d.upgradeFrom]; up = `<div class="upc">upgrade: <em>${fmt(s.cost.m)} m · ${fmt(s.cost.e)} e</em> · ${secs(s.buildTime / from.buildPower)}</div>`; }
+        const meta = d.footprint ? `${d.footprint[0]}×${d.footprint[1]} · ${d.buildPower} BP` : `${d.buildPower} BP · +${d.income.m} m/s`;
+        h += `<div class="tc${d.upgradeFrom ? ' up' : ''}"><div class="node${S.sel === id ? ' sel' : ''}" data-id="${id}"><span>${esc(nm(id))}</span><small>${meta}</small></div>${up}<div class="chips">${list.map(chip).join('') || '<span class="note">faster build power, more hp</span>'}</div></div>`;
+      }
+    }
+    // construction rows: buildings by tier, grouped
+    for (const [g, label] of [['eco', 'Economy'], ['defence', 'Defences'], ['sensor', 'Sensors']]) {
+      h += `<div class="rl">${label}<br><span class="note">built by commander &amp; builders</span></div>`;
+      for (const t of [1, 2, 3]) {
+        const ids = E.IDS.filter(i => E.DEFS[i].group === g && E.DEFS[i].tier === t);
+        h += `<div class="tc${ids.length ? '' : ' empty'}"><div class="chips">${ids.map(chip).join('')}</div></div>`;
+      }
+    }
+    h += '</div><div class="legend">' + Object.values(GROUPS).map(([n, c]) => `<span><i style="background:${c}"></i>${n}</span>`).join('') + '</div>';
+    treeEl.innerHTML = h;
+  }
+  treeEl.addEventListener('click', e => { const c = e.target.closest('[data-id]'); if (c) select(c.dataset.id); });
+
+  // ---------- table ----------
+  const COLS = [
+    ['name', 'Name', d => nm(d.id, d.faction)], ['tier', 'Tier', d => d.tier], ['group', 'Type', d => d.group],
+    ['m', 'Metal', d => d.cost.m, 1], ['e', 'Energy', d => d.cost.e, 1], ['bt', 'Build s', d => d.buildTime / 100, 1], ['hp', 'HP', d => d.hp, 1],
+    ['spd', 'Speed', d => d.speed || 0, 1], ['rng', 'Range', d => E.maxRange(d), 1], ['dps', 'DPS', d => E.dps(d), 1], ['w', 'Weapons', () => 0], ['x', 'Economy / sensors / notes', () => 0]
+  ];
+  const weap = d => d.weapons.map(w => `<span class="wp" title="${esc(w.type)} · ${w.dmg} dmg${w.salvo ? ' ×' + w.salvo : ''} every ${w.reload}s${w.aoe ? ' · splash ' + w.aoe : ''}${w.minRange ? ' · min range ' + w.minRange : ''}${w.energyPerShot ? ' · ' + w.energyPerShot + ' e per shot' : ''}"><b>${w.type}</b> ${fmt(w.dmg)}${w.salvo ? '×' + w.salvo : ''} · ${fmtR(w.range)} <span class="tg">${Object.keys(TGT).filter(k => w[k]).map(k => TGT[k]).join('')}</span></span>`).join('') || '<span class="note">—</span>';
+  function notes(d) {
+    const o = [];
+    if (d.income && (d.income.m || d.income.e)) o.push(`+${d.income.m ? d.income.m + ' m' : ''}${d.income.m && d.income.e ? ' ' : ''}${d.income.e ? d.income.e + ' e' : ''}/s${d.rule && d.rule !== 'flat' ? ' (' + d.rule + ')' : ''}`);
+    if (d.convert) o.push(`${d.convert.e} e → ${d.convert.m} m`);
+    if (d.upkeep?.e) o.push(`−${d.upkeep.e} e/s`);
+    if (d.storage && (d.storage.m || d.storage.e)) o.push(`cap +${d.storage.m ? fmt(d.storage.m) + ' m ' : ''}${d.storage.e ? fmt(d.storage.e) + ' e' : ''}`);
+    if (d.buildPower) o.push(`${d.buildPower} BP`);
+    if (d.radar) o.push(`radar ${fmtR(d.radar)}`); if (d.sonar) o.push(`sonar ${fmtR(d.sonar)}`);
+    if (d.placement && d.placement !== 'land') o.push(d.placement === 'any' ? 'place anywhere' : 'on ' + d.placement);
+    if (d.footprint) o.push(`${d.footprint[0]}×${d.footprint[1]}`);
+    if (d.domain === 'hover') o.push('hover');
+    if (d.stealth) o.push(`stealth ${Math.round(d.stealth * 100)}%`);
+    if (d.shield) o.push(`shield ${fmt(d.shield.hp)} hp · r ${d.shield.radius} · +${d.shield.regen}/s`);
+    if (d.blocksMovement) o.push('blocks movement');
+    for (const w of d.weapons) { if (w.intercepts) o.push('intercepts strategic missiles'); if (w.charges) o.push(`${w.charges} mines`); if (w.stockpile) o.push(`stockpile ${fmt(w.stockpile.m)} m · ${fmt(w.stockpile.e)} e each`); }
+    return o.join(' · ');
+  }
+  const matches = id => {
+    const d = E.DEFS[id];
+    if (!S.tiers.has(d.tier) || !S.groups.has(d.group)) return false;
+    if (!S.q) return true;
+    const hay = [id, d.label, NAMES[id]?.a, NAMES[id]?.v, d.group, ...d.weapons.map(w => w.type)].join(' ').toLowerCase();
+    return hay.includes(S.q);
+  };
+  function renderTable() {
+    const f0 = S.fac === 'v' ? 'v' : 'a', both = S.fac === 'both';
+    const col = COLS.find(c => c[0] === S.sort) || COLS[1];
+    const ids = E.IDS.filter(matches).sort((x, y) => {
+      const a = col[2](E.stat(x, f0)), b = col[2](E.stat(y, f0));
+      const c = typeof a === 'string' ? a.localeCompare(b) : a - b;
+      return (S.asc ? c : -c) || E.DEFS[x].tier - E.DEFS[y].tier || GK.indexOf(E.DEFS[x].group) - GK.indexOf(E.DEFS[y].group) || x.localeCompare(y);
+    });
+    const cell = (id, fn, n) => {
+      if (!both) { const v = fn(E.stat(id, f0)); return v >= E.GLOBAL ? 'map' : n ? fmt(v, v < 10 ? 1 : 0) : v; }
+      const a = fn(E.stat(id, 'a')), v = fn(E.stat(id, 'v'));
+      const F = x => x >= E.GLOBAL ? 'map' : n ? fmt(x, x < 10 ? 1 : 0) : x;
+      return `<span class="dual fa">${F(a)}</span><span class="dual fv">${F(v)}</span>`;
+    };
+    let h = `<div class="tw"><table class="t"><thead><tr>${COLS.map(c => `<th data-c="${c[0]}" class="${c[3] ? 'n ' : ''}${S.sort === c[0] ? 'on' + (S.asc ? ' asc' : '') : ''}">${c[1]}</th>`).join('')}</tr></thead><tbody>`;
+    for (const id of ids) {
+      const d = E.stat(id, f0), g = G(id);
+      const name = both ? `<span class="dual fa">${esc(nm(id, 'a'))}</span><span class="dual fv">${esc(nm(id, 'v'))}</span>` : esc(nm(id, f0));
+      h += `<tr data-id="${id}" class="${S.sel === id ? 'sel' : ''}"><td class="nm" style="--g:${g[1]}"><span class="gtag"></span>${name}<small>${esc(d.label)} · ${id}</small></td><td class="n">T${d.tier}</td><td>${g[0]}</td>` +
+        `<td class="n">${cell(id, x => x.cost.m, 1)}</td><td class="n">${cell(id, x => x.cost.e, 1)}</td><td class="n">${d.buildTime ? cell(id, x => x.buildTime / 100, 1) : '—'}</td><td class="n">${cell(id, x => x.hp, 1)}</td>` +
+        `<td class="n">${d.speed ? cell(id, x => x.speed, 1) : '—'}</td><td class="n">${E.maxRange(d) ? cell(id, x => E.maxRange(x), 1) : '—'}</td><td class="n">${E.dps(d) ? cell(id, x => E.dps(x), 1) : '—'}</td>` +
+        `<td>${weap(d)}</td><td class="note">${esc(notes(d))}</td></tr>`;
+    }
+    h += `</tbody></table></div><p class="note">${ids.length} of ${E.IDS.length} shown. Targets: G ground, S sea, A air, U submarine. Factory and commander upgrade rows show the upgrade price.</p>`;
+    tableEl.innerHTML = h;
+  }
+  tableEl.addEventListener('click', e => {
+    const th = e.target.closest('th'); if (th) { const c = th.dataset.c; if (c === 'w' || c === 'x') return; if (S.sort === c) S.asc = !S.asc; else { S.sort = c; S.asc = c === 'name' || c === 'tier' || c === 'group'; } renderTable(); return; }
+    const tr = e.target.closest('tr[data-id]'); if (tr) select(tr.dataset.id, true);
+  });
+
+  // ---------- details ----------
+  function renderDetail() {
+    const id = S.sel; if (!id) return;
+    const fs = S.fac === 'both' ? ['a', 'v'] : [S.fac];
+    let h = '';
+    for (const f of fs) {
+      const d = E.stat(id, f), g = G(id);
+      h += `<h4 class="${f === 'a' ? 'fa' : 'fv'}">${esc(nm(id, f))}</h4><span class="note">${E.FACTION[f].name} · ${esc(d.label)} · Tier ${d.tier} · ${g[0]}</span><div class="dl">` +
+        `<span>Cost</span><b>${fmt(d.cost.m)} metal · ${fmt(d.cost.e)} energy</b>` +
+        (d.buildTime ? `<span>Build time</span><b>${secs(d.buildTime / 100)} @100 BP · ${secs(d.buildTime / 300)} @300</b>` : '') +
+        `<span>Hit points</span><b>${fmt(d.hp)}</b>` + (d.speed ? `<span>Speed / turn</span><b>${d.speed} m/s · ${d.turn} rad/s</b>` : '') +
+        `<span>Sight</span><b>${d.sight}${d.radar ? ' · radar ' + fmtR(d.radar) : ''}${d.sonar ? ' · sonar ' + fmtR(d.sonar) : ''}</b>` +
+        (d.weapons.length ? `<span>Weapons</span><span>${weap(d)}<br>${fmt(E.dps(d))} dps total</span>` : '') +
+        (notes(d) ? `<span>Notes</span><span>${esc(notes(d))}</span>` : '') + '</div>';
+    }
+    const d = E.DEFS[id];
+    if (d.note) h += `<p>${esc(d.note)}</p>`;
+    if (d.upgradeFrom) h += `<p>Upgrades from ${chip(d.upgradeFrom)}</p>`;
+    if (d.upgradeTo) h += `<p>Upgrades to ${chip(d.upgradeTo)}</p>`;
+    if (d.produces) h += `<h3>Produces</h3><div class="chips">${d.produces.map(chip).join('')}</div>`;
+    if (d.builds) h += `<h3>Builds</h3><div class="chips">${d.builds.map(chip).join('')}</div>`;
+    const by = E.IDS.filter(i => (E.DEFS[i].produces || E.DEFS[i].builds || []).includes(id));
+    if (by.length) h += `<h3>Made by</h3><div class="chips">${by.map(chip).join('')}</div>`;
+    det.innerHTML = h;
+  }
+  function select(id, fromTable) {
+    if (!E.DEFS[id]) return; S.sel = id;
+    renderDetail(); renderTree(); renderTable();
+    if (!fromTable) tableEl.querySelector(`tr[data-id="${id}"]`)?.scrollIntoView({block: 'nearest'});
+  }
+  function setFaction(f) { S.fac = ['a', 'v', 'both'].includes(f) ? f : 'a'; syncPanel(); renderTree(); renderTable(); renderDetail(); renderBalance(); calc(); srcTable(); }
+
+  // ---------- charts ----------
+  const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; page.append(tip);
+  // simple line chart: series [{name, color, pts:[[x,y]]}], marker {x,y}
+  function lineChart(svg, series, o) {
+    const W = 340, H = 150, L = 34, R = 10, T = 10, B = 24;
+    const X = x => L + (x - o.x0) / (o.x1 - o.x0) * (W - L - R), Y = y => H - B - (y - o.y0) / (o.y1 - o.y0) * (H - T - B);
+    let h = '';
+    for (const t of o.yt) h += `<line x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}" stroke="#1f2c39"/><text x="${L - 5}" y="${Y(t) + 3}" text-anchor="end">${o.yf ? o.yf(t) : t}</text>`;
+    for (const t of o.xt) h += `<text x="${X(t)}" y="${H - 8}" text-anchor="middle">${o.xf ? o.xf(t) : t}</text>`;
+    if (o.band) h += `<rect x="${X(o.band[0])}" y="${T}" width="${X(o.band[1]) - X(o.band[0])}" height="${H - T - B}" fill="#ff7f7f14"/>`;
+    for (const s of series) h += `<path d="${s.pts.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join('')}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round"/>` +
+      (s.label ? `<text x="${X(s.pts[s.lx ?? s.pts.length - 1][0]) - 4}" y="${Y(s.pts[s.lx ?? s.pts.length - 1][1]) - 6}" text-anchor="end" style="fill:#c9d6e2">${s.label}</text>` : '');
+    if (o.marker) h += `<line x1="${X(o.marker.x)}" x2="${X(o.marker.x)}" y1="${T}" y2="${H - B}" stroke="#ffcf5a55" stroke-dasharray="3 3"/>` + o.marker.ys.map((y, i) => `<circle cx="${X(o.marker.x)}" cy="${Y(y)}" r="4.5" fill="${series[i].color}" stroke="#111922" stroke-width="2"/>`).join('');
+    h += `<line class="hx" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="#8ea0b2" opacity="0"/><rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/>`;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = h;
+    const hx = svg.querySelector('.hx');
+    svg.onpointermove = e => {
+      const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * W;
+      if (px < L || px > W - R) { tip.hidden = true; hx.setAttribute('opacity', 0); return; }
+      const x = o.x0 + (px - L) / (W - L - R) * (o.x1 - o.x0);
+      hx.setAttribute('x1', px); hx.setAttribute('x2', px); hx.setAttribute('opacity', .6);
+      tip.hidden = false; tip.style.left = e.clientX + 14 + 'px'; tip.style.top = e.clientY - 10 + 'px';
+      tip.innerHTML = `<b>${o.xf ? o.xf(x, true) : x.toFixed(2)}</b><br>` + series.map(s => `<span style="color:${s.color}">■</span> ${s.name}: ${o.vf(o.fn(s, x))}`).join('<br>');
+    };
+    svg.onpointerleave = () => { tip.hidden = true; hx.setAttribute('opacity', 0); };
+  }
+
+  // ---------- rules + calculators ----------
+  const range = (k, label, min, max, step, val) => `<label class="row"><span>${label}</span><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${val}"><output data-o="${k}"></output></label>`;
+  rulesEl.innerHTML = `<div class="calcs">
+   <div class="card" data-c="metal"><h3>Metal extractors</h3><p class="k">Maps say where metal is. On node maps an extractor must sit on a node; off a node it only scrapes a fraction. On metal-everywhere maps the whole surface is metal, shore and sea floor included.</p>
+    <label class="row"><span>Map type</span><select data-k="map">${Object.entries(E.MAP_METAL).map(([k, v]) => `<option value="${k}"${k === 'nodes' ? ' selected' : ''}>${v.label}</option>`).join('')}</select></label>
+    ${range('ma', 'Metal at spot', 0, 1, .01, 1)}
+    <div class="res"><div><b data-r="m1"></b><span>T1 extractor, metal/s</span></div><div><b data-r="m2"></b><span>T2 extractor, metal/s</span></div><div><b data-r="mp"></b><span>of full output</span></div></div>
+    <div class="meter"><i data-r="mbar"></i></div><p class="note" data-r="mblurb"></p></div>
+   <div class="card" data-c="solar"><h3>Solar trackers</h3><p class="k">Output follows the sun: none at night, weak at dawn and dusk (light crosses more air), best at noon. Trackers turn their panels toward the sun; a panel that points away loses output by the cosine of the angle.</p>
+    ${range('hr', 'Time of day', 0, 24, .1, 10)}${range('mis', 'Panel off-sun', 0, 90, 1, 0)}${range('cl', 'Cloud cover', 0, 1, .05, 0)}
+    <div class="res"><div><b data-r="se"></b><span>sun elevation</span></div><div><b data-r="so"></b><span>energy/s per tracker</span></div><div><b data-r="sf"></b><span>flat fixed panel</span></div></div>
+    <svg class="ch" data-r="sch" role="img" aria-label="Solar output over one day"></svg><p class="note">Chart: output over 24 h for a tracker (aligned) and a flat fixed panel, at the chosen cloud cover. Hover to read values.</p></div>
+   <div class="card" data-c="wind"><h3>Wind turbines</h3><p class="k">The map has a wind that changes direction and strength. Turbines yaw to face it (about 15°/s), so sudden shifts cost output. Higher ground has faster wind. Above cut-out the blades feather and stop.</p>
+    ${range('ws', 'Wind strength', 0, 1.2, .01, .6)}${range('yaw', 'Yaw error', 0, 90, 1, 0)}${range('ht', 'Terrain height', 0, 80, 1, 0)}
+    <div class="res"><div><b data-r="wv"></b><span>wind at hub</span></div><div><b data-r="wo"></b><span>energy/s per turbine</span></div><div><b data-r="wp"></b><span>of rated</span></div></div>
+    <svg class="ch" data-r="wch" role="img" aria-label="Wind power curve"></svg><p class="note">Chart: power curve at this height and yaw error; the dot is the current wind. Red band = feathered (storm).</p></div>
+   <div class="card" data-c="build"><h3>Build time and drain</h3><p class="k">More build power finishes sooner but drains faster. If income is short, everything you are building slows down together.</p>
+    <label class="row"><span>Item</span><select data-k="item">${E.IDS.filter(i => E.DEFS[i].buildTime).map(i => `<option value="${i}"${i === 'fusion_reactor' ? ' selected' : ''}>${esc(E.DEFS[i].label)} (T${E.DEFS[i].tier})</option>`).join('')}</select></label>
+    ${range('bp', 'Build power', 70, 3000, 10, 300)}
+    <div class="res"><div><b data-r="bt"></b><span>time</span></div><div><b data-r="bm"></b><span>metal/s drain</span></div><div><b data-r="be"></b><span>energy/s drain</span></div></div>
+    <p class="note" data-r="bn"></p></div>
+  </div>
+  <div class="card" style="margin-top:14px"><h3>Energy sources at a glance</h3><p class="k">Scalability: cheap sources are weather-dependent and small; late sources are steady and huge but cost a lot and take long to build. Metal per energy/s = how much metal one unit of steady output costs.</p><div data-r="srcs"></div></div>`;
+  const $r = k => rulesEl.querySelector(`[data-r="${k}"]`), $k = k => rulesEl.querySelector(`[data-k="${k}"]`), $o = k => rulesEl.querySelector(`[data-o="${k}"]`);
+  function calc() {
+    const f = S.fac === 'v' ? 'v' : 'a';
+    // metal
+    const map = $k('map').value, ma = +$k('ma').value, y = E.metalYield(map, ma);
+    $o('ma').textContent = ma >= .7 ? 'node' : ma <= .25 ? 'off' : ma.toFixed(2);
+    $r('m1').textContent = (E.DEFS.metal_extractor.income.m * y).toFixed(2); $r('m2').textContent = (E.DEFS.adv_metal_extractor.income.m * y).toFixed(2);
+    $r('mp').textContent = Math.round(y * 100) + '%'; $r('mbar').style.width = Math.min(100, y / 1.3 * 100) + '%'; $r('mblurb').textContent = E.MAP_METAL[map].blurb + ' “Metal at spot” is maps.metalAt(x, z): 1 at a node centre, 0 on bare ground.';
+    // solar
+    const hr = +$k('hr').value, mis = +$k('mis').value * DEG, cl = +$k('cl').value, sun = E.sunAt(hr / 24);
+    const peak = E.DEFS.solar_tracker.income.e, so = E.solarOutput(sun.elev, Math.cos(mis), cl), sf = E.solarOutput(sun.elev, Math.max(0, Math.sin(sun.elev)), cl);
+    $o('hr').textContent = `${String(Math.floor(hr)).padStart(2, '0')}:${String(Math.round(hr % 1 * 60) % 60).padStart(2, '0')}`; $o('mis').textContent = Math.round(mis / DEG) + '°'; $o('cl').textContent = Math.round(cl * 100) + '%';
+    $r('se').textContent = sun.elev > 0 ? Math.round(sun.elev / DEG) + '°' : 'night'; $r('so').textContent = (peak * so).toFixed(1); $r('sf').textContent = (peak * sf).toFixed(1) + ' e/s';
+    const hrs = Array.from({length: 97}, (_, i) => i / 4);
+    const sv = (s, x) => { const u = E.sunAt(x / 24); return peak * E.solarOutput(u.elev, s.flat ? Math.max(0, Math.sin(u.elev)) : 1, cl); };
+    const ss = [{name: 'Tracker', color: '#ffcf5a', label: 'tracker', lx: 44}, {name: 'Flat panel', color: '#5fb0ff', flat: true, label: 'flat', lx: 62}];
+    ss.forEach(s => s.pts = hrs.map(x => [x, sv(s, x)]));
+    lineChart($r('sch'), ss, {x0: 0, x1: 24, y0: 0, y1: peak * 1.15, xt: [0, 6, 12, 18, 24], yt: [0, 10, 20, 30], xf: (x, l) => l ? `${String(Math.floor(x)).padStart(2, '0')}:${String(Math.floor(x % 1 * 60)).padStart(2, '0')}` : x + 'h', fn: sv, vf: v => v.toFixed(1) + ' e/s', marker: {x: hr, ys: ss.map(s => sv(s, hr))}});
+    // wind
+    const ws = +$k('ws').value, yaw = +$k('yaw').value * DEG, ht = +$k('ht').value, rated = E.DEFS.wind_turbine.income.e;
+    const wo = E.windOutput(ws, Math.cos(yaw), ht), wv = E.windSpeedAt(ws, ht);
+    $o('ws').textContent = ws.toFixed(2); $o('yaw').textContent = Math.round(yaw / DEG) + '°'; $o('ht').textContent = ht + ' m';
+    $r('wv').textContent = wv.toFixed(2) + (wv > E.WIND.cutOut ? ' storm' : ''); $r('wo').textContent = (rated * wo).toFixed(1); $r('wp').textContent = Math.round(wo * 100) + '%';
+    const wfn = (s, x) => rated * E.windOutput(x, Math.cos(yaw), ht);
+    const wser = [{name: 'Output', color: '#ffcf5a'}]; wser[0].pts = Array.from({length: 121}, (_, i) => [i / 100, wfn(0, i / 100)]);
+    const cutS = E.WIND.cutOut / Math.pow((E.WIND.hub + ht) / E.WIND.hub, E.WIND.shear);
+    lineChart($r('wch'), wser, {x0: 0, x1: 1.2, y0: 0, y1: rated * 1.1, xt: [0, .3, .6, .9, 1.2], yt: [0, 12, 24, 36], xf: (x, l) => l ? 'strength ' + x.toFixed(2) : x, fn: wfn, vf: v => v.toFixed(1) + ' e/s', band: cutS < 1.2 ? [cutS, 1.2] : null, marker: {x: ws, ys: [rated * wo]}});
+    // build
+    const item = $k('item').value, bp = +$k('bp').value, q = E.buildRate(item, f, bp);
+    $o('bp').textContent = bp; $r('bt').textContent = secs(q.seconds); $r('bm').textContent = q.m.toFixed(1); $r('be').textContent = fmt(q.e, 1);
+    const mex = q.m / E.DEFS.metal_extractor.income.m, sol = q.e / E.DEFS.solar_tracker.income.e;
+    $r('bn').textContent = `${E.FACTION[f].name}. To build this without stalling you need about ${mex.toFixed(1)} T1 extractors on nodes and ${sol.toFixed(1)} solar trackers at noon (or ${(q.e / 1000).toFixed(2)} fusion reactors). Presets: builder robot 100, T1 factory 120, T2 250, T3 500, commander 300 / 450 / 700.`;
+  }
+  rulesEl.addEventListener('input', calc);
+  function srcTable() {
+    const rows = [['solar_tracker', '0–100% (sun)', .45], ['wind_turbine', '0–100% (wind, height)', .5], ['tidal_generator', '80–100% (tide)', .9], ['geothermal_plant', '100% (vent only)', 1], ['fusion_reactor', '100% anywhere', 1], ['adv_fusion', '100% anywhere', 1]];
+    let h = '<table class="mul"><tr><th>Source</th><th>Tier</th><th class="n">Peak e/s</th><th>Availability</th><th class="n">Metal</th><th class="n">Build s @300 BP</th><th class="n">Metal per steady e/s</th></tr>';
+    for (const [id, av, avg] of rows) { const d = E.DEFS[id]; h += `<tr><td>${chip(id)}</td><td>T${d.tier}</td><td class="n">${d.income.e}</td><td>${av}</td><td class="n">${fmt(d.cost.m)}</td><td class="n">${fmt(d.buildTime / 300)}</td><td class="n">${(d.cost.m / (d.income.e * avg)).toFixed(1)}</td></tr>`; }
+    const mm = E.DEFS.metal_maker;
+    h += `</table><p class="note">“Steady” assumes a day average of about 45% for solar and 50% for wind on open ground. Metal maker: ${mm.convert.e} energy/s → ${mm.convert.m} metal/s (switches off below 20% stored energy). Storage: energy storage +${fmt(E.DEFS.energy_storage.storage.e)} e, metal storage +${fmt(E.DEFS.metal_storage.storage.m)} m; fusion reactors also store energy.</p>`;
+    $r('srcs').innerHTML = h;
+  }
+  $r('srcs').addEventListener('click', e => { const c = e.target.closest('[data-id]'); if (c) select(c.dataset.id); });
+
+  // ---------- balance ----------
+  const SAMPLE = ['assault_bot', 'light_tank', 'main_tank', 'heavy_tank', 'fighter', 'light_gunship', 'destroyer', 'attack_sub', 'cannon_turret', 'super_tank'];
+  const value = (id, f) => { const d = E.stat(id, f); return d.hp * E.dps(d) / Math.pow(d.cost.m + d.cost.e / 60, 2); };
+  function renderBalance() {
+    const A = E.FACTION.a, V = E.FACTION.v;
+    const mrow = (k, n, fmtF = x => (x >= 1 ? '+' : '') + Math.round((x - 1) * 100) + '%') => `<tr><td>${n}</td><td class="n fa">${fmtF(A[k])}</td><td class="n fv">${fmtF(V[k])}</td></tr>`;
+    let bars = '<div class="bars"><div class="br"><span></span><span class="fa">Aegis</span><span class="fv">Vex</span></div>';
+    const rel = SAMPLE.map(id => [id, value(id, 'a'), value(id, 'v')]), mx = Math.max(...rel.flatMap(r => [r[1] / (r[1] + r[2]), r[2] / (r[1] + r[2])]));
+    for (const [id, a, v] of rel) { const s = a + v; bars += `<div class="br"><span>${esc(E.DEFS[id].label)}</span>${[[a, '#4f7fc4'], [v, '#c63c3c']].map(([x, c]) => `<div class="bx"><i style="width:${x / s / mx * 100}%;background:${c}"></i><span>${Math.round(x / s * 200)}</span></div>`).join('')}</div>`; }
+    bars += '</div>';
+    const ra = SAMPLE.reduce((s, id) => s + value(id, 'a'), 0), rv = SAMPLE.reduce((s, id) => s + value(id, 'v'), 0);
+    balEl.innerHTML = `<div class="bal"><div class="card"><h3>Multipliers on the shared base stats</h3>
+      <table class="mul"><tr><th>Stat</th><th class="n fa">Aegis</th><th class="n fv">Vex</th></tr>${mrow('hp', 'Hit points')}${mrow('cost', 'Metal & energy cost')}${mrow('buildTime', 'Build time')}${mrow('speed', 'Speed')}${mrow('turn', 'Turn rate')}${mrow('range', 'Weapon range')}${mrow('sight', 'Sight')}${mrow('radar', 'Radar range')}${mrow('ecoHp', 'Economy building hp')}${mrow('storage', 'Storage caps')}
+      <tr><td>Sub stealth</td><td class="n fa">—</td><td class="n fv">${Math.round(V.stealth * 100)}% harder to detect</td></tr></table>
+      <p class="note">Economy buildings and factories cost the same for both sides, so income and tech timing are identical; only units, defences and sensors are priced differently. Damage per shot is the same; Vex hover tanks and scout cars cross water.</p></div>
+      <div class="card"><h3>Why it is balanced</h3><ul>
+      <li><b class="fa">Aegis</b> trades efficiency for reach: units cost ${Math.round((A.cost - 1) * 100)}% more but have ${Math.round((A.hp - 1) * 100)}% more hp and ${Math.round((A.range - 1) * 100)}% more range, so they fire first and win sieges, base defence and long artillery duels.</li>
+      <li><b class="fv">Vex</b> gets about ${Math.round((rv / ra - 1) * 100)}% more raw combat value per metal (hp × dps ÷ cost², a Lanchester-style measure), but must close the range gap: being ${Math.round((V.speed - 1) * 100)}% faster and turning ${Math.round((V.turn - 1) * 100)}% quicker makes up the volleys lost on approach, and lets it pick fights, raid and retreat.</li>
+      <li>In a straight head-on fight at equal metal the two come out within a few percent; terrain, micro and scouting decide it. Vex wins by flanking and denial (raiding extractors), Aegis by holding ground and out-ranging.</li>
+      <li>Late game, Aegis artillery and battleships out-range Vex equivalents by ~${Math.round((A.range / V.range - 1) * 100)}%; Vex answers with cheaper, faster air and stealthier subs.</li></ul>
+      <h3>Combat value per cost (share of 200)</h3>${bars}<p class="note">100 = even. Above 100 means more hp × dps per metal for that side, before range and speed.</p></div></div>`;
+  }
+
+  // ---------- names from the unit/structure catalogs (when available) ----------
+  async function loadNames() {
+    for (const p of ['./units_catalog.js', './structures_catalog.js']) {
+      try { const m = await import(p); for (const it of m.CATALOG || []) NAMES[it.id] = {a: it.a?.name, v: it.v?.name}; } catch (e) { console.warn('economy tab: names from', p, 'unavailable', e?.message); }
+    }
+  }
+
+  syncPanel(); renderTree(); renderTable(); calc(); srcTable(); renderBalance();
+  loadNames().then(() => { renderTree(); renderTable(); renderDetail(); srcTable(); });
+  return {
+    api: {select, setFaction, filter: q => { S.q = String(q || '').toLowerCase(); panel.querySelector('input[type=search]').value = S.q; renderTable(); }, scroll: id => page.querySelector('#eco-' + id)?.scrollIntoView()},
+    frame() {}, hide() { tip.hidden = true; }
+  };
+}

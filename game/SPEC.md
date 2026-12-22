@@ -1,0 +1,48 @@
+# Steel Horizon preview — shared spec for all agents
+
+Working title: Steel Horizon. Cel-shaded (toon + black outline) RTS in the spirit of 1997 classics, but **every name, design and number is original** (never use Total Annihilation names such as Arm, Core, Big Bertha, Krogoth, or any real brand, product or vehicle name).
+
+The preview is a static web page in `/home/claude/preview2/` (three.js 0.160 via import map, ES modules, no build step). It will later become the Godot 4.8 game, so keep data clean and portable.
+
+## Factions (same unit ids, different designs)
+- **Aegis Union** (`a`): steel blue `#4f7fc4`, light grey-white `#d8dee6`, dark `#2c3340`, cyan glow `#7fe6ff`. Heavy, rounded, armoured, chunky but smooth. Tracks, big turrets, twin engines, classic warships. Slower, tougher, longer range, more expensive.
+- **Vex Collective** (`v`): crimson `#c63c3c`, graphite `#34343c`, gold trim `#e9c46a`, orange glow `#ff7a2e`. Sleek, swept, angular-but-smooth, hovering, reverse-knee walkers, delta wings, stealth hulls. Faster, more agile, lighter armour, shorter range, cheaper.
+Both factions must be balanced; choose a faction for play style, not power.
+
+## Art rules (apply to every model)
+- Use helpers from `lib.js`: `P(parent, geo, mat, x,y,z, rx,ry,rz)` adds a mesh with its outline; `loft()` smooth hulls/bodies (superellipse stations), `wing()`/`fin()` bevelled flat parts, `lathe()`, `cyl()`, `sph()`, `cap()`, `tor()`, `barrel()`; materials `toon(color)`, `glow(color)`, `glass(color)`. Look at `models_a.js` / `models_v.js` for the style (helpers `vloft`, `spinBlade`, and `limb`/`birdLeg` in models_v.js — copy what you need into your own file).
+- **Smooth, readable, realistic shapes, never blocky boxes.** Real-looking tanks, robots, jets, ships, subs, buildings, with detail (hatches, vents, antennas, panel lines as thin lofts, lights) but clean silhouettes readable from an RTS camera.
+- Do NOT edit `lib.js`, `gallery.js`, `main.js`, `index.html`, `units_catalog.js`, `structures_catalog.js`, `models_a.js`, `models_v.js`. Copy helpers into your own files if you need changes.
+- Orientation: model faces **+z**, y is up. Land units/buildings: ground at y = 0. Ships: waterline at y = 0. Subs: centre at y = 0. Aircraft: centre at origin.
+- Rough sizes (world units ≈ metres): robot 4–6 tall, commander T1 9–10 tall (T2 ~12, T3 ~15), light vehicle 6, tank 8–10, super tank 16+, fighter 12–15, bomber 20–28, gunships 8–16, ships 20–45, subs 18–32. Buildings: T1 factory footprint ~16×16, T2 ~24×24, T3 ~32×32; turrets 4–10 wide.
+- `group.userData` contract: `anim(t, walk)` (idle/walk animation, called every frame; must not move the group's own position — move children), `muzzle` (Object3D at the main barrel tip), optional `muzzles` (array), `turret` (yaw group), `barrel` (pitch group), `footprint: [w, d]` for buildings, `sunTrack(azimuthRad, elevationRad)` for solar, `setWind(dirRad, strength01)` for wind turbines.
+- Keep part counts sane (most models < 150 parts; T3 giants can go higher). Reuse geometries inside loops where possible.
+
+## Catalog entries (what the gallery shows)
+```js
+{id: 'light_tank', cat: 'Vehicles', tier: 1, label: 'Light tank',
+ a: {name: 'Aegis name', role: 'One line on what it does.', stats: [armour, speed, range, agility] /* 0-5, 0 hides */, size: 'optional text', build: () => THREE.Group},
+ v: {name: 'Vex name', role: '…', stats: [...], build: () => THREE.Group}}
+```
+The gallery auto-scales each model to fit the stands; set `sc` on an entry only to override.
+
+## Roster (ids are shared by both factions and by the economy data)
+**Land — cat_land.js** (land agent): `commander_t1`, `commander_t2`, `commander_t3` (Commander, upgrades in place; must look clearly different from the robots: bigger, unique silhouette, signature weapon); Robots: `builder_bot` T1, `assault_bot` T1, `rocket_bot` T1 (anti-air), `heavy_bot` T2, `sniper_bot` T2, `titan` T3; Vehicles: `builder_vehicle` T1, `scout_car` T1, `light_tank` T1, `aa_vehicle` T1, `main_tank` T2, `heavy_tank` T2, `artillery_vehicle` T2 (howitzer), `rocket_artillery` T2 (rocket launcher truck), `super_tank` T3, `siege_artillery` T3 (huge mobile gun).
+**Air and sea — cat_airsea.js** (air-and-naval agent): Aircraft: `builder_plane` T1, `fighter` T1, `bomber` T1, `radar_plane` T2, `strike_fighter` T2, `heavy_bomber` T3; Gunships: `light_gunship` T1, `medium_gunship` T2, `heavy_gunship` T3; Ships: `builder_boat` T1, `patrol_boat` T1, `destroyer` T2, `cruiser` T2, `battleship` T3; Submarines: `attack_sub` T1, `missile_sub` T2. Bombers carry visible bombs.
+**Factories — cat_factories.js** (factories agent): `bot_lab_t1/t2/t3`, `tank_factory_t1/t2/t3`, `airfield_t1/t2/t3`, `harbor_t1/t2/t3` (surface ships, on the shore/water), `sub_yard_t1/t2/t3` (in water), `naval_platform_t1/t2/t3` (floating yard for battleships). Higher tier = bigger footprint and more structure.
+**Defences and sensors — cat_defense.js** (defence agent): short range `mg_turret` T1, `cannon_turret` T1, `missile_turret` T1; mid range `heavy_cannon_turret` T2, `mortar_battery` T2, `flak_battery` T2; long range `long_cannon` T2, `plasma_artillery` T3, `missile_silo` T3 (map-wide strike); naval `torpedo_launcher` T1 (anti-sub); sensors `radar_tower` T1, `sonar_station` T1, `advanced_radar` T2, `satellite_uplink` T3.
+**Economy buildings — cat_eco.js** (economy agent): `metal_extractor` T1, `adv_metal_extractor` T2, `metal_maker` T1, `solar_tracker` T1, `wind_turbine` T1, `tidal_generator` T1, `geothermal_plant` T2, `fusion_reactor` T2, `adv_fusion` T3, `energy_storage` T1, `metal_storage` T1.
+
+## Module APIs other agents and the later playtest will use
+- `economy.js` (economy agent): `export const DEFS` keyed by id → `{kind:'unit'|'building', domain:'land'|'hover'|'air'|'sea'|'sub'|'building'|'water_building', tier, cost:{m,e}, buildTime, hp, speed?, turn?, sight, radar?, sonar?, weapons:[{type, dmg, range, reload, aoe?, air?, ground?, sea?, sub?}], buildPower?, builds?:[ids], produces?:[ids], upgradeTo?, income?:{m,e}, upkeep?:{e}, storage?:{m,e}, footprint?:[w,d], placement?:'land'|'water'|'node'|'shore'|'vent'}` plus `export const FACTION = {a:{...multipliers}, v:{...}}`, `export function stat(id, faction)` and the resource rules (`metalYield(mapKind, onNode)`, `solarOutput(elev, align)`, `windOutput(strength, align, height)`).
+- `fx.js` (combat agent): keep the existing `FX` and `Snd` methods working (`explode, splash, hitSmall, flak, muzzle, bullet, shell, artillery, missile, bomb, torpedo, update, shakeOffset`, Snd: `init, shot, cannon, arty, boom, whoosh, whistle, splash, flak, jet`). Add more, never remove or rename.
+- `maps.js` (level agent): `export const MAPS = [{id, name, biome, size, players, metal:'nodes'|'scarce'|'rich'|'everywhere', water, weather, blurb}]` and `export function buildMap(id, opts) → {group, size, height(x,z), waterLevel, isWater(x,z), metalAt(x,z) /* 0..1 */, nodes:[{x,z,amount}], vents:[{x,z}], starts:[{x,z}], sky, fog, light:{sun dir/colour}, wind:{dir, strength}, update(dt,t), dispose()}`.
+- `hud.js` (UI agent): `export const STYLES = [{id, name, blurb}]` and `export function createHUD(root, styleId) → {setResources({m, e, mMax, eMax, mIn, mOut, eIn, eOut}), setSelection(list), setBuildMenu(items, onPick) /* items:{id,label,tier,cost,locked?,queued?} */, setMinimap(drawFn), message(text, kind), setTime({dayFrac, sunElev, windDir, windStrength}), setOrders(buttons, onPick), destroy()}`.
+
+## Testing
+`python3 tools/shot.py --tab <units|structures|effects|maps|economy|ui> --out /tmp/<you>/shots --js "<js step>" --js ... --wait 2500`
+Each step runs in the page and is followed by a screenshot. In the page: `await preview.open('units')`, `preview.tab('units').api.select('light_tank')`, `preview.tab('effects').api.fire('mg')`. Look at the screenshots (Read the png) and fix what looks wrong. It prints console errors: there must be none. The browser is software-rendered, so it is slow: take few shots.
+Also run `node --check` on each file you write (copy to a `.mjs` path first).
+
+## Reporting
+When done, reply with: files written, ids covered, anything unfinished, and anything another agent must know. Keep it short.

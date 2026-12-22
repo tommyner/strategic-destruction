@@ -1,0 +1,52 @@
+// Defences and sensors catalog (defence agent). Models live in defense_a.js (Aegis) and defense_v.js (Vex).
+// stats: [armour, speed (0 = static, hidden), range, agility (turret tracking speed)]
+import * as A from './defense_a.js';
+import * as V from './defense_v.js';
+const fp = f => `Footprint ${f[0]}×${f[1]}`;
+const e = (id, cat, tier, label, a, v) => ({id, cat, tier, label,
+  a: {...a, build: A[id], size: a.size ?? fp(a.fp)}, v: {...v, build: V[id], size: v.size ?? fp(v.fp)}});
+const SR = 'Short-range turrets', MR = 'Mid-range defences', LR = 'Long-range guns', NV = 'Naval defences', SE = 'Sensors';
+export const CATALOG = [
+  e('mg_turret', SR, 1, 'Machine-gun nest',
+    {name: 'Picket MG nest', role: 'Short range. Twin machine guns under an armoured dome; shreds robots and light vehicles. First defence you can build.', stats: [3, 0, 1, 3], fp: [5, 5]},
+    {name: 'Razorwind gatling', role: 'Short range. Six-barrel rotary gun on a hex plinth; very fast tracking, lighter armour.', stats: [2, 0, 1, 5], fp: [5, 5]}),
+  e('cannon_turret', SR, 1, 'Cannon turret',
+    {name: 'Bulwark cannon', role: 'Short range. Concrete-mounted tank gun for stopping early armour.', stats: [4, 0, 2, 2], fp: [6.5, 6.5]},
+    {name: 'Fang rail turret', role: 'Short range. Compact rail cannon; quick shots, slightly shorter reach.', stats: [3, 0, 2, 3], fp: [6.5, 6.5]}),
+  e('missile_turret', SR, 1, 'Missile turret',
+    {name: 'Skyward launcher', role: 'Short range, anti-air first. Two 4-cell missile pods plus a tracking radar.', stats: [3, 0, 2, 3], fp: [5.5, 5.5]},
+    {name: 'Thornspire launcher', role: 'Short range, anti-air first. Six exposed missiles on swept rails; fast salvo.', stats: [2, 0, 2, 4], fp: [5.5, 5.5]}),
+  e('heavy_cannon_turret', MR, 2, 'Heavy cannon turret',
+    {name: 'Citadel twin gun', role: 'Mid range. Twin heavy cannons in a thick turret on a raised bunker; holds a choke point.', stats: [5, 0, 3, 2], fp: [9.5, 9.5]},
+    {name: 'Scourge twin rail', role: 'Mid range. Twin coil-rail guns; harder hitting per shot, less armour.', stats: [3, 0, 3, 3], fp: [9.5, 9.5]}),
+  e('mortar_battery', MR, 2, 'Mortar battery',
+    {name: 'Rainmaker mortar pit', role: 'Mid range, indirect fire. Three heavy mortars lob shells over walls and hills.', stats: [4, 0, 3, 1], fp: [10, 10]},
+    {name: 'Hailstorm mortar nest', role: 'Mid range, indirect fire. Four hex tubes fire a fast ripple salvo.', stats: [3, 0, 3, 2], fp: [9.5, 9.5]}),
+  e('flak_battery', MR, 2, 'Flak battery',
+    {name: 'Highwall flak battery', role: 'Mid range anti-air. Quad autocannons with a fire-control radar; airburst shells.', stats: [4, 0, 3, 3], fp: [8, 8]},
+    {name: 'Scatterstorm flak array', role: 'Mid range anti-air. Twin rotary flak pods guided by a sensor orb.', stats: [3, 0, 3, 4], fp: [8, 8]}),
+  e('long_cannon', LR, 2, 'Long-range cannon',
+    {name: 'Thunderhead cannon', role: 'Long range. Mid-to-late game heavy gun emplacement; shells bases from far behind the front.', stats: [5, 0, 4, 1], fp: [12, 12]},
+    {name: 'Lance rail battery', role: 'Long range. Rail cannon: faster shells, a bit shorter range.', stats: [3, 0, 4, 2], fp: [12, 12]}),
+  e('plasma_artillery', LR, 3, 'Plasma artillery',
+    {name: 'Maelstrom plasma gun', role: 'Very long range, late game. Coil-accelerated plasma shells reach across most of the map.', stats: [5, 0, 5, 1], fp: [15, 15]},
+    {name: 'Sunspear plasma lance', role: 'Very long range, late game. Open twin-prong accelerator with a floating ring array.', stats: [3, 0, 5, 2], fp: [15, 15]}),
+  e('missile_silo', LR, 3, 'Strategic missile silo',
+    {name: 'Sovereign strategic silo', role: 'Map-wide strike. Blast doors open and a heavy missile rises; huge blast, long reload.', stats: [5, 0, 5, 0], fp: [14, 14]},
+    {name: 'Nightfall iris silo', role: 'Map-wide strike. Six iris petals fold open to launch; slightly faster reload.', stats: [4, 0, 5, 0], fp: [15, 15]}),
+  e('torpedo_launcher', NV, 1, 'Torpedo launcher',
+    {name: 'Riptide torpedo platform', role: 'Short-mid range, anti-submarine. Floating armoured barge with three tubes and a sonar dome.', stats: [4, 0, 2, 2], fp: [6, 9]},
+    {name: 'Spineray torpedo buoy', role: 'Short-mid range, anti-submarine. Hex float with twin tubes and a glowing sonar ring.', stats: [3, 0, 2, 3], fp: [7, 7]}),
+  e('radar_tower', SE, 1, 'Radar tower',
+    {name: 'Watchpost radar mast', role: 'Radar range: medium. Lattice mast with a rotating antenna; reveals units on the minimap.', stats: [2, 0, 3, 0], fp: [5, 5]},
+    {name: 'Needle radar spire', role: 'Radar range: medium (a little shorter). Hex spire with a spinning blade antenna.', stats: [1, 0, 3, 0], fp: [5, 5]}),
+  e('sonar_station', SE, 1, 'Sonar station',
+    {name: 'Listening buoy', role: 'Sonar range: medium. Built on water; finds submarines with a hull-mounted sonar dome.', stats: [2, 0, 3, 0], fp: [7, 7]},
+    {name: 'Echo spike', role: 'Sonar range: medium. Floating hex buoy with a deep sensor spike.', stats: [1, 0, 3, 0], fp: [6, 6]}),
+  e('advanced_radar', SE, 2, 'Advanced radar',
+    {name: 'Panorama radar dome', role: 'Radar range: long. Geodesic radome plus a large search antenna; sees far beyond the front line.', stats: [3, 0, 4, 0], fp: [11, 8]},
+    {name: 'Corona array', role: 'Radar range: long. Rotating phased-array panels under a floating halo ring.', stats: [2, 0, 4, 0], fp: [10, 10]}),
+  e('satellite_uplink', SE, 3, 'Satellite uplink',
+    {name: 'Skywatch uplink', role: 'End game. Large dish tracks its own satellite: radar coverage over the whole map.', stats: [4, 0, 5, 0], fp: [13, 13]},
+    {name: 'Starseer uplink', role: 'End game. Gold-rimmed dish linked to a stealth satellite: whole-map radar.', stats: [3, 0, 5, 0], fp: [14, 14]})
+];

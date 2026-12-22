@@ -1,0 +1,26 @@
+# Steel Horizon
+An original real-time strategy game: Arganium against Cavexlion, on land, at sea and in the air. Private project.
+
+- `game/` the game itself (three.js, no build step), with its tests in `game/tools/`
+- `desktop/` the Windows shell and installer recipe
+- `.github/workflows/build.yml` builds the installer on GitHub
+
+## Get the Windows installer
+1. Open **Actions**, choose **Build Windows installer**, press **Run workflow**, type a version (for example `v0.6.1`).
+2. After a few minutes it is on the **Releases** page as `Steel-Horizon-Setup.exe`.
+
+## Go back to an older version
+Every version is a tag that never changes. Run the same workflow with an older version name to get its installer, or open **Tags** to see its code.
+
+| Version | What it is |
+|---|---|
+| v0.1.0 | First playable test |
+| v0.2.0 | Reworked models, more units |
+| v0.3.0 | Test version of December 22 |
+| v0.4.0 | Speed bar, construction beams, before the big gameplay fixes (work in progress) |
+| v0.5.0 | New names, colours, unit pictures, before bigger maps and lasers (work in progress) |
+| v0.6.0 | Bigger maps, lasers, attack a place, six difficulty levels |
+| v0.6.1 | Better island AI, faster largest submarine |
+
+## Play without installing
+In the `game` folder run `python3 -m http.server`, then open http://localhost:8000/#play (needs internet for three.js).
