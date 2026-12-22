@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import {P, G, toon, glow, glass, loft, wing, fin, lathe, cyl, sph, cap, tor, barrel} from './lib.js';
 import {mg, fanGeo, cg, mz, V3, limb, stAt, xAt, band, belt, wings2, fins2, NL, vloft} from './air_a.js';
 import {hull, deck, turret, ciws, pyramid, vls, sensorRing, slit, roll, box} from './sea_v.js';
+import {dcRack} from './sea_a.js';
 
 const VC = {main: 0xc63c3c, gra: 0x34343c, gold: 0xe9c46a, dark: 0x1e1e24, metal: 0x707079, glow: 0xff7a2e, hot: 0xffc27a};
 const M = () => toon(VC.main), GR = () => toon(VC.gra), AU = () => toon(VC.gold), D = () => toon(VC.dark), ME = () => toon(VC.metal);
@@ -39,9 +40,9 @@ export function builder_sub() {
   const st = [{z: -7, w: 1.6, h: .7}, {z: -5, w: 4.0, h: 1.7, tt: .2}, {z: 1, w: 5.0, h: 2.3, tt: .2}, {z: 4, w: 3.6, h: 1.9, tt: .15}, {z: 6, w: 1.8, h: 1.1}, {z: 6.7, w: .6, h: .5}];
   P(b, loft(st, 32), M()); band(b, st, 2.6, D()); band(b, st, -3, D()); belt(b, st, -.1, .16, AU(), .05, -5, 6.5);
   // wings
-  P(b, wing(mir([[0, 2.6], [2.2, 3.0], [5.6, -1.4], [6.0, -3.6], [4.6, -3.1], [2.2, -4.6], [0, -4.4]]), .42), GR(), 0, -.15);
-  wings2(b, [[2.25, 2.75], [5.5, -1.45], [5.85, -3.3], [5.55, -3.2], [5.15, -1.45], [2.2, 2.25]], .12, AU(), 0, .08);
-  for (const sx of [-1, 1]) slit(b, sx * 4.0, .1, -.6, 2.2, .06, Math.PI / 2, 0, sx * .62);
+  P(b, wing([[-3.8, .9], [3.8, .9], [3.8, -.5], [-3.8, -.5]], .5), GR(), 0, -.1); P(b, wing([[-3.8, -3.0], [3.8, -3.0], [3.8, -4.2], [-3.8, -4.2]], .45), GR(), 0, -.1);
+  { const pd = [{z: -5.4, w: .5, h: .5}, {z: -4.4, w: 1.6, h: 1.6}, {z: 1.8, w: 1.7, h: 1.7}, {z: 3.2, w: .9, h: .9}]; for (const sx of [-1, 1]) { P(b, loft(pd), GR(), sx * 4.1, -.1); for (const z of [-3.6, -.2]) band(b, pd, z, AU(), sx * 4.1, .5).position.y = -.1; } }   // ballast floats: a stout working boat, not a delta
+  for (const sx of [-1, 1]) slit(b, sx * 4.1, .74, -1.9, 2.0, .06);
   // bubble
   P(b, sph(1, 24, 16), glass(0xffc27a), 0, .62, 3.3).scale.set(1.05, .8, 1.5);
   P(b, mg('vbsF', () => [-.45, .35].map(f => [tor(1.07 * Math.sqrt(1 - f * f), .05, 24).scale(1, .78, 1), 0, 0, f * 1.5])), D(), 0, .62, 3.3);
@@ -125,7 +126,7 @@ export function apex_sub() {
   fins2(b, [[0, 2], [5.4, -2.6], [5.4, -4.4], [0, -3.0]], .32, M(), 2.0, 1.0, -17.0, .5); fins2(b, [[4.6, -1.9], [5.42, -2.62], [5.42, -4.4], [4.6, -4.2]], .36, AU(), 2.0, 1.0, -17.0, .5);
   P(b, fin([[0, 1.4], [-3.0, -1.4], [-3.0, -2.6], [0, -2.4]], .28), M(), 0, -1.2, -17.4);
   const fans = [[-2.4, 0], [0, .1], [2.4, 0]].map(([x, y], i) => { P(b, loft([{z: -22, w: 2.2, h: 2.2}, {z: -18, w: 2.2, h: 2.0}, {z: -13, w: 1.0, h: .8}]), GR(), x, y); return jet(b, x, y, i === 1 ? -23.4 : -22.6, i === 1 ? 1.4 : 1.15); });
-  g.userData = {muzzle: A.ms[1], muzzles: [...A.ms, ...X.ms, mz(b, 0, 0, 27), ...tb, mz(b, 0, 4.2, -7.6), mz(b, 3.35, 2.8, -4)], turret: A.t, barrel: A.bg, turrets: [A.t, X.t], anim: t => {
+  g.userData = {muzzle: A.ms[1], muzzles: [...A.ms, ...X.ms, mz(b, 0, 0, 25.4), ...tb, mz(b, 0, 4.2, -7.6), mz(b, 3.35, 2.8, -4)], turret: A.t, barrel: A.bg, turrets: [A.t, X.t], anim: t => {
     drift(b, t, .8); ring.rotation.y = t * 1.6; core.scale.setScalar(1 + Math.sin(t * 5) * .08); fans.forEach((f, i) => { f.rotation.z = (i % 2 ? -1 : 1) * t * 4.5; }); const a = Math.sin(t * .4) * .4; A.t.rotation.y = a; X.t.rotation.y = Math.PI - a;
   }};
   return g;
@@ -208,6 +209,7 @@ export function flagship() {
   const B = turret(b, 0, dy + 2.5, 14.0, 0, S, 3, 9.0), X = turret(b, 0, dy, -20.0, Math.PI, S, 3, 8.4), main = [A, B, X];
   main.forEach(q => { P(q.t, cg('vfsS', () => wing([[-1.0, 1.0], [1.0, 1.0], [1.3, -1.6], [-1.3, -1.6]], .12)), M(), 0, 1.2 * S, -.1); q.bg.rotation.x = -.05; });
   vls(b, 0, dy, -14.4, 5, 3, .6); P(b, tor(2.2, .1, 6), GL(), 0, dy + .1, -27.3, Math.PI / 2);
+  for (const sx of [-1, 1]) dcRack(b, sx * 1.9, dy, -27.6, GR(), GL(), 1.3);
   g.userData = {muzzle: A.ms[1], muzzles: [...main.flatMap(q => q.ms), ...side.flatMap(q => q.ms), mz(b, 7, 3.2, -11), mz(b, -7, 3.2, -11), mz(cr, 0, 2.2, 1)], turret: A.t, barrel: A.bg, turrets: [...main, ...side].map(q => q.t), anim: t => {
     roll(b, t, .35); halo.rotation.y = t * 1.2; orb.scale.setScalar(1 + Math.sin(t * 4) * .07);
     const a = Math.sin(t * .35) * .4, e = Math.max(0, Math.sin(t * .6)) * .14; A.t.rotation.y = a; B.t.rotation.y = a; X.t.rotation.y = Math.PI - a; main.forEach(q => { q.bg.rotation.x = -.05 - e; });

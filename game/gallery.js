@@ -3,15 +3,10 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {P, G, toon, toonSoft, lathe} from './lib.js';
+import {FACTION} from './economy.js';
 
-export const SIDES = {
-  a: {name: 'Aegis Union', col: '#4f7fc4', tag: 'Hold the line',
-    plus: ['Thicker armour on every unit', 'Longer-range turrets and artillery', 'Strongest battleships and heavy bombers'],
-    minus: ['Slower units, planes turn wider', 'Costs more metal'], style: 'Defend, build up, then push with heavy armour.'},
-  v: {name: 'Vex Collective', col: '#c63c3c', tag: 'Strike first',
-    plus: ['Faster, more agile units', 'Hover tanks cross water', 'Stealthier subs, cheaper to build'],
-    minus: ['Lighter armour', 'Shorter weapon range, weaker defences'], style: 'Raid, flank, hit and run.'}
-};
+const side = (k, tag) => ({name: FACTION[k].name, col: FACTION[k].color, tag, summary: FACTION[k].summary, perks: FACTION[k].perks || []});
+export const SIDES = {a: side('a', 'Hold your ground'), v: side('v', 'Stay on the move')};
 const STAT = ['Armour', 'Speed', 'Range', 'Agility'];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 
@@ -21,7 +16,7 @@ export function gallery(catalog, {sides = false, title = 'Unit type'} = {}) {
     const cats = [...new Set(catalog.map(c => c.cat))];
     panel.innerHTML = `<h2>${esc(title)}</h2>` + cats.map(c => `<h3>${esc(c)}</h3><div class="cats">` +
       catalog.filter(i => i.cat === c).map(i => `<button class="cat" data-id="${esc(i.id)}">${esc(i.label)}${i.tier ? ` <small>T${i.tier}</small>` : ''}</button>`).join('') + '</div>').join('') +
-      (sides ? '<h2>The two factions</h2>' + ['a', 'v'].map(k => { const s = SIDES[k]; return `<div class="side" style="--c:${s.col}"><b>${s.name}</b><i>${s.tag}</i><ul>${s.plus.map(x => `<li class="p">${x}</li>`).join('')}${s.minus.map(x => `<li class="m">${x}</li>`).join('')}</ul><small>${s.style}</small></div>`; }).join('') : '');
+      (sides ? '<h2>The two factions</h2>' + ['a', 'v'].map(k => { const s = SIDES[k]; return `<div class="side" style="--c:${s.col}"><b>${s.name}</b><i>${s.tag}</i><ul>${s.perks.map(p => `<li class="p">${esc(p.name + ': ' + p.text)}</li>`).join('')}</ul><small>${esc(s.summary)}</small></div>`; }).join('') : '');
     overlay.innerHTML = '<div class="lab" data-s="a"></div><div class="lab" data-s="v"></div><div class="hint">Drag to turn · scroll to zoom</div>';
     const scene = new THREE.Scene(); scene.background = new THREE.Color(0xa9dcff); scene.fog = new THREE.Fog(0xa9dcff, 120, 400);
     scene.add(new THREE.HemisphereLight(0xffffff, 0x667755, 1.25));

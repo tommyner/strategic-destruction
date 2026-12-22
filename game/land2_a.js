@@ -41,7 +41,7 @@ export function cellBox(par, cx, cy, s, x, y, z, rx = 0, ry = 0, mat = M(), dept
   return muzzle(b, 0, 0, s * .7);
 }
 // Twin light AA mount
-function aaMount(par, s, x, y, z, ry = 0) {
+export function aaMount(par, s, x, y, z, ry = 0) {
   const t = G(); t.position.set(x, y, z); t.rotation.y = ry; t.scale.setScalar(s); par.add(t);
   P(t, merged('aab', () => [at(cyl(.62, .72, .3, 18), 0, .1), at(loft([{z: -.55, w: .7, h: .5, n: 3.4}, {z: .4, w: .7, h: .56, n: 3.4}]), 0, .52)]), D());
   P(t, merged('aas', () => both(q => [at(loft([{z: -.45, w: .2, h: .8, n: 4}, {z: .5, w: .2, h: .6, n: 4}]), q * .52, .55)])), L());
@@ -72,9 +72,9 @@ function cushion(par, W, len, h, mat = M()) {
   P(par, gc('cd' + k, () => vloft([{z: h * .9, w: W * 1.02, h: len * 1.02, n: 4}, {z: h * 1.05, w: W * 1.07, h: len * 1.05, n: 4}, {z: h * 1.3, w: W * 1.05, h: len * 1.04, n: 4}, {z: h * 1.45, w: W * .96, h: len * .97, n: 4}])), mat);
   return h * 1.45;
 }
-const headlights = (par, W, y, z) => { P(par, merged(`hl${W},${y},${z}`, () => both(s => [at(cyl(.2, .2, .18, 14), s * W, y, z, Math.PI / 2)])), D()); P(par, merged(`hm${W},${y},${z}`, () => both(s => [at(sph(.15, 12, 8), s * W, y, z + .08)])), HL()); };
+export const headlights = (par, W, y, z) => { P(par, merged(`hl${W},${y},${z}`, () => both(s => [at(cyl(.2, .2, .18, 14), s * W, y, z, Math.PI / 2)])), D()); P(par, merged(`hm${W},${y},${z}`, () => both(s => [at(sph(.15, 12, 8), s * W, y, z + .08)])), HL()); };
 // Articulated nano arm: turntable, boom, forearm, emitter. Returns groups and the glowing tip
-function nanoArm(par, s, x, y, z, up, bend, l1 = 2.4, l2 = 1.6, mat = M()) {
+export function nanoArm(par, s, x, y, z, up, bend, l1 = 2.4, l2 = 1.6, mat = M()) {
   const arm = G(); arm.position.set(x, y, z); arm.scale.setScalar(s); par.add(arm);
   P(arm, gc('nab', () => lathe([[0, 0], [.52, 0], [.52, .18], [.4, .34], [0, .36]], 20)), D());
   P(arm, merged('nay', () => both(q => [at(loft([{z: -.25, w: .12, h: .6, n: 4}, {z: .25, w: .12, h: .6, n: 4}]), q * .3, .55)])), L());
@@ -211,13 +211,13 @@ export function heavy_hover_tank() {
 
 // =================== AMPHIBIOUS ARMOUR (sealed, drives on the sea floor) ===================
 // Torpedo tube bank: n tubes in a column pointing +z. Returns muzzle
-function tubes(par, n, r, len, x, y, z, vert = true) {
+export function tubes(par, n, r, len, x, y, z, vert = true) {
   const b = G(); b.position.set(x, y, z); par.add(b); const k = [n, r, len, vert].join(), q = f => [...Array(n)].map((_, i) => { const u = (i - (n - 1) / 2) * r * 2.5; return vert ? f(0, u) : f(u, 0); });
   P(b, merged('tb' + k, () => q((u, v) => at(lathe([[r * .82, 0], [r * 1.12, 0], [r * 1.12, len * .86], [r * 1.22, len * .88], [r * 1.22, len], [r * .82, len], [r * .82, 0]], 18), u, v, 0, Math.PI / 2))), D());
   P(b, merged('tt' + k, () => q((u, v) => at(cap(r * .7, len * .7, 12), u, v, len * .5, Math.PI / 2))), L());
   return muzzle(b, 0, 0, len + .3);
 }
-function snorkel(par, h, r, x, y, z) {
+export function snorkel(par, h, r, x, y, z) {
   P(par, merged(`sn${h},${r}`, () => [at(cyl(r, r * 1.15, h, 14), 0, h / 2), at(tor(r * 1.2, r * .3, 16), 0, h * .35, 0, Math.PI / 2), at(tor(r * 1.2, r * .3, 16), 0, h * .7, 0, Math.PI / 2)]), ME(), x, y, z);
   P(par, gc(`sh${r}`, () => loft([{z: -r * 1.6, w: r * 2.4, h: r * 2, n: 3}, {z: r * 1.2, w: r * 3, h: r * 2.4, n: 3}, {z: r * 2.6, w: r * 2.8, h: r * 1.6, y: -r * .4, n: 3}])), L(), x, y + h, z);
 }
@@ -334,7 +334,12 @@ export function jammer_vehicle() {
 // Commander Mk IV: towering command walker. Same family as Mk I-III (lance arm, tower shield, round core) with a new body.
 export function commander_t4() {
   const g = G(), body = G(); g.add(body);
-  const legs = [-1, 1].map(sx => aLeg(body, sx * 2.75, 8.6, 2.45, {pad: L(), toe: L()}));
+  // four legs under a long armoured saddle: the only commander that does not stand on two feet
+  const legs = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([sx, sz]) => { const l = aLeg(body, sx * 3.5, 8.6, 2.2, {pad: L(), toe: L()}); l.hip.position.z = sz * 3.5 - 1.2; return l; });
+  P(body, loft([{z: -7.2, w: 3.2, h: 1.8, y: 9.0, n: 3}, {z: -6.4, w: 5.0, h: 3.0, y: 9.1, n: 3.2}, {z: 1.8, w: 5.6, h: 3.2, y: 9.0, n: 3.2}, {z: 3.6, w: 4.4, h: 2.4, y: 8.9, n: 3}, {z: 4.2, w: 2.8, h: 1.4, y: 8.8, n: 3}]), M());
+  P(body, loft([{z: -6.2, w: 3.4, h: .5, y: 10.6, n: 5}, {z: -2.2, w: 3.8, h: .5, y: 10.6, n: 5}]), L());
+  P(body, merged('c4q', () => [...both(s => [at(cyl(.5, .62, 2.0, 16), s * 1.2, 11.4, -5.6), at(sph(1.35, 18, 12), s * 2.9, 9.0, 2.3), at(sph(1.35, 18, 12), s * 2.9, 9.0, -4.7)]), at(loft([{z: -.12, w: 3.0, h: 1.4, n: 5}, {z: .12, w: 3.0, h: 1.4, n: 5}]), 0, 9.1, -7.1)]), D());
+  P(body, merged('c4qg', () => both(s => [at(cyl(.4, .4, .08, 14), s * 1.2, 12.42, -5.6), ...[0, 1, 2].map(i => at(cap(.12, 1.2, 8), s * 2.62, 9.5, -3 + i * 1.7, Math.PI / 2))])), GL());
   for (const l of legs) { // layered greaves, knee cops and thigh guards
     P(l.knee, merged('c4g', () => [at(wing([[-1.0, 1.0], [1.0, 1.0], [1.15, -.6], [0, -2.0], [-1.15, -.6]], .4), 0, -1.6, 1.42, -Math.PI / 2 + .06)]), L());
     P(l.knee, merged('c4gl', () => [at(cap(.09, 1.3), 0, -1.55, 1.72, .06)]), GL());
@@ -360,6 +365,7 @@ export function commander_t4() {
   P(head, merged('c4v', () => [at(cap(.16, 1.15), 0, 1.0, 1.3, 0, 0, Math.PI / 2), at(cap(.07, .5), 0, .5, 1.4)]), GL());
   P(head, merged('c4cre', () => [at(fin([[0, 1.0], [1.3, .1], [1.35, -1.2], [0, -1.35]], .26), 0, 1.7, 0), at(fin([[0, .5], [.9, -.2], [.9, -1.1], [0, -1.1]], .2), -.62, 1.62, 0, 0, 0, .28), at(fin([[0, .5], [.9, -.2], [.9, -1.1], [0, -1.1]], .2), .62, 1.62, 0, 0, 0, -.28)]), M());
   P(head, merged('c4j', () => both(s => [at(cyl(.36, .36, .3, 18), s * 1.05, .85, -.1, 0, 0, Math.PI / 2)])), D());
+  P(T, cyl(.75, .95, 1.6, 20), D(), 0, 16.6, .3);
   const mzs = [], turrets = [];
   // three-layer pauldrons, each carrying a twin gun house
   for (const s of [-1, 1]) {

@@ -1,216 +1,163 @@
-// Aegis Union Apex (tier 4) factories, footprint 40x40, exits at least 20 wide. Uses the shared kit in factories_a.js.
+// Aegis Union Apex (tier 4) factories, footprint 40x40, exits at least 20 wide: each one is a monument of its own.
+// Shape kit: factories_a.js. Building kit (hall, office, chimney, slab ...): factories_tiers_a.js.
 import * as THREE from 'three';
-import {P, G, toon, glow, glass, lathe, cyl, sph} from './lib.js';
+import {P, G, toon, glow, loft, lathe, cyl, sph} from './lib.js';
 import {AC} from './models_a.js';
-import {plate, ext, archPts, comb, exitAt, pulse, setPulse, phases, waterBlock, waves, nanoArm, cached, merge, box, row, tor, latticeMast,
-  hullFrame, hangar, stack, radarDish, tower, towerCrane, gantry, lamp, base, drumTower, skylights, treads, runway, fuelTank, dockedSub, pen, pontoon} from './factories_a.js';
+import {plate, ext, band, archPts, exitAt, pulse, setPulse, phases, waterBlock, waves, nanoArm, cached, comb, box, beam, row, cap, tor,
+  latticeMast, latticeJib, hullFrame, hangar, radarDish, towerCrane, lamp, base, treads, dockedSub, pen, pontoon} from './factories_a.js';
+import {M, L, D, ME, CON, COD, ASP, WOOD, SKIN, AMB, RED, HOT, WIN, slab, prof, beams, many, hall, chimney, office, quay, buoys} from './factories_tiers_a.js';
 
-const F = 40;
-const M = () => toon(AC.main), L = () => toon(AC.light), D = () => toon(AC.dark), ME = () => toon(AC.metal);
-const CON = () => toon(0xb3b7bd), COD = () => toon(0x8a9098), ASP = () => toon(0x4a5059);
-const AMB = () => glow(0xffc35a), RED = () => glow(0xff4a3a), WIN = () => glass(0x9fd8ff);
-const hMark = () => cached('hmark', () => merge([[box(.35, .05, 2), -.6], [box(.35, .05, 2), .6], [box(1.2, .05, .35)]]));
+const F = 40, PI = Math.PI, H = PI / 2;
+const taper = (w0, d0, w1, d1, h, n = 5) => loft([{z: 0, w: w0, h: d0, n}, {z: h, w: w1, h: d1, n}], 24).rotateX(-H);
 
-// control block with a window band, roof slab and roof gear
-function office(g, x, y, z, w, d, h, ry = 0) {
-  const o = G(); o.position.set(x, y, z); o.rotation.y = ry; g.add(o);
-  P(o, plate(w, d, h, .5), L()); P(o, plate(w + .12, d + .12, h * .2, .5), WIN(), 0, h * .62, 0); P(o, plate(w + .3, d + .3, .35, .55), M(), 0, h - .1, 0);
-  P(o, cached(`offr${w},${d}`, () => merge([[plate(w * .3, d * .25, .5, .1), -w * .2, 0, -d * .2], [cyl(.45, .45, .5, 12), w * .22, .25, -d * .2], [cyl(.45, .45, .5, 12), w * .22, .25, d * .12]])), ME(), 0, h + .22, 0);
-  P(o, plate(1.2, .15, 2.0, .05), D(), 0, 0, d / 2 + .05);
-  return o;
-}
-// tall assembly tower beside the launch pad: lattice mast, work platforms, boom toward the pad (dir = -1 / 1 in x)
-function serviceTower(g, x, z, h, dir, p) {
-  const s = G(); s.position.set(x, .5, z); g.add(s);
-  P(s, plate(3.8, 3.8, .6, .4), COD()); P(s, latticeMast(2.2, h, .24), M(), 0, .5);
-  P(s, cached(`stp${h}`, () => merge([.3, .55, .8].map(k => [plate(3.1, 3.1, .25, .3), 0, h * k, 0]))), L());
-  P(s, cached(`stg${h}${dir}`, () => merge([.3, .55, .8].map((k, i) => [plate(2.6 - i * .5, .9, .22, .1), dir * (2.4 - i * .2), h * k + .02, 0]))), ME());
-  P(s, cached(`stl${h}${dir}`, () => merge([.3, .55, .8].map((k, i) => [sph(.24, 8, 6), dir * (3.7 - i * .45), h * k + .14, 0]))), p);
-  P(s, plate(2.6, 2.6, 1.2, .3), M(), 0, h + .5); P(s, plate(2.7, 1.8, .5, .2), WIN(), 0, h + .85);
-  P(s, cyl(.08, .1, 2, 6), ME(), 0, h + 2.6); P(s, sph(.2, 8, 6), RED(), 0, h + 3.7);
-}
-
-// ================= ROBOT FACTORY: the hall opens onto a 20-wide launch pad between two service towers =================
-export function botLab4() {
-  const g = G(), p = pulse(AC.glow), rads = [], arms = [];
-  base(g, F);
-  const h = 18.5, len = 15, zc = -F / 2 + 1 + len / 2, hall = hangar(g, 28.5, h, len, 0, .5, zc, {ribs: 5, dw: 20.6, dh: 14.5, p, bay: 9}), zf = hall.front;
-  P(hall.g, tor(1.35, .2, 28), glow(AC.glow), 0, h * .895, len / 2 + .14);
-  for (const s of [-1, 1]) P(hall.g, cached('b4r', () => merge([[box(.4, .4, len - .5)], ...[-1, 0, 1].map(k => [box(.28, 1.2, .28), 0, -.6, k * len * .36])])), D(), s * 5.6, h * .975 + .35, 0);
-  const ad = F / 2 - zf - .4, pz = zf + ad * .52, pr = 10.2;
-  P(g, plate(24, ad, .06, .5), ASP(), 0, .5, zf + ad / 2);
-  P(g, lathe([[0, 0], [pr, 0], [pr - .15, .22], [0, .22]], 48), COD(), 0, .54, pz);
-  P(g, cached('pad4', () => merge([[new THREE.TorusGeometry(pr - .9, .12, 6, 56), 0, 0, 0, Math.PI / 2], [new THREE.TorusGeometry(3.2, .1, 6, 32), 0, 0, 0, Math.PI / 2]])), p, 0, .78, pz);
-  P(g, cached('padm4', () => merge(Array.from({length: 8}, (_, i) => { const a = i * Math.PI / 4 + Math.PI / 8; return [box(.35, .05, 3.6), Math.sin(a) * 6.3, 0, Math.cos(a) * 6.3, 0, a]; }))), L(), 0, .775, pz, 0, 0, 0, false);
-  for (const s of [-1, 1]) {
-    drumTower(g, s * 16.9, -F / 2 + 3.4, h + 3 + (s > 0 ? 3 : 0), 1.2, p);
-    stack(g, s * 17, -11.2, .5, h * .72, .9); stack(g, s * 17, -7.4, .5, h * .6, .9);
-    serviceTower(g, s * 14.6, pz + .6, 21, -s, p);
-    arms.push(nanoArm(g, s * 12, .5, zf + 1.4, s * -.9, [M(), ME()], p, 1.9), nanoArm(g, s * 11.6, .5, F / 2 - 2, s * -2.4, [M(), ME()], p, 1.7));
-    office(g, s * 16.9, .5, F / 2 - 4, 4.6, 5.4, 3.6);
-    lamp(g, s * 12.4, .5, zf + 6, p, 3.4);
-  }
-  rads.push(radarDish(g, 16.9, .5 + h + 6 + 2.6, -F / 2 + 3.4, 1.3));
-  P(g, cyl(.08, .1, 2.6, 6), ME(), -16.9, h + 7.2, -F / 2 + 3.4); P(g, sph(.2, 8, 6), RED(), -16.9, h + 8.6, -F / 2 + 3.4);
-  g.userData = {footprint: [F, F], exit: exitAt(g, 0, .78, pz), anim: t => {
-    setPulse(p, .5 + .5 * Math.sin(t * 3)); arms.forEach((a, i) => a.userData.swing(t * .8 + i * 1.7)); rads.forEach(r => { r.rotation.y = t; });
-  }};
-  return g;
-}
-
-// ================= TANK FACTORY: one 20-wide vault, two side bays, heavy gantry =================
+// ================= TANK FACTORY: a blast furnace behind a fortress gate with glowing slag channels =================
 export function tankFactory4() {
-  const g = G(), p = pulse(AC.glow);
-  base(g, F);
-  const w = 25.4, h = 12, len = 22, n = 3.4, zc = -F / 2 + .9 + len / 2;
-  const v = hangar(g, w, h, len, 0, .5, zc, {n, ribs: 7, dw: 20.6, dh: 9.3, doorN: 5, p, vents: false, bay: 11}), zf = v.front, ad = F / 2 - zf - .3;
-  skylights(v.g, w, h, len - 1, n, 6);
-  P(v.g, cached('amb4', () => merge([-1, 1].flatMap(s => [0, 1, 2].map(i => [sph(.26, 10, 8), s * 10.6, 1 + i * 1.7, 0])))), AMB(), 0, 0, len / 2 + .62);
-  P(g, plate(24.4, ad, .06, .4), ASP(), 0, .5, zf + ad / 2);
-  treads(g, 0, .56, zf + ad / 2, ad - .6, 2.6); treads(g, 0, .56, zf + ad / 2, ad - .6, 4.4);
-  const span = 22.7, gz = zf + ad / 2, gt = ad / 2 - 2.5;
-  for (const s of [-1, 1]) P(g, plate(.5, ad, .16, .05), ME(), s * span / 2, .56, gz);
-  const gc = gantry(g, span, 11.6, 0, .7, gz, 1.6);
+  const g = G(), p = pulse(AC.glow), hot = pulse(0xff9a3c); base(g, F); const k = G(); k.position.y = .5; g.add(k);
+  // furnace
+  const fz = -11.6; P(k, lathe([[0, 0], [7.6, 0], [7.6, 2.6], [6.7, 3.6], [7.1, 10], [6.2, 14.5], [4.2, 19.5], [3.6, 23.5], [0, 23.5]], 36), L(), 0, 0, fz);
+  many(k, [[new THREE.CylinderGeometry(7.12, 7.05, 1, 36), 0, 9, 0], [new THREE.CylinderGeometry(6.05, 6.55, 1, 36), 0, 14.2, 0], [new THREE.CylinderGeometry(4.1, 4.5, .9, 36), 0, 19.4, 0]], M(), 0, 0, fz);
+  P(k, lathe([[3.4, 0], [5.3, 0], [5.3, .5], [3.4, .5]], 32), ME(), 0, 23, fz); P(k, tor(5.2, .09, 32), M(), 0, 24.6, fz, H); many(k, Array.from({length: 12}, (_, i) => [box(.12, 1.2, .12), Math.sin(i * PI / 6) * 5.2, 24, Math.cos(i * PI / 6) * 5.2]), M(), 0, 0, fz);
+  P(k, lathe([[2.6, 0], [3.1, 0], [2.6, 3], [2.9, 4.4], [2.3, 4.4], [2.1, 3]], 28), D(), 0, 23.4, fz); P(k, sph(2.05, 18, 10), hot, 0, 26.6, fz);
+  many(k, Array.from({length: 18}, (_, i) => { const a = i / 18 * PI * 2; return [box(.6, 2.6, .25), Math.sin(a) * 6.72, 12, Math.cos(a) * 6.72, -.17, a]; }), hot, 0, 0, fz);
+  P(k, tor(8, .7, 44), ME(), 0, 6.4, fz, H); many(k, Array.from({length: 10}, (_, i) => { const a = i / 10 * PI * 2 + .2; return [beam([Math.sin(a) * 8, 6.2, Math.cos(a) * 8], [Math.sin(a) * 6.6, 4, Math.cos(a) * 6.6], .5)]; }), D(), 0, 0, fz);
+  // downcomers to the two great stacks
   for (const s of [-1, 1]) {
-    const bx = s * 16.15, b = hangar(g, 6.1, 8, 18.5, bx, .5, zc - 1, {n, ribs: 4, door: .74, doorH: .74, doorN: 5, p});
-    P(g, plate(b.dw + .8, F / 2 - b.front - .3, .06, .2), ASP(), bx, .5, (b.front + F / 2 - .3) / 2);
-    lamp(g, s * 12.9, .5, F / 2 - 1.2, p, 3.6); lamp(g, s * 12.9, .5, zf + 2, p, 3.6);
-    for (let i = 0; i < 2; i++) stack(g, s * (w / 2 - 2.2 - i * 2.4), zc - len / 2 + 2, .5 + h * .66, 6.2 + i * 1.2, .8);
+    chimney(k, s * 15.6, 0, -15.4, 31, 1.75); chimney(k, s * 16.4, 0, -9.6, 24, 1.2, toon(0xb8674c));
+    beams(k, [[[s * 3.6, 21.6, fz], [s * 9.6, 21.6, fz - 1], 1.3], [[s * 9.4, 22, fz - 1], [s * 14.6, 12, -15], 1.3]], ME()); P(k, sph(.95, 14, 10), D(), s * 9.5, 21.6, fz - 1);
   }
-  P(g, lathe([[0, 0], [1.6, 0], [1.3, 2.2], [0, 2.2]], 18), L(), -5.4, .5 + h * .9, zc + 1); const rad = radarDish(g, -5.4, .5 + h * .9 + 2.15, zc + 1, 1.7);
-  office(g, 5.4, .5 + h * .94, zc + 1, 4.4, 5, 2.6);
-  g.userData = {footprint: [F, F], exit: exitAt(g, 0, .6, zf + 2), anim: t => {
-    setPulse(p, .5 + .5 * Math.sin(t * 2.6)); gc.g.position.z = gz + Math.sin(t * .35 + 1.2) * gt; gc.tr.position.x = Math.sin(t * .6) * span * .36; rad.rotation.y = t;
-  }};
+  // gate block
+  const h = 14.4, len = 12.6, zc = -.6, v = hall(k, [[17.2, 0], [16, 11.6], [13.6, h], [-13.6, h], [-16, 11.6], [-17.2, 0]], len, 20.6, 10.4, 0, 0, zc, {p, fw: .9, bay: 10, body: CON(), c: 1.2}), zf = v.front;
+  many(k, [-1, 1].flatMap(s => [0, 1, 2].map(i => [ext([[0, 0], [2.2, 0], [0, 10]], 1.3, .1), s * 16.5, 0, zc - 4.6 + i * 3.9, 0, s < 0 ? PI : 0, 0])), M());
+  slab(k, 19, 2.6, 7, L(), 0, h - .1, zc - .6, .6); slab(k, 19.15, .8, 7.15, WIN(), 0, h + .9, zc - .6, .6); slab(k, 19.6, .4, 7.6, M(), 0, h + 2.4, zc - .6, .7);
+  // pylons with molten channels, ladle rail between them
+  for (const s of [-1, 1]) {
+    P(k, taper(5, 5.4, 3.5, 3.8, 20), L(), s * 13.7, 0, zf + .3); P(k, taper(4.1, 4.4, 3, 3.2, 1.6), M(), s * 13.7, 19.8, zf + .3); many(k, [0, 1, 2, 3].map(i => [box(.7 - i * .06, 3.4, .3), 0, 3 + i * 4.3, 2.63 - i * .185, -.04]), hot, s * 13.7, 0, zf + .3); P(k, sph(.3, 8, 6), RED(), s * 13.7, 21.7, zf + .3);
+    slab(k, 1.5, .5, 12, COD(), s * 11.7, 0, 13, .1); P(k, box(.8, .06, 11.5), hot, s * 11.7, .53, 13); slab(k, 4.4, 1.5, 4.4, COD(), s * 15.7, 0, 16, .4); P(k, lathe([[0, 0], [1.6, 0], [1.9, 1.4], [1.7, 1.4], [1.5, .9], [0, .9]], 20), D(), s * 15.7, 1.4, 16); P(k, cyl(1.55, 1.55, .1, 20), hot, s * 15.7, 2.4, 16);
+  }
+  slab(k, 25, 1.7, 1.8, M(), 0, 15.4, zf + 2.4, .2); many(k, [[box(24, .3, .1), 0, 16.3, .95]], AMB(), 0, 0, zf + 2.4);
+  const lad = G(); lad.position.set(0, 15.4, zf + 2.4); k.add(lad); slab(lad, 2.6, .8, 2.4, D(), 0, -.7, 0); beams(lad, [[[-1.5, -3, 0], [-.7, -.5, 0], .16], [[1.5, -3, 0], [.7, -.5, 0], .16]], D()); P(lad, lathe([[0, -4.6], [1.1, -4.6], [1.6, -2.6], [1.4, -2.6], [1.3, -3], [0, -3]], 20), ME()); P(lad, cyl(1.3, 1.3, .1, 20), hot, 0, -2.92, 0);
+  const ad = F / 2 - zf - .4; P(k, plate(21.6, ad, .06, .4), ASP(), 0, 0, zf + ad / 2); for (const q of [2.6, 4.6]) treads(k, 0, .06, zf + ad / 2, ad - .6, q);
+  for (const s of [-1, 1]) lamp(k, s * 18.6, 0, 18.6, p, 4);
+  g.userData = {footprint: [F, F], exit: exitAt(g, 0, .6, zf + 2.4), anim: t => { setPulse(p, .5 + .5 * Math.sin(t * 2.6)); setPulse(hot, .75 + .25 * Math.sin(t * 1.7)); lad.position.x = Math.sin(t * .35) * 8.5; }};
   return g;
 }
 
-// ================= AIRFIELD: heavy runway plus a giant hangar with a 21-wide launch pad =================
+// ================= ROBOT FACTORY: a stepped octagon tower with a cathedral gate, flying buttresses and a halo =================
+export function botLab4() {
+  const g = G(), p = pulse(AC.glow), arms = []; base(g, F); const k = G(); k.position.y = .5; g.add(k); const cz = -8;
+  const oct = pts => { const q = lathe(pts, 8); q.rotateY(PI / 8); return q; };
+  P(k, oct([[0, 0], [11.9, 0], [11.9, 1.4], [11.4, 2], [11.1, 12.4], [10.3, 13.4], [0, 13.4]]), L(), 0, 0, cz); P(k, oct([[0, 0], [9.3, 0], [8.9, 8], [8, 8.9], [0, 8.9]]), L(), 0, 13.2, cz); P(k, oct([[0, 0], [6.9, 0], [6.4, 7], [5.6, 7.8], [0, 7.8]]), L(), 0, 22, cz);
+  P(k, lathe([[0, 0], [4.4, 0], [4.4, 1], [2.6, 3.4], [1.2, 7.6], [.3, 9.6], [0, 9.6]], 28), M(), 0, 29.6, cz); P(k, sph(.55, 12, 8), p, 0, 39.4, cz);
+  P(k, oct([[10.6, 0], [11.8, 0], [11.8, .9], [10.6, .9]]), M(), 0, 12.2, cz); P(k, oct([[8.6, 0], [9.6, 0], [9.6, .8], [8.6, .8]]), M(), 0, 21, cz); P(k, oct([[6.1, 0], [7.1, 0], [7.1, .7], [6.1, .7]]), M(), 0, 28.6, cz);
+  // tall lancet windows on every face
+  const lan = [], put = (r, y, h, w, n, skip) => { for (let i = 0; i < 8; i++) { if (skip && i === 0) continue; const a = i * PI / 4; for (let j = 0; j < n; j++) { const o = (j - (n - 1) / 2) * w * 2.1; lan.push([ext(archPts(w, h, 1.6, 8), .3, 0), Math.sin(a) * r + Math.cos(a) * o, y, Math.cos(a) * r - Math.sin(a) * o, 0, a]); } } };
+  put(10.62, 4, 6, 1.4, 2, true); put(8.66, 15, 4.6, 1.1, 2, false); put(6.48, 23.4, 3.8, .95, 2, false); many(k, lan, WIN(), 0, 0, cz);
+  // flying buttresses on the diagonals
+  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const x = sx * 16.8, z = sz > 0 ? 3.4 : -17.4; P(k, taper(3.6, 3.6, 2.4, 2.4, 17), M(), x, 0, z); P(k, lathe([[0, 0], [1.5, 0], [0, 3.6]], 4).rotateY(PI / 4), L(), x, 16.9, z); beams(k, [[[x, 15.4, z], [sx * 5.8, 20.6, cz + sz * 5.8], 1.3], [[x, 9, z], [sx * 7.6, 12.2, cz + sz * 7.6], 1.1]], L()); }
+  // cathedral gate
+  for (const s of [-1, 1]) { P(k, lathe([[0, 0], [3.4, 0], [3.4, 5], [3.7, 5.1], [3.7, 5.7], [3, 7.2], [1.6, 8.4], [0, 8.8]], 28), L(), s * 15.6, 0, -8.4); P(k, tor(3.6, .22, 28), M(), s * 15.6, 5.4, -8.4, H); P(k, cyl(3.44, 3.44, 1.2, 28), WIN(), s * 15.6, 3.2, -8.4); P(k, cyl(.5, .6, .9, 14), ME(), s * 15.6, 8.9, -8.4); }
+  const v = hangar(k, 25.4, 19.6, 11, 0, 0, 3.2, {n: 2, ribs: 3, dw: 20.6, dh: 16, doorN: 2.4, p, bay: 5.2, vents: false}), zf = v.front; P(k, tor(1.2, .2, 28), glow(AC.glow), 0, 18, zf - .35);
+  const ad = F / 2 - zf - .4, pz = zf + ad / 2 + .2; P(k, plate(24, ad, .06, .5), ASP(), 0, 0, zf + ad / 2);
+  P(k, lathe([[0, 0], [10.4, 0], [10.4, .12], [10, .24], [0, .24]], 48), COD(), 0, .02, F / 2 - 10.6); many(k, [[new THREE.TorusGeometry(9.5, .12, 6, 56), 0, 0, 0, H], [new THREE.TorusGeometry(3.4, .1, 6, 32), 0, 0, 0, H]], p, 0, .3, F / 2 - 10.6);
+  for (const s of [-1, 1]) { arms.push(nanoArm(k, s * 13.4, 0, 11, s * -1.2, [M(), ME()], p, 2.3), nanoArm(k, s * 13.6, 0, 17, s * -1.9, [M(), ME()], p, 2)); office(k, s * 17.4, 0, 15, 3.6, 6, 4.4, 1); }
+  // halo around the spire
+  const halo = G(); halo.position.set(0, 34, cz); k.add(halo); P(halo, tor(7.4, .42, 56), L(), 0, 0, 0, H); P(halo, tor(7.4, .16, 56), p, 0, .42, 0, H); for (let i = 0; i < 4; i++) { const a = i * H; P(halo, beam([Math.sin(a) * 1.6, -.4, Math.cos(a) * 1.6], [Math.sin(a) * 7.2, 0, Math.cos(a) * 7.2], .4), M()); }
+  g.userData = {footprint: [F, F], exit: exitAt(g, 0, .78, pz), anim: t => { setPulse(p, .5 + .5 * Math.sin(t * 3)); arms.forEach((a, i) => a.userData.swing(t * .8 + i * 1.7)); halo.rotation.y = t * .3; }};
+  return g;
+}
+
+// ================= AIRFIELD: a horseshoe terminal round a launch pad, with a control spire and two catapults =================
 export function airfield4() {
-  const g = G(), p = pulse(AC.glow), ph = phases(AC.glow, 4);
-  base(g, F);
-  const rw = 7.6, rl = F - 1.6, rx = 15;
-  runway(g, rx, rw, rl, ph);
-  const hx = -6.3, len = 14, zc = -F / 2 + .7 + len / 2, hall = hangar(g, 25.6, 11.6, len, hx, .5, zc, {n: 2.6, ribs: 5, dw: 20.8, dh: 8.6, p, bay: 9});
-  const zf = hall.front, pz = zf + (F / 2 - zf) / 2, s0 = F / 2 - zf - .8;
-  P(g, plate(22.6, s0, .07, .8), ASP(), hx, .5, pz);
-  P(g, plate(rx - rw / 2 - .2 - hx - 11.3, 4, .07, .05), ASP(), (rx - rw / 2 - .2 + hx + 11.3) / 2, .5, pz);
-  P(g, lathe([[0, 0], [10.4, 0], [10.3, .14], [0, .14]], 48), COD(), hx, .55, pz);
-  P(g, cached('ap4', () => merge([[new THREE.TorusGeometry(9.7, .12, 6, 56), 0, 0, 0, Math.PI / 2], ...Array.from({length: 12}, (_, i) => { const a = i * Math.PI / 6; return [sph(.2, 8, 6), Math.cos(a) * 10.35, .05, Math.sin(a) * 10.35]; })])), p, hx, .72, pz);
-  P(g, tor(6.2, .1, 40), AMB(), hx, .7, pz, Math.PI / 2);
-  P(g, cached('hm4', () => merge([[box(1, .05, 6), -1.9], [box(1, .05, 6), 1.9], [box(3, .05, 1)]])), L(), hx, .71, pz, 0, 0, 0, false);
-  P(g, cached('tx4', () => merge([[box(rx - rw / 2 - hx - 10.6, .04, .16), 0, 0, 0]])), AMB(), (rx - rw / 2 + hx + 10.4) / 2, .59, pz);
-  const tw = tower(g, 7.9, F / 2 - 4, .5, 13, 1.35, {radar: true});
-  for (let i = 0; i < 3; i++) fuelTank(g, 7.9, zf + 1.6 + i * 2.6);
-  P(g, lathe([[0, 0], [1.6, 0], [1.2, 5.4], [0, 5.4]], 16), L(), 8.8, .5, -F / 2 + 3.4); const big = radarDish(g, 8.8, 5.8, -F / 2 + 3.4, 1.6);
-  const sock = G(); P(g, cyl(.06, .08, 3, 6), ME(), 9.9, 2, F / 2 - 1); sock.position.set(9.9, 3.45, F / 2 - 1); g.add(sock);
-  P(sock, new THREE.CylinderGeometry(.13, .27, 1.5, 10).rotateX(Math.PI / 2), toon(0xf08a3c), 0, 0, .75);
-  P(hall.g, plate(5, 4, 1.6, .5), L(), 0, 11.4, -2); P(hall.g, plate(5.1, 4.1, .5, .5), WIN(), 0, 12.1, -2); P(hall.g, plate(5.3, 4.3, .3, .5), M(), 0, 12.9, -2);
-  g.userData = {footprint: [F, F], exit: exitAt(g, hx, .72, pz), anim: t => {
-    setPulse(p, .5 + .5 * Math.sin(t * 2.2)); ph.run(t, 6); tw.rad.rotation.y = t * 1.4; big.rotation.y = -t * .8;
-    sock.rotation.y = Math.sin(t * .7) * .5; sock.rotation.x = .12 + Math.sin(t * 3) * .05;
-  }};
+  const g = G(), p = pulse(AC.glow), ph = phases(AC.glow, 4); base(g, F); const k = G(); k.position.y = .5; g.add(k); const cz = -.4, gap = .98, sw = PI * 2 - gap * 2;
+  const arc = (pts, seg, mat, a = gap, l = sw) => P(k, new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg, a, l), mat, 0, 0, cz);
+  arc([[12.7, 0], [19.2, 0], [19.2, 6.2], [18.4, 8], [16, 9], [13.6, 7.8], [12.7, 6.2], [12.7, 0]], 40, L()); arc([[19, 5.2], [19.5, 5.2], [19.5, 6], [19, 6]], 40, M()); arc([[12.5, 6.1], [12.9, 6.1], [12.9, 6.9], [12.5, 6.9]], 40, M()); arc([[14.7, 8.6], [17.2, 8.6], [16.8, 9.5], [15.1, 9.5]], 40, M()); arc([[19.24, 2.4], [19.3, 2.4], [19.3, 4], [19.24, 4]], 40, WIN());
+  // hangar gates facing the pad
+  const N = 7, an = Array.from({length: N}, (_, i) => gap + .36 + i * (sw - .72) / (N - 1)), at = (geo, r, y, a) => [geo, Math.sin(a) * r, y, Math.cos(a) * r, 0, a + PI], ga = archPts(5.4, 4.7, 3, 14);
+  many(k, an.map(a => at(ext(ga, .3, 0), 12.66, 0, a)), glow(0x1c5a78), 0, 0, cz); many(k, an.map(a => at(ext(band(archPts(6.6, 5.3, 3, 14), ga), .7, .06), 12.55, 0, a)), M(), 0, 0, cz); many(k, an.flatMap(a => [at(box(3.4, .18, .2), 12.42, 3.7, a), at(box(.2, 3.4, .2), 12.42, 1.7, a)]), D(), 0, 0, cz); many(k, an.map(a => at(box(4.6, .16, .2), 12.1, 4.98, a)), AMB(), 0, 0, cz);
+  many(k, an.slice(0, -1).map((a, i) => { const m = (a + an[i + 1]) / 2; return at(plate(1.3, 1.6, 10.2, .3), 16, 0, m); }), M(), 0, 0, cz);
+  // end towers close the horseshoe
+  for (const s of [-1, 1]) { const x = s * Math.sin(gap) * 15.95, z = cz + Math.cos(gap) * 15.95; P(k, lathe([[0, 0], [4.1, 0], [4.1, .8], [3.8, 1.2], [3.6, 11], [0, 11]], 30), L(), x, 0, z); P(k, cyl(3.68, 3.68, 1.4, 30), WIN(), x, 9.2, z); P(k, lathe([[0, 0], [4.1, 0], [4.1, .7], [2.6, 2], [0, 2.6]], 30), M(), x, 10.9, z); P(k, cyl(.06, .08, 2.6, 6), ME(), x, 14.6, z); P(k, sph(.24, 8, 6), RED(), x, 16, z); }
+  // launch pad
+  P(k, lathe([[0, 0], [11.6, 0], [11.6, .3], [11, .9], [0, .9]], 56), COD(), 0, 0, cz); P(k, cyl(10.4, 10.4, .1, 56), ASP(), 0, .92, cz); many(k, [[new THREE.TorusGeometry(10.7, .16, 6, 64), 0, 0, 0, H], ...Array.from({length: 16}, (_, i) => [sph(.24, 8, 6), Math.sin(i * PI / 8) * 11.2, -.1, Math.cos(i * PI / 8) * 11.2])], p, 0, .98, cz); P(k, tor(6.6, .12, 44), AMB(), 0, .99, cz, H); many(k, [[box(1.1, .05, 6.4), -2], [box(1.1, .05, 6.4), 2], [box(3.2, .05, 1.1)]], L(), 0, .99, cz, false);
+  // twin catapults
+  P(k, plate(12.6, 9.6, .3, .3), ASP(), 0, 0, 14.7); for (const s of [-1, 1]) { slab(k, 1.5, .5, 11.4, ME(), s * 3.6, .2, 13.6, .15); P(k, box(.3, .1, 11), D(), s * 3.6, .74, 13.6); slab(k, 1.2, .5, 1.6, AMB(), s * 3.6, .7, 9.6, .1); ph.forEach((m, j) => many(k, [0, 1, 2].map(i => [box(.3, .12, .6), s * 5.4, .36, 10.7 + (i * 4 + j) * .72]), m)); }
+  P(k, box(.2, .04, 9), L(), 0, .32, 14.7); for (const s of [-1, 1]) { P(k, lathe([[0, 0], [2.2, 0], [2.2, 3], [1.6, 4], [0, 4.2]], 22), L(), s * 16.6, 0, 16.4); P(k, tor(2.24, .14, 22), M(), s * 16.6, 2.2, 16.4, H); P(k, lathe([[0, 0], [1.5, 0], [1.5, 2.2], [1.1, 2.9], [0, 3]], 20), L(), s * 12.4, 0, 17.8); }
+  // control spire at the back of the ring
+  const S = G(); S.position.set(0, 0, -16.2); k.add(S); P(S, lathe([[0, 0], [3.4, 0], [3.2, 9], [1.9, 14], [1.6, 24], [0, 24]], 32), L()); many(S, [11, 15.4, 19.6].map((y, i) => [new THREE.CylinderGeometry([2.62, 1.9, 1.76][i], [2.9, 1.98, 1.84][i], .8, 32), 0, y, 0]), M());
+  P(S, lathe([[0, 0], [1.8, 0], [4.6, 2], [4.6, 2.4], [0, 2.4]], 36), M(), 0, 23); P(S, lathe([[4.3, 0], [4.8, 1.5], [4.2, 1.5], [3.8, 0]], 36), WIN(), 0, 25.4); P(S, lathe([[0, 0], [4.9, 0], [4.8, .5], [2.6, 1.3], [0, 1.4]], 36), L(), 0, 26.9); P(S, cyl(.5, .7, 2, 14), ME(), 0, 29); P(S, sph(.26, 8, 6), RED(), 0, 32.6);
+  const bar = G(); bar.position.y = 30.15; S.add(bar); P(bar, plate(8.6, .6, 1.9, .2), L(), 0, 0, .4); P(bar, plate(8.7, .3, .4, .1), M(), 0, .7, .75); P(bar, cyl(.5, .6, 1.8, 12), D(), 0, .6, -.2); P(S, cyl(.07, .1, 1.4, 6), ME(), 0, 32);
+  g.userData = {footprint: [F, F], exit: exitAt(g, 0, 1.6, cz), anim: t => { setPulse(p, .5 + .5 * Math.sin(t * 2.2)); ph.run(t, 6); bar.rotation.y = t; }};
   return g;
 }
 
-// ================= HARBOR: 21-wide building dock under two gantries =================
+// ================= HARBOR: a goliath portal straddling the building dock, a tiered harbour fort =================
 export function harbor4() {
-  const g = G(), p = pulse(AC.glow), cranes = [];
-  const ld = 11.6, qz = -F / 2 + ld, dw = 21, dx = -4, ww = 1.8, dl = F - ld - .9, pw = 3.8, px = 16.7, pl = dl - .4;
-  const st = waterBlock(g, F, F, 1.2);
-  waves(st, F - 2, F - 2, 26, 4, (x, z) => z > qz + 1 && Math.abs(x - px) > pw / 2 + .8 && Math.abs(Math.abs(x - dx) - dw / 2 - ww / 2) > 1.8 && Math.abs(x - dx) > (z < 10 ? 7 : 0));
-  P(g, plate(F + .3, ld + .15, 2.9, .8), COD(), 0, -2.3, -F / 2 + ld / 2 - .08);
-  P(g, plate(F + .5, ld + .3, .42, .8), CON(), 0, .58, -F / 2 + ld / 2 - .1);
-  P(g, plate(F - .4, .6, .18, .1), M(), 0, 1, qz - .4);
-  const boll = cached('boll4', () => lathe([[0, 0], [.3, 0], [.27, .5], [.42, .62], [0, .7]], 10));
-  P(g, cached('hb4', () => row(boll, 12, -F / 2 + 1, F / 2 - 1, 'x')), D(), 0, 1, qz - 1.2);
-  P(g, cached('hf4', () => row(box(.5, 1.2, .3), 13, -F / 2 + 1.4, F / 2 - 1.4, 'x')), D(), 0, .1, qz + .12);
-  hangar(g, 11, 7, 7.4, -F / 2 + 6.4, 1, -F / 2 + 4.3, {ribs: 4, door: .64, doorH: .64, n: 2.6, p}); hangar(g, 9, 5.6, 7.2, -F / 2 + 17.3, 1, -F / 2 + 4.2, {ribs: 3, door: .62, doorH: .62, n: 2.6, p});
-  const crate = plate(1.7, 3, 1.3, .06);
-  for (const [k, mat] of [[0, M()], [1, L()], [2, toon(0xc98a4a)]]) { const it = []; for (let i = 0; i < 6; i++) { if (i % 3 === k) it.push([crate, 3.6 + i * 2.2, 0, -F / 2 + 2.4]); if (i < 5 && (i + 1) % 3 === k && i !== 2) it.push([crate, 3.8 + i * 2.2, 1.3, -F / 2 + 2.3]); } P(g, merge(it), mat, 0, 1, 0); }
-  office(g, 6.6, 1, -F / 2 + 7.2, 6, 3.4, 3.4);
-  const lh = G(); lh.position.set(F / 2 - 2.4, 1, -F / 2 + 2.6); g.add(lh);
-  P(lh, lathe([[0, 0], [1.5, 0], [1.1, 9], [1.5, 9.1], [1.5, 9.4], [0, 9.4]], 20), L()); for (let i = 0; i < 4; i++) P(lh, tor(1.42 - i * .08, .16), M(), 0, 1.6 + i * 2, 0, Math.PI / 2);
-  P(lh, cyl(.7, .7, 1.3, 14), p, 0, 10.05); P(lh, lathe([[0, 0], [1, 0], [.8, .5], [0, .9]], 16), M(), 0, 10.7);
+  const g = G(), p = pulse(AC.glow), st = waterBlock(g, F, F, 1.2), ld = 11.4, qz = quay(g, F, ld, 14), dw = 21, ww = 2, dl = F - ld - .9;
+  waves(st, F - 2, F - 2, 22, 4, (x, z) => z > qz + 1 && (Math.abs(x) > 13.4 ? Math.hypot(Math.abs(x) - 16.4, z - 14.6) > 4.4 : Math.abs(x) > (z < 13 ? 7.6 : 0) && Math.abs(x) < 9.8));
   for (const s of [-1, 1]) {
-    const x = dx + s * (dw / 2 + ww / 2);
-    P(g, plate(ww, dl, 3.1, .3), CON(), x, -2.2, qz + dl / 2 + .1); P(g, plate(ww + .1, dl + .1, .24, .3), M(), x, .85, qz + dl / 2 + .1);
-    P(g, cached('hd4', () => row(box(.1, .35, .9), 7, 2, dl - 2)), p, x - s * (ww / 2 + .02), .35, qz);
-    for (const z of [0, 1]) lamp(g, x + s * .62, 1.05, z ? F / 2 - 1.4 : qz + 1, p, 2.6);
+    const x = s * (dw / 2 + ww / 2); P(g, plate(ww, dl, 3.1, .3), CON(), x, -2.2, qz + dl / 2 + .1); P(g, plate(ww + .1, dl + .1, .24, .3), M(), x, .85, qz + dl / 2 + .1); many(g, [box(.36, .2, dl - 1)].map(q => [q, x, 1.12, qz + dl / 2]), ME()); many(g, Array.from({length: 7}, (_, i) => [box(.1, .35, .9), x - s * (ww / 2 + .02), .35, qz + 2 + i * (dl - 4) / 6]), p);
+    // round breakwater bastions at the mouth
+    P(g, lathe([[0, -2.2], [3.5, -2.2], [3.5, 2.6], [3.9, 2.7], [3.9, 3.5], [0, 3.5]], 28), CON(), s * 16.2, 0, 14.6); P(g, tor(3.6, .2, 28), M(), s * 16.2, 1.6, 14.6, H); P(g, lathe([[0, 0], [2, 0], [1.6, 3], [2.1, 3.1], [2.1, 3.5], [0, 3.5]], 22), L(), s * 16.2, 3.4, 14.6); P(g, cyl(1.2, 1.2, 1.3, 16), s < 0 ? RED() : glow(0x5aff7a), s * 16.2, 7.4, 14.6); P(g, lathe([[0, 0], [1.8, 0], [1.3, .7], [0, 1.2]], 20), M(), s * 16.2, 8, 14.6); beams(g, [[[s * 12.6, 1.6, 14.6], [s * 13.2, 1.6, 14.6], 1.4]], ME());
   }
-  const hz = qz + dl * .5;
-  hullFrame(g, dx, 1.9, hz, dl * .88, 13.5, 3, toon(0x9aa3ab), ME(), {t: .24, seg: 11});
-  P(g, plate(6, 4.6, 1.8, .4), toon(0xb9c0c7), dx, 1.95, hz - 7); P(g, plate(3.6, 2.8, 1.6, .3), toon(0xb9c0c7), dx, 3.7, hz - 7.4);
-  P(g, plate(pw, pl, .45, .3), CON(), px, .6, qz + pl / 2 + .1);
-  for (const s of [-1, 1]) P(g, cached('hp4', () => row(cyl(.36, .36, 3.2, 10), 8, qz + 1, qz + pl - .6)), D(), px + s * (pw / 2 - .4), -1, 0);
-  P(g, cached('hpb4', () => row(boll, 7, qz + 1.2, qz + pl - 1.2)), D(), px - pw / 2 + .5, 1.05, 0);
-  const span = dw + ww, g1 = gantry(g, span, 12.4, dx, 1.05, qz + 9, 1.7), g2 = gantry(g, span, 12.4, dx, 1.05, qz + 21, 1.7);
-  cranes.push(towerCrane(g, px - .2, qz + 11, 1.05, 21, 11.5, 1.5), towerCrane(g, -8.1, qz - 1.7, 1, 24, 12.5, 1.5));
-  g.userData = {footprint: [F, F], exit: exitAt(g, dx, 0, F / 2 - 1), anim: t => {
-    setPulse(p, .5 + .5 * Math.sin(t * 2.4));
-    cranes.forEach((c, i) => { c.rotation.y = (i ? .45 : -1.6) + Math.sin(t * .28 + i * 2) * .5; c.userData.hook.position.y = .1 + Math.sin(t * .8 + i) * .4; });
-    g1.g.position.z = qz + 8 + Math.sin(t * .3) * 3; g2.g.position.z = qz + 21 + Math.sin(t * .26 + 2) * 3; g1.tr.position.x = Math.sin(t * .5) * 7; g2.tr.position.x = Math.sin(t * .6 + 2) * 7;
-  }};
+  const hz = qz + dl * .5; hullFrame(g, 0, 1.9, hz, dl * .88, 13.5, 3, SKIN(), ME(), {t: .24, seg: 11}); slab(g, 6, 1.8, 4.6, toon(0xb9c0c7), 0, 1.95, hz - 7, .4); slab(g, 3.6, 1.6, 2.8, toon(0xb9c0c7), 0, 3.7, hz - 7.4, .3); P(g, lathe([[0, 0], [1.9, 0], [1.8, .8], [0, .8]], 24), toon(0x7f8890), 0, 1.95, hz - 2);
+  // goliath portal: tapered box legs on bogies, twin girders, control pods
+  const gol = G(); gol.position.y = 1.2; g.add(gol); const gw = dw / 2 + ww / 2, gh = 25;
+  for (const s of [-1, 1]) { slab(gol, 1.6, 1.3, 11, D(), s * gw, 0, 0, .3); for (const z of [-1, 1]) { const leg = P(gol, loft([{z: 0, w: 1.9, h: 2, n: 5}, {z: gh, w: 1.9, h: 2.8, n: 5}], 20).rotateX(-H), L(), s * gw, .9, z * 4.2); leg.rotation.x = -z * .098; } slab(gol, 1.96, 1.2, 6.6, M(), s * gw, 9.4, 0, .3); slab(gol, 1.96, 1, 5.4, M(), s * gw, 17, 0, .3); many(gol, [-1, 1].map(z => [cyl(.7, .7, .4, 14), s * (gw + .98), .5, z * 3.6, 0, 0, H]), ME()); }
+  slab(gol, dw + 7, 3.2, 2, M(), 0, gh - .2, -2, .3); slab(gol, dw + 7, 3.2, 2, M(), 0, gh - .2, 2, .3); many(gol, [-3.04, 3.04].flatMap(z => Array.from({length: 9}, (_, i) => [box(1.5, .5, .08), -12 + i * 3, gh + 1.4, z])), AMB()); slab(gol, 3.4, 2.4, 5.4, L(), -gw - .6, gh + 2.9, 0, .4); slab(gol, 3.5, .8, 5.5, WIN(), -gw - .6, gh + 4, 0, .4); for (const s of [-1, 1]) P(gol, sph(.26, 8, 6), RED(), s * 13.6, gh + 3.3, 2);
+  const trs = [-4.5, 5].map((x, i) => { const t = G(); t.position.set(x, gh + 3, 0); gol.add(t); slab(t, 3, 1.2, 5, i ? L() : COD(), 0, 0, 0, .2); beams(t, [-1, 1].map(s => [[s * .7, 0, 0], [s * .7, -14 - i * 3, 0], .12]), D()); slab(t, 2.6, 1, 1.6, AMB(), 0, -15 - i * 3, 0, .2); return t; });
+  // harbour fort on the quay: round keep in three tiers with the beacon, big ship hall, office
+  P(g, lathe([[0, 0], [4.6, 0], [4.4, 7], [4.9, 7.2], [4.9, 8], [3.4, 8], [3.2, 14], [3.7, 14.2], [3.7, 15], [2.2, 15], [2, 20], [2.6, 20.2], [2.6, 20.8], [0, 20.8]], 34), L(), 14.6, 1, -14.4); many(g, [[new THREE.CylinderGeometry(4.95, 4.95, .5, 34), 0, 7.6, 0], [new THREE.CylinderGeometry(3.75, 3.75, .5, 34), 0, 14.6, 0]], M(), 14.6, 1, -14.4); many(g, [[4.42, 3.6, 10], [3.24, 11, 8]].flatMap(([r, y, n]) => Array.from({length: n}, (_, i) => [box(.8, 1.7, .2), Math.sin(i / n * PI * 2) * r, y, Math.cos(i / n * PI * 2) * r, 0, i / n * PI * 2])), WIN(), 14.6, 1, -14.4);
+  const bm = pulse(AC.glow); P(g, cyl(1.7, 1.7, 2, 20), bm, 14.6, 22.8, -14.4); P(g, lathe([[0, 0], [2.4, 0], [1.8, 1.2], [0, 2.2]], 24), M(), 14.6, 23.7, -14.4);
+  hangar(g, 15, 10, 9, -11.6, 1, -15, {ribs: 5, door: .7, doorH: .68, n: 2.8, p}); office(g, 2.6, 1, -15.6, 9, 5.4, 6, 3); const rad = radarDish(g, 3, 7.4, -15.6, 1.4);
+  const c2 = plate(1.7, 3, 1.3, .06); for (const [q, m] of [[0, M()], [1, L()], [2, WOOD()]]) many(g, Array.from({length: 9}, (_, i) => i).filter(i => i % 3 === q).map(i => [c2, -1 + (i % 5) * 2, 1 + (i > 4 ? 1.3 : 0), -10.9]), m);
+  g.userData = {footprint: [F, F], exit: exitAt(g, 0, 0, F / 2 - 1), anim: t => { setPulse(p, .5 + .5 * Math.sin(t * 2.4)); setPulse(bm, .55 + .45 * Math.sin(t * 1.6)); gol.position.z = qz + 14.4 + Math.sin(t * .22) * 6.5; trs[0].position.x = -4.6 + Math.sin(t * .4) * 3; trs[1].position.x = 5 + Math.sin(t * .5 + 2) * 3; rad.rotation.y = t; }};
   return g;
 }
 
-// ================= SUBMARINE YARD: 20-wide main pen flanked by two small pens =================
+// ================= SUBMARINE YARD: a banded sea dome with a 21-wide sea gate and a sonar crown =================
 export function subYard4() {
-  const g = G(), p = pulse(AC.glow), bl = [pulse(0xff4a3a), pulse(0x5aff7a)], cranes = [];
-  const bw = 37.6, bd = 23, bh = 12, bz = -F / 2 + .7 + bd / 2, front = bz + bd / 2, sx = 15.1;
-  const st = waterBlock(g, F, F, 1.6); waves(st, F - 2, F - 2, 24, 6, (x, z) => z > front + 1.5 && Math.abs(x) > 3);
-  const holes = [{x: -sx, w: 5, h: 5.6}, {x: 0, w: 21.3, h: 9.4}, {x: sx, w: 5, h: 5.6}], e = 2;
-  P(g, cached('bunk4', () => ext(comb([[bw / 2, -2], [bw / 2, bh - e], [bw / 2 - e * .4, bh - e * .3], [bw / 2 - e, bh], [-bw / 2 + e, bh], [-bw / 2 + e * .4, bh - e * .3], [-bw / 2, bh - e], [-bw / 2, -2]], holes.map(q => ({x: q.x, pts: archPts(q.w, q.h, 3, 18)})), -2), bd, .15)), CON(), 0, 0, bz);
-  P(g, plate(bw - .6, bd + .4, .8, 1.4, 0, .25), COD(), 0, bh - .3, bz); P(g, plate(bw - 3, bd - 2, .9, 1, 0, .3), CON(), 0, bh + .4, bz);
-  const ry = bh + 1.25; P(g, cached('bfl4', () => row(plate(bw - 4, .6, .24, .12), 5, -bd / 2 + 2.4, bd / 2 - 2.4)), M(), 0, ry, bz);
-  for (const s of [-1, 1]) P(g, cached('but4', () => row(ext([[0, -2], [1, -2], [0, bh - 3]], 1.1, .08), 5, -bd / 2 + 2, bd / 2 - 2)), COD(), s * (bw / 2 - .1), 0, bz, 0, s < 0 ? Math.PI : 0);
-  for (const q of holes) pen(g, q.x, bz, bd, q.w, q.h, p);
-  dockedSub(g, 0, front - 3, 1.9, -.5); for (const s of [-1, 1]) dockedSub(g, s * sx, front - 1.6, .95);
-  P(g, cached('mt4', () => new THREE.TorusGeometry(1, .18, 8, 24)), glow(AC.glow), 0, 10.85, front + .2);
-  for (const [i, x] of [-11.4, 11.4, -18, 18].entries()) { const r = x < 0; P(g, lathe([[0, -.4], [.6, -.4], [.65, .2], [.3, 1.4], [0, 1.5]], 12), r ? toon(0xd84a3a) : toon(0x3ea65a), x, 0, F / 2 - 1.8 - (i > 1 ? 4 : 0)); P(g, sph(.2, 8, 6), bl[r ? 0 : 1], x, 1.65, F / 2 - 1.8 - (i > 1 ? 4 : 0)); }
-  // roof: command block with radar, sonar dome, vents, cranes
-  office(g, 10.5, ry, bz + 5, 7, 6, 3.6); const rad = radarDish(g, 10.5, ry + 3.6, bz + 6, 1.6);
-  P(g, lathe([[0, 0], [3.1, 0], [3.1, .8], [2.7, .9], [2.5, 2], [1.6, 3], [0, 3.4]], 28), L(), 0, ry, bz - 5.5); P(g, tor(3, .16, 32), p, 0, ry + .85, bz - 5.5, Math.PI / 2); P(g, tor(2.05, .1, 28), M(), 0, ry + 2.6, bz - 5.5, Math.PI / 2);
-  P(g, cached('vt4', () => row(lathe([[0, 0], [.75, 0], [.75, 1.8], [1, 1.95], [1, 2.4], [0, 2.6]], 14), 3, 7.5, 15, 'x')), L(), 0, ry, bz - 8.4);
-  P(g, latticeMast(1, 8, .14), ME(), -7.5, ry, bz - 8); P(g, sph(.22, 8, 6), RED(), -7.5, ry + 8.2, bz - 8);
-  cranes.push(towerCrane(g, -14.5, bz + 6, ry, 9, 11, 1.4), towerCrane(g, -14.5, bz - 6, ry, 13, 10, 1.4));
-  g.userData = {footprint: [F, F], exit: exitAt(g, 0, -1, front + 2), anim: t => {
-    setPulse(p, .5 + .5 * Math.sin(t * 2)); bl.forEach((b, i) => setPulse(b, Math.sin(t * 3 + i * 2) > .5 ? 1 : .2)); rad.rotation.y = t;
-    cranes.forEach((c, i) => { c.rotation.y = (i ? 1.5 : 1.1) + Math.sin(t * .3 + i * 2) * .5; c.userData.hook.position.y = .1 + Math.sin(t * .8 + i) * .4; });
-  }};
+  const g = G(), p = pulse(AC.glow), st = waterBlock(g, F, F, 1.6), R = 15, cz = -4.7, dh = 16.5, zf = 17.6, bd = 10.6, bz = zf - bd / 2; waves(st, F - 2, F - 2, 18, 6, (x, z) => (Math.abs(x) > 14.5 && z > 8) || z > 18.5);
+  // stepped shells
+  const rr = y => R * Math.sqrt(Math.max(0, 1 - (y / (dh * 1.04)) ** 2)), ys = [0, 4.4, 8.4, 11.8, 14.4], prof2 = [[0, -2], [R + .8, -2], [R + .8, .9]]; for (let i = 0; i < ys.length; i++) { const a = rr(ys[i]), b = i < ys.length - 1 ? rr(ys[i + 1]) + .55 : 4.6, y1 = i < ys.length - 1 ? ys[i + 1] : dh; prof2.push([a, ys[i] + (i ? 0 : .9)], [b, y1 - .4], [b - .1, y1]); } prof2.push([0, dh]);
+  P(g, lathe(prof2, 48), CON(), 0, 0, cz); many(g, ys.slice(1).map(y => [new THREE.TorusGeometry(rr(y) + .45, .24, 6, 48), 0, y - .1, 0, H]), M(), 0, 0, cz);
+  const port = new THREE.CylinderGeometry(.95, .95, .5, 18).rotateX(H), rim = new THREE.TorusGeometry(1, .2, 6, 18), pl = []; for (const [y, n, o] of [[2.7, 14, .22], [6.4, 12, 0], [10.1, 8, .39]]) for (let i = 0; i < n; i++) { const a = i / n * PI * 2 + o, r = (rr(y - 1.9) + rr(y + 1.9)) / 2 + .32; if (y < 7 && Math.cos(a) > .3) continue; pl.push([Math.sin(a) * r, y, Math.cos(a) * r, -.18 - y * .035, a]); }
+  many(g, pl.map(([x, y, z, rx, a]) => { const m = port.clone().rotateX(rx).rotateY(a); return [m, x, y, z]; }), p, 0, 0, cz); many(g, pl.map(([x, y, z, rx, a]) => { const m = rim.clone().rotateX(rx).rotateY(a).translate(Math.sin(a) * .2, 0, Math.cos(a) * .2); return [m, x, y, z]; }), M(), 0, 0, cz);
+  // sea gate
+  const w = 27.6, h = 13, e = 2.4; P(g, ext(comb([[w / 2 + 1.4, -2], [w / 2, h - e], [w / 2 - e, h], [-w / 2 + e, h], [-w / 2, h - e], [-w / 2 - 1.4, -2]], [{x: 0, pts: archPts(21.3, 9.4, 3, 20)}], -2), bd, .15), CON(), 0, 0, bz); pen(g, 0, bz, bd, 21.3, 9.4, p); dockedSub(g, 0, zf - 6.6, 1.7, -.5);
+  slab(g, w - 4, .5, bd + .5, M(), 0, h - .1, bz, .5); slab(g, 10, 2.2, 4.6, L(), 0, h + .3, bz + 1.4, .6); slab(g, 10.1, .8, 4.7, WIN(), 0, h + 1.1, bz + 1.4, .6); slab(g, 10.5, .35, 5, M(), 0, h + 2.4, bz + 1.4, .7); P(g, new THREE.TorusGeometry(1.1, .2, 8, 24), glow(AC.glow), 0, 11.3, zf + .16);
+  // flank pressure tanks and sonar masts
+  for (const s of [-1, 1]) {
+    const x = s * 17.4; P(g, new THREE.CapsuleGeometry(2, 9.4, 5, 20), L(), x, 1.5, -3, H); many(g, [-4, 0, 4].map(z => [new THREE.TorusGeometry(2.03, .16, 6, 24), 0, 0, z]), M(), x, 1.5, -3); many(g, [-3, 3].map(z => [box(3, 3.4, 1), 0, -1.2, z]), COD(), x, .4, -3);
+    P(g, lathe([[0, -2], [2.1, -2], [2.1, 1], [1.7, 1.6], [0, 1.6]], 22), COD(), s * 17.3, 0, 11); P(g, latticeMast(1.5, 13, .2), M(), s * 17.3, 1.5, 11); P(g, lathe([[0, 0], [1.6, 0], [1.6, 1.8], [1, 2.6], [0, 2.8]], 22), L(), s * 17.3, 14.4, 11); P(g, tor(1.64, .13, 24), p, s * 17.3, 15.3, 11, H); P(g, sph(.24, 8, 6), RED(), s * 17.3, 17.4, 11);
+  }
+  // crown: command drum and a turning sonar ring
+  P(g, lathe([[0, 0], [4.2, 0], [4.2, 2.4], [3.4, 3.2], [1.2, 3.4], [1, 9], [0, 9]], 32), L(), 0, dh - .1, cz); P(g, cyl(4.26, 4.26, 1, 32), WIN(), 0, dh + 1.4, cz); const cr = G(); cr.position.set(0, dh + 6, cz); g.add(cr); P(cr, tor(4.8, .5, 40), M(), 0, 0, 0, H); P(cr, tor(4.8, .2, 40), p, 0, .5, 0, H); beams(cr, [0, 1, 2].map(i => [[Math.sin(i * 2.094) * .8, 0, Math.cos(i * 2.094) * .8], [Math.sin(i * 2.094) * 4.7, 0, Math.cos(i * 2.094) * 4.7], .4]), ME()); many(cr, Array.from({length: 9}, (_, i) => [cyl(.34, .34, 2, 10), Math.sin(i * PI * 2 / 9) * 4.8, -.9, Math.cos(i * PI * 2 / 9) * 4.8]), D()); P(g, sph(.6, 12, 8), glow(AC.glow), 0, dh + 9.2, cz);
+  const b = buoys(g, [[-14.6, 18.4, true], [14.6, 18.4, false]]);
+  g.userData = {footprint: [F, F], exit: exitAt(g, 0, -1, zf + 1.6), anim: t => { setPulse(p, .5 + .5 * Math.sin(t * 2)); b(t); cr.rotation.y = t * .4; }};
   return g;
 }
 
-// ================= NAVAL PLATFORM: floating dock with a 21-wide basin =================
+// ================= NAVAL PLATFORM: a sea fortress with four bastions, a stepped citadel and arching hull clamps =================
 export function navalPlatform4() {
-  const g = G(), p = pulse(AC.glow), cranes = [];
-  const dw = 21, wt = 4.4, wh = 6, dl = F - 2, wx = dw / 2 + wt / 2, sd = 6, sz = -dl / 2 + sd / 2 + .1, top = wh + .2;
-  const st = waterBlock(g, F + .3, F + .3, 5); waves(st, F, F, 26, 9, (x, z) => Math.max(Math.abs(x), Math.abs(z)) < 18.6 && Math.abs(Math.abs(x) - wx) > wt / 2 + .5 && z > sz + sd / 2 + 1 && Math.abs(x) > (z < 13 ? 7.5 : 0));
-  const wall = pontoon(dl, wt, wh), boll = cached('boll4', () => lathe([[0, 0], [.3, 0], [.27, .5], [.42, .62], [0, .7]], 10));
+  const g = G(), p = pulse(AC.glow), st = waterBlock(g, F + .3, F + .3, 3), bx = 15.2, bzz = 14.6, wh = 7; waves(st, F, F, 14, 9, (x, z) => Math.abs(x) < 9.6 && z > 16);
   for (const s of [-1, 1]) {
-    const x = s * wx;
-    P(g, wall, M(), x, 0, 0); P(g, plate(wt * .94, dl - 1.8, .28, .4), L(), x, wh - .05, -.35);
-    P(g, cached('n4p', () => merge([[box(.1, .4, dl - 2.8), 0, 1, 0], ...Array.from({length: 8}, (_, i) => [plate(.14, 1.9, 2.2, .05), 0, 2.4, -dl / 2 + 3 + i * (dl - 6.5) / 7])])), L(), x + s * (wt / 2 + .01), 0, 0);
-    P(g, cached('n4b', () => row(boll, 9, -dl / 2 + 8, dl / 2 - 2)), D(), x - s * (wt / 2 - .45), top, 0);
-    P(g, cached('n4l', () => row(box(.12, .5, .9), 9, -dl / 2 + 7.5, dl / 2 - 3)), p, x - s * wt / 2, wh * .6, 0);
-    P(g, plate(.5, dl - 8, .16, .05), ME(), x, top, 1.6);
-    lamp(g, x + s * 1.7, top, dl / 2 - 2.4, p, 2.6); lamp(g, x + s * 1.7, top, 0, p, 2.6);
+    // side walls
+    P(g, loft([{z: -14, w: 5.4, h: wh + 2, y: wh / 2 - 1, n: 6, tb: .15}, {z: 13, w: 5.4, h: wh + 2, y: wh / 2 - 1, n: 6, tb: .15}], 24), M(), s * 13.4, 0, 0); slab(g, 5.1, .3, 26, L(), s * 13.4, wh - .06, -.5, .3); many(g, Array.from({length: 6}, (_, i) => [plate(.14, 2, 2.4, .05), s * 2.73, 2.6, -8.5 + i * 3.4]), L(), s * 13.4, 0, 0); many(g, Array.from({length: 8}, (_, i) => [box(.14, .5, 1), -s * 2.72, 4.2, -9 + i * 3]), p, s * 13.4, 0, 0);
+    // bastions
+    for (const f of [-1, 1]) {
+      const T = G(); T.position.set(s * bx, 0, f * bzz); g.add(T); P(T, lathe([[0, -2], [4.7, -2], [4.7, .6], [4.4, 1], [4.2, 10.6], [4.8, 11.4], [4.8, 13], [4.1, 13], [4.1, 12.2], [0, 12.2]], 34), L()); many(T, [[new THREE.CylinderGeometry(4.32, 4.36, 1, 34), 0, 5, 0], [new THREE.CylinderGeometry(4.86, 4.86, .5, 34), 0, 12, 0]], M()); many(T, Array.from({length: 9}, (_, i) => [box(.7, 1.5, .2), Math.sin(i * .698) * 4.26, 8, Math.cos(i * .698) * 4.26, 0, i * .698]), WIN());
+      if (f > 0) { P(T, lathe([[0, 0], [2.6, 0], [2.4, 1.6], [1.4, 2.6], [0, 2.9]], 28), M(), 0, 12.1); many(T, [-.6, .6].map(q => [cyl(.24, .24, 4.4, 10), q, 13.5, 3.2, H - .12]), ME()); P(T, sph(.24, 8, 6), RED(), 0, 15.2, 0); }
+      else { P(T, lathe([[0, 0], [2.2, 0], [1.9, 3.4], [2.5, 3.6], [2.5, 4.2], [0, 5]], 28), L(), 0, 12.1); P(T, cyl(2.06, 2.12, 1, 28), p, 0, 13.8); }
+    }
+    many(g, [1, 2, 3].map(i => [cached('b4', () => lathe([[0, 0], [.3, 0], [.27, .5], [.42, .62], [0, .7]], 10)), s * 11.4, wh + .2, -10 + i * 5.4]), D());
   }
-  P(g, plate(dw + .5, sd, wh + 1.4, .4), M(), 0, -1.4, sz); P(g, plate(dw + .5, sd + .1, .28, .4), L(), 0, wh - .06, sz);
-  P(g, plate(12, .3, 3.8, .2), D(), 0, .3, sz + sd / 2); P(g, cached('n4s', () => row(box(.35, 2.6, .12), 8, -5, 5, 'x')), p, 0, 2.2, sz + sd / 2 + .18);
-  const hz = sd / 2 + .4;
-  hullFrame(g, 0, 2.6, hz, 28.5, 14, 4, toon(0x9aa3ab), ME(), {t: .26, seg: 11});
-  P(g, plate(7, 5.4, 2, .4), toon(0xb9c0c7), 0, 2.65, hz - 6.4); P(g, plate(4.4, 3.4, 2, .3), toon(0xb9c0c7), 0, 4.6, hz - 6.8); P(g, lathe([[0, 0], [1.9, 0], [1.9, .5], [0, .5]], 24), toon(0x7f8890), 0, 2.65, hz - 1.2);
-  // command island, helipad, radar on the stern
-  office(g, -5.2, top, sz, 9, 4.8, 3.8); P(g, plate(4.6, 3, 2.2, .4), L(), -5.2, top + 4, sz); P(g, plate(4.8, 3.2, .8, .4), WIN(), -5.2, top + 4.7, sz); P(g, plate(5, 3.4, .3, .4), M(), -5.2, top + 6.1, sz);
-  const rad = radarDish(g, -5.2, top + 6.35, sz, 1.5);
-  P(g, lathe([[0, 0], [2.9, 0], [2.8, .3], [0, .3]], 32), D(), 5.4, top, sz); P(g, tor(2.4, .1, 32), AMB(), 5.4, top + .32, sz, Math.PI / 2); P(g, hMark(), L(), 5.4, top + .32, sz, 0, 0, 0, false);
-  const g1 = gantry(g, 2 * wx, 11.5, 0, top + .16, -2, 1.8), g2 = gantry(g, 2 * wx, 11.5, 0, top + .16, 10, 1.8);
-  cranes.push(towerCrane(g, wx, sz + .4, top, 19.5, 12, 1.4), towerCrane(g, -wx, sz + .4, top, 21.5, 11, 1.4));
-  g.userData = {footprint: [F, F], exit: exitAt(g, 0, 0, dl / 2 - 1), anim: t => {
-    setPulse(p, .5 + .5 * Math.sin(t * 2.4)); rad.rotation.y = t;
-    cranes.forEach((c, i) => { c.rotation.y = (i ? 1.1 : -1.1) + Math.sin(t * .28 + i * 2.5) * .45; c.userData.hook.position.y = .2 + Math.sin(t * .8 + i) * .4; });
-    g1.g.position.z = -4 + Math.sin(t * .3) * 3; g2.g.position.z = 9.5 + Math.sin(t * .26 + 2) * 3; g1.tr.position.x = Math.sin(t * .5) * 8; g2.tr.position.x = Math.sin(t * .6 + 2) * 8;
-  }};
+  // stern wall and citadel
+  slab(g, 22.4, wh + 2, 6, M(), 0, -2, -15, .4); slab(g, 22.4, .3, 6.1, L(), 0, wh - .06, -15, .4); slab(g, 12, 4.4, .4, D(), 0, .4, -11.95, .2); many(g, Array.from({length: 7}, (_, i) => [box(.36, 3, .14), -4.8 + i * 1.6, 2.6, -11.7]), p);
+  office(g, 0, wh + .2, -15.2, 15, 5.8, 6.4, 3); office(g, 0, wh + 6.8, -15.2, 10, 5, 5.4, 2, 0); office(g, 0, wh + 12.4, -15.2, 5.6, 4.2, 5, 2, 0); slab(g, 8.4, 1.8, 4.6, WIN(), 0, wh + 17.7, -15.2, 1); slab(g, 9, .5, 5.2, M(), 0, wh + 19.4, -15.2, 1.1); slab(g, 8, .5, 4.4, L(), 0, wh + 17.4, -15.2, 1); P(g, latticeMast(1.3, 6, .17), ME(), 0, wh + 19.8, -15.2); slab(g, 1.7, .25, 1.7, D(), 0, wh + 25.7, -15.2, .1); const bar = G(); bar.position.set(0, wh + 26, -15.2); g.add(bar); P(bar, plate(7, .5, 1.3, .15), L()); P(bar, cyl(.2, .2, .8, 8), ME()); const rad = radarDish(g, -3, wh + 19.8, -15, 1.3); P(g, sph(.24, 8, 6), RED(), 0, wh + 27.3, -15.2); P(g, cyl(.06, .08, 1, 6), ME(), 0, wh + 26.8, -15.2);
+  // hull and the arching clamps over it
+  const hz = 3.2; hullFrame(g, 0, 2.6, hz, 28, 13.6, 4, SKIN(), ME(), {t: .26, seg: 11}); slab(g, 7, 2, 5.4, toon(0xb9c0c7), 0, 2.65, hz - 6.4, .4); slab(g, 4.4, 2, 3.4, toon(0xb9c0c7), 0, 4.6, hz - 6.8, .3); P(g, lathe([[0, 0], [1.9, 0], [1.9, .8], [0, .8]], 24), toon(0x7f8890), 0, 2.65, hz - 1.2);
+  const arc = new THREE.TorusGeometry(10.4, .75, 8, 22, PI * .47), arc2 = new THREE.TorusGeometry(11.5, .22, 6, 22, PI * .42), tips = [];
+  for (const z of [-3.6, 7.4]) for (const s of [-1, 1]) { const A = G(); A.position.set(s * 13.4, wh + .1, z); A.rotation.y = s > 0 ? 0 : PI; g.add(A); slab(A, 3.2, 2, 3.6, L(), 0, 0, 0, .4); slab(A, 3.3, .4, 3.7, M(), 0, 1.7, 0, .4); P(A, arc, M(), -10.4, 1, 0); P(A, arc2, L(), -10.4, 1, 0); const tip = G(); tip.position.set(-10.1, 11.4, 0); A.add(tip); P(tip, cyl(.9, .7, 1.4, 14), D(), 0, -.4); P(tip, cyl(.1, .1, 4, 6), D(), 0, -2.6); slab(tip, 1.2, .8, 1.8, AMB(), 0, -5, 0, .15); tips.push(tip); }
+  g.userData = {footprint: [F, F], exit: exitAt(g, 0, 0, 19), anim: t => { setPulse(p, .5 + .5 * Math.sin(t * 2.4)); bar.rotation.y = -t * 1.2; rad.rotation.y = t; tips.forEach((q, i) => { q.rotation.z = Math.sin(t * .7 + i * 1.4) * .08; }); }};
   return g;
 }

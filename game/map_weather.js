@@ -82,7 +82,7 @@ export function buildWeather(def, size, ctx) {
     branch(new THREE.Vector3(x0 + (Math.random() - .5) * 30, gy + 150, z0 + (Math.random() - .5) * 30), 30, 9, .55, 0);
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     bolt = new THREE.Mesh(geo, boltMat); bolt.frustumCulled = false; g.add(bolt); boltLife = .35; flash = 1;
-    const snd = ctx.snd; if (snd && snd.on && snd.ctx) setTimeout(() => snd.boom(.5 + Math.random() * .4), 300 + Math.random() * 900);
+    const snd = ctx.snd; if (snd && snd.on && snd.ctx) setTimeout(() => snd.thunder ? snd.thunder({p: new THREE.Vector3(x0, gy, z0)}) : snd.boom(.5 + Math.random() * .4), 300 + Math.random() * 900);
   }
   return {
     group: g,

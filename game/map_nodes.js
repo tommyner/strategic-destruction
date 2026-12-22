@@ -15,35 +15,35 @@ void main(){ vL = aL; vD = aD; gl_Position = projectionMatrix * modelViewMatrix 
 const RING_FS = `uniform float t; uniform vec2 hi; uniform vec3 cN, cV, cRich, ink; varying vec2 vL; varying vec4 vD;
 float band(float r, float a, float b){ float w = fwidth(r) * .8 + .02; return smoothstep(a - w, a + w, r) * (1. - smoothstep(b - w, b + w, r)); }
 void main(){
-  float r = length(vL), an = atan(vL.y, vL.x) / 6.2831853 + .5, vent = step(.5, vD.z), used = vD.w;
+  float r = length(vL), an = atan(vL.y, vL.x + 1e-5) / 6.2831853 + .5, vent = step(.5, vD.z), used = vD.w;
   vec3 c = mix(cN, cV, vent); float h = mix(hi.x, hi.y, vent) * (1. - used), pulse = .5 + .5 * sin(t * 2.4 + vD.x);
   vec4 o = vec4(0.);
   // soft glow on the ground, brighter towards the ring
   float glow = smoothstep(3., 9.4, r) * (1. - smoothstep(9.4, 13.6, r));
-  o = vec4(c, glow * (.34 + .16 * pulse + .25 * h));
+  o = vec4(c, glow * (.05 + .4 * h));
   // travelling pulse
   float pr = mix(4., 13., fract(t * .42 + vD.x * .159)); float pw = 1. - smoothstep(0., .9, abs(r - pr));
-  float pk = pw * (1. - pr / 14.) * 1.1; o.rgb = mix(o.rgb, mix(c, vec3(1.), .4), pk); o.a = max(o.a, pk * .8);
+  float pk = pw * (1. - pr / 14.) * 1.1; o.rgb = mix(o.rgb, mix(c, vec3(1.), .4), pk); pk *= h; o.a = max(o.a, pk * .8);
   // grade marks: short bars outside the ring, more of them on richer deposits
   float n = vD.y * 4.; float seg = abs(fract((an + t * .012) * n) - .5) * 6.2831853 * r / n;
-  float tk = band(r, 11.1, 12.9) * (1. - smoothstep(1.1, 1.35, seg)); vec3 tc = mix(c, cRich, step(2.5, vD.y) * (1. - vent));
-  float tki = band(r, 10.8, 13.25) * (1. - smoothstep(1.45, 1.75, seg));
-  o = mix(o, vec4(ink, .9), tki); o = mix(o, vec4(tc, 1.), tk);
+  float tk = band(r, 11., 12.2) * (1. - smoothstep(.75, 1., seg)); vec3 tc = mix(c, cRich, step(2.5, vD.y) * (1. - vent));
+  float tki = band(r, 10.7, 12.5) * (1. - smoothstep(1., 1.3, seg));
+  o = mix(o, vec4(ink, .6), tki * h); o = mix(o, vec4(tc, 1.), tk * h);
   // main ring with an ink edge on both sides
-  float ringI = band(r, 7.75, 10.55), ringC = band(r, 8.25, 10.05);
-  o = mix(o, vec4(ink, .92), ringI); o = mix(o, vec4(mix(c, vec3(1.), .12 + .35 * pulse * (.5 + h)), 1.), ringC);
+  float ringI = band(r, 8.25, 10.15), ringC = band(r, mix(9.05, 8.7, h), mix(9.4, 9.7, h));
+  o = mix(o, vec4(ink, .7), ringI * h); o = mix(o, vec4(mix(c, vec3(1.), .1 + .35 * pulse * h), mix(.3, .92, h)), ringC);
   // occupied: only a thin quiet ring stays
-  float q = band(r, 9.2, 10.); vec4 uq = vec4(mix(c, vec3(.5), .35), q * .5);
+  float q = band(r, 9.2, 10.); vec4 uq = vec4(mix(c, vec3(.5), .5), q * .14);
   o = mix(o, uq, used);
   o.a *= 1. - smoothstep(13.2, 14., r);
   if (o.a < .01) discard; gl_FragColor = o; }`;
 
-const SHAFT_VS = `attribute vec3 aN; attribute float aH; attribute vec4 aD; varying float vH, vF; varying vec4 vD;
-void main(){ vH = aH; vD = aD; vec4 mv = modelViewMatrix * vec4(position, 1.); vF = abs(dot(normalize(normalMatrix * aN), normalize(-mv.xyz))); gl_Position = projectionMatrix * mv; }`;
-const SHAFT_FS = `uniform float t; uniform vec2 hi; uniform vec3 cN, cV; varying float vH, vF; varying vec4 vD;
+const SHAFT_VS = `attribute vec3 aN; attribute float aH; attribute vec4 aD; varying float vH, vF, vZ; varying vec4 vD;
+void main(){ vH = aH; vD = aD; vec4 mv = modelViewMatrix * vec4(position, 1.); vZ = -mv.z; vF = abs(dot(normalize(normalMatrix * aN), normalize(-mv.xyz))); gl_Position = projectionMatrix * mv; }`;
+const SHAFT_FS = `uniform float t; uniform vec2 hi; uniform vec3 cN, cV; varying float vH, vF, vZ; varying vec4 vD;
 void main(){ float vent = step(.5, vD.z), h = mix(hi.x, hi.y, vent); vec3 c = mix(cN, cV, vent);
-  float a = pow(1. - vH, 1.7) * smoothstep(.12, .95, vF) * (.42 + .07 * vD.y + .3 * h) * (.85 + .15 * sin(t * 2.4 + vD.x));
-  a *= .85 + .15 * step(.5, fract(vH * 7. - t * .35)); a *= 1. - vD.w; if (a < .008) discard;
+  float a = pow(clamp(1. - vH, 0., 1.), 1.7) * smoothstep(.12, .95, vF) * (.6 * h) * (.85 + .15 * sin(t * 2.4 + vD.x));
+  a *= .85 + .15 * step(.5, fract(vH * 7. - t * .35)); a *= (1. - vD.w) * smoothstep(30., 110., vZ); if (a < .008) discard;
   gl_FragColor = vec4(mix(c, vec3(1.), .35 * (1. - vH) * vF), a); }`;
 const GLINT_VS = `uniform float t; attribute vec4 aD; attribute float aP; varying float vA;
 void main(){ float k = sin(t * 1.5 + aP * 6.283 + vD0()); vA = pow(max(k, 0.), 8.) * (1. - aD.w); vec4 mv = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mv; gl_PointSize = min(64., (3.2 + aD.y * .8) * vA * 900. / max(-mv.z, 1.)); }`.replace('vD0()', 'aD.x');

@@ -32,7 +32,7 @@ export function vGun(par, o) {
   return {tur, bar, mzs: bx.map(q => muzzle(bar, q, 0, blen + cal * 2))};
 }
 // open missile quiver: exposed darts in rows, pointing +z
-function quiver(par, cx, cy, s, len, x, y, z, rx = 0, ry = 0) {
+export function quiver(par, cx, cy, s, len, x, y, z, rx = 0, ry = 0) {
   const b = G(); b.position.set(x, y, z); b.rotation.order = 'YXZ'; b.rotation.set(rx, ry, 0); par.add(b);
   const k = [cx, cy, s, len].join(), W = cx * s + s * .4, H = cy * s + s * .4, pos = f => quad(i => f((i % cx - (cx - 1) / 2) * s, ((i / cx | 0) - (cy - 1) / 2) * s), cx * cy);
   P(b, gc('qv' + k, () => loft([{z: -len * .5, w: W * .5, h: H * .5, tt: .2}, {z: -len * .34, w: W, h: H, tt: .2, n: 3}, {z: len * .28, w: W * 1.04, h: H * 1.04, tt: .2, n: 3}, {z: len * .34, w: W * .9, h: H * .9, tt: .2, n: 3}])), M());
@@ -42,7 +42,7 @@ function quiver(par, cx, cy, s, len, x, y, z, rx = 0, ry = 0) {
   return muzzle(b, 0, 0, len * .4 + s * 1.1);
 }
 // Sweeping nano arm: two gold/crimson blades and a glowing three-claw emitter
-function vNano(par, s, x, y, z, up, bend, l1 = 2.4, l2 = 1.7) {
+export function vNano(par, s, x, y, z, up, bend, l1 = 2.4, l2 = 1.7) {
   const arm = G(); arm.position.set(x, y, z); arm.scale.setScalar(s); par.add(arm);
   P(arm, gc('vnb', () => lathe([[0, 0], [.5, 0], [.44, .22], [.26, .34], [0, .36]], 20)), D());
   const b1 = G(); b1.position.y = .4; b1.rotation.x = up; arm.add(b1);
@@ -64,7 +64,7 @@ function hullPath(c, r, P_) {
     p.absarc(q[0], q[1], r, a0, a1, false);
   }); p.closePath(); return p;
 }
-function triTracks(par, s, wid, places) {
+export function triTracks(par, s, wid, places) {
   const k = [s, wid, places.join()].join('|'), C = [[-1.0, .36], [1.0, .36], [.0, 1.55]].map(p => p.map(v => v * s)), r = .36 * s, ax = z => z;
   const all = f => places.flatMap(([x, z]) => f().map(g => at(g, x, 0, z)));
   P(par, merged('tta' + k, () => {
@@ -186,7 +186,7 @@ export function heavy_hover_tank() {
 }
 
 // =================== SEA-FLOOR ARMOUR ===================
-function vTubes(par, n, r, len, x, y, z) {
+export function vTubes(par, n, r, len, x, y, z) {
   const k = [n, r, len].join(), ys = quad(i => (i - (n - 1) / 2) * r * 2.6, n), b = G(); b.position.set(x, y, z); par.add(b);
   P(b, merged('vtb' + k, () => ys.map(v => at(lathe([[r * .8, 0], [r * 1.1, 0], [r * 1.18, len * .5], [r * 1.05, len], [r * .8, len], [r * .8, 0]], 18), 0, v, 0, Math.PI / 2))), D());
   P(b, merged('vtn' + k, () => ys.map(v => at(cap(r * .66, len * .6, 12), 0, v, len * .56, Math.PI / 2))), GL());
@@ -434,6 +434,7 @@ export function land_dreadnought() {
   // spinal mega rail on a raised ring
   base(3.2, 1.5, 0, y + 4.4, -3.4);
   const main = reg(vGun(b, {w: 6.6, l: 10.4, h: 2.9, y: y + 5.75, z: -3.4, n: 1, cal: .52, blen: 17, mat: M2()}), 0, .16);
+  main.mzs[0].position.z -= 1.1;
   P(main.bar, merged('f4mr', () => quad(i => at(tor(1.55, .2, 28), 0, 0, 3.4 + i * 2.6), 5)), GL());
   P(main.bar, merged('f4mf', () => both(s => [at(fin([[0, .8], [2.0, -1.2], [2.0, -2.2], [0, -1.4]], .24), s * .7, .8, 15.4, 0, 0, s * -.6), at(fin([[0, .8], [1.6, -1.2], [1.6, -2.0], [0, -1.4]], .24), s * .7, -.8, 15.4, 0, 0, s * (-Math.PI + .6))])), AU());
   for (const s of [-1, 1]) mzs.push(quiver(main.tur, 3, 3, .72, 4.0, s * 3.9, 1.9, -1.6, -.28));

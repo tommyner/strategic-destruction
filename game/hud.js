@@ -51,7 +51,7 @@ let uid = 0;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const fmt = n => { n = +n || 0; const a = Math.abs(n); return a >= 1e5 ? (n / 1e3).toFixed(0) + 'k' : a >= 1e4 ? (n / 1e3).toFixed(1) + 'k' : Math.round(n).toLocaleString('en-US'); };
 const fmtS = n => { n = +n || 0; return n >= 999500 ? (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : n >= 9950 ? Math.round(n / 1000) + 'k' : n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : String(Math.round(n)); };
-const fmtR = n => { n = +n || 0; return Math.abs(n) >= 100 ? Math.round(n).toLocaleString('en-US') : n.toFixed(1); };
+const fmtR = n => { n = +n || 0; if (Math.abs(n) < .05) return '0'; return Math.abs(n) >= 100 ? Math.round(n).toLocaleString('en-US') : n.toFixed(1); };
 const costOf = c => typeof c === 'number' ? {m: c, e: 0} : {m: c?.m || 0, e: c?.e || 0};
 const tierB = t => t ? `<span class="tb t${t}">T${t}</span>` : '';
 function injectCSS() {
@@ -173,7 +173,7 @@ export function createHUD(root, styleId = 'classic', opts = {}) {
       const n = R.resEls[k], cur = r[k] || 0, max = r[k + 'Max'] || 1, inc = r[k + 'In'] || 0, out = r[k + 'Out'] || 0, f = Math.max(0, Math.min(1, cur / max)), net = inc - out;
       n.querySelector('.fill').style.width = (f * 100).toFixed(1) + '%';
       n.querySelector('.rs').textContent = fmt(cur); n.querySelector('.rmx').textContent = ' / ' + fmt(max);
-      n.querySelector('.in').textContent = '+' + fmtR(inc); n.querySelector('.out').textContent = '−' + fmtR(out);
+      n.querySelector('.in').textContent = '+' + fmtR(inc); n.querySelector('.out').textContent = out < .05 ? '0' : '−' + fmtR(out);
       const st = f < .03 && net < 0 ? 'stall' : f < .15 && net < 0 ? 'low' : f > .985 && net > 0 ? 'full' : '';
       if (n.dataset.st !== st) { n.dataset.st = st; n.querySelector('.rw').textContent = st === 'stall' ? 'Stalling' : st === 'low' ? 'Low' : st === 'full' ? 'Overflow' : ''; }
       n.title = `${k === 'm' ? 'Metal' : 'Energy'}: ${fmt(cur)} of ${fmt(max)} stored, +${fmtR(inc)} income, −${fmtR(out)} use per second${st === 'stall' ? ' — production is slowed' : st === 'full' ? ' — storage full, income wasted' : ''}`;
@@ -232,7 +232,7 @@ export function createHUD(root, styleId = 'classic', opts = {}) {
   // ---------- orders ----------
   function renderOrders() {
     const g = R.ord?.querySelector('.og'); if (!g) return;
-    g.innerHTML = S.orders.map(o => `<button data-id="${esc(o.id)}" class="ob${o.active ? ' on' : ''}${o.group ? ' tg' : ''}" ${o.disabled ? 'disabled' : ''} title="${esc(o.label)}${o.key ? ' (' + o.key + ')' : ''}" aria-pressed="${!!o.active}">${svg(o.icon || o.id)}<span class="ol">${esc(o.label)}</span>${o.key ? `<kbd>${esc(o.key)}</kbd>` : ''}</button>`).join('');
+    g.innerHTML = S.orders.map(o => `<button data-id="${esc(o.id)}" class="ob${o.active ? ' on' : ''}${o.group ? ' tg' : ''}" ${o.disabled ? 'disabled' : ''} title="${esc(o.title || o.label)}${o.key ? ' (' + o.key + ')' : ''}" aria-pressed="${!!o.active}">${svg(o.icon || o.id)}<span class="ol">${esc(o.label)}</span>${o.key ? `<kbd>${esc(o.key)}</kbd>` : ''}</button>`).join('');
   }
   function pickOrder(oid) {
     const o = S.orders.find(x => x.id === oid); if (!o || o.disabled) return;
@@ -284,11 +284,10 @@ export function createHUD(root, styleId = 'classic', opts = {}) {
       ${it.locked ? `<div class="tl">${svg('lock')}${esc(it.lockedReason || 'Locked — needs a higher-tier builder')}</div>` : `<div class="tk">Click to place${KEYS[+b.dataset.i] ? ` · hotkey B then ${KEYS[+b.dataset.i]}` : ''}${it.queued ? ' · right-click removes one' : ''}</div>`}`;
     R.tip.hidden = false;
     const er = el.getBoundingClientRect(), br = b.getBoundingClientRect(), tr = R.tip.getBoundingClientRect();
-    let x = br.left - er.left + br.width / 2 - tr.width / 2, y = br.top - er.top - tr.height - 8;
-    if (y < 4) { // no room above: put it beside the button
-      y = Math.min(er.height - tr.height - 4, br.top - er.top);
-      x = br.right - er.left + 8; if (x + tr.width > er.width - 4) x = br.left - er.left - tr.width - 8;
-    }
+    // beside a narrow column, above a wide bottom bar: never on top of the tabs, the orders or the buttons
+    const dk = (R.build.closest('.dock') || R.build).getBoundingClientRect(); let x, y;
+    if (dk.width < er.width * .45) { y = Math.min(er.height - tr.height - 4, br.top - er.top); x = dk.left - er.left < er.width / 2 ? dk.right - er.left + 8 : dk.left - er.left - tr.width - 8; }
+    else { x = br.left - er.left + br.width / 2 - tr.width / 2; y = Math.min(dk.top, R.build.getBoundingClientRect().top) - er.top - tr.height - 8; }
     R.tip.style.left = Math.max(4, Math.min(er.width - tr.width - 4, x)) + 'px'; R.tip.style.top = Math.max(4, y) + 'px';
   }
   function hideTip() { if (R.tip) R.tip.hidden = true; }

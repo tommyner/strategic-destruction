@@ -71,3 +71,33 @@ Performance: the game draws many units, so stay under ~120 parts for common unit
 
 ## Tools
 `python3 tools/shot.py …` as above. `python3 tools/play_human.py` starts a match with real mouse clicks. Machine has 2 cores shared by everyone: at most ~6 browser runs each, batch your views. Use node for logic tests.
+
+---
+# ROUND 4 (overrides anything above that conflicts)
+**Steel Horizon is an ORIGINAL game.** Every name, silhouette, colour scheme, map, sound and rule text must be our own invention. Do not imitate or refer to any existing game, film or brand.
+Live copy the user plays now: `/home/claude/preview2_live` (never edit). The files must stay playable after EVERY edit: build in new files, switch over last. The usage limit may cut you off at any time, so finish one thing at a time, most visible first.
+
+## Coordination
+`TEAM.md` is the shared board. Append short lines: `- [ROLE → OWNER] problem or API note (file, id, how to reproduce)`. Check it at the start, after each big step, and before finishing; fix lines addressed to you and mark them `DONE`. Never edit a file you do not own: write to the board.
+Owners: GAMEPLAY play_*.js, main.js, gallery.js · ECONOMY economy.js, economy_tab.js, eco_check.js · SOUND fx_sound.js (+ new snd_*.js) · PROJECTILES fx.js, fx_core.js, fx_big.js, fx_props.js, effects_tab.js · WORLD maps.js, map_*.js, maps_tab.js · STRUCT-A factories_a, factories4_a, defense_a, defense2_a, eco_a, eco2_a, and all cat_factories/cat_defense/cat_defense2/cat_eco/cat_eco2 · STRUCT-V factories_v, factories4_v, defense_v, defense2_v, eco_v, eco2_v · UNITS land*, air*, sea*, cat_land*, cat_airsea* · UI hud.js, ui_*.js (GAMEPLAY owns these this round) · TESTER edits only TEAM.md and tools/qa_*.
+
+## User feedback this round
+1. Water looks distorted: harsh white jagged squiggles all over. Wants attractive, calm, readable water and nice maps where everything is easy to see.
+2. Upgrading a building looks almost the same (T1→T2→T3 is just a longer version). Each tier must be a clearly different building with its own silhouette, height, roof and signature feature, while still reading as the same faction and purpose.
+3. Sounds must line up with what is seen. Projectiles need real design. No glitches, nothing out of place.
+4. Economy and tech better balanced.
+5. Factions reworked: benefits of similar weight on both sides, but different in kind.
+
+## Faction identity (ECONOMY defines numbers in `FACTION[f].perks`, GAMEPLAY implements)
+Raw stat gaps shrink to about ±10%. Each side gets one perk in each of the same six areas, equal in value:
+| Area | Aegis Union "Hold" | Vex Collective "Strike" |
+|---|---|---|
+| Armour | Brace: standing still 3 s gives damage reduction | Slip: moving at speed gives a chance-free damage reduction vs slow shells |
+| Attack | Focus: longer range when braced | Ambush: bonus damage on first hit after 6 s out of combat |
+| Economy | Deep bore: extractors yield more on nodes over time | Salvage: more from wrecks, plus a share of killed enemies' metal |
+| Building | Fortify: structures repair themselves slowly | Rapid deploy: faster factories, buildings can be recycled for most of their cost |
+| Sensors | Overwatch: longer radar and sonar range | Ghost: units are detected later by radar and sonar |
+| Signature | Shields available earlier and stronger | Hover vehicles cross water, and units get a short speed burst after leaving a factory |
+
+## Machine limits
+2 CPU cores shared by nine people. At most ~6 browser runs each, batch views, prefer node checks. Never kill processes you did not start.

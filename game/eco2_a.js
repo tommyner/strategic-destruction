@@ -80,37 +80,24 @@ export function apex_extractor() {
   return g;
 }
 
-// Twin converter hall: two armoured crucible drums with lit ports, a gantry press between them, ingot belt. 10x10
+// Arc furnace: an open tilting crucible in a yoke, three electrodes on a mast behind it, casting belt in front. 10x10
 export function adv_metal_maker() {
-  const g = G(), h = pad(g, 5.2, .6), core = pulseMat(AC.glow), hot = pulseMat(AC.hot);
-  for (const sx of [-1, 1]) {
-    const x = sx * 2.5;
-    P(g, lathe([[0, 0], [2.0, 0], [2.15, .4], [2.15, 3.2], [1.7, 4.1], [.9, 4.4], [0, 4.4]], 30), M(), x, h, -.7);
-    P(g, lathe([[2.05, 0], [2.28, 0], [2.28, .5], [2.05, .5]], 30), L(), x, h + .5, -.7);
-    P(g, lathe([[2.05, 0], [2.28, 0], [2.28, .5], [2.05, .5]], 30), L(), x, h + 2.7, -.7);
-    // front port
-    P(g, cyl(.95, .95, .5, 24), D(), x, h + 1.85, 1.35, PI / 2); P(g, tor(.85, .13, 24), L(), x, h + 1.85, 1.6);
-    P(g, cyl(.72, .72, .2, 24), core, x, h + 1.85, 1.55, PI / 2);
-    // chimney and coils
-    P(g, cyl(.42, .6, 1.8, 16), D(), x, h + 5.0, -.7); P(g, tor(.46, .1, 16), GL(), x, h + 5.85, -.7, PI / 2);
-    for (let i = 0; i < 3; i++) P(g, tor(.62, .15, 16), ME(), sx * 4.6, h + 1.0 + i * .65, -.7, 0, PI / 2);
-    P(g, cyl(.45, .45, .9, 14), D(), sx * 4.6, h + 1.65, -.7, 0, 0, PI / 2);
-  }
-  // centre press tower
-  P(g, loft([{z: -2.6, w: 1.6, h: 3.6, y: 1.8, n: 4.5}, {z: .9, w: 1.6, h: 3.6, y: 1.8, n: 4.5}], 24), L(), 0, h);
-  P(g, loft([{z: -2.4, w: 1.7, h: .5, y: 3.7, n: 4.5}, {z: 1.8, w: 1.7, h: .5, y: 3.7, n: 4.5}], 24), M(), 0, h);
-  const press = G(); press.position.set(0, h + 2.6, 1.55); g.add(press);
-  P(press, cyl(.26, .26, 1.5, 12), ME(), 0, .55); P(press, cyl(.62, .62, .5, 18), D(), 0, -.25);
-  // belt with fresh ingots
-  P(g, loft([{z: .7, w: 1.6, h: .6, n: 5}, {z: 5.0, w: 1.6, h: .6, n: 5}], 20), D(), 0, h + .35);
-  P(g, loft([{z: .8, w: 1.2, h: .1, n: 5}, {z: 4.9, w: 1.2, h: .1, n: 5}], 16), ME(), 0, h + .68, 0, 0, 0, 0, false);
-  const ig = loft([{z: -.35, w: .85, h: .36, n: 5, tt: .3}, {z: .35, w: .85, h: .36, n: 5, tt: .3}], 16), belt = [];
-  for (let i = 0; i < 4; i++) belt.push(P(g, ig, i ? ME() : hot, 0, h + .9, 1.5 + i * .95));
+  const g = G(), h = pad(g, 5.2, .6), core = pulseMat(AC.glow), hot = pulseMat(AC.hot), py = h + 4.1;
+  // yoke that carries the tilting crucible
+  for (const sx of [-1, 1]) { beam(g, V(sx * 2.9, h, 1.5), V(sx * 2.55, py, 0), .7, .7, L(), 4, .55, .55); beam(g, V(sx * 2.9, h, -1.5), V(sx * 2.55, py, 0), .7, .7, L(), 4, .55, .55); P(g, cyl(.85, .85, .6, 22), M(), sx * 2.62, py, 0, 0, 0, PI / 2); P(g, cyl(.35, .35, .7, 14), D(), sx * 2.72, py, 0, 0, 0, PI / 2); }
+  const cru = G(); cru.position.y = py; g.add(cru);
+  P(cru, lathe([[0, -2.7], [1.2, -2.7], [1.75, -2.1], [2.0, 1.0], [2.2, 1.1], [2.2, 1.5], [1.75, 1.5], [1.7, .9], [0, .9]], 32), M()); P(cru, lathe([[1.94, -.35], [2.12, -.35], [2.14, .35], [1.98, .35]], 32), L()); P(cru, cyl(1.68, 1.68, .1, 30), hot, 0, 1.12); P(cru, loft([{z: 0, w: 1.1, h: .4, n: 4}, {z: .8, w: .6, h: .3, n: 4}], 14), D(), 0, 1.3, 1.8);
+  P(cru, cyl(.3, .3, 4.6, 12), ME(), 0, 0, 0, 0, 0, PI / 2);
+  // electrode mast behind
+  P(g, loft([{z: 0, w: 1.7, h: 1.5, n: 4}, {z: 7.4, w: 1.2, h: 1.1, n: 4}], 20).rotateX(-PI / 2), M(), 0, h, -3.4); const el = G(); el.position.y = py + 3.4; g.add(el); beam(el, V(0, 0, -3.6), V(0, 0, .8), .9, .6, L()); 
+  ring(3, (a, s, c) => { P(el, cyl(.24, .24, 2.6, 12), D(), s * .72, -.7, c * .72); P(el, cyl(.34, .34, .5, 14), HZ(), s * .72, .35, c * .72); }, 0);
+  // transformer houses with cyan ports
+  for (const sx of [-1, 1]) { P(g, loft([{z: -1.3, w: 1.5, h: 2.1, y: 1.05, n: 4}, {z: 1.3, w: 1.5, h: 2.1, y: 1.05, n: 4}], 20), L(), sx * 2.9, h, -3.0); P(g, cyl(.45, .45, .16, 18), core, sx * 2.9, h + 1.15, -1.66, PI / 2); P(g, tor(.5, .1, 18), D(), sx * 2.9, h + 1.15, -1.64); for (const z of [-3.6, -2.5]) { P(g, cyl(.16, .2, 1.0, 10), ME(), sx * 2.9, h + 2.5, z); P(g, sph(.2, 10, 8), GL(), sx * 2.9, h + 3.05, z); } }
+  // casting belt with fresh ingots
+  P(g, loft([{z: 1.1, w: 1.6, h: .6, n: 5}, {z: 5.0, w: 1.6, h: .6, n: 5}], 20), D(), 0, h + .35); P(g, loft([{z: 1.2, w: 1.2, h: .1, n: 5}, {z: 4.9, w: 1.2, h: .1, n: 5}], 16), ME(), 0, h + .68, 0, 0, 0, 0, false); P(g, loft([{z: -.5, w: 1.9, h: 1.0, y: .5, n: 4}, {z: .4, w: 1.9, h: 1.0, y: .5, n: 4}], 18), D(), 0, h, 1.5);
+  const ig = loft([{z: -.35, w: .85, h: .36, n: 5, tt: .3}, {z: .35, w: .85, h: .36, n: 5, tt: .3}], 16), belt = []; for (let i = 0; i < 3; i++) belt.push(P(g, ig, i ? ME() : hot, 0, h + .9, 2.3 + i));
   ingots(g, 2.9, h, 3.2, .3); ingots(g, -2.9, h, 3.2, -.3, 2);
-  g.userData = {footprint: [10, 10], anim: t => {
-    core.color.setHSL(.52, 1, .56 + .2 * sin(t * 3)); press.position.y = h + 2.6 - .95 * Math.max(0, sin(t * 2.2)) ** 3;
-    belt.forEach((b, i) => { b.position.z = 1.4 + ((t * .35 + i * .25) % 1) * 3.4; });
-  }};
+  g.userData = {footprint: [10, 10], anim: t => { core.color.setHSL(.52, 1, .56 + .2 * sin(t * 3)); hot.color.setHSL(.075, 1, .6 + .08 * sin(t * 5)); cru.rotation.x = .06 + .1 * sin(t * .6); el.position.y = py + 3.5 + .18 * sin(t * 1.4); belt.forEach((b, i) => { b.position.z = 2.2 + ((t * .3 + i / 3) % 1) * 2.4; }); }};
   return g;
 }
 
@@ -135,7 +122,7 @@ export function adv_solar() {
   P(tilt, lathe([[0, .55], [2, .75], [4, 1.4], [5.5, 2.35], [5.6, 2.5], [5.4, 2.5], [3.9, 1.62], [2, .98], [0, .78]], 36), L());
   P(tilt, tor(5.5, .16, 48), M(), 0, 2.45, 0, PI / 2);
   const cellM = toon(AC.cell), rib = glow(0x6fa8ff);
-  P(tilt, lathe([[.3, .86], [2, 1.05], [3.8, 1.66], [5.25, 2.5]], 12), new THREE.MeshToonMaterial({color: AC.cell, gradientMap: cellM.gradientMap, side: THREE.DoubleSide, flatShading: true}), 0, .02, 0, 0, 0, 0, false);
+  P(tilt, lathe([[.3, .86], [2, 1.05], [3.8, 1.66], [5.25, 2.5]], 12), new THREE.MeshToonMaterial({color: AC.cell, gradientMap: cellM.gradientMap, side: THREE.DoubleSide}), 0, .02, 0, 0, 0, 0, false);
   ring(12, (a, s, c) => { let p = V(s * .5, .95, c * .5); for (const [r, y] of [[2, 1.12], [3.8, 1.74], [5.2, 2.56]]) { const q = V(s * r, y, c * r); const b = beam(tilt, p, q, .06, .06, rib, 2.4); b.children.length = 0; p = q; } });
   // receiver
   P(tilt, lathe([[0, 0], [.75, .15], [.85, .8], [.55, 1.4], [0, 1.45]], 20), M(), 0, 5.2);

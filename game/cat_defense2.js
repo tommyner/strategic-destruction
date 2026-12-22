@@ -2,10 +2,11 @@
 // stats: [armour, speed (0 = static, hidden), range, agility]. sc: gallery scale, set where a long barrel or tall mast needs it.
 import * as A from './defense2_a.js';
 import * as V from './defense2_v.js';
+import {DEFS} from './economy.js';
 // gallery copies of silos loop their launch sequence: `demo` only matters when something calls userData.anim (the match never does)
 const demo = f => () => { const g = f(); g.userData.demo = true; return g; };
 const e = (id, cat, tier, label, fp, a, v, o = {}) => {
-  const mk = (M, [name, role, stats]) => ({name, role, stats, size: `Footprint ${fp}×${fp}`, build: o.demo ? demo(M[id]) : M[id]});
+  const mk = (M, [name, role, stats]) => ({name, role, stats, size: `Footprint ${(DEFS[id]?.footprint || [fp, fp]).join('×')}`, build: o.demo ? demo(M[id]) : M[id]});
   return {id, cat, tier, label, ...(o.sc ? {sc: o.sc} : {}), a: mk(A, a), v: mk(V, v)};
 };
 const SR = 'Short-range turrets', MR = 'Mid-range defences', LR = 'Long-range guns', AR = 'Area protection', NV = 'Naval defences', SE = 'Sensors', AP = 'Apex weapons';
@@ -29,7 +30,7 @@ export const CATALOG = [
     ['Horizonbreaker', 'Crosses the whole map. A giant gun with recoil cradle and its own shell crane. Very slow, very expensive.', [5, 0, 5, 1]],
     ['Farstrike accelerator', 'Crosses the whole map. An open accelerator with seven ring magnets hurls glowing shells.', [4, 0, 5, 1]], {sc: .22}),
   e('apex_turret', AP, 4, 'Apex turret', 16,
-    ['Colossus bastion', 'Triple heavy cannon, missile pods and four corner guns in one fortress. Holds a front alone.', [5, 0, 4, 2]],
+    ['Colossus bastion', 'A raised, buttressed keep carries a triple heavy cannon and missile pods; four corner guns guard its foot. Holds a front alone.', [5, 0, 4, 2]],
     ['Tyrant spire', 'A plasma lance flanked by two rail guns, with three small guard turrets.', [4, 0, 4, 3]]),
   e('doomsday_silo', AP, 4, 'Doomsday silo', 24,
     ['Last Dawn silo', 'The ultimate weapon. Sliding blast doors, two gantries and one enormous missile. Takes very long to build.', [5, 0, 5, 0]],

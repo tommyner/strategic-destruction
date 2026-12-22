@@ -2,11 +2,13 @@
 import * as THREE from 'three';
 
 const gradTex = vals => { const t = new THREE.DataTexture(new Uint8Array(vals), vals.length, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; };
-export const terrGrad = gradTex([88, 160, 220, 255]);
+export const terrGrad = gradTex([60, 60, 60, 60, 170, 215, 240, 255]);
 export const vegGrad = gradTex([80, 165, 235, 255]);
 
 const ENC = 'vec3 enc(vec3 c){ return mix(c * 12.92, 1.055 * pow(max(c, vec3(.0001)), vec3(1. / 2.4)) - .055, step(.0031308, c)); }'; // linear to screen
 export const dayU = {value: new THREE.Vector4(1, 1, 1, 1)}; // rgb tint of unlit surfaces by time of day, a = daylight 0..1
+export const sunU = {value: new THREE.Vector3(.4, .8, .4)}; // direction to the sun, follows the game's day cycle
+const WDEPTH = 'float wK(float d, float D){ return clamp((1. - exp(-1.7 * max(d, 0.) / D)) / .83, 0., 1.); }'; // depth in metres to 0..1 water colour
 const NOISE = `
 float mh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float mn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
@@ -24,7 +26,8 @@ export function terrainMaterial(pal, sh) {
     tMetal: {value: C(pal.metal ?? 0x8a96a4)}, tSpec: {value: C(pal.special ?? 0xff6a1a)},
     tP: {value: new THREE.Vector4(sh.water, sh.sandH, sh.snowLine, sh.rockSlope)},
     tQ: {value: new THREE.Vector4(sh.metalAll ? 1 : 0, sh.strata ?? .22, sh.glow ?? 0, 0)},
-    tR: {value: new THREE.Vector4(sh.specKind ?? 0, sh.snowAll ? 1 : 0, sh.lineDark ?? .38, sh.detail ?? 1)}
+    tR: {value: new THREE.Vector4(sh.specKind ?? 0, sh.snowAll ? 1 : 0, sh.lineDark ?? .3, sh.detail ?? 1)},
+    tWS: {value: C(sh.wet?.shallow ?? 0)}, tWD: {value: C(sh.wet?.deep ?? 0)}, tW: {value: new THREE.Vector4(sh.wet ? sh.wet.depth ?? 9 : 0, sh.wet?.murk ?? .9, 0, 0)}, uDay: dayU
   };
   m.userData.u = u;
   m.onBeforeCompile = s => {
@@ -35,145 +38,199 @@ export function terrainMaterial(pal, sh) {
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform vec3 tG1, tG2, tDirt, tSand, tRock, tRock2, tSnow, tSea, tMetal, tSpec;
-uniform vec4 tP, tQ, tR; varying vec4 vMask; varying vec3 vWP; varying vec3 vWN;
+uniform vec3 tWS, tWD; uniform vec4 tP, tQ, tR, tW, uDay; varying vec4 vMask; varying vec3 vWP; varying vec3 vWN;
 ${NOISE}
+${WDEPTH}
 float eL(float f){ float w = fwidth(f) * 1.3 + 1e-4; return 1. - smoothstep(0., w, abs(f - .5)); }
-vec3 plate(vec2 p, float h, out float ln){
-  vec2 c = p / 9.; vec2 g = abs(fract(c) - .5); float id = mh(floor(c));
-  ln = step(.46, max(g.x, g.y));
-  vec3 col = mix(tMetal, tMetal * .82, step(.5, id)); col = mix(col, tRock * 1.1, step(.85, id));
-  vec2 b = abs(fract(c) - .5); float bolt = step(.4, b.x) * step(.4, b.y) * step(max(b.x,b.y), .44);
-  col = mix(col, tMetal * 1.25, bolt);
-  float strip = step(.5, fract((p.x + p.y) * .09)) * (1. - smoothstep(.0, .2, abs(h - tP.x - .8) - 1.4));
-  col = mix(col, vec3(.95, .76, .18), strip * .85);
+float S(float x){ return clamp((x - .5) / max(fwidth(x), 1e-4) + .5, 0., 1.); } // edge that stays smooth at every zoom
+vec3 plate(vec2 p, float h, float w, out float ln){
+  vec2 c = p / 9.; vec2 g = abs(fract(c) - .5); float id = mh(floor(c)), aa = w / 9. + .004, far = 1. - smoothstep(1., 3.5, w), m = max(g.x, g.y);
+  ln = smoothstep(.47 - aa, .47 + aa, m) * mix(.35, 1., far);
+  vec3 col = mix(tMetal, tMetal * .9, step(.5, id)); col = mix(col, tRock * 1.02, step(.88, id));
+  float bolt = smoothstep(.4 - aa, .4 + aa, min(g.x, g.y)) * (1. - smoothstep(.44 - aa, .44 + aa, m));
+  col = mix(col, tMetal * 1.2, bolt * far);
+  float st = abs(fract((p.x + p.y) * .09) - .5) * 2.; float strip = smoothstep(.499 - w * .2, .501 + w * .2, st) * (1. - smoothstep(.0, .2, abs(h - tP.x - .8) - 1.4));
+  col = mix(col, vec3(.8, .6, .16), strip * .7);
   return col;
 }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
+float crackK = 0.; // glowing cracks, reused by the emissive part
 {
   float h = vWP.y; vec3 nn = normalize(vWN); float slope = 1. - nn.y; vec2 p = vWP.xz;
-  float n1 = mn(p * .035), n2 = mn(p * .16 + 3.1), n3 = mn(p * .7 - 1.7);
+  float fw = max(length(dFdx(p)), length(dFdy(p))), nearK = 1. - smoothstep(.35, 1.1, fw);
+  float n1 = mn(p * .035), n2 = mn(p * .16 + 3.1), n3 = mix(.5, mn(p * .7 - 1.7), nearK);
   float line = 0.; vec3 col;
   if (tQ.x > .5) {
-    float pl; col = plate(p, h, pl);
-    col = mix(col, tRock2, step(.5, (slope - tP.w) / .1 + .5));
+    float pl; col = plate(p, h, fw, pl);
+    col = mix(col, tRock2, S((slope - tP.w) / .1 + .5));
     col *= 1. - pl * .35;
-    float sea = (tP.x - .6 - h) / 1.2 + .5; col = mix(col, tSea * (1. - pl * .3), step(.5, sea)); line += eL(sea);
+    float sea = (tP.x - .6 - h) / 1.2 + .5; col = mix(col, tSea * (1. - pl * .3), S(sea)); line += eL(sea);
   } else {
     float lush = clamp(vMask.x + (n1 - .5) * .55, 0., 1.);
     float fG = (lush - .32) / .12 + .5 + (n2 - .5) * .9;
-    col = mix(tDirt, tG2, step(.5, fG)); line += eL(fG) * .6;
+    col = mix(tDirt, tG2, S(fG)); line += eL(fG) * .6;
     float fG1 = (lush - .64) / .1 + .5 + (n2 - .5) * 1.2;
-    col = mix(col, tG1, step(.5, fG1)); line += eL(fG1) * .35;
+    col = mix(col, tG1, S(fG1)); line += eL(fG1) * .35;
     float fS = max((tP.x + tP.y - h) / 1.1 + .5 + (n2 - .5) * 1.4, (vMask.w - .5) * 3. + .5 + (n2 - .5) * .8);
-    col = mix(col, tSand, step(.5, fS)); line += eL(fS) * .7;
+    col = mix(col, tSand, S(fS)); line += eL(fS) * .7;
     float fSea = (tP.x - 1.2 - h) / 1.6 + .5 + (n1 - .5) * .8;
-    col = mix(col, tSea, step(.5, fSea));
+    col = mix(col, tSea, S(fSea));
     float fSn = (h - tP.z) / 3. + .5 + (n1 - .5) * 2.4 - slope * 3. + tR.y * 9.;
-    col = mix(col, tSnow, step(.5, fSn)); line += eL(fSn) * .8;
+    col = mix(col, tSnow, S(fSn)); line += eL(fSn) * .8;
   }
   float fR = (slope - tP.w) / .07 + .5 + (n2 - .5) * 1.1;
-  float bands = step(.5, fract(h * tQ.y + n1 * 1.3 + n3 * .15));
-  vec3 rc = mix(tRock, tRock2, bands);
-  if (tQ.x < .5) { col = mix(col, rc, step(.5, fR)); line += eL(fR); }
+  // rock layers: uneven beds instead of regular stripes
+  float bd = mn(vec2(h * tQ.y * 2.1 + n1 * 1.6 + n2 * .35, 4.3)), bw = fwidth(h) * tQ.y * 2.1;
+  float bands = smoothstep(.42 - bw, .58 + bw, bd) * .6 + smoothstep(.7, .85, mn(vec2(h * tQ.y * 5.3 + n1 * 2., 9.1))) * .25 * (1. - smoothstep(.2, .6, bw));
+  vec3 rc = mix(tRock, tRock2, bands); rc *= .94 + .1 * n2;
+  if (tQ.x < .5) { col = mix(col, rc, S(fR)); line += eL(fR); }
   // snow dusting on gentle rock above the snow line
-  if (tQ.x < .5) { float fRs = (h - tP.z - 6.) / 3. + .5 - slope * 2.5 + (n3 - .5) * 1.5; col = mix(col, tSnow, step(.5, fRs) * step(.5, fR)); }
+  if (tQ.x < .5) { float fRs = (h - tP.z - 6.) / 3. + .5 - slope * 2.5 + (n3 - .5) * 1.5; col = mix(col, tSnow, S(fRs) * S(fR)); }
+  if (tW.x > .5) col = mix(col, tSea, smoothstep(.1, 1.8, tP.x - h) * .85); // everything under water, cliffs too, turns to sea floor
   // metal node patch
   float fM = vMask.y * 1.6 - .3 + (n3 - .5) * .5;
-  if (fM > .2) { float pl; vec3 mc = plate(p * 2.2, 99., pl); mc = mix(tMetal, mc, .6) * (1. - pl * .25); col = mix(col, mc, step(.5, fM)); line += eL(fM) * 1.2; }
+  { float pl; vec3 mc = plate(p * 2.2, 99., fw * 2.2, pl); mc = mix(tMetal, mc, .6) * (1. - pl * .25); col = mix(col, mc, S(fM)); line += eL(fM); }
   // special: 1 lava cracks, 2 glowing veins, 3 path/scorch
   float fX = vMask.z + (n2 - .5) * .5;
-  if (tR.x > .5 && fX > .25) {
-    float cr = abs(mn(p * .22) - mn(p * .22 + 7.3));
-    float k = step(.5, fX) * (1. - step(.06 + fX * .05, cr));
-    if (tR.x > 2.5) { col = mix(col, tSpec, step(.5, fX) * .85); line += eL(fX) * .5; }
-    else col = mix(col, tSpec, k);
-  }
-  col *= .93 + .1 * floor(n3 * 2.99) / 2. + (n1 - .5) * .08 * tR.w;
+  float fXs = S(fX), fXl = eL(fX), cr = abs(mn(p * .22) - mn(p * .22 + 7.3));
+  if (tR.x > 2.5) { col = mix(col, tSpec, fXs * .85); line += fXl * .5; }
+  else if (tR.x > .5) { crackK = fXs * (1. - smoothstep(.016, .026 + fw * .025, cr)); col = mix(col, tSpec, crackK); }
+  // damp strip where the water laps, so the shore reads clearly
+  float wl = h - tP.x; col *= 1. - .2 * smoothstep(-.6, 0., wl) * (1. - smoothstep(.25, .7 + n2 * .5, wl)) * step(.5, tW.x);
+  col *= .95 + .07 * n3 + (n1 - .5) * .08 * tR.w;
   col *= 1. - clamp(line, 0., 1.) * tR.z;
   diffuseColor.rgb *= col;
 }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-if (tR.x > .5 && tR.x < 2.5) {
-  vec2 p = vWP.xz; float fX = vMask.z + (mn(p * .16 + 3.1) - .5) * .5;
-  float cr = abs(mn(p * .22) - mn(p * .22 + 7.3));
-  float k = step(.5, fX) * (1. - step(.06 + fX * .05, cr));
-  totalEmissiveRadiance += tSpec * k * tQ.z * (.75 + .25 * sin(tQ.w * 2. + p.x * .05));
-}`);
+totalEmissiveRadiance += tSpec * crackK * tQ.z * (.75 + .25 * sin(tQ.w * 2. + vWP.x * .05));`)
+      // cast shadow and slopes turned away from the sun reach the same darkness, so cliffs shade evenly
+      .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(/directLight\.color \*= \( directLight\.visible && receiveShadow \) \? (getShadow\( directionalShadowMap[^;]*) : 1\.0;/,
+        'directLight.color *= mix( min( .235 / max( getGradientIrradiance( geometryNormal, directLight.direction ).r, .235 ), 1. ), 1., ( directLight.visible && receiveShadow ) ? $1 : 1.0 );'))
+      // under water the ground takes on the water's own colour, so the surface can stay clear and submerged units show as soft shapes
+      .replace('#include <opaque_fragment>', `if (tW.x > .5) { float wd = tP.x - vWP.y, k = wK(wd, tW.x);
+  vec3 wc = mix(tWS, tWD, k) * uDay.rgb; outgoingLight = mix(outgoingLight, wc, smoothstep(0., tW.x * .75, wd) * tW.y); }
+#include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'terrain-v2';
+  m.customProgramCacheKey = () => 'terrain-v4';
   return m;
 }
 
 // ---------- Water (also lava, swamp, alien sea) ----------
+// Field per point (texture inside the map, vertex attribute outside): x ground height or depth, y metres to the shore, zw flow along rivers.
+// Everything small fades out once it is only a few pixels wide, so the surface stays calm and still when zoomed out.
 export function waterMaterial(o, hTex, size, N) {
   const C = c => new THREE.Color(c);
-  const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog]);
+  const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog]), wind = o.wind ?? {dir: .6, strength: .5};
   Object.assign(uniforms, {
     uH: {value: hTex}, uSize: {value: size}, uN: {value: N}, uLevel: {value: o.level}, uTime: {value: 0},
     uShallow: {value: C(o.shallow)}, uDeep: {value: C(o.deep)}, uFoam: {value: C(o.foam)}, uTint: {value: C(o.tint ?? 0xffffff)},
-    uHalf: {value: size / 2}, uDay: dayU, uStyle: {value: o.style}, uAlpha: {value: o.alpha ?? .82}, uDepth: {value: o.depth ?? 9}, uWave: {value: o.wave ?? .25}
+    uHalf: {value: size / 2}, uDay: dayU, uSun: sunU, uStyle: {value: o.style}, uAlpha: {value: o.alpha ?? .82}, uDepth: {value: o.depth ?? 9}, uWave: {value: o.wave ?? .25},
+    uWind: {value: new THREE.Vector2(Math.sin(wind.dir), Math.cos(wind.dir))}
   });
   return new THREE.ShaderMaterial({
     uniforms, fog: true, transparent: o.style !== 1, depthWrite: o.style === 1, defines: o.vdepth ? {VDEPTH: 1} : {},
-    vertexShader: `uniform float uTime, uWave, uHalf; varying vec3 vW;
+    vertexShader: `uniform float uTime, uWave, uHalf, uSize, uN, uLevel; uniform sampler2D uH; varying vec3 vW;
 #ifdef VDEPTH
-attribute float aDepth; varying float vD;
+attribute vec4 aW; varying vec4 vF;
 #endif
 #include <fog_pars_vertex>
 void main(){ vec4 w = modelMatrix * vec4(position, 1.);
-  // waves fade out at the map border so the inner and outer water meet without a crack
-  w.y += uWave * smoothstep(0., 30., abs(max(abs(w.x), abs(w.z)) - uHalf)) * (sin(w.x * .08 + uTime * 1.1) * .5 + sin(w.z * .11 - uTime * .9) * .35 + sin((w.x + w.z) * .045 + uTime * .6) * .45);
-  vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
 #ifdef VDEPTH
-  vD = aDepth;
+  vF = aW; float d = aW.x;
+#else
+  float d = uLevel - texture2D(uH, ((w.xz / uSize + .5) * uN + .5) / (uN + 1.)).r;
 #endif
+  // only open, deep water heaves (rough seas); shores and the map border stay flat, so nothing flickers there
+  float amp = max(uWave - .25, 0.) * smoothstep(3., 8., d) * smoothstep(0., 30., abs(max(abs(w.x), abs(w.z)) - uHalf));
+  w.y += amp * (sin(w.x * .08 + uTime * .9) * .5 + sin(w.z * .1 - uTime * .7) * .35 + sin((w.x + w.z) * .045 + uTime * .5) * .45);
+  vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
 #include <fog_vertex>
 }`,
     fragmentShader: `uniform sampler2D uH;
 #ifdef VDEPTH
-varying float vD;
+varying vec4 vF;
 #endif
- uniform float uSize, uN, uLevel, uTime, uStyle, uAlpha, uDepth;
-uniform vec3 uShallow, uDeep, uFoam, uTint; uniform vec4 uDay; varying vec3 vW;
+uniform float uSize, uN, uLevel, uTime, uStyle, uAlpha, uDepth, uWave, uHalf;
+uniform vec3 uShallow, uDeep, uFoam, uTint, uSun; uniform vec4 uDay; uniform vec2 uWind; varying vec3 vW;
 #include <fog_pars_fragment>
 ${NOISE}
 ${ENC}
+${WDEPTH}
+float soft(float x){ float w = clamp(fwidth(x) * 1.5, .2, .5); return floor(x) + smoothstep(.5 - w, .5 + w, fract(x)); }
+// short streaks along the river: a few samples of round noise averaged along the flow
+float streak(vec2 q, vec2 dir){ float s = 0.; for (int i = 0; i < 5; i++) s += mn((q + dir * float(i) * 2.6) * .42); return s * .2; }
 void main(){
-  vec2 uv = vW.xz / uSize + .5; vec2 tc = (uv * uN + .5) / (uN + 1.);
-#ifdef VDEPTH
-  float d = vD;
-#else
-  float d = uLevel - texture2D(uH, tc).r;
-#endif
   vec2 p = vW.xz; float t = uTime;
-  float n = mn(p * .05 + t * vec2(.04, .03)) * .6 + mn(p * .17 - t * vec2(.06, .02)) * .4;
+#ifdef VDEPTH
+  vec4 T = vF; float d = T.x;
+#else
+  vec4 T = texture2D(uH, ((p / uSize + .5) * uN + .5) / (uN + 1.)); float d = uLevel - T.r;
+#endif
+  float sd = T.g; vec2 fl = T.ba; d = max(d, 0.);
+  float fw = max(length(dFdx(p)), length(dFdy(p))); // metres per pixel
+  float n1 = mn(p * .021 + t * vec2(.012, .009)), n2 = mn(p * .055 - t * vec2(.014, .02));
   vec3 col; float a;
   if (uStyle > .5 && uStyle < 1.5) {
-    // lava: glowing cells under a dark moving crust
-    float c1 = mn(p * .09 + vec2(t * .05, -t * .03)), c2 = mn(p * .23 - vec2(t * .08, t * .02));
-    float crust = step(.56, c1 * .65 + c2 * .35);
-    float heat = 1. - smoothstep(.0, 2.5, d) * .0;
-    col = mix(uShallow, uDeep, step(.45, c2));
-    col = mix(col, uFoam, step(.82, c1 * .5 + c2 * .5 + .15 * sin(t * 2. + p.x * .1)));
-    col = mix(col, vec3(.16, .07, .06), crust * .85);
-    col *= 1. + (1. - smoothstep(.0, 1.2, d)) * .6 * heat;
-    gl_FragColor = vec4(col, 1.);
+    // lava: slow dark plates with bright seams between them, hottest along the banks
+    vec2 q = p + vec2(n2, n1) * 9. + uWind * t * .5;
+    float seam = abs(mn(q * .085) - mn(q * .085 + 17.7)), fine = abs(mn(q * .21 + 4.) - mn(q * .21 + 31.));
+    float pulse = .5 + .5 * sin(t * .8 + n1 * 9.), aa = fw * .035;
+    float hot = 1. - smoothstep(.03, .2 + aa, seam), core = 1. - smoothstep(.0, .055 + aa, seam);
+    hot = max(hot, (1. - smoothstep(.0, .06 + aa, fine)) * .35 * (1. - smoothstep(.6, 1.8, fw)));
+    float bank = 1. - smoothstep(.5, 6. + n2 * 3., sd);
+    vec3 crust = mix(uDeep * .2, uDeep * .42, smoothstep(.35, .7, n2));
+    col = mix(crust, mix(uDeep, uShallow, .35 + .3 * pulse), max(hot * .9, bank * .75));
+    col = mix(col, uFoam, max(core * .65, (1. - smoothstep(.6, 1.6 + fw, sd)) * .7));
+    gl_FragColor = vec4(enc(col), 1.);
   } else {
-    float k = clamp(d / uDepth, 0., 1.);
-    k = floor(k * 4. + n * .2) / 4.;
-    col = mix(uShallow, uDeep, clamp(k, 0., 1.));
-    float foam = 1. - smoothstep(.15, .55 + n * .6, d); if (uStyle > 1.5 && uStyle < 2.5) foam = (1. - smoothstep(.03, .1 + n * .1, d)) * .6;
-    float ring = step(.8, sin(d * 2.4 - t * 1.7 + n * 4.)) * (1. - smoothstep(.6, 3.2 + n, d));
-    float glint = step(.93, sin(p.x * .21 + p.y * .13 + t * 1.4 + n * 7.)) * step(.58, mn(p * .07 + vec2(t * .04, t * .03))) * .55;
-    if (uStyle > 2.5) { // alien: glowing caustic lines
-      float c = abs(mn(p * .11 + t * .04) - mn(p * .11 + 5.3 - t * .03));
-      col = mix(col, uFoam, (1. - step(.018, c)) * .55);
+    float swamp = step(1.5, uStyle) * (1. - step(2.5, uStyle)), alien = step(2.5, uStyle), rough = clamp((uWave - .1) * 2., 0., 1.) * (1. - swamp);
+    vec2 fdir = fl / max(length(fl), 1e-3); float flow = smoothstep(.08, .5, length(fl)), openW = (1. - flow) * smoothstep(3., 22., sd);
+    // depth colour: gentle bands with soft, wandering edges
+    float k = wK(d, uDepth), kb = soft(k * 5. + (n2 - .5) * .9) / 5.; k = clamp(mix(k, kb, .6), 0., 1.);
+    col = mix(uShallow, uDeep, k);
+    // long slow swell, seen as light and shade only
+    float s1 = sin(dot(p, uWind) * .062 - t * .5 + n1 * 5.), s2 = sin(dot(p, vec2(-uWind.y, uWind.x) + uWind * .4) * .037 + t * .31 + n2 * 3.);
+    float swell = s1 * .6 + s2 * .4;
+    col *= 1. + swell * (.03 + .05 * rough) * openW * (1. - swamp * .7);
+    // a few soft crests, running with the wind
+    float along = dot(p, uWind) + n1 * 26., across = dot(p, vec2(-uWind.y, uWind.x));
+    float c = mn(vec2(along * .46 - t * .55, across * .1)) * .55 + mn(vec2(along * .09 - t * .2 + 5., across * .035 + 9.)) * .45;
+    float crest = smoothstep(.71 - rough * .05, .82, c) * (.06 + .09 * rough) * openW * (1. - smoothstep(.5, 1.7, fw)) * (1. - swamp);
+    // rivers: faint streaks carried along the course, two overlapping phases so nothing stretches
+    if (flow > .01) {
+      float ph = fract(t * .11), p2 = fract(ph + .5), st = mix(streak(p - fdir * ph * 22., fdir), streak(p + 40. - fdir * p2 * 22., fdir), abs(ph * 2. - 1.));
+      crest = max(crest, smoothstep(.53, .72, st) * .3 * flow * smoothstep(1., 5., sd) * (1. - smoothstep(.45, 1.4, fw)));
     }
-    if (uStyle > 1.5 && uStyle < 2.5) glint *= .2; // murky swamp
-    col = mix(col, uFoam, max(max(foam, ring * .75), glint * (1. - k * .3)));
-    a = mix(uAlpha * .45, uAlpha, clamp(d / (uDepth * .5), 0., 1.));
-    a = max(a, max(foam, ring * .7));
-    gl_FragColor = vec4(enc(col * uTint * (uStyle > 2.5 ? mix(vec3(1.), uDay.rgb, .5) : uDay.rgb)), a);
+    // shore: a clean line that follows the coast, and one faint wave rolling in
+    float lap = sin(t * .8 + n2 * 9.) * .35, wid = mix(1.25, .45, swamp) + (n2 - .5) * .9 + lap * (1. - swamp) + rough * .5, aa = max(.4, fw);
+    float foam = (1. - smoothstep(wid - aa, wid + aa, sd)) * mix(.88, .4, swamp) * mix(1., .65, flow);
+#ifdef VDEPTH
+    foam *= 1. - smoothstep(10., 90., max(abs(p.x), abs(p.y)) - uHalf); // the far coast is coarse, no bright line there
+#endif
+    float ph = fract(t * .085 + n1 * 1.4), r = mix(9., 1.8, ph), roll = (1. - smoothstep(.25, .7 + aa, abs(sd - r))) * sin(ph * 3.1416) * (.3 + .2 * rough) * (1. - swamp) * (1. - flow) * (1. - smoothstep(1., 2.2, fw));
+    if (alien > .5) { // glowing sea: broad soft veins, brighter towards the coast
+      vec2 q = p + vec2(n2, n1) * 14.; float v = abs(mn(q * .05 + t * .02) - mn(q * .05 + 15.3 - t * .016));
+      col += uShallow * (1. - smoothstep(.0, .13 + fw * .03, v)) * .2 * (1. - k * .4);
+      col += uShallow * exp(-max(sd, 0.) * .16) * .22;
+    }
+    if (swamp > .5) { // thin still scum, close to the water colour
+      float sc = mn(p * .06 + 3.) * .6 + mn(p * .17 - t * .01) * .4; col = mix(col, uShallow * 1.12, smoothstep(.56, .56 + max(.05, fw * .08), sc) * .3);
+    }
+    vec3 V = normalize(cameraPosition - vW), L = normalize(uSun);
+    float fres = pow(clamp(1. - V.y, 0., 1.), 4.); col = mix(col, mix(col, uFoam, .5), fres * .35 * (1. - swamp * .6));
+    float white = max(max(foam, roll), crest);
+    col = mix(col, uFoam, white);
+    // sun: a soft sheen, with small sparkles only where the sun really mirrors
+    float ld = smoothstep(.02, .2, L.y) * uDay.a, m = max(dot(reflect(-L, vec3(0., 1., 0.)), V), 0.), sheen = pow(m, 26.) * .13, gl = 0., near = 1. - smoothstep(.12, .3, fw);
+    if (m > .8 && near > .01) { // sparse round twinkles, each at its own place and moment
+      vec2 c0 = p / 2.6 + n1 * 2., id = floor(c0); float h1 = mh(id), h2 = mh(id + 57.);
+      float rr = length(fract(c0) - .5 - (vec2(h1, h2) - .5) * .6);
+      gl = (1. - smoothstep(.05, .13, rr)) * step(.72, h2) * pow(max(sin(t * (.7 + h1) + h2 * 40.), 0.), 6.) * .7 * near * smoothstep(.84, .97, m) * (1. - rough * .7);
+    }
+    float spec = (sheen + gl) * ld * (1. - swamp * .8) * smoothstep(0., 2., sd); col += mix(uFoam, vec3(1., .95, .85), .5) * spec;
+    a = mix(.3, uAlpha * .62, smoothstep(0., uDepth * .55, d));
+    a = clamp(max(a, white) + spec * .6, 0., 1.);
+    gl_FragColor = vec4(enc(col * uTint * mix(uDay.rgb, vec3(1.), alien * .45)), a);
   }
 #ifdef USE_FOG
   { float ff = smoothstep(fogNear, fogFar, vFogDepth); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, ff); gl_FragColor.a = mix(gl_FragColor.a, 1., ff); }
@@ -200,9 +257,9 @@ void main(){ vec3 d = normalize(vD); float y = d.y;
   float st = max(stars, (1. - uDay.a) * .9);
   if (st > 0.) { vec2 q = vec2(atan(d.z, d.x) * 60., d.y * 90.); float h = mh(floor(q)); vec2 f = fract(q) - .5;
     c += vec3(step(.985, h) * (1. - smoothstep(.05, .25, length(f))) * st * smoothstep(.0, .2, y)) / max(uDay.rgb, vec3(.05)); }
-  if (aurora > 0.) { float b = mn(vec2(atan(d.z, d.x) * 4. + time * .05, time * .1)); float band = smoothstep(.25, .0, abs(y - .32 - b * .18));
+  if (aurora > 0.) { float b = mn(vec2(atan(d.z, d.x) * 4. + time * .05, time * .1)); float band = (1. - smoothstep(0., .25, abs(y - .32 - b * .18)));
     float rays = .6 + .4 * sin(atan(d.z, d.x) * 70. + b * 10.); c += mix(vec3(.2, 1., .6), vec3(.6, .3, 1.), b) * band * rays * aurora * .55; }
-  c = mix(c, haze, smoothstep(.12, .015, y)); c *= uDay.rgb; // meets the distance fog of the far terrain
+  c = mix(c, haze, (1. - smoothstep(.015, .12, y))); c *= uDay.rgb; // meets the distance fog of the far terrain
   c = mix(c, vec3(.85, .9, 1.), flash);
   gl_FragColor = vec4(enc(c), 1.); }`
   });
@@ -277,7 +334,7 @@ export function pointsMaterial(o) {
     vertexShader: `uniform float t, sz, wob; uniform vec3 ctr, box, vel; attribute float aS; varying float vS; varying float vA;
 void main(){ vec3 p = position + vel * t + vec3(sin(t * 1.3 + aS * 40.), 0., cos(t * 1.1 + aS * 30.)) * wob;
   p = mod(p - ctr + box * .5, box) - box * .5 + ctr;
-  vS = aS; float fy = (p.y - ctr.y) / box.y + .5; vA = smoothstep(0., .12, fy) * smoothstep(1., .85, fy);
+  vS = aS; float fy = (p.y - ctr.y) / box.y + .5; vA = smoothstep(0., .12, fy) * (1. - smoothstep(.85, 1., fy));
   vec4 mv = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mv; gl_PointSize = sz * (.6 + aS * .8) * 300. / max(-mv.z, 1.); }`,
     fragmentShader: `uniform vec3 c, c2; uniform float op, t; varying float vS; varying float vA;
 void main(){ vec2 q = gl_PointCoord - .5; float r = length(q); if (r > .5) discard;

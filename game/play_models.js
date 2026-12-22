@@ -98,12 +98,14 @@ export function bake(root, def) {
   const wm = new Map(chain.map(o => [o, new THREE.Matrix4()]));
   // turrets: rest yaw, tilting barrel group, size class (main battery or secondary)
   const point = m => { const n = owner(m), w = m.getWorldPosition(new THREE.Vector3()); return {p: n >= 0 ? w.applyMatrix4(inv[n]) : w.clone(), node: n, w: m.getWorldPosition(new THREE.Vector3())}; };
-  const mz = (ud.muzzles?.length ? ud.muzzles : ud.muzzle ? [ud.muzzle] : []).filter(m => m?.isObject3D).map(m => { const q = point(m); q.obj = m; return q; });
+  const mz = (ud.muzzles?.length ? ud.muzzles : ud.muzzle ? [ud.muzzle] : []).filter(m => m?.isObject3D).map(m => { const q = point(m); q.obj = m; q.wt = m.userData.wt || null; return q; });
   const tb = new THREE.Box3(), tur = turrets.map(o => {
     const sz = tb.setFromObject(o).getSize(new THREE.Vector3()).length(), own = mz.filter(m => { for (let p = m.obj; p; p = p.parent) if (p === o) return true; return false; });
     let bar = o === ud.turret && ud.barrel?.isObject3D ? ud.barrel : null; const wq = new THREE.Quaternion(); o.getWorldQuaternion(wq); const e = new THREE.Euler().setFromQuaternion(wq, 'YXZ');
     return {o, node: idx.get(o), size: sz, rest: o.rotation.y, bearing: e.y, bar, barRest: bar ? bar.rotation.x : 0, own, wpos: o.getWorldPosition(new THREE.Vector3())};
   });
+  // a mount that rides on another turret
+  for (const t of tur) t.on = tur.find(q => { for (let p = t.o.parent; p; p = p.parent) if (p === q.o) return true; return false; }) || null;
   const T0 = tur[0]; for (const t of tur) t.main = t === T0 || (T0 && t.size > T0.size * .72 && t.own.length > 0 && Math.abs(t.own.length - T0.own.length) <= 1);
   for (const m of mz) { m.tur = tur.find(t => t.own.includes(m)) || null; delete m.obj; }
   // rest elevation of the main barrel: from its own rotation, or read from the muzzle line of a long gun
@@ -138,13 +140,13 @@ export class ModelBank {
     const fallback = () => { src = 'fallback'; try { return def?.kind === 'building' ? fallbackBuilding(id, f, def) : fallbackUnit(id, f, def); } catch (e) { return fallbackBuilding(id, f, def); } };
     if (!model) model = fallback();
     try { p = bake(model, def); } catch (e) { console.warn('model bake failed', id, f, e); p = bake(fallback(), def); }
-    p.src = src; p.def = def;
+    p.src = src; p.def = def; { const x = p.ud.exit; p.exitY = x?.isObject3D ? x.getWorldPosition(new THREE.Vector3()).y : typeof x?.y === 'number' ? x.y : Array.isArray(x) ? x[1] : .5; }
     const sz = p.box.getSize(new THREE.Vector3()), ext = Math.max(sz.x, sz.z, .1), wet = def?.domain === 'water_building' || def?.placement === 'water' || def?.placement === 'shore';
     // buildings scale by footprint (a long barrel must not shrink the gun); units by overall length
     if (def?.kind === 'building') { const mf = p.footprint ? Math.max(...p.footprint) : ext; p.s = Math.min(1.7, Math.max(.6, Math.max(...def.footprint) / mf)); }
-    else { const target = def ? def.size : ext; p.s = Math.min(1.8, Math.max(def?.domain === 'air' ? .4 : .55, target / ext)); }
+    else { const target = def ? def.size : ext; const ref = p.ud.refLen || ext; p.s = Math.min(1.8, Math.max(def?.domain === 'air' ? .4 : .55, target / ref)); }
     p.yOff = !wet && (def?.domain === 'land' || def?.domain === 'amphib' || def?.kind === 'building') && p.box.min.y < -.4 && p.box.min.y > -3 ? -p.box.min.y * p.s : 0;
-    p.h = Math.max(1, p.box.max.y) * p.s; p.r = (def?.kind === 'building' ? Math.max(...def.footprint) * .5 : ext * p.s * .5);
+    p.h = Math.max(1, p.box.max.y) * p.s; p.r = (def?.kind === 'building' ? Math.max(...def.footprint) * .5 : (p.ud.refLen || ext) * p.s * .5);
     p.meshes = []; p.cap = 0; p.n = 0; p.key = key;
     this.pose(p, null); p.rest = p.mats.map(m => m.clone());
     this.protos.set(key, p); return p;
@@ -156,7 +158,7 @@ export class ModelBank {
       if (s.sun && ud.sunTrack) ud.sunTrack(s.sun[0], s.sun[1]); if (s.wind && ud.setWind) ud.setWind(s.wind[0], s.wind[1]);
       if (ud.anim && s.t !== undefined) try { ud.anim(s.t, s.walk || 0); } catch (e) { ud.anim = null; }
       if (s.aim) for (const t of p.tur) {
-        const a = t.main || s.sec == null ? s.tr : s.sec, rel = wrap(a - t.bearing), lim = t === p.tur[0] || p.tur.length === 1 ? 9 : 2.45;
+        const a = t.main || s.sec == null ? s.tr : s.sec, ride = t.on ? t.on.o.rotation.y - t.on.rest : 0, rel = wrap(a - t.bearing - ride), lim = t === p.tur[0] || p.tur.length === 1 ? 9 : 2.45;
         t.o.rotation.y = t.rest + (Math.abs(rel) > lim ? 0 : rel);
         if (t.bar) t.bar.rotation.x = t.long ? t.barRest - (Math.max(-.2, s.idle ? t.elev : s.tp) - t.elev) : t.barRest;
       }

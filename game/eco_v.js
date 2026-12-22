@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import {P, G, toon, toonSoft, glow, glass, loft, wing, fin, lathe, cyl, sph, cap, tor, barrel} from './lib.js';
 import {sunAt, windAt} from './economy.js';
 import {beam, claw, shell} from './eco2_v.js';
+export {adv_fusion} from './vx_eco.js';
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
 const VC = {main: 0xc63c3c, gra: 0x34343c, gold: 0xe9c46a, dark: 0x1e1e24, metal: 0x707079, glow: 0xff7a2e, cell: 0x2a1626, rock: 0x3b3534, lava: 0xff6a2a, steam: 0xf1ece6};
@@ -155,7 +156,7 @@ export function wind_turbine() {
     m.position.set(bx, h, bz); m.lookAt(Math.sin(a) * .2, top, Math.cos(a) * .2);
     P(g, sph(.3), AU(), bx, h + .1, bz);
   }
-  for (const y of [4.5, 9]) P(g, tor(1.9 - y * .17, .07, 3), AU(), 0, h + y, 0, Math.PI / 2, 0, Math.PI / 6);
+  for (const y of [4.5, 9]) P(g, tor(1.98 - y * .125, .08, 3), AU(), 0, h + y, 0, Math.PI / 2, 0, Math.PI / 6);
   P(g, lathe([[.45, 0], [.3, 1], [0, 1.1]], 6), GR(), 0, top - .2);
   const yaw = G(); yaw.position.y = top + .9; g.add(yaw);
   P(yaw, loft([{z: -2.8, w: .2, h: .3, y: .1}, {z: -2.2, w: .9, h: .8, n: 3, tt: .35}, {z: .8, w: 1.2, h: 1.1, n: 3, tt: .35}, {z: 1.3, w: 1, h: .9}]), M());
@@ -189,7 +190,7 @@ export function tidal_generator() {
   P(float, lathe([[0, 0], [1.6, 0], [1.2, 1.4], [.5, 2.2], [0, 2.3]], 6), M(), 0, .9);
   P(float, cyl(.08, .08, 2.6, 6), D(), .9, 3.3, -.5);
   P(float, sph(.16), GL(), .9, 4.6, -.5);
-  for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; P(float, cap(.08, .4, 6), GL(), Math.sin(a) * 3.55, .2, Math.cos(a) * 3.55, 0, a, Math.PI / 2); }
+  for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; P(float, cap(.08, .4, 6), GL(), Math.sin(a) * 3.42, .16, Math.cos(a) * 3.42, 0, a, Math.PI / 2); }
   // tether + kite below waterline
   const kite = G(); kite.position.y = -4.2; g.add(kite);
   for (const sx of [-1, 1]) { const s = P(g, cyl(.06, .06, 3.8, 6), D(), sx * .9, -2.3, 0); s.rotation.z = sx * -.25; }
@@ -244,44 +245,6 @@ export function fusion_reactor() {
   g.userData = {footprint: [14, 14], anim: t => {
     r1.rotation.set(.25 * Math.sin(t * .5), t * .8, 0); r2.rotation.set(1.1 - t * .9, t * .3, 0);
     const k = .5 + .5 * Math.sin(t * 2.6); coreM.scale.setScalar(.9 + .14 * k); core.color.setHSL(.07, 1, .52 + .15 * k);
-  }};
-  return g;
-}
-
-// Singularity spire: tall angular cradle of six blades, three nested orbiting rings, floating pylons with glow.
-export function adv_fusion() {
-  const g = G(), h = pad(g, 9.6, .7);
-  P(g, lathe([[0, 0], [8.4, 0], [7.6, 1.8], [5.8, 2.6], [0, 2.6]], 6), GR(), 0, h);
-  P(g, lathe([[7.8, .5], [8.2, .5], [7.95, 1.2], [7.5, 1.2]], 6), AU(), 0, h);
-  for (let i = 0; i < 6; i++) {
-    const a = i / 6 * TAU + Math.PI / 6;
-    claw(g, [[7.1, h - .1, 1.7, 1.5], [8.3, h + 4, 1.5, 1.35], [7.4, h + 10, 1.05, 1.05], [4.0, h + 15, .25, .4]], a, i % 2 ? M() : GR());
-    if (i % 2) claw(g, [[7.8, h + 1.4, .34, .3], [9.0, h + 4.3, .34, .3], [7.95, h + 10.1, .26, .24], [5.2, h + 14.4, .1, .12]], a, AU(), 10);
-  }
-  // floating pylons around the base
-  const pylons = [];
-  for (let i = 0; i < 3; i++) {
-    const a = i / 3 * TAU, p = G(); p.position.set(Math.sin(a) * 8.6, h + 4, Math.cos(a) * 8.6); g.add(p);
-    P(p, lathe([[0, -1.8], [.8, -1], [.7, 1.2], [0, 2.2]], 6), M());
-    P(p, tor(.8, .08, 18), GL(), 0, -.4, 0, Math.PI / 2);
-    pylons.push(p);
-  }
-  const core = pulseMat(VC.glow), cy = h + 11;
-  const coreM = P(g, sph(2.4, 24, 16), core, 0, cy);
-  P(g, sph(2.85, 10, 7), shell(0xffc79a), 0, cy);
-  const rings = [];
-  for (const [r, th, mat] of [[5.4, .32, AU()], [4.4, .26, GR()], [3.5, .2, M()]]) {
-    const ring = G(); ring.position.y = cy; g.add(ring);
-    P(ring, tor(r, th, 6), mat, 0, 0, 0, Math.PI / 2);
-    P(ring, tor(r, th * .35, 40), GL(), 0, th, 0, Math.PI / 2);
-    rings.push(ring);
-  }
-  g.userData = {footprint: [20, 20], anim: t => {
-    rings[0].rotation.set(Math.sin(t * .4) * .35, t * .5, 0);
-    rings[1].rotation.set(t * .7, 0, Math.sin(t * .3) * .4);
-    rings[2].rotation.set(0, -t * .9, t * .6);
-    pylons.forEach((p, i) => { p.position.y = h + 4 + Math.sin(t * 1.3 + i * 2) * .4; p.rotation.y = t * .5; });
-    const k = .5 + .5 * Math.sin(t * 2.2); coreM.scale.setScalar(.9 + .14 * k); core.color.setHSL(.07, 1, .52 + .2 * k);
   }};
   return g;
 }

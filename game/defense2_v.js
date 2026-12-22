@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import {P, G, toon, glow, loft, wing, fin, lathe, cyl, sph, cap, tor, barrel} from './lib.js';
 import {V3, vloft, mz, clamp01, ease, rbox, rod, dish, noseGeo, pingRing} from './defense_a.js';
 import {VC} from './defense_v.js';
+import {rise, DR} from './vx_kit.js';
 import {blink, xprism, course, collar, idle} from './defense2_a.js';
 
 const M = () => toon(VC.main), GR = () => toon(VC.gra), AU = () => toon(VC.gold), D = () => toon(VC.dark), ME = () => toon(VC.metal), GL = () => glow(VC.glow);
@@ -45,8 +46,8 @@ export function gatling_tower() {
 export function wall_segment() {
   const g = G();
   course(g, [[-1.2, 0], [1.2, 0], [1.2, .55], [.5, 1.2], [.82, 2.3], [.3, 3.1], [-.3, 3.1], [-.82, 2.3], [-.5, 1.2], [-1.2, .55]], 4, GR());
-  course(g, [[-.38, 3.0], [.38, 3.0], [.16, 3.4], [-.16, 3.4]], 3.99, AU());
-  course(g, [[-.79, 1.92], [.79, 1.92], [.9, 2.3], [.68, 2.62], [-.68, 2.62], [-.9, 2.3]], 3.98, M());
+  course(g, [[-.38, 3.0], [.38, 3.0], [.16, 3.4], [-.16, 3.4]], 3.9, AU());
+  course(g, [[-.79, 1.92], [.79, 1.92], [.9, 2.3], [.68, 2.62], [-.68, 2.62], [-.9, 2.3]], 3.94, M());
   course(g, [[-.6, 1.12], [.6, 1.12], [.6, 1.26], [-.6, 1.26]], 3.97, GL());
   P(g, xprism([[-2, 0], [2, 0], [2, 1.0], [1.3, 1.7], [1.0, 3.2], [.5, 3.8], [-.5, 3.8], [-1.0, 3.2], [-1.3, 1.7], [-2, 1.0]], .8), M());
   P(g, xprism([[-1.06, 3.1], [1.06, 3.1], [.54, 3.92], [-.54, 3.92]], .5), AU());
@@ -310,14 +311,15 @@ export function apex_turret() {
   hexPad(g, 8.8, 1.3); hexPad(g, 7.2, 1.6, 1.2); const minis = [];
   for (let i = 0; i < 6; i++) { const a = i * PI / 3 + PI / 3, o = G(); o.rotation.y = a; g.add(o); if (i % 2) { P(o, claw(2.9, 1.5, 1.9, .1, -.5), M(), 0, .9, 7.4); P(o, claw(2.8, .6, .4, .1, -.5, .92), AU(), 0, .9, 7.4); } else { P(o, hexL([[0, 0], [1.3, 0], [.9, .8], [0, .8]]), GR(), 0, 1.2, 7.2); const m = G(); m.position.set(0, 2.0, 7.2); o.add(m); P(m, pod(1.8, 1.3, .8, .4), M()); for (const s of [-1, 1]) P(m, barrel(.09, 1.6, 6), ME(), s * .25, .4, .6); P(m, sph(.12, 8, 6), GL(), 0, .85, 0); minis.push(m); } }
   const tur = G(); tur.position.y = 2.8; g.add(tur);
-  P(tur, cyl(4.6, 5.0, .6, 6), D(), 0, .3, 0, 0, HEX); P(tur, shell(12.4, 8.0, 3.2, 2.2), M()); P(tur, loft([{z: -4.2, w: 3.0, h: .5, y: 3.75, n: 3}, {z: 1.8, w: 2.2, h: .4, y: 3.65, n: 3}, {z: 3.6, w: .6, h: .15, y: 3.0, n: 3}]), GR());
+  P(tur, cyl(4.6, 5.0, .6, 6), D(), 0, .3, 0, 0, HEX); P(tur, shell(12.4, 8.0, 2.8, 2.0), GR());
+  P(tur, rise([{h: 0, w: 5, d: 6, z: .4, n: 4}, {h: 2.4, w: 3.6, d: 4.2, n: 4}, {h: 6, w: 2.2, d: 2.6, z: -1, n: 4}, {h: 9.4, w: 1, d: 1.2, z: -2.6, n: 4}, {h: 11, w: .2, d: .2, z: -3.6, n: 4}], 14), M(), 0, 2.4, -1.6); // the spire
+  P(tur, rise([{h: .6, w: .5, d: .6, z: 3.3}, {h: 2.5, w: .45, d: .5, z: 2.15}, {h: 6, w: .4, d: .45, z: .35}, {h: 10.4, w: .1, d: .1, z: -2.9}], 8), AU(), 0, 2.4, -1.6); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) P(tur, rbox(.12, .4, 1.5 - i * .3, 3, .03), GL(), s * (1.72 - i * .3), 5.2 + i * 1.5, -1.8 - i * .5, 0, 0, s * .2);
   for (const s of [-1, 1]) {
     P(tur, wing(mir([[3.2, 3.4], [5.4, 1.0], [5.8, -4.0], [3.2, -4.8]], s), .5), GR(), 0, 1.6); P(tur, wing(mir([[5.2, .9], [5.6, .6], [6.0, -4.0], [5.5, -3.9]], s), .56), AU(), 0, 1.6);
-    P(tur, fin([[0, -1.6], [3.4, -4.4], [3.4, -5.6], [0, -4.8]], .3), AU(), s * 2.4, 3.1, 0, 0, 0, s * -.5);
+    P(tur, fin([[0, -1.2], [4.6, -4.2], [4.8, -5.2], [0, -4.6]], .34), DR(), s * 2.9, 2.6, 0, 0, 0, s * -.55);
     P(tur, sph(.72, 18, 12), GL(), s * 4.4, 2.6, -.6); P(tur, tor(.9, .12, 6), AU(), s * 4.4, 2.6, -.6, H); P(tur, sph(.6, 18, 12), GL(), s * 4.4, 2.5, -2.8); P(tur, tor(.76, .11, 6), AU(), s * 4.4, 2.5, -2.8, H); for (const z of [-.6, -2.8]) P(tur, hexL([[0, 0], [.6, 0], [.45, .5], [0, .5]]), D(), s * 4.4, 1.65, z);
-    for (let i = 0; i < 3; i++) P(tur, cap(.13, .8, 6), GL(), s * (.6 + i * .7), 2.0, -5.9 + i * .3, H);
   }
-  const orb = G(); orb.position.set(0, 5.0, -2.4); tur.add(orb); P(orb, sph(.55, 16, 12), GL()); P(tur, cyl(.3, .6, 1.2, 6), GR(), 0, 4.2, -2.4); const ring = G(); orb.add(ring); P(ring, tor(.95, .11, 6), AU());
+  const orb = G(); orb.position.set(0, 10.6, -2.6); tur.add(orb); P(orb, sph(.55, 16, 12), GL()); P(tur, cyl(.14, .24, 1.8, 6), GR(), 0, 9.4, -2.7); const ring = G(); orb.add(ring); P(ring, tor(.95, .11, 6), AU());
   const bar = G(); bar.position.set(0, 2.1, 3.6); tur.add(bar); P(bar, rbox(5.4, 1.9, 2.6, 3, .2), GR(), 0, 0, .2); const muzzles = [], cores = [];
   // centre plasma lance flanked by two rail guns
   for (const s of [-1, 1]) { P(bar, blade(12.0, .42, 1.3), D(), s * .72, 0, 1.0); P(bar, loft([{z: 1.6, w: .16, h: .14, n: 3}, {z: 12.0, w: .12, h: .1, n: 3}]), AU(), s * .72, .66); const x = s * 2.3; for (const k of [-1, 1]) P(bar, blade(9.4, .22, .8), D(), x + k * .34, 0, 1.0); P(bar, barrel(.15, 8.6, 8), ME(), x, 0, 1.2); for (let i = 0; i < 4; i++) P(bar, tor(.66, .1, 6), i % 2 ? AU() : GL(), x, 0, 3.0 + i * 1.9); muzzles.push(mz(bar, x, 0, 10.6)); }

@@ -1,6 +1,7 @@
 // Playtest tab: setup screen -> a full skirmish vs the AI (or AI vs AI with autoplay).
 // Modules: play_sim (rules), play_ai, play_input, play_render, play_models, play_world, play_data. Other agents' modules
 // (economy.js, maps.js, hud.js, fx.js, catalogs) are loaded dynamically, with small fallbacks if one is missing.
+import {createGameAudio} from './snd_game.js';
 import * as THREE from 'three';
 import {Sim, STEP} from './play_sim.js';
 import {AI, DIFFICULTY} from './play_ai.js';
@@ -8,11 +9,11 @@ import {Input} from './play_input.js';
 import {View} from './play_render.js';
 import {ModelBank} from './play_models.js';
 import {loadWorld, FALLBACK_MAPS} from './play_world.js';
-import {getDef, setEconomy, clearDefCache, ecoReady} from './play_data.js';
+import {getDef, getPerk, factionInfo, setEconomy, clearDefCache, ecoReady} from './play_data.js';
 
 const tryImport = async p => { try { return await import(p); } catch (e) { console.warn('playtest: could not load', p, e); return null; } };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
-const FACTIONS = {a: {name: 'Aegis Union', col: '#4f7fc4', tag: 'Tough, long range, slower'}, v: {name: 'Vex Collective', col: '#c63c3c', tag: 'Fast, agile, cheaper'}};
+const FACTIONS = {a: {name: 'Aegis Union', col: '#4f7fc4', tag: 'Hold your ground'}, v: {name: 'Vex Collective', col: '#c63c3c', tag: 'Stay on the move'}};
 const MODES = {commander: 'Commander kill — lose your commander, lose the game', annihilation: 'Last base standing — destroy everything'};
 
 const CSS = `
@@ -29,11 +30,14 @@ body.play-full #panel{display:none}body.play-full #view,body.play-full #overlays
 .pl-opt{font:inherit;color:inherit;text-align:left;background:#0b1118;border:1px solid #2a3a4b;border-radius:8px;padding:10px 12px;cursor:pointer;min-height:44px}
 .pl-opt b{display:block}.pl-opt span{display:block;font-size:12px;color:#8ea0b2}.pl-opt.on{border-color:#ffcf5a;background:#221f12}
 .pl-opt:focus-visible,.pl-start:focus-visible,.pl-btn:focus-visible{outline:2px solid #5fb0ff}
-.pl-maps{display:grid;grid-template-columns:1fr 1fr;gap:6px;max-height:262px;overflow:auto;padding-right:4px}
+.pl-maps{display:grid;grid-template-columns:1fr 1fr;gap:6px;max-height:390px;overflow:auto;padding-right:4px}
 .pl-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.pl-row .pl-opt{flex:1 1 120px}
 .pl-check{display:flex;gap:8px;align-items:center;margin:6px 0;color:#c9d6e2}.pl-check input{width:18px;height:18px}
 .pl-start{font:inherit;font-weight:700;font-size:16px;color:#14161b;background:#ffcf5a;border:0;border-radius:8px;padding:12px 28px;cursor:pointer;margin-top:10px;min-height:44px}
 .pl-start:disabled{opacity:.5;cursor:wait}
+.pl-quick{display:flex;align-items:center;gap:18px;width:100%;font:inherit;text-align:left;color:#14161b;background:#ffcf5a;border:0;border-radius:10px;padding:16px 22px;margin:0 0 18px;cursor:pointer;min-height:64px}
+.pl-quick b{flex:none;font-size:24px;white-space:nowrap}.pl-quick span{font-size:14px}.pl-quick:hover{background:#ffdc85}.pl-quick:disabled{opacity:.6;cursor:wait}.pl-quick:focus-visible{outline:3px solid #5fb0ff;outline-offset:2px}
+.pl-perks{margin:8px 0 0;padding:10px 12px;background:#0b1118;border:1px solid #2a3a4b;border-radius:8px;font-size:12px;color:#b9c6d3}.pl-perks p{margin:0 0 6px}.pl-perks ul{margin:0;padding:0;list-style:none;display:grid;gap:3px}.pl-perks b{color:#e2eaf2}
 .pl-blurb{font-size:12px;color:#8ea0b2;min-height:34px;margin-top:6px}
 .pl-modal{position:absolute;inset:0;display:grid;place-items:center;background:#000a;pointer-events:auto;z-index:20}
 .pl-modal .pl-card{width:min(460px,92%);text-align:center}
@@ -44,11 +48,13 @@ body.play-full #panel{display:none}body.play-full #view,body.play-full #overlays
 .pl-side{position:absolute;right:10px;top:84px;display:flex;flex-direction:column;gap:6px;align-items:flex-end;z-index:7;pointer-events:none;max-width:250px}.pl-side[hidden]{display:none}
 .pl-root[data-hud=tactical] .pl-side{right:auto;left:10px;align-items:flex-start}.pl-root[data-hud=tactical] .pl-tag{align-self:flex-start}
 .pl-root[data-hud=holo] .pl-side{right:auto;left:10px;top:104px;align-items:flex-start}.pl-root[data-hud=holo] .pl-tag{align-self:flex-start}
+.pl-speed{display:flex;align-self:flex-end;background:#0c1117dd;border:1px solid #2a3a4b;border-radius:6px;overflow:hidden;pointer-events:auto}.pl-speed button{font:600 12px/1 inherit;font-family:inherit;color:#c9d6e2;background:none;border:0;border-left:1px solid #22303d;min-width:32px;min-height:32px;padding:0 6px;cursor:pointer}.pl-speed button:first-child{border-left:0;font-size:10px}.pl-speed button:hover{background:#1c2a38;color:#fff}.pl-speed button[aria-pressed=true]{background:#ffcf5a;color:#14181d}.pl-root[data-hud=tactical] .pl-speed,.pl-root[data-hud=holo] .pl-speed{align-self:flex-start}
 .pl-idle{font:inherit;font-size:12px;color:#e2eaf2;background:#0c1117dd;border:1px solid #ffcf5a;border-radius:6px;padding:6px 10px;cursor:pointer;pointer-events:auto;min-height:32px}
 .pl-idle:hover{background:#221f12}.pl-idle kbd,.pl-hint kbd{font:600 11px ui-monospace,monospace;background:#223040;border-radius:3px;padding:1px 5px;margin-left:4px}
 .pl-hint{background:#0c1117e6;border:1px solid #2a3a4b;border-left:3px solid #ffcf5a;border-radius:6px;padding:8px 10px;font-size:12px;pointer-events:auto;width:236px}
 .pl-hint b{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}.pl-hint button{font:inherit;color:#8ea0b2;background:none;border:0;cursor:pointer;padding:4px 6px}
 .pl-hint button:hover{color:#fff}.pl-hint li{margin:3px 0;list-style:none;color:#c9d6e2}.pl-hint li.ok{color:#6f8193;text-decoration:line-through}.pl-hint ul{margin:0;padding:0}
+@media(max-width:900px){.pl-hint{display:none}}
 .pl-tip{position:absolute;left:50%;top:74px;transform:translateX(-50%);background:#0c1117dd;border:1px solid #ffcf5a;border-radius:6px;padding:6px 14px;font-size:13px;z-index:7;pointer-events:none;white-space:nowrap}
 .pl-fb{position:absolute;inset:0;pointer-events:none}.pl-fb>*{pointer-events:auto;position:absolute;background:#0c1117dd;border:1px solid #2a3a4b;border-radius:6px;padding:6px 8px;font-size:12px}
 .pl-fb .res{top:6px;left:6px}.pl-fb .sel{bottom:6px;left:6px;max-width:300px}.pl-fb .bld{bottom:6px;left:320px;right:200px;display:flex;flex-wrap:wrap;gap:4px}
@@ -83,16 +89,22 @@ export default async function create(ctx) {
   setEconomy(eco); clearDefCache();
   const MAPLIST = [...(maps?.MAPS || []), ...FALLBACK_MAPS];
   const STYLES = hudM?.STYLES?.length ? hudM.STYLES : [{id: 'basic', name: 'Basic', blurb: 'Fallback HUD'}];
-  const cfg = {faction: 'a', map: MAPLIST[0]?.id, hud: STYLES[0].id, difficulty: 'normal', mode: 'commander', autoplay: false, reveal: false};
+  const cfg = {faction: 'a', map: MAPLIST[0]?.id, hud: STYLES[0].id, difficulty: 'normal', mode: 'commander', autoplay: false, reveal: false}, QUICK_MAP = MAPLIST.some(m => m.id === 'greenvale') ? 'greenvale' : MAPLIST[0]?.id;
+  // the last settings come back on the next visit (only values that still exist)
+  try {
+    const o = JSON.parse(localStorage.getItem('sh-setup') || '{}'), ok = {faction: v => !!FACTIONS[v], map: v => MAPLIST.some(m => m.id === v), hud: v => STYLES.some(s => s.id === v), difficulty: v => Object.hasOwn(DIFFICULTY, v), mode: v => Object.hasOwn(MODES, v), autoplay: v => typeof v === 'boolean', reveal: v => typeof v === 'boolean'};
+    for (const k in ok) if (o && o[k] !== undefined && ok[k](o[k])) cfg[k] = o[k];
+  } catch (e) { /* no storage */ }
+  const saveCfg = () => { try { localStorage.setItem('sh-setup', JSON.stringify(cfg)); } catch (e) { /* no storage */ } };
 
   panel.innerHTML = `<h2>Playtest</h2><p style="color:#8ea0b2;margin:0 2px 10px">A small skirmish against the AI to try the economy, building and combat rules.</p>
     <h3>Camera</h3><ul style="margin:0 0 8px;padding-left:18px;font-size:13px">
-    <li>Arrows / W D (and A S with nothing selected), screen edges: pan</li><li>Mouse wheel: zoom · Q / E: rotate · middle-drag: tilt and turn</li><li>Click the minimap to jump · H: find commander</li></ul>
+    <li>Arrow keys or screen edges: pan (also W A S D while no unit is selected)</li><li>Mouse wheel: zoom · Q / E: rotate · middle-drag: tilt and turn</li><li>Click the minimap to jump · H: find commander</li></ul>
     <h3>Units</h3><ul style="margin:0 0 8px;padding-left:18px;font-size:13px">
     <li>Click, drag a box, Shift adds, double-click selects that type</li><li>Ctrl+1–9 sets a group, 1–9 recalls (twice to jump)</li>
     <li>Right-click: move / attack / repair / reclaim (Shift queues)</li><li>A attack-move · S stop · P patrol · G guard · R reclaim · M move · U upgrade</li></ul>
     <h3>Building</h3><ul style="margin:0 0 8px;padding-left:18px;font-size:13px">
-    <li>Select a builder, pick from the build menu, left-click to place (Shift for more, [ ] rotate)</li>
+    <li>Select a builder, pick from the build menu, left-click to place (Shift for more, R rotates)</li>
     <li>Factory selected: left-click a unit to queue, right-click to remove, right-click the map for a rally point</li></ul>
     <h3>Game</h3><ul style="margin:0;padding-left:18px;font-size:13px"><li>Esc: cancel, then deselect, then pause menu · + / −: game speed</li><li>B then a letter: build hotkey (Tab changes the page) · I: next idle builder · T: repair · L: launch a missile</li><li>Drag with walls to place a line</li></ul>
     <p style="color:#8ea0b2;font-size:12px;margin-top:12px">Modules: economy ${ecoReady() ? 'loaded' : 'fallback'}, maps ${maps?.MAPS?.length ? maps.MAPS.length + ' loaded' : 'fallback'}, HUD ${hudM ? 'loaded' : 'fallback'}, effects ${fxM ? 'loaded' : 'missing'}.</p>`;
@@ -100,8 +112,11 @@ export default async function create(ctx) {
   const root = document.createElement('div'); root.className = 'pl-root'; overlay.appendChild(root);
   const ov = document.createElement('canvas'); ov.className = 'pl-ov'; root.appendChild(ov);
   const hudRoot = document.createElement('div'); hudRoot.className = 'pl-hud'; root.appendChild(hudRoot);
+  const SPEEDS = [.5, 1, 2, 3, 4, 6, 8], speedB = document.createElement('div'); speedB.className = 'pl-speed'; speedB.setAttribute('role', 'group'); speedB.setAttribute('aria-label', 'Game speed');
+  speedB.innerHTML = '<button data-p="1" title="Pause (Esc)" aria-label="Pause">❚❚</button>' + SPEEDS.map(v => `<button data-v="${v}" title="Game speed ×${v} (+ and − keys)">${v === .5 ? '½' : v}×</button>`).join('');
+  speedB.onclick = e => { const b = e.target.closest('button'); if (!b || !G) return; if (b.dataset.p) setPause(true); else pickSpeed(+b.dataset.v); b.blur(); };
   const tag = document.createElement('div'); tag.className = 'pl-tag'; tag.hidden = true;
-  const side = document.createElement('div'); side.className = 'pl-side'; side.hidden = true; root.appendChild(side); side.appendChild(tag);
+  const side = document.createElement('div'); side.className = 'pl-side'; side.hidden = true; root.appendChild(side); side.append(speedB, tag);
   const idleB = document.createElement('button'); idleB.className = 'pl-idle'; idleB.hidden = true; idleB.onclick = () => { G?.input.nextIdle(); idleB.blur(); }; side.appendChild(idleB);
   const hint = document.createElement('div'); hint.className = 'pl-hint'; hint.hidden = true; side.appendChild(hint);
   const tip = document.createElement('div'); tip.className = 'pl-tip'; tip.hidden = true; root.appendChild(tip);
@@ -112,11 +127,14 @@ export default async function create(ctx) {
   let G = null, shown = false, W = 1, H = 1;
 
   // ---------- setup screen ----------
+  function perkBox(f) { const I = factionInfo(f); return I?.perks ? `<div class="pl-perks"><p>${esc(I.summary)}</p><ul>${I.perks.map(p => `<li><b>${esc(p.name)}:</b> ${esc(p.text)}</li>`).join('')}</ul></div>` : ''; }
   function renderSetup() {
     const m = MAPLIST.find(x => x.id === cfg.map) || MAPLIST[0], st = STYLES.find(s => s.id === cfg.hud) || STYLES[0];
     setupEl.innerHTML = `<div class="pl-card" role="dialog" aria-label="Skirmish setup"><h2>Skirmish setup</h2><p>Pick a side, a map and an interface style, then start. One AI opponent.</p>
+      <button class="pl-quick"><b>Quick 1v1</b><span>You as ${FACTIONS[cfg.faction].name} against one Normal AI on ${esc(MAPLIST.find(x => x.id === QUICK_MAP)?.name)}. Destroy its commander to win, about 20 to 35 minutes.</span></button>
       <div class="pl-grid"><div>
         <h3>Your faction</h3><div class="pl-fac">${Object.entries(FACTIONS).map(([k, f]) => `<button class="pl-opt ${cfg.faction === k ? 'on' : ''}" data-k="faction" data-v="${k}" style="border-left:4px solid ${f.col}"><b>${f.name}</b><span>${f.tag}</span></button>`).join('')}</div>
+        ${perkBox(cfg.faction)}
         <h3 style="margin-top:14px">AI difficulty</h3><div class="pl-row">${Object.entries(DIFFICULTY).map(([k, d]) => `<button class="pl-opt ${cfg.difficulty === k ? 'on' : ''}" data-k="difficulty" data-v="${k}"><b>${d.label}</b><span>${Math.round(d.bonus * 100)}% income</span></button>`).join('')}</div>
         <h3>Game mode</h3><div class="pl-row">${Object.entries(MODES).map(([k, d]) => `<button class="pl-opt ${cfg.mode === k ? 'on' : ''}" data-k="mode" data-v="${k}"><b>${k === 'commander' ? 'Commander kill' : 'Last base standing'}</b><span>${esc(d.split('— ')[1])}</span></button>`).join('')}</div>
         <h3>Interface style</h3><div class="pl-row">${STYLES.map(s => `<button class="pl-opt ${cfg.hud === s.id ? 'on' : ''}" data-k="hud" data-v="${esc(s.id)}"><b>${esc(s.name)}</b></button>`).join('')}</div>
@@ -130,15 +148,17 @@ export default async function create(ctx) {
       </div></div></div>`;
   }
   setupEl.addEventListener('click', e => {
-    const b = e.target.closest('.pl-opt'); if (b) { cfg[b.dataset.k] = b.dataset.v; renderSetup(); return; }
+    const b = e.target.closest('.pl-opt'); if (b) { cfg[b.dataset.k] = b.dataset.v; saveCfg(); renderSetup(); return; }
+    if (e.target.closest('.pl-quick')) { snd.init?.(); start({map: QUICK_MAP, difficulty: 'normal', mode: 'commander', autoplay: false, reveal: false}); return; }
     if (e.target.closest('.pl-start')) { snd.init?.(); start({...cfg}); }
   });
-  setupEl.addEventListener('change', e => { const c = e.target.dataset.c; if (c) cfg[c] = e.target.checked; });
+  setupEl.addEventListener('change', e => { const c = e.target.dataset.c; if (c) { cfg[c] = e.target.checked; saveCfg(); } });
   renderSetup();
 
   // ---------- game ----------
   async function start(o = {}) {
-    Object.assign(cfg, o); stop(true);
+    Object.assign(cfg, o); saveCfg(); stop(true);
+    for (const q of setupEl.querySelectorAll('.pl-quick')) { q.disabled = true; q.querySelector('b').textContent = 'Loading…'; }
     const btn = setupEl.querySelector('.pl-start'); if (btn) { btn.disabled = true; btn.textContent = 'Loading map…'; }
     await new Promise(r => setTimeout(r, 30));
     const wl = loadWorld(cfg.map, maps, {snd});
@@ -168,7 +188,8 @@ export default async function create(ctx) {
         onPlace: d => { const raw = wl.render.raw; raw?.highlightNodes?.(d?.placement === 'node'); raw?.highlightVents?.(d?.placement === 'vent'); }, onFlash: (x, z, c) => G.flashes.push({x, z, c, t: 0})}});
     G.input = input; input.active = shown; root.dataset.hud = cfg.hud; side.hidden = false; startHints();
     view.onMsg = (t, k) => hud.message(t, k === 'warn' ? 'warn' : k);
-    view.onOver = w => gameOver(w);
+    view.onOver = w => gameOver(w); markSpeed();
+    try { G.audio = createGameAudio({snd, sim, view, team, meta: wl.meta, autoplay: cfg.autoplay}); } catch (e) { console.warn('match audio off', e); }
     hud.onMinimap?.((x, y) => input.jump(sim.w.x0 + x * sim.w.size, sim.w.z0 + y * sim.w.size));
     G.mm = minimap(sim, view, input, wl.render.raw); hud.setMinimap(G.mm);
     hud.message(`${FACTIONS[cfg.faction].name} vs ${FACTIONS[enemy].name} AI (${D.label}) on ${wl.meta?.name || cfg.map}`, 'info');
@@ -179,33 +200,36 @@ export default async function create(ctx) {
   }
   function stop(silent) {
     if (!G) { if (!silent) { setupEl.hidden = false; renderSetup(); } return; }
-    G.input.dispose(); G.view.dispose(); G.hud.destroy(); G.fx?.clear?.(); G.fx?.dispose?.();
+    G.audio?.dispose(); G.input.dispose(); G.view.dispose(); G.hud.destroy(); G.fx?.clear?.(); G.fx?.dispose?.();
     for (const p of G.bank.protos.values()) for (const m of p.meshes) { scene.remove(m); m.dispose(); }
     G.wl.render.dispose?.(); scene.clear(); scene.fog = null; scene.background = null;
     modal?.remove(); modal = null; G = null; document.body.classList.remove('play-full'); tag.hidden = true; side.hidden = true; hint.hidden = true; tip.hidden = true;
     const c = ov.getContext('2d'); c.clearRect(0, 0, ov.width, ov.height);
     if (!silent) { setupEl.hidden = false; renderSetup(); }
   }
-  function setSpeed(d) { if (!G) return; const L = [.5, 1, 2, 4, 8]; let i = L.indexOf(G.speed); i = Math.max(0, Math.min(L.length - 1, i + d)); G.speed = L[i]; G.hud.message(`Game speed ×${G.speed}`, 'info'); }
+  function setSpeed(d) { if (!G) return; let i = SPEEDS.indexOf(G.speed); i = Math.max(0, Math.min(SPEEDS.length - 1, i + d)); pickSpeed(SPEEDS[i]); }
+  function pickSpeed(v) { if (!G || !SPEEDS.includes(v)) return; G.speed = v; markSpeed(); }
+  function markSpeed() { for (const b of speedB.children) if (b.dataset.v) b.setAttribute('aria-pressed', String(+b.dataset.v === G?.speed)); }
   function setPause(v) {
-    if (!G || G.over) return; G.paused = v; modal?.remove(); modal = null; if (!v) return;
+    if (!G || (G.over && !G.free)) return; G.paused = v; modal?.remove(); modal = null; if (!v) return;
     modal = document.createElement('div'); modal.className = 'pl-modal';
     modal.innerHTML = `<div class="pl-card" role="dialog" aria-label="Paused"><h2>Paused</h2><p style="color:#8ea0b2">Game time ${fmtT(G.sim.t)} · speed ×${G.speed}</p>
-      <button class="pl-btn pri" data-a="resume">Resume</button><button class="pl-btn" data-a="speed">Speed ×${G.speed === 1 ? 2 : G.speed === 2 ? 4 : 1}</button>
+      <button class="pl-btn pri" data-a="resume">Resume</button><label style="display:flex;align-items:center;gap:8px;margin:8px 0;color:#c9d6e2">Game speed <select data-speed style="font:inherit;font-size:16px;padding:6px;background:#17212c;color:#e2eaf2;border:1px solid #2a3a4b;border-radius:6px">${SPEEDS.map(v => `<option value="${v}" ${v === G.speed ? "selected" : ""}>${v}×</option>`).join("")}</select></label>
       <button class="pl-btn" data-a="reveal">${G.view.reveal ? 'Hide' : 'Reveal'} map</button><button class="pl-btn" data-a="quit">Exit to setup</button></div>`;
     modal.onclick = e => { const a = e.target.closest('button')?.dataset.a; if (!a) return;
-      if (a === 'resume') setPause(false); else if (a === 'quit') stop(); else if (a === 'reveal') { G.view.setReveal(!G.view.reveal); setPause(true); } else if (a === 'speed') { G.speed = G.speed === 1 ? 2 : G.speed === 2 ? 4 : 1; setPause(true); } };
+      if (a === 'resume') setPause(false); else if (a === 'quit') stop(); else if (a === 'reveal') { G.view.setReveal(!G.view.reveal); setPause(true); } };
+    modal.querySelector('[data-speed]').onchange = e => pickSpeed(+e.target.value);
     root.appendChild(modal); modal.querySelector('button').focus();
   }
   const fmtT = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
   function gameOver(w) {
-    if (!G || G.over) return; G.over = true; G.speed = 1; modal?.remove();
+    if (!G || G.over || G.free) return; G.over = true; G.speed = 1; markSpeed(); modal?.remove();
     const win = w === G.team, st = G.sim.stats();
     modal = document.createElement('div'); modal.className = 'pl-modal';
     modal.innerHTML = `<div class="pl-card" role="dialog" aria-label="Game over"><h2>${G.ais.length > 1 ? (w === 0 ? 'Blue side wins' : 'Red side wins') : win ? 'Victory' : 'Defeat'}</h2><p style="color:#8ea0b2">${win ? 'The enemy has been destroyed.' : w === -1 ? 'Everyone is gone.' : 'Your forces have been destroyed.'} Game time ${fmtT(st.t)}.</p>
       <div class="pl-stats"><b></b><b>You</b><b>AI</b>${[['Kills', 'kills'], ['Losses', 'losses'], ['Units left', 'units'], ['Buildings left', 'buildings'], ['Tech tier', 'tech']].map(([n, k]) => `<span>${n}</span><span>${st.teams[0][k]}</span><span>${st.teams[1][k]}</span>`).join('')}</div>
       <button class="pl-btn pri" data-a="again">Play again</button><button class="pl-btn" data-a="watch">Keep watching</button><button class="pl-btn" data-a="quit">Exit to setup</button></div>`;
-    modal.onclick = e => { const a = e.target.closest('button')?.dataset.a; if (a === 'again') start(); else if (a === 'quit') stop(); else if (a === 'watch') { modal.remove(); modal = null; } };
+    modal.onclick = e => { const a = e.target.closest('button')?.dataset.a; if (a === 'again') start(); else if (a === 'quit') stop(); else if (a === 'watch') { modal.remove(); modal = null; G.over = false; G.free = G.sim.free = true; } };
     root.appendChild(modal);
   }
   function upgradeSel() {
@@ -245,7 +269,7 @@ export default async function create(ctx) {
     hud.setTime({dayFrac: env.day, sunElev: env.sunElev, windDir: Math.PI - env.windDir, windStrength: Math.min(1, env.windStrength)});
     const sel = selection(); G.view.selected = new Set(sel.map(e => e.id));
     hud.setSelection(sel.slice(0, 60).map(e => ({id: e.type, label: e.def.label, sub: (e.team === team ? '' : 'Enemy · ') + FACTIONS[e.f].name, tier: e.def.tier, vet: Math.min(3, Math.floor((e.kills || 0) / 3)), hp: e.hp, maxHp: e.def.hp,
-      info: info(e), progress: e.built < 1 ? e.built : e.upgrade ? e.upgrade.p : e.def.factory && e.prod ? sim.get(e.prod)?.built : e.def.weapons.some(w => w.stock) && !e.ammo ? e.ammoP : undefined})),
+      info: [info(e), bonus(e)].filter(Boolean).join(' · '), progress: e.built < 1 ? e.built : e.upgrade ? e.upgrade.p : e.def.factory && e.prod ? sim.get(e.prod)?.built : e.def.weapons.some(w => w.stock) && !e.ammo ? e.ammoP : undefined})),
       id => { G.input.setSelection(selection().filter(e => e.type === id).map(e => e.id)); });
     const own = sel.filter(e => e.team === team && e.built >= 1);
     const sig = own.map(e => e.type + (e.def.factory ? e.queue.join() + (e.prod || '') : '') + (e.upgrade ? 'u' : '') + (e.def.silo ? e.ammo + ':' + !!e.launching : '')).join('|') + '|' + T.tech + '|' + Math.floor(T.m / 50) + Math.floor(T.e / 500);
@@ -263,11 +287,12 @@ export default async function create(ctx) {
           return {id, label: d.label, tier: d.tier, cost: d.cost, cat: 'fac', queued: q, time: Math.round(d.buildTime / f.def.buildPower), desc: desc(d)}; }),
           (id, it, o) => { for (const x of facs) o?.remove ? sim.dequeueUnit(x.id, id, o.shift ? 5 : 1) : sim.queueUnit(x.id, id, o?.shift ? 5 : 1); G.selSig = ''; updateHUD(); });
       } else hud.setBuildMenu([], () => {});
-      const up = own.find(e => e.def.upgradeTo), upD = up && getDef(up.def.upgradeTo, up.f);
+      const up = own.find(e => e.upgrade) || own.find(e => e.def.upgradeTo), upD = up && getDef(up.def.upgradeTo, up.f);
       const orders = own.some(e => e.def.kind === 'unit') ? ['move', 'attack', 'patrol', 'guard', 'stop', ...(own.some(e => e.def.builder) ? ['reclaim', 'repair'] : [])] : own.some(e => e.def.factory) ? ['stop'] : own.some(e => e.def.silo) ? ['launch'] : [];
       const L = {move: ['Move', 'M'], attack: ['Attack-move', 'A'], patrol: ['Patrol', 'P'], guard: ['Guard', 'G'], stop: ['Stop', 'S'], reclaim: ['Reclaim', 'R'], repair: ['Repair', 'T'], launch: ['Launch missile', 'L']};
       const btns = orders.map(id => ({id, label: L[id][0], key: L[id][1], disabled: id === 'launch' && !own.some(e => sim.canLaunch(e.id))}));
-      if (upD) btns.push({id: 'upgrade', label: `Upgrade to T${upD.tier} · ${upD.cost.m} m / ${upD.cost.e} e`, key: 'U', icon: 'up', disabled: !!up.upgrade});
+      if (upD) btns.push({id: 'upgrade', label: `Upgrade T${upD.tier}`, title: `Upgrade to ${upD.label} (tier ${upD.tier}): ${upD.cost.m.toLocaleString('en-US')} metal, ${upD.cost.e.toLocaleString('en-US')} energy`, key: 'U', icon: 'up', disabled: !!up.upgrade});
+      if (up?.upgrade) { btns.splice(btns.findIndex(b => b.id === 'upgrade'), 1); for (let i = btns.length - 1; i >= 0; i--) if (btns[i].id === 'stop') btns.splice(i, 1); btns.push({id: 'stop', label: 'Cancel upgrade', key: up.def.kind === 'unit' ? 'S' : ''}); }
       hud.setOrders(btns, id => { if (id === 'stop') { sim.order([...G.view.selected], {type: 'stop'}); } else if (id === 'upgrade') upgradeSel(); else G.input.setMode(id); });
     }
   }
@@ -281,11 +306,17 @@ export default async function create(ctx) {
     if (d.shield) return e.shDown > 0 ? `Shield down, ${Math.ceil(e.shDown)} s` : `Shield ${Math.round(e.sh)} / ${d.shield.hp}`;
     if (d.mine) return `${e.charges} mines left`;
     if (d.factory) return e.capped ? 'Unit cap reached' : e.prod ? `Building ${s.get(e.prod)?.def.label || ''} (${e.queue.length} queued)` : e.queue.length ? `${e.queue.length} queued` : 'Idle';
-    if (d.extractor) return `Yield ${Math.round((e.yieldF ?? 0) * 100)}% · +${(d.income.m * (e.yieldF ?? 0)).toFixed(1)} metal/s`;
+    if (d.extractor) { const v = s.veins(e); return `Yield ${Math.round((e.yieldF ?? 0) * 100)}% · +${(d.income.m * (e.yieldF ?? 0) * v).toFixed(1)} metal/s${v > 1.004 ? ` · Deep Veins +${Math.round((v - 1) * 100)}%` : ''}`; }
     if (d.solar || d.wind) return `Aligned ${Math.round((e.align ?? 0) * 100)}%`;
     if (d.converter) return e.on === false ? 'Off (low energy)' : 'Converting';
     const o = e.orders[0]; if (o) return {build: `Building ${getDef(o.id, e.f)?.label || ''}`, move: 'Moving', fight: 'Attack-moving', attack: 'Attacking', patrol: 'Patrolling', guard: 'Guarding', reclaim: 'Reclaiming', repair: 'Repairing'}[o.type] || o.type;
     return d.kind === 'unit' ? 'Idle' : '';
+  }
+  // faction bonus that is active on this unit right now
+  function bonus(e) {
+    const s = G.sim, n = id => getPerk(e.f, id)?.name; if (e.built < 1 || e.upgrade) return '';
+    if (e.def.kind === 'building') return e.mend > s.t - 1 ? n('masonry') : e.scrapT > s.t - 1 ? `Recycling ${Math.round(e.scrap * 100)}%` : '';
+    return [s.braced(e) && [n('dug_in'), e.def.armed && n('steady_aim')].filter(Boolean).join(' + '), s.boosted(e) > 1 && n('skimmers'), s.slipping(e) && n('slipstream'), s.ambushReady(e) && n('first_blood') + ' ready'].filter(Boolean).join(' · ');
   }
   // ---------- minimap ----------
   function minimap(sim, view, input, worldRaw) {
@@ -322,7 +353,7 @@ export default async function create(ctx) {
 
   // ---------- per-frame ----------
   function stepSim(n) {
-    for (let i = 0; i < n && !G.sim.over; i++) { for (const a of G.ais) a.update(STEP); G.sim.step(STEP); }
+    for (let i = 0; i < n && (!G.sim.over || G.sim.free); i++) { for (const a of G.ais) a.update(STEP); G.sim.step(STEP); }
   }
   function frame(dt, t) {
     if (!G) { renderer.setClearColor(0x0a0f15); renderer.clear(); return; }
@@ -333,7 +364,8 @@ export default async function create(ctx) {
       while (G.acc >= STEP && n < 12) { stepSim(1); G.acc -= STEP; n++; }
       if (n >= 12) G.acc = 0;
     }
-    const ev = sim.events; sim.events = []; view.events(ev, false);
+    G.audio?.update(dt, {x: input.cam.x, z: input.cam.z, dist: input.cam.dist, yaw: input.cam.yaw, speed: G.speed, paused: G.paused});
+    const ev = sim.events; sim.events = []; view.events(ev, false); if (G.audio) for (const q of ev) G.audio.event(q);
     input.update(dt);
     // day / night lighting on the map's sun
     const sun = wl.render.sun, hemi = wl.render.hemi, el = sim.env.sunElev, dayK = Math.max(0, Math.min(1, Math.sin(el) * 2.2 + .15));
@@ -345,7 +377,9 @@ export default async function create(ctx) {
       sun.position.set(Math.sin(az) * Math.cos(e), Math.sin(e), Math.cos(az) * Math.cos(e)).multiplyScalar(sim.w.size * .9); sun.target.position.set(0, 0, 0);
       sun.color.setHSL(.09 + .04 * dayK, .5 - .3 * dayK, .75 + .2 * dayK);
     }
-    if (hemi) hemi.intensity *= .72 + .28 * dayK;
+    // moonlight: after sunset the light comes from the other side, high and cool, so nights stay readable
+    if (sun && el < 0) { const k = Math.min(1, -el * 5), a = sim.env.sunAz + Math.PI, h = .95; sun.intensity = G.sunI * (.3 + .32 * k); sun.position.set(Math.sin(a) * Math.cos(h), Math.sin(h), Math.cos(a) * Math.cos(h)).multiplyScalar(sim.w.size * .9); sun.color.setHSL(.6, .45 * k, .8); }
+    if (hemi) hemi.intensity *= .86 + .14 * dayK;
     view.focus = new THREE.Vector3(input.cam.x, 0, input.cam.z); view.fxRange = Math.max(350, input.cam.dist * 2.2);
     view.frame(dt, G.paused ? 1 : Math.min(1, G.acc / STEP));
     // effects run on game time, so shells land when the damage happens at every speed
@@ -363,11 +397,11 @@ export default async function create(ctx) {
     if ((G.warmT -= dt) <= 0) { G.warmT = .7; while (G.warm.length) { const [id, f] = G.warm.shift(); if (!G.bank.protos.has(id + '|' + f)) { G.bank.proto(id, f); break; } } }
     G.frames++; G.fpsT += dt; if (G.fpsT > 1) { G.fps = G.frames / G.fpsT; G.frames = 0; G.fpsT = 0; }
   }
-  const MODE_TIP = {place: 'Left-click to build · Shift places more · [ ] rotates · right-click or Esc cancels', wall: 'Drag to place a line of walls · right-click or Esc cancels', move: 'Move: left-click a point · right-click cancels', attack: 'Attack: left-click an enemy or the ground · right-click cancels', patrol: 'Patrol: left-click the far point · right-click cancels', guard: 'Guard: left-click a friendly unit · right-click cancels', reclaim: 'Reclaim: left-click trees or wrecks · right-click cancels', repair: 'Repair: left-click a friendly unit or building · right-click cancels', launch: 'Launch: left-click the target · right-click cancels'};
+  const MODE_TIP = {place: 'Left-click to build · Shift places more · R rotates · right-click or Esc cancels', wall: 'Drag to place a line of walls · right-click or Esc cancels', move: 'Move: left-click a point · right-click cancels', attack: 'Attack: left-click an enemy or the ground · right-click cancels', patrol: 'Patrol: left-click the far point · right-click cancels', guard: 'Guard: left-click a friendly unit · right-click cancels', reclaim: 'Reclaim: left-click trees, wrecks or own buildings · right-click cancels', repair: 'Repair: left-click a friendly unit or building · right-click cancels', launch: 'Launch: left-click the target · right-click cancels'};
   function sidePanel() {
     const {sim, input} = G, n = input.idleBuilders().length; idleB.hidden = !n || G.ais.length > 1; idleB.innerHTML = `${n} idle builder${n > 1 ? 's' : ''}<kbd>I</kbd>`; updateHints();
     // dim the map's own markers where a node or vent is taken
-    const raw = G.wl.render.raw; if (!raw?.setNodeUsed) return; const B = sim.list.filter(e => e.alive && (e.def.placement === 'node' || e.def.placement === 'vent')), on = p => B.some(e => Math.abs(e.x - p.x) < 5 && Math.abs(e.z - p.z) < 5), used = G.used ||= new Map();
+    const raw = G.wl.render.raw; if (!raw?.setNodeUsed) return; const B = sim.list.filter(e => e.alive && (e.def.placement === 'node' || e.def.placement === 'vent') && sim.knows(G.team, e)), on = p => B.some(e => Math.abs(e.x - p.x) < 5 && Math.abs(e.z - p.z) < 5), used = G.used ||= new Map();
     sim.w.nodes.forEach((p, i) => { const u = on(p); if (used.get('n' + i) !== u) { used.set('n' + i, u); raw.setNodeUsed(i, u); } }); (sim.w.vents || []).forEach((p, i) => { const u = on(p); if (used.get('v' + i) !== u) { used.set('v' + i, u); raw.setVentUsed?.(i, u); } });
   }
   // mode tip and countdown banners for strategic missiles, driven by game time

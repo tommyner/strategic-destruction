@@ -7,8 +7,8 @@
 //   Shapes   instanced projectile bodies with outlines
 // Owned by the combat agent. Everything lives in fixed typed arrays: no per-frame allocation.
 import * as THREE from 'three';
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {toon, outlineGeo, outlineMat, loft, wing, cap, cyl} from './lib.js';
+import {toon, outlineGeo, outlineMat} from './lib.js';
+import {bodies} from './fx_bodies.js';
 
 const V = THREE.Vector3;
 const CUSTOM = {transparent: true, depthWrite: false, fog: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor};
@@ -63,7 +63,7 @@ export function textures() {
       const h = at(x, y), gx = (at(x - 2, y) - at(x + 2, y)) * C / 8, gy = (at(x, y - 2) - at(x, y + 2)) * C / 8, l = Math.hypot(gx, gy, 1);
       const nn = no[((y * 2 + oy) % NN) * NN + (x * 2 + ox) % NN], o = ((cy0 + y) * W + cx0 + x) * 4;
       d[o] = 128 + 127 * gx / l; d[o + 1] = 128 + 127 * gy / l;
-      d[o + 2] = h <= 0 ? 0 : Math.min(255, 255 * Math.min(1, h * 2.1) * (.42 + .58 * nn) + 10); d[o + 3] = 255;
+      d[o + 2] = h <= 0 ? 0 : Math.min(255, 255 * Math.min(1, h * 1.65) * (.42 + .58 * nn) + 10); d[o + 3] = 255;
     }
   }
   const atlas = new THREE.DataTexture(d, W, H); atlas.minFilter = THREE.LinearMipmapLinearFilter; atlas.magFilter = THREE.LinearFilter; atlas.generateMipmaps = true; atlas.needsUpdate = true;
@@ -75,7 +75,7 @@ const HEAD = `uniform vec3 uSunV, uSunC, uAmb; uniform float uTime;
 #include <fog_pars_fragment>
 vec3 fireRamp(float f){ vec3 c = mix(vec3(.10, .012, .006), vec3(.55, .045, .008), smoothstep(.1, .32, f)); c = mix(c, vec3(1., .20, .012), smoothstep(.3, .5, f));
   c = mix(c, vec3(1., .55, .06), smoothstep(.5, .72, f)); return mix(c, vec3(1., .93, .62), smoothstep(.72, 1., f)); }
-vec3 litBy(vec3 c, vec3 n){ float d = dot(n, uSunV) * .5 + .5; float t = .22 + .4 * smoothstep(.34, .5, d) + .38 * smoothstep(.62, .8, d); return c * (uAmb + uSunC * t) * .3183; }
+vec3 litBy(vec3 c, vec3 n){ float d = dot(n, uSunV) * .5 + .5; float t = .34 + .34 * smoothstep(.26, .56, d) + .32 * smoothstep(.54, .88, d); return c * (uAmb + uSunC * t) * .3183; }
 void put(vec3 c, float a, float cover){ vec4 e = linearToOutputTexel(vec4(c, 1.)); vec3 q = min(e.rgb, vec3(1.));
 #ifdef USE_FOG
   float ff = smoothstep(fogNear, fogFar, vFogDepth); q = mix(q, fogColor * cover, ff);
@@ -116,8 +116,8 @@ void main(){ float f = vM.y;
     float g = e * e; if (f > 8.5) { vec2 q = abs(vU); g = max(g, (.02 / (q.y + .02) * (1. - q.x) + .02 / (q.x + .02) * (1. - q.y)) * e * .9); g = min(1., g + smoothstep(.55, .85, e)); }
     put(mix(vC.rgb, vec3(1.), smoothstep(.45, .95, g) * .9), g * vC.a, vM.z); return; }
   vec2 cell = vec2(mod(f, 4.), floor(f / 4.)); vec4 t = texture2D(atlas, (cell + vU * .485 + .5) / vec2(4., 2.));
-  float er = vM.z, dn = t.b, a = smoothstep(er, er + .09 + er * .55, dn) * vC.a; if (a < .01) discard;
-  vec2 nn = t.rg * 2. - 1.; vec3 n = vec3(nn.x * vR.x - nn.y * vR.y, nn.x * vR.y + nn.y * vR.x, 0.); n.z = sqrt(max(.05, 1. - dot(n.xy, n.xy)));
+  float er = vM.z, dn = t.b, a = smoothstep(er, er + .2 + er * .6, dn) * vC.a; if (a < .01) discard;
+  vec2 nn = (t.rg * 2. - 1.) * .8; vec3 n = vec3(nn.x * vR.x - nn.y * vR.y, nn.x * vR.y + nn.y * vR.x, 0.); n.z = sqrt(max(.05, 1. - dot(n.xy, n.xy)));
   vec3 c = litBy(vC.rgb, normalize(n)) * mix(.76 + er * .3, 1., smoothstep(er + .02, er + .2, dn));
   if (vM.w > .01) { float h = vM.w * (.3 + .85 * dn) * (.55 + .5 * n.z); c = mix(c, fireRamp(h), smoothstep(.1, .3, h)); }
   put(c, a, 1.); }`);
@@ -158,6 +158,7 @@ void main(){ vec4 a = viewMatrix * vec4(iA.xyz, 1.), b = viewMatrix * vec4(iB.xy
 #include <fog_vertex>
 }`, HEAD + `varying vec2 vU; varying vec4 vC; varying vec4 vK;
 void main(){ float e = 1. - abs(vU.y);
+  if (vK.y < 0.) { float x = vU.x, q = length(vec2(max(0., abs(x) - .35) / .65, vU.y)); float g = 1. - smoothstep(.35, 1., q); if (g < .01) discard; put(vC.rgb, g * vC.a, 1.); return; } // a drop with round ends
   if (vK.z > 1.) { float g = e * e; put(vC.rgb, g * vC.a, .25); return; }
   put(mix(vC.rgb, vec3(1.), vK.y * smoothstep(.3, .75, e)), smoothstep(0., vK.z, e) * vC.a, 1.); }`), 6);
   }
@@ -180,15 +181,16 @@ export class Trails {
     // the second point of a segment is simply the next record in the same buffer
     this.b2 = new THREE.InstancedInterleavedBuffer(this.a.subarray(16), 16, 1); this.b2.setUsage(THREE.DynamicDrawUsage);
     const bt = (n, sz, o) => g.setAttribute(n, new THREE.InterleavedBufferAttribute(this.b2, sz, o)); bt('bP', 4, 0); bt('bT', 4, 4); bt('bC', 4, 8); bt('bE', 4, 12);
-    this.mesh = layer(g, material({...shared, noise: {value: textures().noise}}, `attribute vec4 aP, aT, aC, aE, bP, bT, bC, bE; uniform float uPx; varying vec2 vU; varying vec4 vC; varying vec4 vE; varying vec2 vS;
+    this.mesh = layer(g, material({...shared, noise: {value: textures().noise}}, `attribute vec4 aP, aT, aC, aE, bP, bT, bC, bE; uniform float uPx; varying vec2 vU; varying vec4 vC; varying vec4 vE; varying vec2 vS; varying float vF;
 #include <fog_pars_vertex>
 void main(){ float e = step(0., position.x); vec4 P = mix(aP, bP, e), T = mix(aT, bT, e); vC = mix(aC, bC, e); vE = mix(aE, bE, e);
-  vec4 mvPosition = viewMatrix * vec4(P.xyz, 1.); vec3 t = mat3(viewMatrix) * T.xyz; vec3 sd = cross(t, normalize(-mvPosition.xyz)); float l = length(sd); sd = l > 1e-4 ? sd / l : vec3(1., 0., 0.);
+  vF = step(1.5, aE.z); vec4 mvPosition = viewMatrix * vec4(P.xyz, 1.); vec3 t = mat3(viewMatrix) * T.xyz; vec3 sd = vF > .5 ? mat3(viewMatrix) * vec3(-T.z, 0., T.x) : cross(t, normalize(-mvPosition.xyz)); float l = length(sd); sd = l > 1e-4 ? sd / l : vec3(1., 0., 0.);
   float w = max(P.w, uPx * -mvPosition.z * .9); mvPosition.xyz += sd * position.y * w; vU = vec2(T.w, position.y); vS = normalize(sd.xy + 1e-5);
   vC.a *= min(1., aE.z) * smoothstep(1., 6., -mvPosition.z); gl_Position = projectionMatrix * mvPosition;
 #include <fog_vertex>
-}`, HEAD + `uniform sampler2D noise; varying vec2 vU; varying vec4 vC; varying vec4 vE; varying vec2 vS;
+}`, HEAD + `uniform sampler2D noise; varying vec2 vU; varying vec4 vC; varying vec4 vE; varying vec2 vS; varying float vF;
 void main(){ float v = vU.y, nz = texture2D(noise, vec2(vU.x, v * .16 + vE.w)).r, n2 = texture2D(noise, vec2(vU.x * 2.7 + .3, v * .3 - vE.w)).r; float bod = 1. - v * v;
+  if (vF > .5) { float q = abs(v), ag = vE.x, rim = smoothstep(.45, .8, q + (nz - .5) * .25) * (1. - smoothstep(.86, 1., q)), core = (1. - smoothstep(.12, .5, q)) * (1. - ag); float fo = max(rim * .7, core * .8) * (.15 + 1.15 * nz) + .25 * bod * n2, k = smoothstep(ag * .55, ag * .55 + .3, fo) * vC.a * (1. - ag * .75); if (k < .01) discard; put(litBy(vC.rgb, vec3(0., .6, .8)), k, 1.); return; }
   float dn = bod * (.35 + .8 * nz) + (n2 - .5) * .3 * bod, er = vE.x, a = smoothstep(er, er + .14, dn) * vC.a; if (a < .01) discard;
   float x = v * .85 + (nz - .5) * .7; vec3 n = normalize(vec3(vS * x, sqrt(max(.1, 1. - x * x)))); vec3 c = litBy(vC.rgb, n) * mix(.72, 1., smoothstep(er, er + .3, dn));
   if (vE.y > .01) { float h = vE.y * (.45 + .7 * dn); c = mix(c, fireRamp(h), smoothstep(.1, .35, h)); } put(c, a, 1.); }`, {side: THREE.DoubleSide}), 4);
@@ -196,7 +198,7 @@ void main(){ float v = vU.y, nz = texture2D(noise, vec2(vU.x, v * .16 + vE.w)).r
   // o: {w0, w1, life, c0, c1, alpha, step, heat (seconds of glow near the head), rise, wind}
   add(o = {}) {
     if (this.list.length >= 150) return null; const t = this.pool.pop() || {p: new Float32Array(TP * 5)};
-    t.i = 0; t.n = 0; t.w0 = o.w0 ?? .3; t.w1 = o.w1 ?? 1; t.life = o.life ?? 1.8; t.c0 = rgb(o.c0 ?? 0xd8d8d8); t.c1 = rgb(o.c1 ?? 0xf4f4f4); t.alpha = o.alpha ?? .85; t.step = o.step ?? 2; t.heat = o.heat ?? 0; t.rise = o.rise ?? .4; t.wind = o.wind ?? .5;
+    t.i = 0; t.n = 0; t.w0 = o.w0 ?? .3; t.w1 = o.w1 ?? 1; t.life = o.life ?? 1.8; t.c0 = rgb(o.c0 ?? 0xd8d8d8); t.c1 = rgb(o.c1 ?? 0xf4f4f4); t.alpha = o.alpha ?? .85; t.step = o.step ?? 2; t.heat = o.heat ?? 0; t.rise = o.rise ?? .4; t.wind = o.wind ?? .5; t.flat = o.flat ? 2 : 1;
     t.dist = 0; t.seed = Math.random(); t.done = false; t.lx = t.ly = t.lz = 0; t.hx = null; t.hy = t.hz = 0; this.list.push(t); return t;
   }
   push(t, x, y, z, time) { // call every frame with the emitter position
@@ -215,11 +217,12 @@ void main(){ float v = vU.y, nz = texture2D(noise, vec2(vU.x, v * .16 + vE.w)).r
         const o = ((first + k) % TP) * 5, age = time - p[o + 3]; if (age > t.life && k < t.n - 1) { const o2 = ((first + k + 1) % TP) * 5; if (time - p[o2 + 3] > t.life) continue; }
         if (n >= this.max) break; const u = Math.min(1, age / t.life), i = n * 16; if (u < 1) alive++;
         const wob = age * .35, d = p[o + 4], s1 = Math.sin(d * .31 + t.seed * 40), s2 = Math.cos(d * .23 + t.seed * 70);
-        a[i] = p[o] + wind.x * age * t.wind * .5 + s1 * wob; a[i + 1] = p[o + 1] + t.rise * age + s2 * wob * .6; a[i + 2] = p[o + 2] + wind.z * age * t.wind * .5 + s2 * wob; a[i + 3] = t.w0 + (t.w1 - t.w0) * (1 - Math.exp(-age * 2.4));
+        a[i] = p[o] + wind.x * age * t.wind * .5 + s1 * wob; a[i + 1] = p[o + 1] + (t.flat > 1 ? 0 : t.rise * age + s2 * wob * .6); a[i + 2] = p[o + 2] + wind.z * age * t.wind * .5 + s2 * wob; a[i + 3] = t.w0 + (t.w1 - t.w0) * (1 - Math.exp(-age * 2.4));
         a[i + 7] = d / (t.w1 * 9 + 2) + t.seed; for (let c = 0; c < 3; c++) a[i + 8 + c] = t.c0[c] + (t.c1[c] - t.c0[c]) * u; a[i + 11] = t.alpha * (u > .75 ? (1 - u) * 4 : 1);
-        a[i + 12] = .04 + u * .8; a[i + 13] = t.heat > 0 ? Math.max(0, 1.15 * (1 - age / t.heat)) : 0; a[i + 14] = 1; a[i + 15] = t.seed; n++;
+        a[i + 12] = .04 + u * .8; a[i + 13] = t.heat > 0 ? Math.max(0, 1.15 * (1 - age / t.heat)) : 0; a[i + 14] = t.flat; a[i + 15] = t.seed; n++;
       }
-      const c = n - start; if (c < 2) n = start; // one point is no ribbon
+      const c = n - start; { const ln = p[t.cur * 5 + 4], w = t.w0 + t.w1; for (let k = start, q0 = t.n - c; k < n; k++, q0++) { const d = p[((first + q0) % TP) * 5 + 4]; let e = Math.min(1, d / w); if (t.done) e = Math.min(e, (ln - d) / w); a[k * 16 + 11] *= e; } }
+      if (c < 2) n = start; // one point is no ribbon
       else { for (let k = start; k < n; k++) { const A = Math.max(start, k - 1) * 16, B = Math.min(n - 1, k + 1) * 16, i = k * 16; let x = a[B] - a[A], y = a[B + 1] - a[A + 1], z = a[B + 2] - a[A + 2]; const l = Math.hypot(x, y, z) || 1; a[i + 4] = x / l; a[i + 5] = y / l; a[i + 6] = z / l; } a[(n - 1) * 16 + 14] = 0; }
       if (t.done && !alive || !t.done && time - p[t.cur * 5 + 3] > 3) { this.list[q] = this.list[this.list.length - 1]; this.list.pop(); t.dead = true; if (t.done) this.pool.push(t); }
     }
@@ -232,31 +235,35 @@ void main(){ float v = vU.y, nz = texture2D(noise, vec2(vU.x, v * .16 + vE.w)).r
 const RS = 72, RL = 4;
 export class Rings {
   constructor(shared, fx, max = 28) {
-    this.max = max; this.fx = fx; this.list = []; const nv = max * (RS + 1) * RL; this.p = new Float32Array(nv * 3); this.c = new Float32Array(nv * 4); this.u = new Float32Array(nv * 2);
+    this.max = max; this.fx = fx; this.list = []; const nv = max * (RS + 1) * RL; this.p = new Float32Array(nv * 3); this.c = new Float32Array(nv * 4); this.u = new Float32Array(nv * 3);
     const g = new THREE.BufferGeometry(), at = (n, a, s) => { const b = new THREE.BufferAttribute(a, s); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, b); return b; };
-    this.ap = at('position', this.p, 3); this.ac = at('aC', this.c, 4); this.au = at('aU', this.u, 2); const ix = [];
+    this.ap = at('position', this.p, 3); this.ac = at('aC', this.c, 4); this.au = at('aU', this.u, 3); const ix = [];
     for (let r = 0; r < max; r++) for (let s = 0; s < RS; s++) for (let l = 0; l < RL - 1; l++) { const a = (r * (RS + 1) + s) * RL + l, b = a + RL; ix.push(a, a + 1, b, b, a + 1, b + 1); }
     g.setIndex(ix); g.setDrawRange(0, 0);
-    this.mesh = layer(g, material({...shared, noise: {value: textures().noise}}, `attribute vec4 aC; attribute vec2 aU; varying vec4 vC; varying vec2 vU;
+    this.mesh = layer(g, material({...shared, noise: {value: textures().noise}}, `attribute vec4 aC; attribute vec3 aU; varying vec4 vC; varying vec3 vU; varying vec2 vP;
 #include <fog_pars_vertex>
-void main(){ vC = aC; vU = aU; vec4 mvPosition = viewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mvPosition; gl_Position.z -= .0012 * gl_Position.w;
+void main(){ vC = aC; vU = aU; vP = position.xz; vec4 mvPosition = viewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mvPosition; gl_Position.z -= .0012 * gl_Position.w;
 #include <fog_vertex>
-}`, HEAD + `uniform sampler2D noise; varying vec4 vC; varying vec2 vU;
-void main(){ float n = texture2D(noise, vec2(vU.y, vU.x * .2)).r, u = vU.x; float a = smoothstep(0., .75, u) * (1. - smoothstep(.86, 1., u)) * (.6 + .6 * n); a = max(a, smoothstep(.62, .8, u) * (1. - smoothstep(.9, .98, u))); put(vC.rgb, a * vC.a, 1.); }`, {side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6}), 3);
+}`, HEAD + `uniform sampler2D noise; varying vec4 vC; varying vec3 vU; varying vec2 vP;
+void main(){ float n = texture2D(noise, vec2(vU.y, vU.x * .2)).r, u = vU.x;
+  if (vU.z > 2.5) { float k = vU.z - 3., n1 = texture2D(noise, vP * .045 + uTime * .006).r, n2 = texture2D(noise, vP * .13 - uTime * .01).r, f = n1 * .6 + n2 * .4; float e = (1. - smoothstep(.35, 1., u + (n1 - .5) * .5)); float th = .22 + k * .62; float q = smoothstep(th, th + .1, f * (.55 + .75 * e)) * e; if (q * vC.a < .01) discard; put(vC.rgb, q * vC.a, 1.); return; }
+  if (vU.z > .5) { float k = vU.z - 1., s = u * 3., g = abs(fract(s) - .5) * 2.; float l = smoothstep(.62 - .2 * (1. - k), .95, g) * smoothstep(0., .5, u) * (1. - smoothstep(.93, 1., u)) * (.35 + .65 * u); l *= smoothstep(.25, .5, n + .25 * (1. - k)); if (l * vC.a < .01) discard; put(vC.rgb, l * vC.a, 1.); return; }
+  float a = smoothstep(0., .75, u) * (1. - smoothstep(.86, 1., u)) * (.6 + .6 * n); a = max(a, smoothstep(.62, .8, u) * (1. - smoothstep(.9, .98, u))); put(vC.rgb, a * vC.a, 1.); }`, {side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6}), 3);
   }
-  add(x, z, s0, s1, a0, max, col, pow = 1.6, band = .28, lift = .3) { if (this.list.length >= this.max) this.list.shift(); this.list.push({x, z, s0, s1, a0, max, life: 0, c: rgb(col), pow, band, lift, seed: Math.random()}); }
+  add(x, z, s0, s1, a0, max, col, pow = 1.6, band = .28, lift = .3, mode = 0) { if (this.list.length >= this.max) this.list.shift(); this.list.push({x, z, s0, s1, a0, max, mode, life: 0, c: rgb(col), pow, band, lift, seed: Math.random()}); }
   end(dt) {
     const L = this.list, p = this.p, c = this.c, u = this.u; let v = 0, w = 0;
     for (let q = 0; q < L.length; q++) { const r = L[q]; r.life += dt; if (r.life < r.max) L[w++] = r; } L.length = w;
     for (const r of L) {
       const k = r.life / r.max, e = 1 - (1 - k) ** (r.s1 > r.s0 ? 2.4 : 1), R = r.s0 + (r.s1 - r.s0) * e, al = r.a0 * (1 - k) ** r.pow, segW = 6.2832 / RS;
-      const N = R < 5 ? 9 : R < 22 ? 24 : RS, G = this.g || (this.g = new Float32Array((RS + 1) * 2)); // ground heights, sampled only as densely as the size needs
+      const N = r.mode ? (R < 8 ? 9 : 24) : R < 5 ? 9 : R < 22 ? 24 : RS, G = this.g || (this.g = new Float32Array((RS + 1) * 2)); // ground heights, sampled only as densely as the size needs
       for (let s = 0; s < N; s++) { const an = s / N * 6.2832, cs = Math.cos(an), sn = Math.sin(an); G[s * 2] = this.fx.surf(r.x + cs * R * (1 - r.band), r.z + sn * R * (1 - r.band)); G[s * 2 + 1] = this.fx.surf(r.x + cs * R, r.z + sn * R); } G[N * 2] = G[0]; G[N * 2 + 1] = G[1];
       for (let s = 0; s <= RS; s++) { const an = (s % RS) * segW, cs = Math.cos(an), sn = Math.sin(an), q = s / RS * N, q0 = Math.min(N - 1, Math.floor(q)), qf = q - q0, h0 = G[q0 * 2] + (G[q0 * 2 + 2] - G[q0 * 2]) * qf, h1 = G[q0 * 2 + 1] + (G[q0 * 2 + 3] - G[q0 * 2 + 1]) * qf;
-        for (let l = 0; l < RL; l++) { const f = l / (RL - 1), rr = R * (1 - r.band * (1 - f)), x = r.x + cs * rr, z = r.z + sn * rr, i = v * 3, j = v * 4; p[i] = x; p[i + 1] = (r.band * R > 14 ? this.fx.surf(x, z) : h0 + (h1 - h0) * f) + r.lift; p[i + 2] = z; c[j] = r.c[0]; c[j + 1] = r.c[1]; c[j + 2] = r.c[2]; c[j + 3] = al; u[v * 2] = f; u[v * 2 + 1] = s / RS * 5 + r.seed; v++; } }
+        for (let l = 0; l < RL; l++) { const f = l / (RL - 1), rr = R * (1 - r.band * (1 - f)), x = r.x + cs * rr, z = r.z + sn * rr, i = v * 3, j = v * 4; const wet = !r.mode || (f < .5 ? h0 : h1) < this.fx.wl + .4; // ripples and foam stay on the water and stop at the shore
+          p[i] = x; p[i + 1] = r.mode ? this.fx.wl + r.lift : (r.band * R > 14 ? this.fx.surf(x, z) : h0 + (h1 - h0) * f) + r.lift; p[i + 2] = z; c[j] = r.c[0]; c[j + 1] = r.c[1]; c[j + 2] = r.c[2]; c[j + 3] = wet ? al : 0; u[v * 3] = f; u[v * 3 + 1] = s / RS * 5 + r.seed; u[v * 3 + 2] = r.mode ? r.mode + k * .999 : 0; v++; } }
     }
     const g = this.mesh.geometry; g.setDrawRange(0, L.length * RS * (RL - 1) * 6); this.mesh.visible = L.length > 0;
-    if (v) for (const [b, s] of [[this.ap, 3], [this.ac, 4], [this.au, 2]]) flush(b, v * s);
+    if (v) for (const [b, s] of [[this.ap, 3], [this.ac, 4], [this.au, 3]]) flush(b, v * s);
   }
 }
 
@@ -290,30 +297,13 @@ void main(){ float age = uTime - vT.x; if (age < 0. || age > vT.y) discard; floa
   clear() { this.t.fill(-1); for (const a of this.at) { a.clearUpdateRanges(); a.needsUpdate = true; } this.until = 0; this.mesh.visible = false; }
 }
 
-// ---------- instanced projectile bodies ----------
-function paint(g, col) { g = g.index ? g.toNonIndexed() : g; for (const k in g.attributes) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); const c = rgb(col), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set(c, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; }
-const lat = (st, seg = 10) => loft(st.map(([z, d]) => ({z, w: d, h: d, n: 2})), seg);
-function fins(z, r, s, col, n = 4) { const out = []; for (let i = 0; i < n; i++) { const g = wing([[0, 0], [s, -s * .9], [s, -s * 1.5], [0, -s * 1.3]], .06); g.translate(r, 0, z); g.rotateZ(i / n * 6.2832 + .785); out.push(paint(g, col)); } return out; }
-let GEO = null;
-function bodies() {
-  if (GEO) return GEO; const m = a => mergeGeometries(a);
-  GEO = {
-    shell: m([paint(lat([[-.55, .3], [-.45, .4], [.15, .4], [.7, .05]]), 0x3a3d42), paint(lat([[-.4, .44], [-.25, .44]]), 0xc08a3a)]),
-    arty: m([paint(lat([[-1.1, .5], [-.95, .68], [.2, .68], [.9, .4], [1.35, .06]], 12), 0x33363b), paint(lat([[-.8, .74], [-.55, .74]], 12), 0xc08a3a)]),
-    bomb: m([paint(lat([[-1.5, .14], [-.9, .5], [.3, .78], [.9, .62], [1.35, .1]], 12), 0x4a4f3a), paint(lat([[.55, .79], [.72, .74]], 12), 0xe2c04a), ...fins(-.75, .1, .55, 0x33372a)]),
-    torp: m([paint(lat([[-1.7, .1], [-1.3, .4], [1.3, .52], [1.65, .34], [1.8, .08]], 12), 0x2a2d33), paint(lat([[1.0, .55], [1.2, .55]], 12), 0xd8a23a), ...fins(-1.1, .1, .36, 0x4a4e56)]),
-    missile: m([paint(lat([[-1.2, .3], [-1.05, .4], [.8, .4]], 10), 0xe9ebee), paint(lat([[.78, .4], [1.1, .3], [1.45, .04]], 10), 0xc8452e), paint(lat([[-.7, .43], [-.5, .43]], 10), 0x2c3340), ...fins(-.55, .15, .42, 0x2c3340)]),
-    slug: m([paint(lat([[-1.4, .16], [-1.2, .3], [.6, .3], [1.8, .03]], 8), 0xdfe8f2)]),
-    dc: m([paint(cyl(.45, .45, 1.1, 12).rotateX(Math.PI / 2), 0x3a3f36), paint(cyl(.5, .5, .12, 12).rotateX(Math.PI / 2).translate(0, 0, .35), 0xc08a3a), paint(cyl(.5, .5, .12, 12).rotateX(Math.PI / 2).translate(0, 0, -.35), 0xc08a3a)])
-  };
-  for (const k in GEO) GEO[k].computeBoundingSphere(); return GEO;
-}
+// ---------- instanced projectile bodies (designs in fx_bodies.js: one per weapon class and faction) ----------
 export class Shapes {
   constructor(scene, max = 140) {
     this.T = {}; this.max = max; const g = bodies(), M4 = this.M = new THREE.Matrix4(); this.S = new V(); void M4;
     for (const k in g) { const im = new THREE.InstancedMesh(g[k], toon(0xffffff, {vertexColors: true}), max), ol = new THREE.InstancedMesh(outlineGeo(g[k]), outlineMat, max); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); ol.instanceMatrix = im.instanceMatrix; im.frustumCulled = ol.frustumCulled = false; im.count = ol.count = 0; im.visible = ol.visible = false; scene.add(im, ol); this.T[k] = {im, ol, n: 0}; }
   }
-  put(type, p, q, s) { const t = this.T[type]; if (!t || t.n >= this.max) return; this.M.compose(p, q, this.S.set(s, s, s)); t.im.setMatrixAt(t.n++, this.M); }
+  put(type, p, q, s, side = 'a') { const t = this.T[type + '_' + side]; if (!t || t.n >= this.max) return; this.M.compose(p, q, this.S.set(s, s, s)); t.im.setMatrixAt(t.n++, this.M); }
   end() { for (const k in this.T) { const t = this.T[k]; if (t.n || t.im.count) { t.im.count = t.ol.count = t.n; t.im.visible = t.ol.visible = t.n > 0; t.im.instanceMatrix.needsUpdate = true; } t.n = 0; } }
 }
 
@@ -347,5 +337,5 @@ void main(){ float f = 1. - abs(dot(normalize(vN), normalize(vV))), rim = f * f 
   for (int i = 0; i < ${DOME_HITS}; i++) { float t = uTime - uHit[i].w; if (t > 0. && t < 1.3) { float d = acos(clamp(dot(vO, uHit[i].xyz), -1., 1.)) * uR, fr = t * (10. + uR * .5); float fade = 1. - t / 1.3; rip += (1. - smoothstep(0., .5 + uR * .05, abs(d - fr))) * fade; near += exp(-d * d / (4. + uR * .5)) * fade * fade; } }
   vec2 g = vec2(atan(vO.z, vO.x) * 3.82, vO.y * 5.); float hx = hex(g * max(1., floor(uR / 9.)));
   float a = (.05 + .55 * rim + hx * (.05 + .1 * rim + near * .7) + rip * .65 + near * .45) * uK; a *= .92 + .08 * sin(uTime * 2.2 + vO.y * 6.);
-  put(mix(uCol, vec3(1.), clamp(near * .6 + rip * .45, 0., .85)), clamp(a, 0., .95), .55); }`, {side: THREE.DoubleSide});
+  put(mix(uCol, vec3(1.), clamp(near * .4 + rip * .35, 0., .7)), clamp(a, 0., .9), .9); }`, {side: THREE.DoubleSide});
 }

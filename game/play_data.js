@@ -13,7 +13,7 @@ export const BUILD_ALL = [...T1_BUILD, ...T2_BUILD, ...T3_BUILD];
 const U = (domain, tier, m, e, buildTime, hp, speed, sight, weapons, x = {}) => ({kind: 'unit', domain, tier, cost: {m, e}, buildTime, hp, speed, sight, weapons, ...x});
 const B = (tier, m, e, buildTime, hp, fp, x = {}) => ({kind: 'building', domain: x.placement === 'water' ? 'water_building' : 'building', tier, cost: {m, e}, buildTime, hp, speed: 0, sight: 160, weapons: [], footprint: [fp, fp], ...x});
 
-// Fallback numbers (TA-like scale: build time is work units, a builder's buildPower is work units per second).
+// Fallback numbers (build time is work units, a builder's buildPower is work units per second).
 export const FALLBACK = {
   commander_t1: U('land', 1, 2500, 25000, 75000, 3200, 11, 280, [W('laser', 70, 150, .8)], {commander: true, buildPower: 300, buildRange: 90, builds: BUILD_ALL, upgradeTo: 'commander_t2', income: {m: 1.5, e: 20}, storage: {m: 600, e: 1200}, size: 9.5}),
   commander_t2: U('land', 2, 3000, 30000, 30000, 5600, 10, 320, [W('laser', 120, 170, .8), W('missile', 60, 220, 2.5, AA)], {commander: true, buildPower: 450, buildRange: 100, builds: BUILD_ALL, upgradeTo: 'commander_t3', income: {m: 2.5, e: 35}, storage: {m: 900, e: 1800}, size: 12}),
@@ -144,6 +144,9 @@ export function setEconomy(mod) { ECO = mod || null; }
 export function ecoReady() { return !!(ECO && ECO.DEFS && Object.keys(ECO.DEFS).length > 20); }
 const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
 const cache = new Map();
+// faction perk by id, or null when this side does not have it (or economy.js has no perks)
+export function getPerk(f, id) { return ECO?.FACTION?.[f]?.perks?.find(p => p.id === id) || null; }
+export const factionInfo = f => ECO?.FACTION?.[f] || null;
 export function clearDefCache() { cache.clear(); }
 
 function normWeapon(w, fb) {

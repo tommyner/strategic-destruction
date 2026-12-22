@@ -8,8 +8,10 @@
 import * as THREE from 'three';
 import {DEFS, TEAM} from './map_defs.js';
 import {makeNoise, rng, sm, lerp, clamp} from './map_noise.js';
-import {terrainMaterial, waterMaterial, vegU, dayU} from './map_shaders.js';
+import {waterField, riverFlow, wander} from './map_water.js';
+import {terrainMaterial, waterMaterial, vegU, dayU, sunU} from './map_shaders.js';
 import {instanceKit, tiledKit} from './map_veg.js';
+import {MARK} from './map_landmarks.js';
 import {buildNodeMarkers} from './map_nodes.js';
 import {buildSurround} from './map_surround.js';
 import {buildSky, buildWeather} from './map_weather.js';
@@ -24,6 +26,7 @@ export const MAPS = DEFS.map(d => ({id: d.id, name: d.name, biome: d.biome, size
 const TREE = {broadleaf: [2.6, 8, 35, 'tree'], round: [2.2, 7, 30, 'tree'], pine: [2.3, 8, 30, 'tree'], snowpine: [2.3, 8, 30, 'tree'], palm: [2.6, 9, 25, 'tree'], jungle: [4, 11, 55, 'tree'], cypress: [2.6, 7, 35, 'tree'], acacia: [3.4, 7, 30, 'tree'],
   dead: [1.4, 6, 15, 'tree'], cactus: [1.2, 5, 15, 'tree'], alien: [2.8, 7, 40, 'tree'], mushroom: [2.6, 5, 30, 'tree'], tube: [1.6, 6, 25, 'tree'], crystal: [1.8, 7, 60, 'crystal'],
   boulder: [2.6, 2.5, 0, 'rock', 8], spire: [2, 9, 0, 'rock', 10], basalt: [2, 5, 0, 'rock', 8], pillar: [2.6, 5, 0, 'rock', 5], pylon: [2, 14, 0, 'scrap', 45], tank: [3.6, 6, 0, 'scrap', 60], scrap: [2.4, 1.5, 0, 'scrap', 25]};
+const GROVE = new Set(['broadleaf', 'round', 'pine', 'snowpine', 'jungle', 'cypress', 'acacia', 'dead', 'cactus', 'alien', 'tube', 'mushroom', 'crystal', 'bush', 'fern']);
 const LOW = new Set(['grass', 'reeds', 'heather', 'lily']);
 const BASE_METAL = {nodes: .06, scarce: .02, rich: .1, everywhere: .75};
 
@@ -36,8 +39,10 @@ export function buildMap(id, opts = {}) {
   const st = def.prep ? def.prep(noise, rng(def.seed + 77)) : null;
   // hills keep some of their steepness when the map is spread out
   const hs = def.hs ?? 1.25, up = h => h < BASE ? h : BASE + (h - BASE) * hs, raw = h => h < BASE ? h : BASE + (h - BASE) / hs;
+  // coasts, banks and ridges wander a little instead of following the plain shapes of the recipes
+  const wan = wander(noise, def.wander ?? 1), hDef = (u, v) => { const q = wan(u, v); return def.height(q[0], q[1], noise, st); };
   const H = new Float32Array(W * W);
-  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) H[j * W + i] = up(def.height(-1 + 2 * i / N, -1 + 2 * j / N, noise, st));
+  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) H[j * W + i] = up(hDef(-1 + 2 * i / N, -1 + 2 * j / N));
   const starts = def.starts.map(([u, v]) => ({x: u * half, z: v * half}));
   // flatten start areas: a level core with room for several 40x40 pads, easing out into the landscape (always dry)
   const FR = def.flatR ?? 128, CORE = def.coreR ?? 76;
@@ -101,7 +106,7 @@ export function buildMap(id, opts = {}) {
   const geo = new THREE.PlaneGeometry(S, S, N, N); geo.rotateX(-Math.PI / 2); geo.deleteAttribute('uv');
   // ground colours: x lush, y metal patch, z special (lava, veins), w sand
   const maskAt = (x, z, h) => {
-    const u = x / half, v = z / half, hr = raw(h);
+    const [u, v] = wan(x / half, z / half), hr = raw(h);
     let lush = def.lush ? def.lush(u, v, hr, noise) : noise.u01(u * 3 + 10, v * 3 - 4, 3) * .8 + .3 + (def.lushK ?? 0);
     if (hasWater) lush += sm(8, 1, hr - level) * .2; lush -= sm(25, 50, hr) * .35;
     return [clamp(lush), 0, def.special ? def.special(u, v, hr, noise) : 0, def.sandMask ? def.sandMask(u, v, hr, noise) : 0];
@@ -113,34 +118,46 @@ export function buildMap(id, opts = {}) {
   // land beyond the border: same recipe, but hills there stay below the game camera
   const heightOut = (x, z) => {
     const cx = clamp(x, -half, half), cz = clamp(z, -half, half), d = Math.max(Math.abs(x - cx), Math.abs(z - cz)), hb = hAt(cx, cz);
-    let h = up(def.height(x / half, z / half, noise, st));
-    if (d < 70) h += (hb - up(def.height(cx / half, cz / half, noise, st))) * sm(70, 0, d);
+    let h = up(hDef(x / half, z / half));
+    if (d < 70) h += (hb - up(hDef(cx / half, cz / half))) * sm(70, 0, d);
     return Math.min(h, Math.max(18 + .36 * d, hb - .6 * d), 130);
   };
   const hAny = (x, z) => Math.abs(x) <= half && Math.abs(z) <= half ? hAt(x, z) : heightOut(x, z);
   const normalAt = (x, z) => { const e = step, dx = (hAny(x + e, z) - hAny(x - e, z)) / (2 * e), dz = (hAny(x, z + e) - hAny(x, z - e)) / (2 * e), l = Math.hypot(dx, 1, dz); return [-dx / l, 1 / l, -dz / l]; };
   if (o.surround) for (let i = 0; i <= N; i++) for (const k of [i, N * W + i, i * W, i * W + N]) { const v = normalAt(pos.getX(k), pos.getZ(k)); geo.attributes.normal.setXYZ(k, v[0], v[1], v[2]); }
-  const sh = {water: level, sandH: 1.6, snowLine: 9999, rockSlope: .28, strata: .22, ...def.shade};
+  const sh = {water: level, sandH: 1.6, snowLine: 9999, rockSlope: .28, strata: .22, wet: hasWater && def.water.style !== 'lava' ? {murk: .9, ...def.water} : null, ...def.shade};
+  const pal = groundTone(def.pal, def.shade?.tone ?? .84);
   { const t = Math.tan(Math.acos(1 - sh.rockSlope)) * hs / SPREAD * 1.08; sh.rockSlope = 1 - 1 / Math.sqrt(1 + t * t); if (sh.snowLine < 9000) sh.snowLine = up(sh.snowLine); sh.strata /= hs; }
-  const tmat = terrainMaterial(def.pal, sh);
+  const tmat = terrainMaterial(pal, sh);
   const terrain = new THREE.Mesh(geo, tmat); terrain.receiveShadow = true; terrain.castShadow = true; terrain.name = 'terrain'; root.add(terrain);
   let minH = Infinity; for (let k = 0; k < H.length; k++) minH = Math.min(minH, H[k]);
   // old diorama sides, only without the far land
   if (!o.surround) root.add(buildSkirt(H, N, S, Math.min(minH, level) - 14, def.pal, hasWater ? level : null, def.water));
   // ---------- water ----------
-  let wmat = null, sur = null;
+  let wmat = null, sur = null, field = null;
   const style = {water: 0, lava: 1, swamp: 2, alien: 3}[def.water.style] ?? 0;
   if (hasWater) {
-    const hd = new Uint16Array(W * W); for (let k = 0; k < H.length; k++) hd[k] = THREE.DataUtils.toHalfFloat(H[k]);
-    const ht = new THREE.DataTexture(hd, W, W, THREE.RedFormat, THREE.HalfFloatType); ht.minFilter = ht.magFilter = THREE.LinearFilter; ht.needsUpdate = true;
-    wmat = waterMaterial({...def.water, level, style}, ht, S, N); wmat.userData.ht = ht;
+    field = waterField({W, step, half, level, H, flow: riverFlow(def.rivers, wan, half)});
+    wmat = waterMaterial({...def.water, level, style, wind: def.wind}, field.tex, S, N); wmat.userData.ht = field.tex;
     const wg = new THREE.PlaneGeometry(S, S, 72, 72); wg.rotateX(-Math.PI / 2);
     const wm = new THREE.Mesh(wg, wmat); wm.position.y = level; wm.renderOrder = 2; wm.name = 'water'; root.add(wm);
     if (style === 1) { const l = new THREE.PointLight(0xff6a20, 2.5, S * .5, 1.2); l.position.set(0, level + 30, 0); root.add(l); }
   }
-  if (o.surround) { sur = buildSurround({S, N, H, W, hAt, heightOut, normalAt, mask: maskAt, tmat, level, hasWater, waterDef: def.water, style}); root.add(sur.group); }
+  if (o.surround) { sur = buildSurround({S, N, H, W, hAt, heightOut, normalAt, mask: maskAt, tmat, level, hasWater, waterDef: {...def.water, wind: def.wind}, style, field}); root.add(sur.group); }
   // ---------- vegetation ----------
   const zones = [...starts.map(s => ({x: s.x, z: s.z, big: 78, mid: 46, low: 16})), ...nodes.map(n => ({x: n.x, z: n.z, big: 19, mid: 15.5, low: 12.5})), ...vents.map(v => ({x: v.x, z: v.z, big: 18, mid: 15, low: 12}))];
+  // landmarks first: the nearest suitable spot to where the map wants them, kept clear of trees
+  const lms = [];
+  for (const m of def.marks || []) {
+    const [mr] = MARK[m.t], s = m.s ?? 1.25, lo = m.h?.[0] ?? 1, hi = m.h?.[1] ?? 60; let best = null, bs = 1e9;
+    for (let k = 0; k < 900; k++) {
+      const a = k * 2.39996, r = Math.sqrt(k / 900) * (m.r ?? .16) * half, x = m.u * half + Math.cos(a) * r, z = m.v * half + Math.sin(a) * r, R1 = mr * s * .7;
+      if (Math.abs(x) > half - 18 || Math.abs(z) > half - 18 || zones.some(e => (e.x - x) ** 2 + (e.z - z) ** 2 < (e.big + mr * s * .8) ** 2) || lms.some(l => (l.x - x) ** 2 + (l.z - z) ** 2 < 1600)) continue;
+      const hs4 = [[0, 0], [R1, 0], [-R1, 0], [0, R1], [0, -R1]].map(([a, b]) => hAt(x + a, z + b)), mn = Math.min(...hs4), rel = raw(hs4[0]) - level * hasWater; if (rel < lo || rel > hi || (hasWater && !m.wet && mn < level + .4)) continue;
+      const sc = (Math.max(...hs4) - mn) * 14 + r; if (sc < bs) { bs = sc; best = {x, y: (m.wet ? Math.max(mn, level - 2.5) : mn) - .2, z, s, ry: m.ry ?? R() * 6.28, c: new THREE.Color(m.c ?? 0xffffff), t: m.t}; }
+    }
+    if (best) { lms.push(best); zones.push({x: best.x, z: best.z, big: mr * s + 5, mid: mr * s + 2, low: mr * s * .8}); }
+  }
   const veg = new THREE.Group(), vegOut = new THREE.Group(); veg.name = 'vegetation'; vegOut.name = 'vegetationOutside'; root.add(veg, vegOut);
   const trees = [], treeRef = [], small = [], lod = []; // lod: ground cover tiles, skipped when far away
   let vegCount = 0;
@@ -148,16 +165,18 @@ export function buildMap(id, opts = {}) {
   for (const vs of def.veg) {
     const pts = [], far = [], cols = (vs.c || [0xffffff]).map(c => new THREE.Color(c)), info = TREE[vs.t];
     const pf = (vs.pf ?? 5) * 1.35, ox = R() * 50, oz = R() * 50, zone = info ? 'big' : LOW.has(vs.t) ? 'low' : 'mid', h0 = vs.h?.[0] ?? .7, h1 = vs.h?.[1] ?? 999;
+    // woods stand in groups with open ground between them, never as an even sprinkle
+    const pc = vs.patch ?? (GROVE.has(vs.t) && !vs.wet ? .48 : null), dens0 = (x, z) => pc == null ? 1 : .04 + sm(pc - .05, pc + .05, noise.u01(x / S * pf + ox, z / S * pf + oz, 3));
     const scatter = (target, list, span, H2, outside) => {
       for (let tries = 0; list.length < target && tries < target * 14; tries++) {
         const x = (R() - .5) * span, z = (R() - .5) * span, inside = Math.abs(x) < half - 3 && Math.abs(z) < half - 3;
         if (outside === inside) continue;
+        if (vs.t !== 'grass' && !vs.w && Math.min(1, dens0(x, z)) < R()) continue;
         const h = H2(x, z), dep = level - h; let y = h, sl = 0;
         if (vs.w === 'on') { if (dep < (vs.d?.[0] ?? 1.5) || dep > (vs.d?.[1] ?? 999)) continue; y = level; }
         else if (vs.w === 'under') { if (dep < (vs.d?.[0] ?? .6) || dep > (vs.d?.[1] ?? 6)) continue; }
         else { const rel = raw(h) - level; if (rel < h0 || rel > h1) continue; sl = outside ? 0 : slopeAt(x, z); if (sl > (vs.sl ?? .2)) continue; }
         let dens = vs.p ?? 1;
-        if (vs.patch != null) dens *= sm(vs.patch - .07, vs.patch + .07, noise.u01(x / S * pf + ox, z / S * pf + oz, 3));
         if (vs.f) dens *= vs.f(x / half, z / half, raw(h), sl, noise);
         if (vs.wet) dens *= sm(vs.wet, 0, h - level);
         if (R() > dens) continue;
@@ -167,7 +186,7 @@ export function buildMap(id, opts = {}) {
         list.push({x, y: y - (vs.w === 'on' ? 0 : .15 * s), z, s, ry: R() * Math.PI * 2, c, sy: vs.sy ? lerp(vs.sy[0], vs.sy[1], R()) : 1, tilt: vs.tilt ? [(R() - .5) * vs.tilt, (R() - .5) * vs.tilt] : null});
       }
     };
-    scatter(Math.round(vs.n * 1.3 * o.detail), pts, S - 6, hAt, false);
+    scatter(Math.round(vs.n * 1.18 * o.detail), pts, S - 6, hAt, false);
     if (o.surround && !LOW.has(vs.t)) scatter(Math.round(vs.n * .55 * o.detail), far, S * OUT, heightOut, true);
     vegCount += pts.length;
     const tk = tiledKit(vs.t, pts, S / 4, {shadow: !!info}); veg.add(tk.group); if (!info) lod.push(...tk.group.children);
@@ -178,6 +197,7 @@ export function buildMap(id, opts = {}) {
       treeRef.push(tk.refs[i]); trees.push({x: +p.x.toFixed(2), z: +p.z.toFixed(2), r: +(info[0] * p.s).toFixed(2), kind: info[3], type: vs.t, s: +p.s.toFixed(2), h: +(info[1] * p.s).toFixed(1), e: Math.round(info[2] * p.s), m: Math.round((info[4] || 0) * p.s)});
     });
   }
+  for (const l of lms) { const K = tiledKit(l.t, [l], S, {shadow: true}); veg.add(K.group); treeRef.push(K.refs[0]); const [r, h, m] = MARK[l.t]; trees.push({x: +l.x.toFixed(2), z: +l.z.toFixed(2), r: +(r * l.s).toFixed(2), kind: m ? 'rock' : 'tree', type: l.t, s: l.s, h: +(h * l.s).toFixed(1), e: m ? 0 : 120, m}); }
   const gone = new Uint8Array(trees.length);
   const hideTree = i => { if (i >= 0 && i < trees.length && !gone[i]) { gone[i] = 1; treeRef[i].g.userData.hide(treeRef[i].k); } };
   const burnTree = i => { if (i >= 0 && i < trees.length && !gone[i]) treeRef[i].g.userData.tint(treeRef[i].k, 0x2c2622); };
@@ -219,8 +239,8 @@ export function buildMap(id, opts = {}) {
   // haze: near and far follow the camera distance (see update), so the battlefield stays clear at every zoom and the far land melts into the sky
   const f0 = clamp((sk.fog?.[0] ?? .9) * .42, .12, .5) * S, f1 = clamp((sk.fog?.[1] ?? 3.2) * .5, .8, 1.36) * S, cam = {p: new THREE.Vector3(0, S * .5, S * .5), d: S * .7, seen: false};
   const fog = new THREE.Fog(sk.fogCol ?? sk.horizon, cam.d + f0, cam.d + f1);
-  terrain.onBeforeRender = (rn, sc, c) => { if (c.isPerspectiveCamera) { cam.p.setFromMatrixPosition(c.matrixWorld); cam.seen = true; } cam.day = clamp((sun.intensity / sunI - .12) / .88); };
-  const fogC = fog.color.clone(); let skyScene = null; dayU.value.set(1, 1, 1, 1);
+  terrain.onBeforeRender = (rn, sc, c) => { if (c.isPerspectiveCamera) { cam.p.setFromMatrixPosition(c.matrixWorld); cam.seen = true; } cam.day = clamp((sun.intensity / sunI - .12) / .88); const sd = sunU.value.copy(sun.position).sub(sun.target.position); if (sd.lengthSq() > 1e-6) sd.normalize(); else sd.copy(sunDir); };
+  const fogC = fog.color.clone(); let padV = -1, padT = 0, clock = 0; let skyScene = null; dayU.value.set(1, 1, 1, 1);
   followShadow(sun, cam, S);
   const wth = o.weather ? buildWeather(def, S, {height: hAt, snd: o.snd}) : null; if (wth) root.add(wth.group);
   const inv = new THREE.Vector3(), mc = new THREE.Color(), mc2 = new THREE.Color();
@@ -233,7 +253,7 @@ export function buildMap(id, opts = {}) {
     highlightNodes: (on = true) => marks?.highlightNodes(on), highlightVents: (on = true) => marks?.highlightVents(on),
     // flat map colour [r, g, b] 0..255 at a point, for the minimap
     colorAt(x, z) {
-      const h = hAt(x, z), p = def.pal, d = level - h; let c;
+      const h = hAt(x, z), p = pal, d = level - h; let c;
       if (d > .1) c = mc.set(def.water.shallow).lerp(mc2.set(def.water.deep), clamp(d / (def.water.depth ?? 9)));
       else {
         const sl = slopeAt(x, z), m = maskAt(x, z, h);
@@ -249,12 +269,17 @@ export function buildMap(id, opts = {}) {
     wind: {...def.wind}, energy: {...def.energy}, gravity: def.gravity ?? 1, sun, hemi,
     apply(scene) { skyScene = scene; scene.fog = fog; scene.background = new THREE.Color(sk.fogCol ?? sk.horizon); },
     update(dt, t, focus = focus0) {
+      // a missing or broken time would turn into NaN in the shaders and paint the ground black: keep an own clock for that case
+      dt = Number.isFinite(dt) ? dt : 0; clock = t = Number.isFinite(t) ? t : clock + dt; if (!Number.isFinite(focus.x + focus.y + focus.z)) focus = focus0;
+      sur?.setBorder(half - Math.max(Math.abs(focus.x), Math.abs(focus.z)));
       vegU.vTime.value = t; vegU.vWind.value = def.wind.strength; tmat.userData.u.tQ.value.w = t;
+      // ground levelled under a building near the coast: refresh depth and shoreline (at most twice a second)
+      if (field && pos.version !== padV && t - padT > .5) { if (padV >= 0) field.refresh(k => pos.getY(k)); padV = pos.version; padT = t; }
       if (wmat) wmat.uniforms.uTime.value = t; if (sur?.wmat) sur.wmat.uniforms.uTime.value = t;
       root.worldToLocal(inv.copy(cam.p)); cam.f = focus; cam.d = cam.seen ? Math.hypot(inv.x - focus.x, inv.y - level * hasWater, inv.z - focus.z) : S * .7;
       fog.near = cam.d + f0; fog.far = cam.d + f1;
       { // sky, haze and water follow the daylight the game puts on the sun
-        const k = cam.day ?? 1, q = dayU.value; q.set(lerp(.1, 1, k), lerp(.14, 1, k), lerp(.27, 1, k), k); fog.color.copy(fogC); fog.color.r *= q.x; fog.color.g *= q.y; fog.color.b *= q.z;
+        const k = cam.day ?? 1, q = dayU.value; q.set(lerp(.2, 1, k), lerp(.27, 1, k), lerp(.44, 1, k), k); fog.color.copy(fogC); fog.color.r *= q.x; fog.color.g *= q.y; fog.color.b *= q.z;
         if (skyScene?.background?.isColor) skyScene.background.copy(fog.color);
       } if (skyG) skyG.userData.dome.position.copy(inv);
       for (const g of lod) { const b = g.children[0]?.boundingSphere; if (b) g.visible = b.center.distanceTo(inv) - b.radius < 430; }
@@ -279,6 +304,13 @@ export function buildMap(id, opts = {}) {
   };
 }
 
+// Ground colours a little calmer than the plants and the armies standing on them, so units stand out.
+function groundTone(pal, k) {
+  const out = {}, c = new THREE.Color(), hsl = {};
+  for (const [n, v] of Object.entries(pal)) { if (n === 'special' || n === 'snow') { out[n] = v; continue; } c.set(v).getHSL(hsl); c.setHSL(hsl.h, hsl.s * k, hsl.l * (.9 + .1 * k)); out[n] = c.getHex(); }
+  return out;
+}
+
 // Keep the sun's shadow map tight around what the camera looks at (crisp shadows on big maps). Only the ortho bounds move,
 // so callers may still place the sun however they like.
 function followShadow(sun, cam, S) {
@@ -287,7 +319,7 @@ function followShadow(sun, cam, S) {
     a.setFromMatrixPosition(light.matrixWorld); b.setFromMatrixPosition(light.target.matrixWorld); look.lookAt(a, b, up).setPosition(a).invert();
     const rad = Math.min(S * .74, Math.max(120, cam.d * 1.02 + 40)), f = cam.f; if (f) v.set(f.x, 0, f.z).applyMatrix4(look); else v.set(0, 0, 0);
     const px = 2 * rad / sh.mapSize.x, x = Math.round(v.x / px) * px, y = Math.round(v.y / px) * px;
-    c.left = x - rad; c.right = x + rad; c.top = y + rad; c.bottom = y - rad; c.near = 1; c.far = S * 2.4; c.updateProjectionMatrix(); sh.normalBias = Math.min(1.2, .12 + px * 1.6);
+    c.left = x - rad; c.right = x + rad; c.top = y + rad; c.bottom = y - rad; c.near = 1; c.far = S * 2.4; c.updateProjectionMatrix(); sh.normalBias = Math.min(1.4, .3 + px * 1.8);
     base(light);
   };
 }

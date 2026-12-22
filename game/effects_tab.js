@@ -48,6 +48,7 @@ const GROUPS = [
     ['shield', 'Shield hits', 'Dome with ripples from every hit.'],
     ['shield_break', 'Shield breaks', 'The dome collapses, then comes back up.']]],
   ['Support', [
+    ['bodies', 'Projectile line-up', 'Every shell, rocket, missile, torpedo and bomb: Aegis above, Vex below.'],
     ['nano', 'Construction spray', 'Builder assembles a structure.'],
     ['mine_land', 'Land mine', 'A tall fountain of earth.']]],
   ['Strategic', [
@@ -92,7 +93,8 @@ function waterMat() {
 void main(){ vec2 p = vW.xz; float d = -hgt(p), n = mn(p * .06 + t * vec2(.05, .03)) * .6 + mn(p * .19 - t * vec2(.07, .02)) * .4; float k = clamp(d / 11., 0., 1.);
   vec3 c = mix(vec3(.36, .82, .90), vec3(.16, .60, .88), edge(k - .16 + (n - .5) * .1, .03)); c = mix(c, vec3(.11, .49, .80), edge(k - .5 + (n - .5) * .16, .03)); c = mix(c, vec3(.09, .43, .74), edge(k - .92 + (n - .5) * .1, .03));
   float foam = 1. - smoothstep(.1 + n * .35, .22 + n * .4, d + .08 * sin(t * 1.3 + p.y * .08)); float w1 = d - 1.1 - .35 * sin(t * .8 + n * 5.); foam = max(foam, (1. - smoothstep(.05, .12, abs(w1))) * step(.42, n) * .7);
-  float gl = smoothstep(.93, .97, sin(p.x * .23 + p.y * .15 + t * 1.3 + n * 7.)) * smoothstep(.56, .6, mn(p * .08 + t * .04)) * .26; c = mix(c, vec3(1.), max(foam, gl)); float a = max(mix(.45, .84, smoothstep(0., 5., d)), foam);
+  float gl = smoothstep(.55, .95, mn(p * vec2(.035, .11) + t * vec2(.05, .02))) * .1; // calm, broad light bands
+  c = mix(c, vec3(1.), max(foam, gl)); float a = max(mix(.45, .84, smoothstep(0., 5., d)), foam);
   gl_FragColor = vec4(c, a);\n#include <fog_fragment>\n}`});
 }
 function baseScene(sky) {
@@ -139,7 +141,7 @@ function place(key) {
   const [id, side, fb, size, x, z, ry, y] = SLOTS[key], m = build(id, side, fb || (() => { const g = G(), k = new THREE.Mesh(sph(1, 14, 10), toon(0x3a3f46)); k.position.y = -.2; g.add(k); return g; }));
   const box = new THREE.Box3().setFromObject(m), sz = box.getSize(new V()), k = size / Math.max(sz.x, sz.z, sz.y * .6, .01);
   const h = G(); h.add(m); h.scale.setScalar(k); h.rotation.y = ry; h.position.set(x, y ?? hgt(x, z), z);
-  h.userData = {key, id, box: box.clone(), ud: m.userData || {}, home: h.position.clone(), yaw0: ry, aim: null, s0: k};
+  h.userData = {key, id, box: box.clone(), ud: m.userData || {}, home: h.position.clone(), yaw0: ry, aim: null, s0: k}; if (m.userData?.demo) m.userData.demo = false; // the gallery's door demo would clash with real launches
   return h;
 }
 
@@ -163,8 +165,8 @@ function buildEffects() {
   tree(cyl(.35, .5, 2.8, 8), 0, 1, [0x7a5232]); tree(sph(1.7, 14, 10), 0, 3.4, [0x4fae3b, 0x66c24a]); tree(sph(1.2, 12, 9), .9, 4.2, [0x5fbf45, 0x55b040]);
   const u = {}; for (const k in SLOTS) { u[k] = place(k); s.add(u[k]); }
   u.a_bomber.visible = u.a_hbomb.visible = false;
-  const fx = new FX(s, hgt, snd, {waterLevel: 0});
-  const dome = fx.shieldDome(u.v_cmd.position.clone().add(new V(0, 4.5, 0)), 7.5, 0xff9a4a); dome.visible = false;
+  const fx = new FX(s, hgt, snd, {waterLevel: 0, surface: (x, z) => hgt(x, z) < 1.7 ? 'sand' : 'soil'});
+  const dome = fx.shieldDome(u.v_cmd.position.clone().add(new V(0, 4.5, 0)), 7.5, 0xff7a2e); dome.visible = false;
   E = {scene: s, cam, ctl, fx, u, water, t: 0, battle: false, next: 0, dome, jet: {st: 'fly', a: 0}, focus: null, follow: true, nextSilo: 25};
 }
 
@@ -199,16 +201,20 @@ function char(h, on) {
     if (on) { if (!o.userData.m0) { o.userData.m0 = o.material; o.material = o.material.isMeshBasicMaterial ? CHAR2 : CHAR; } }
     else if (o.userData.m0) { o.material = o.userData.m0; delete o.userData.m0; } });
 }
+// silo doors open, the missile leaves with the effect, then the doors close again
+function openSilo(h) { const d = h.userData.ud, fx = E.fx; if (!d.openDoors) return; d.demo = false; fx.emit(12, k => { d.openDoors(k < .85 ? 1 : (1 - k) / .15); if (d.missile) d.missile.visible = false; }); }
 const busy = {}, tmp = new V();
 function once(k, dur) { if (busy[k] && busy[k] > E.t) return false; busy[k] = E.t + dur; return true; }
 
 // ---------- actions ----------
+// who fires what in this scene (everything else is Aegis)
+const VEX = new Set(['sniper', 'howitzer', 'missiles', 'strafe', 'water_miss', 'torpedo', 'rail', 'plasma_orange', 'interceptor']);
 function fire(a, auto = false) {
-  const {u, fx} = E; snd.setEar?.(E.cam.position, new V(1, 0, 0).applyQuaternion(E.cam.quaternion));
+  const {u, fx} = E; fx.setSide(VEX.has(a) ? 'v' : 'a'); snd.setEar?.(E.cam.position, new V(1, 0, 0).applyQuaternion(E.cam.quaternion));
   switch (a) {
     case 'mg': { focus(-12, 20, 70); const t = centre('v_bot', .55); fx.mgBurst(() => mz('a_bot'), t, {n: 14, rate: 11, spread: 1.8}); break; }
     case 'chaingun': { focus(-10, 30, 75); const t = gnd(centre('v_bot').add(new V(-4, 0, 6))); t.y += .5; aim('a_hbot', t); fx.chaingun(() => mz('a_hbot'), t, {dur: 1.8, walk: new V(0, 0, -16), spread: .9}); break; }
-    case 'sniper': { focus(-6, 30, 80); fx.sniper(() => mz('v_cmd'), centre('a_bot', .6)); later(.05, () => fx.armorHit(centre('a_bot', .6), new V(-1, 0, 0), {sc: .7})); break; }
+    case 'sniper': { focus(-6, 30, 80); fx.sniper(() => mz('v_cmd'), centre('a_bot', .6)); break; }
     case 'armor': { focus(-12, 6, 70); const t = centre('v_tank', .55); fx.mgBurst(() => mz('a_bot'), t, {n: 16, rate: 12, spread: 1.2, metal: true, cal: 'hmg'}); later(.6, () => fx.armorHit(t, new V(-1, 0, 0), {sc: 1.1})); break; }
     case 'cannon': {
       focus(-14, 6, 70); const t = centre('v_tank', .5); aim('a_tank', t);
@@ -217,26 +223,26 @@ function fire(a, auto = false) {
     }
     case 'mortar': { focus(-24, -8, 95); const tg = centre('v_bot');
       for (let i = 0; i < 4; i++) later(i * .45, () => fx.mortar(mz('a_mortar', i), gnd(near(tg, 14)), {sc: 1.1})); break; }
-    case 'howitzer': { focus(-20, -6, 120); for (let i = 0; i < 2; i++) later(i * 1.6, () => { const t = gnd(near(new V(-44, 0, -8), 16)); aim('v_arty', t, .5); fx.howitzer(mz('v_arty'), t, {sc: 2}); }); break; }
+    case 'howitzer': { focus(-20, -6, 120); for (let i = 0; i < 2; i++) later(i * 1.6, () => { const t = gnd(near(new V(-44, 0, -8), 16)); aim('v_arty', t, .5); fx.howitzer(mz('v_arty'), t, {sc: 2, side: 'v'}); }); break; }
     case 'arty': { focus(-20, -20, 140); const t = gnd(new V(20 + Math.random() * 14, 0, -14 + (Math.random() - .5) * 16)); aim('a_arty', t, .55); later(.05, () => fx.howitzer(mz('a_arty'), t, {sc: 2.4, T: 3.4})); break; }
     case 'rocket_arty': { focus(-22, -4, 120); aim('a_rock', new V(14, 0, -4), .6); fx.rocketSalvo(() => mz('a_rock', Math.floor(Math.random() * 12)), new V(14, 0, -2), {n: 12, spread: 13, interval: .1, sc: .8}); break; }
-    case 'missiles': { focus(-24, 24, 95); for (let i = 0; i < 6; i++) later(i * .16, () => { const t = gnd(near(i % 2 ? u.a_tank.position : u.a_bot.position, 8)); fx.missile(mz('v_heli', i), t, 1.5 + Math.random() * .4); }); break; }
+    case 'missiles': { focus(-24, 24, 95); for (let i = 0; i < 6; i++) later(i * .16, () => { const t = gnd(near(i % 2 ? u.a_tank.position : u.a_bot.position, 8)); fx.missile(mz('v_heli', i), t, 1.5 + Math.random() * .4, .8, {side: 'v'}); }); break; }
     case 'aa_missile': { if (E.jet.st !== 'fly') return; focus(50, -4, 120);
-      for (let i = 0; i < 2; i++) later(i * .5, () => fx.aaMissile(mz('a_ship').add(new V(0, 2, 0)), u.v_jet, {speed: 85, onHit: t => { if (E.jet.st === 'fly') jetDown(); }})); break; }
+      for (let i = 0; i < 2; i++) later(i * .5, () => fx.aaMissile(mz('a_ship').add(new V(0, 7, 0)), u.v_jet, {speed: 85, onHit: t => { if (E.jet.st === 'fly') jetDown(); }})); break; }
     case 'flak': { if (E.jet.st !== 'fly') return; focus(50, -4, 120);
       fx.flakSalvo(() => mz('a_ship').add(new V(0, 2, 0)), u.v_jet, {n: 14, interval: .2, spread: 8, hit: u.v_jet, hitR: 3.2, onHit: () => { if (E.jet.st === 'fly' && Math.random() < .5) jetDown(); }}); break; }
     case 'bombs': { if (E.run) return; focus(0, -2, 120); E.run = {t: 0, n: 0}; u.a_bomber.visible = true; snd.jet(3.6, {p: new V(0, 30, 0)}); break; }
     case 'carpet': { if (E.carpet) return; focus(10, 0, 140); E.carpet = {t: 0, dropped: false}; u.a_hbomb.visible = true; snd.jet(5, {p: new V(0, 40, 0), v: 1.3}); break; }
     case 'strafe': { focus(-22, 24, 90); const t = gnd(new V(-30, 0, 30)); t.y += .4;
       fx.chaingun(() => mz('v_heli'), t, {dur: 1.6, walk: new V(0, 0, -20), rate: 22, sc: .6});
-      later(.9, () => { for (let i = 0; i < 4; i++) later(i * .12, () => fx.missile(mz('v_heli', i), gnd(near(new V(-30, 0, 14), 10)), .9, .7)); }); break; }
+      later(.9, () => { for (let i = 0; i < 4; i++) later(i * .12, () => fx.missile(mz('v_heli', i), gnd(near(new V(-30, 0, 14), 10)), .9, .7, {side: 'v'})); }); break; }
     case 'naval_guns': { focus(46, -16, 120);
       for (let i = 0; i < 4; i++) later(i * .55, () => { const m = mz('a_ship', i), t = gnd(near(new V(22, 0, -16), 16)); aim('a_ship', t); fx.muzzle(m, t.clone().sub(m).normalize(), 1.6); snd.cannon({p: m}); fx.shell(m, t, 1.4, {speed: 110}); }); break; }
     case 'water_miss': { focus(56, -18, 110);
-      for (let i = 0; i < 5; i++) later(i * .5, () => { const t = new V(72 + (Math.random() - .5) * 40, 0, -26 + (Math.random() - .5) * 28); if (Math.abs(t.x - 72) < 12 && Math.abs(t.z + 26) < 6) t.z += 12; aim('v_arty', t, .45); fx.howitzer(mz('v_arty'), t, {sc: 1.6, T: 2.4}); }); break; }
+      for (let i = 0; i < 5; i++) later(i * .5, () => { const t = new V(72 + (Math.random() - .5) * 40, 0, -26 + (Math.random() - .5) * 28); if (Math.abs(t.x - 72) < 12 && Math.abs(t.z + 26) < 6) t.z += 12; aim('v_arty', t, .45); fx.howitzer(mz('v_arty'), t, {sc: 1.6, T: 2.4, side: 'v'}); }); break; }
     case 'torpedo': { focus(70, 6, 100); const m = mz('v_sub'); m.y = -2.2; fx.torpedo(m, new V(u.a_ship.position.x, -1.5, u.a_ship.position.z + 4)); break; }
     case 'depth_charge': { focus(72, 6, 100);
-      for (let i = 0; i < 4; i++) later(i * .4, () => fx.depthCharge(u.a_ship.position.clone().add(new V((Math.random() - .5) * 4, 3, -10)), near(u.v_sub.position, 10), {sc: 1.8, fuse: 1.2 + i * .15})); break; }
+      for (let i = 0; i < 4; i++) later(i * .4, () => fx.depthCharge(u.a_ship.position.clone().add(new V(i % 2 ? 3.4 : -3.4, 3, 8)), near(u.v_sub.position, 10), {sc: 1.8, fuse: 1.2 + i * .15})); break; }
     case 'laser': { focus(-14, 18, 80); const tg = u.v_tank; fx.laser(() => mz('a_cmd'), () => centre('v_tank', .6), {dur: 1.8, col: 0x7fe6ff}); break; }
     case 'rail': { focus(-12, 6, 75); const t = centre('a_tank', .5); aim('v_tank', t); fx.rail(() => mz('v_tank'), t, {col: 0xffa04a}); later(.22, () => fx.armorHit(t, new V(1, 0, 0), {sc: 1.2})); break; }
     case 'plasma_blue': { focus(-30, -20, 150); const t = centre('v_fac', .2); aim('a_plasma', t, .5); fx.plasma(() => mz('a_plasma'), gnd(t.clone()), {col: 'blue', n: 3, interval: .45, arc: true, spread: 8, sc: 1.1}); break; }
@@ -244,21 +250,21 @@ function fire(a, auto = false) {
     case 'shield': { focus(-6, 32, 85); E.dome.userData.set(1); busy.dome = E.t + 4;
       const c = E.dome.position, t = c.clone().add(new V(-7.5, -1.5, 0));
       fx.mgBurst(() => mz('a_bot'), t, {n: 12, rate: 11, spread: 1.5, hit: false});
-      for (let i = 0; i < 12; i++) later(i / 11 + .12, () => fx.shieldHit(t.clone().add(new V(0, (Math.random() - .5) * 4, (Math.random() - .5) * 5)), c, 7.5, {col: 0xff9a4a, sc: .6}));
-      aim('a_tank', c); later(.4, () => { const m = mz('a_tank'); fx.muzzle(m, c.clone().sub(m).normalize(), 1.3); snd.cannon({p: m}); fx.shell(m, t, 1, {onHit: p => fx.shieldHit(p, c, 7.5, {col: 0xff9a4a, sc: 1.6})}); }); break; }
+      for (let i = 0; i < 12; i++) later(i / 11 + .12, () => fx.shieldHit(t.clone().add(new V(0, (Math.random() - .5) * 4, (Math.random() - .5) * 5)), c, 7.5, {col: 0xff7a2e, sc: .6}));
+      aim('a_tank', c); later(.4, () => { const m = mz('a_tank'); fx.muzzle(m, c.clone().sub(m).normalize(), 1.3); snd.cannon({p: m}); fx.shell(m, t, 1, {onHit: p => fx.shieldHit(p, c, 7.5, {col: 0xff7a2e, sc: 1.6})}); }); break; }
     case 'gatling': { focus(-8, 4, 75); const t = gnd(centre('v_tank').add(new V(-5, 0, 0))); aim('a_gat', t); fx.gatling(() => mz('a_gat', 0), t, {dur: 1.8, walk: new V(0, 0, 14)}); break; }
     case 'rail_arty': { focus(-26, 0, 130); const t = gnd(new V(18, 0, 16)); aim('a_rail', t, .06); fx.railArtillery(() => mz('a_rail'), t, {charge: .35, T: .22}); break; }
     case 'continental': { if (!once('cont', 6)) return; focus(-50, 0, 210); const t = gnd(new V(4, 0, -140)); aim('a_cont', t, .7); later(.05, () => fx.continentalCannon(mz('a_cont'), t, {T: 5})); later(3.4, () => focus(4, -130, 170)); break; }
     case 'mine': { focus(62, -4, 90); const m = u.v_mine; fx.mineBlast(new V(m.position.x, -1, m.position.z), 1.8); break; }
     case 'mine_land': { focus(-14, -4, 80); fx.mineBlast(gnd(new V(-14, 0, -2)), 1.6); break; }
     case 'amphib': { focus(56, 70, 85); E.amph = 7; if (E.wake) E.wake.stop(); E.wake = fx.underwaterTrail(u.a_amph, {dur: 7}); break; }
+    case 'bodies': { fx.showBodies(new V(-12, hgt(-12, 22) + 3, 22), 14); focus(-12, 22, 44); break; }
     case 'nano': { focus(-64, 58, 60); const h = u.a_site; fx.nano(() => mz('a_build'), () => centre('a_site', .5), 0x7fe6ff, {dur: 4, w: 3}); fx.emit(4, k => { h.scale.y = h.userData.s0 * (.08 + .92 * k); }); break; }
-    case 'interceptor': { if (!once('silo', 11)) return; focus(-30, -60, 230); const h = fx.strategicStrike(mz('a_silo'), new V(20, 0, -80), {sc: 4.5, T: 6}); later(5.2, () => fx.interceptor(() => mz('v_am', 0), h, {T: 1.1})); break; }
-    case 'doomsday': { if (!once('doom', 36)) return; if (E.follow) E.track = true; const h = u.a_doom.userData.ud, t = gnd(new V(10, 0, -150));
-      if (h.openDoors) { fx.emit(1.2, k => h.openDoors(k)); later(9, () => fx.emit(1.5, k => h.openDoors(1 - k))); } if (h.missile) h.missile.visible = false;
-      E.silo = fx.doomsday(mz('a_doom'), t, 9, {onImpact: () => { E.track = false; if (h.missile) later(20, () => { h.missile.visible = true; }); }}); later(5.5, () => { if (E.follow) { E.track = false; E.focus = {t: new V(0, 55, -120), dist: 520}; } }); break; }
+    case 'interceptor': { if (!once('silo', 11)) return; focus(-30, -60, 230); openSilo(u.a_silo); const h = fx.strategicStrike(mz('a_silo'), new V(20, 0, -80), {sc: 4.5, T: 6, side: 'a'}); later(5.2, () => fx.interceptor(() => mz('v_am', 0), h, {T: 1.1, side: 'v'})); break; }
+    case 'doomsday': { if (!once('doom', 36)) return; if (E.follow) E.track = true; const t = gnd(new V(10, 0, -150)); openSilo(u.a_doom);
+      E.silo = fx.doomsday(mz('a_doom'), t, 9, {onImpact: () => { E.track = false; }}); later(5.5, () => { if (E.follow) { E.track = false; E.focus = {t: new V(0, 55, -120), dist: 520}; } }); break; }
     case 'shield_break': { focus(-6, 32, 85); E.dome.visible = true; busy.dome = E.t + 4; E.dome.userData.set(1); later(.6, () => fx.shieldBreak(E.dome)); later(2, () => fx.shieldRaise(E.dome)); break; }
-    case 'silo': { if (!once('silo', 16)) return; if (E.follow) E.track = true;
+    case 'silo': { if (!once('silo', 16)) return; openSilo(u.a_silo); if (E.follow) E.track = true;
       E.silo = fx.strategicStrike(mz('a_silo'), new V(40, 0, -58), {sc: 4.5, T: 6, onImpact: () => { E.track = false; E.focus = E.follow ? {t: new V(30, 0, -50), dist: 220} : null; }}); break; }
     case 'demolish': { if (!once('fac', 14)) return; focus(20, -40, 110); const h = u.v_fac;
       fx.buildingDestroy(h.position.clone(), 16, {obj: h, h: 9, burn: 12, keep: 11, onRubble: () => { h.visible = false; }});

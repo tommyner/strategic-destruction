@@ -13,12 +13,12 @@ const GC = new Map();
 export const gc = (k, f) => { let g = GC.get(k); if (!g) { g = f(); GC.set(k, g); } return g; };
 // placed copy of a geometry (for merging): position, rotation, scale
 const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
-export function at(geo, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) {
+export function at(geo, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx, ord = 'XYZ') {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', geo.getAttribute('position').clone()); g.setAttribute('normal', geo.getAttribute('normal').clone());
   const n = g.getAttribute('position').count;
   g.setIndex(geo.index ? geo.index.clone() : [...Array(n).keys()]);
   if (sx * sy * sz < 0) { const a = g.index.array; for (let i = 0; i < a.length; i += 3) { const q = a[i]; a[i] = a[i + 1]; a[i + 1] = q; } } // mirrored copy: keep faces outward
-  return g.applyMatrix4(_m4.compose(V3(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), V3(sx, sy, sz)));
+  return g.applyMatrix4(_m4.compose(V3(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz, ord)), V3(sx, sy, sz)));
 }
 // many small copies as ONE cached part: list() returns an array of at(...) geometries
 export const merged = (key, list) => gc('mg' + key, () => mergeVertices(mergeGeometries(list()), 1e-4));
@@ -200,7 +200,7 @@ export function aTurret(par, o) {
     if (brake) { P(bar, barrel(cal * 1.5, blen * .09), D(), bx, 0, blen * .925); P(bar, gc('bore' + cal, () => cyl(cal * .8, cal * .8, .04, 16).rotateX(Math.PI / 2)), TR(), bx, 0, blen * 1.015 + .01, 0, 0, 0, false); }
     mzs.push(muzzle(bar, bx, 0, blen + .1));
   }
-  P(bar, barrel(.05, .6, 8), D(), w * .2 + twin * 1.6, .12, 0);
+  P(bar, barrel(.05, .6, 8), D(), w * .17 + twin * .8, .1, .05);
   if (cupola) {
     P(tur, lathe([[0, 0], [.42, 0], [.45, .2], [.36, .34], [0, .38]]), L(), w * .22, h * .97, -l * .14);
     P(tur, cyl(.3, .3, .06, 16), D(), w * .22, h * .97 + .4, -l * .14);
@@ -209,7 +209,7 @@ export function aTurret(par, o) {
   }
   P(tur, loft([{z: 0, w: .42, h: .36, n: 4}, {z: .55, w: .42, h: .36, n: 4}]), D(), -w * .25, h + .18, l * .1);
   P(tur, sph(.14, 10, 8), glass(0x7fe6ff), -w * .25, h + .18, l * .1 + .56);
-  if (ant) { P(tur, cyl(.022, .035, 2.6, 6), D(), -w * .4, h + 1.3, -l * .42); P(tur, sph(.06, 8, 6), D(), -w * .4, h + 2.62, -l * .42); }
+  if (ant) { P(tur, cyl(.022, .035, 2.6, 6), D(), -w * .34, h * .86 + 1.3, -l * .4); P(tur, sph(.06, 8, 6), D(), -w * .34, h * .86 + 2.62, -l * .4); }
   if (smoke) for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) {
     const m = P(tur, barrel(.07, .34, 8), D(), sx * w * .42, h * .74 + i * .02, l * .14 + i * .16); m.rotation.order = 'YXZ'; m.rotation.set(-.55, sx * .7, 0);
   }
@@ -220,29 +220,29 @@ export function aWheels(par, axles, x, r, w) {
   const k = [axles.join(), x, r, w].join('|'), all = f => axles.flatMap(z => [-1, 1].flatMap(s => f(s * x, z, s)));
   P(par, merged('wht' + k, () => all((q, z) => [at(wheelGeo(r, w), q, r, z)])), TR());
   P(par, merged('whl' + k, () => all((q, z) => [...Array(12)].map((_, i) => at(cyl(r * .055, r * .055, w * .8, 5), q, r + Math.cos(i * .524 + .26) * r * .985, z + Math.sin(i * .524 + .26) * r * .985, 0, 0, Math.PI / 2)))), TR(), 0, 0, 0, 0, 0, 0, false);
-  P(par, merged('whh' + k, () => all((q, z) => [at(hubGeo(r * .55, w * 1.04), q, r, z)])), ME());
+  P(par, merged('whh' + k, () => [...all((q, z) => [at(hubGeo(r * .55, w * 1.04), q, r, z)]), ...axles.map(z => at(cyl(r * .16, r * .16, x * 2, 10), 0, r, z, 0, 0, Math.PI / 2))]), ME()); // hubs and axles
   P(par, merged('whc' + k, () => all((q, z, s) => [at(hubGeo(r * .2, w * 1.14), q, r, z), ...[0, 1, 2, 3, 4].map(i => at(sph(r * .06, 6, 5), q + s * w * .53, r + Math.cos(i * 1.257) * r * .38, z + Math.sin(i * 1.257) * r * .38))])), D());
 }
 // closed radar dish with a receiver, facing +z; radius r
-function dishOn(par, r) {
+export function dishOn(par, r) {
   P(par, gc('dsh' + r, () => lathe([[0, 0], [r * .5, r * .07], [r, r * .3], [r * 1.04, r * .36], [r * .98, r * .4], [r * .5, r * .17], [0, r * .1]], 28).rotateX(Math.PI / 2)), L());
   P(par, merged('dsr' + r, () => [rod(V3(0, -r * .7, r * .2), V3(0, 0, r * .75), r * .045, 6), at(sph(r * .12, 10, 8), 0, 0, r * .75), at(sph(r * .22, 12, 8), 0, 0, -r * .02)]), D());
 }
 // flat windscreen on a sloped cab front (tilt < 0 leans the top back), with a dark centre post
-function screen(par, w, h, x, y, z, tilt, ry = 0) {
+export function screen(par, w, h, x, y, z, tilt, ry = 0) {
   const b = G(); b.position.set(x, y, z); b.rotation.order = 'YXZ'; b.rotation.set(tilt, ry, 0); par.add(b);
   P(b, gc(`scr${w},${h}`, () => loft([{z: -.05, w: w + .14, h: h + .14, n: 7}, {z: .04, w: w + .14, h: h + .14, n: 7}], 24)), D());
   P(b, merged(`scg${w},${h}`, () => (w > 1.3 ? [-1, 1] : [0]).map(s => at(loft([{z: 0, w: w > 1.3 ? w / 2 - .06 : w, h, n: 8}, {z: .07, w: w > 1.3 ? w / 2 - .06 : w, h, n: 8}], 24), s * w / 4, 0, .01))), toon(0x8fd4f5));
 }
 // louvre block: n dark slats, lying flat, w across x and length l along z
-const louvre = (w, l, n) => merged(`lv${w},${l},${n}`, () => [...Array(n)].map((_, i) => at(loft([{z: -l / n * .3, w, h: .1, n: 5}, {z: l / n * .3, w, h: .1, n: 5}], 12), 0, 0, (i - (n - 1) / 2) * l / n)));
+export const louvre = (w, l, n) => merged(`lv${w},${l},${n}`, () => [...Array(n)].map((_, i) => at(loft([{z: -l / n * .3, w, h: .1, n: 5}, {z: l / n * .3, w, h: .1, n: 5}], 12), 0, 0, (i - (n - 1) / 2) * l / n)));
 const turretSway = (tur, f = .5, a = .4, ph = 0) => t => { tur.rotation.y = Math.sin(t * f + ph) * a; };
 
 // =================== COMMANDER (T1 -> T2 -> T3) ===================
 function commander(tier) {
   const g = G(), root = G(); g.add(root); root.scale.setScalar([1, 1.26, 1.58][tier - 1]);
   const body = G(); root.add(body);
-  const legs = [-1, 1].map(sx => aLeg(body, sx * 1.35, 4.3, 1.3, {tasset: true, spike: tier === 3}));
+  const legs = [-1, 1].map(sx => aLeg(body, sx * [1.1, 1.6, 1.45][tier - 1], 4.3, [1.05, 1.35, 1.4][tier - 1], {tasset: tier > 1, spike: tier === 3}));
   P(body, vloft([{z: 3.85, w: 2.2, h: 1.5, n: 3}, {z: 4.4, w: 3.0, h: 1.75, n: 3}, {z: 5.0, w: 2.3, h: 1.5, n: 3}]), D());
   plate(body, [[-.55, .35], [.55, .35], [.32, -.75], [-.32, -.75]], .26, L(), 0, 4.3, .9, .12);
   const torso = G(); body.add(torso);
@@ -261,7 +261,7 @@ function commander(tier) {
   P(head, fin([[0, .55], [.5, .15], [.5, -.6], [0, -.72]], .15), M(), 0, 1.0, 0);
   // pauldrons
   for (const sx of [-1, 1]) {
-    const pg = G(); pg.position.set(sx * 2.35, 7.35, 0); pg.rotation.z = sx * -.28; torso.add(pg);
+    const pg = G(); pg.position.set(sx * [2.15, 2.6, 2.35][tier - 1], [7.2, 7.45, 7.35][tier - 1], 0); pg.rotation.z = sx * -.28; pg.scale.setScalar([.78, 1.28, 1][tier - 1]); torso.add(pg);
     P(pg, halfDome(1.05), M()).scale.set(1.15, 1.0, 1.25);
     P(pg, tor(1.05, .13, 28), L(), 0, 0, 0, Math.PI / 2).scale.set(1.15, 1.25, 1);
     P(pg, halfDome(.7), L(), 0, .25, 0).scale.set(1.1, .9, 1.25);
@@ -272,31 +272,38 @@ function commander(tier) {
     P(torso, sph(.5), ME(), sx * 2.5, 5.25, 0);
   }
   // signature weapon: Aegis "Lance" arm cannon (its right arm, -x)
-  const lance = G(); lance.position.set(-2.5, 5.25, 0); torso.add(lance);
+  const lm = [], lances = (tier === 3 ? [-1, 1] : [-1]).map(side => {
+  const lance = G(); lance.position.set(side * 2.5, 5.25, 0); torso.add(lance);
   P(lance, loft([{z: -.9, w: .9, h: 1, n: 3}, {z: -.6, w: 1.3, h: 1.4, n: 3}, {z: 1.3, w: 1.2, h: 1.3, n: 3}, {z: 1.75, w: .85, h: .95, n: 3}]), M());
   P(lance, loft([{z: -.5, w: .6, h: .12, y: .7, n: 5}, {z: 1.2, w: .5, h: .12, y: .66, n: 5}]), L());
-  const bx = tier === 3 ? [-.3, .3] : [0], br = tier === 1 ? .28 : .32, bl = [3.4, 3.8, 4.2][tier - 1];
-  const lm = [];
+  const bx = tier === 3 ? [-.3, .3] : [0], br = tier === 1 ? .28 : .32, bl = [2.9, 3.8, 3.4][tier - 1];
   for (const x of bx) {
     P(lance, barrel(br, bl), ME(), x, 0, 1.6);
     P(lance, barrel(br * 1.45, .65), D(), x, 0, 1.6 + bl - .55);
     lm.push(muzzle(lance, x, 0, 1.75 + bl));
   }
-  for (let i = 0; i < 3; i++) P(lance, tor(tier === 3 ? .66 : .44, .1, 20), GL(), 0, 0, 2.2 + i * .62);
+  for (let i = 0; i < tier + 1 && i < 3; i++) P(lance, tor(tier === 3 ? .66 : .44, .1, 20), GL(), 0, 0, 2.2 + i * .62);
   if (tier === 3) P(lance, loft([{z: 1.5, w: 1.0, h: .5, n: 4}, {z: 4.6, w: .9, h: .4, n: 4}]), D());
   P(lance, cap(.14, 1.2), GL(), 0, -.62, .5, Math.PI / 2);
-  // tower shield (its left arm, +x)
+  return lance; }), lance = lances[0];
+  if (tier < 3) {
+  // left arm (+x): Mk I carries a small buckler with a builder claw, Mk II the great tower shield
   P(torso, loft([{z: -.5, w: .8, h: .85, n: 3}, {z: 1.3, w: .75, h: .8, n: 3}, {z: 1.5, w: .5, h: .5}]), M(), 2.5, 5.25, 0);
-  const sh = G(); sh.position.set(3.05, 5.35, 1.35); sh.rotation.y = .35; sh.scale.setScalar(tier === 1 ? 1 : 1.15); torso.add(sh);
+  if (tier === 1) {
+    P(torso, merged('cm1c', () => [at(sph(.36, 14, 10), 2.5, 5.25, 1.55), ...[0, 1, 2].map(i => at(loft([{z: 0, w: .22, h: .3, n: 3}, {z: .7, w: .26, h: .24, y: .22, n: 3}, {z: 1.4, w: .1, h: .1, y: -.06}], 14), 2.5, 5.25, 1.6, 0, 0, i * 2.094))]), D()); P(torso, sph(.2, 12, 8), GL(), 2.5, 5.25, 1.95);
+    P(torso, merged('cm1b', () => [at(lathe([[0, .12], [.5, .1], [.95, -.04], [1.02, -.12], [.9, -.14], [0, -.02]], 26), 3.12, 5.35, .35, 0, 0, -Math.PI / 2)]), L()); P(torso, tor(.55, .08, 24), GL(), 3.24, 5.35, .35, 0, Math.PI / 2);
+  } else {
+  const sh = G(); sh.position.set(3.15, 5.45, 1.35); sh.rotation.y = .35; sh.scale.setScalar(1.42); torso.add(sh);
   const spts = [[-1, 1.5], [1, 1.5], [1.05, -.2], [.65, -1.5], [0, -2.1], [-.65, -1.5], [-1.05, -.2]];
   plate(sh, spts, .34, L(), 0, 0, 0);
   plate(sh, spts.map(([a, b]) => [a * .78, b * .8 - .02]), .2, M(), 0, 0, .14);
   P(sh, tor(.34, .09, 20), GL(), 0, .3, .26); P(sh, sph(.2, 12, 8), L(), 0, .3, .24);
+  } }
   // reactor pack
   P(torso, vloft([{z: 5.4, w: 2.6, h: 1.3, y: 1.55, n: 4}, {z: 7.6, w: 2.8, h: 1.4, y: 1.6, n: 4}, {z: 8.0, w: 2.2, h: 1.1, y: 1.55, n: 4}]), D());
   for (const sx of [-1, 1]) {
-    P(torso, cyl(.28, .32, 1.6, 14), ME(), sx * .8, 8.3, -1.7);
-    P(torso, cyl(.2, .2, .05, 12), GL(), sx * .8, 9.12, -1.7);
+    if (tier === 2) { P(torso, cyl(.28, .32, 1.6, 14), ME(), sx * .8, 8.3, -1.7);
+    P(torso, cyl(.2, .2, .05, 12), GL(), sx * .8, 9.12, -1.7); }
     P(torso, cap(.08, 1.2), GL(), sx * .6, 6.6, -2.27);
   }
   P(torso, cyl(.03, .05, 3, 6), ME(), -1.1, 9.4, -1.9);
@@ -304,7 +311,8 @@ function commander(tier) {
   if (tier >= 2) {
     P(torso, cyl(.03, .05, 2.2, 6), ME(), 1.1, 9.0, -1.9);
     for (const sx of [-1, 1]) P(torso, vloft([{z: 5.7, w: .5, h: 1.6, n: 3}, {z: 7.2, w: .55, h: 1.8, n: 3}, {z: 7.5, w: .4, h: 1.2}]), L(), sx * 1.85, 0, 0);
-    const pod = G(); pod.position.set(-2.45, 8.55, -.1); torso.add(pod);
+    const pod = G(); pod.position.set(tier === 2 ? -2.7 : 0, tier === 2 ? 9.35 : 9.0, tier === 2 ? -.2 : -2.3); pod.scale.setScalar(tier === 2 ? 1.3 : 1); if (tier === 3) pod.rotation.x = -.5; torso.add(pod);
+    P(pod, cyl(.3, .42, .7, 14), D(), 0, -.6, -.1);
     P(pod, loft([{z: -1, w: 1.25, h: .95, n: 4}, {z: .9, w: 1.3, h: 1.0, n: 4}, {z: 1.05, w: 1.15, h: .85, n: 4}]), M());
     for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
       P(pod, cyl(.001, .13, .3, 10), L(), -.38 + i * .38, -.2 + j * .4, 1.15, Math.PI / 2);
@@ -315,16 +323,17 @@ function commander(tier) {
   let halo = null;
   if (tier === 3) {
     for (const sx of [-1, 1]) {
-      const c = G(); c.position.set(sx * 1.25, 8.75, -1.45); torso.add(c);
+      const c = G(); c.position.set(sx * 2.05, 9.35, -1.3); c.scale.setScalar(1.42); torso.add(c);
+      P(c, cyl(.32, .5, 1.5, 14), D(), sx * -.2, -.8, -.2);
       P(c, loft([{z: -1.1, w: .8, h: .8, n: 3}, {z: .7, w: .9, h: .9, n: 3}, {z: 1.0, w: .6, h: .6, n: 3}]), M());
       P(c, barrel(.22, 4.2), ME(), 0, 0, .8); P(c, barrel(.32, .6), D(), 0, 0, 4.5);
       mzs.push(muzzle(c, 0, 0, 5.2));
     }
-    halo = P(torso, tor(1.35, .09, 40), GL(), 0, 8.85, -1.0);
+    halo = P(torso, tor(2.0, .11, 44), GL(), 0, 9.6, -2.0);
     for (const sx of [-1, 1]) plate(torso, [[-.6, .2], [.6, .2], [.5, -1.6], [-.5, -1.6]], .2, L(), sx * .8, 4.6, -1.25, -.12, Math.PI);
   }
   g.userData = {muzzle: lm[0], muzzles: mzs, turret: torso, barrel: lance, anim: (t, w = 1) => {
-    torso.rotation.y = Math.sin(t * .9) * .12; gait(body, legs, t, 2.4, .32, w, false, torso); lance.rotation.x = Math.sin(t * .7) * .06;
+    torso.rotation.y = Math.sin(t * .9) * .12; gait(body, legs, t, 2.4, .32, w, false, torso); lances.forEach((l, i) => { l.rotation.x = Math.sin(t * .7 + i) * .06; });
     if (halo) halo.rotation.z = t * .8;
   }};
   return g;
@@ -447,7 +456,7 @@ export function heavy_bot() {
     P(tor_, merged('hbm', () => [at(cyl(.32, .36, 1.6, 16)), at(tor(.34, .07, 18), 0, .78, 0, Math.PI / 2), at(tor(.36, .05, 18), 0, .2, 0, Math.PI / 2)]), D(), sx * .7, 3.2, -1.1, -.4);
     P(tor_, cyl(.25, .25, .05, 14), GL(), sx * .7, 3.2 + .82 * Math.cos(.4), -1.1 - .82 * Math.sin(.4), -.4);
   }
-  P(tor_, cyl(.03, .05, 2.4, 6), ME(), 1.4, 3.8, -1.3);
+  P(tor_, cyl(.03, .05, 2.4, 6), ME(), 1.05, 3.6, -.9);
   // back: twin ammunition drums and vents, front: chest grille and lamps
   P(tor_, merged('hbd', () => [-1, 1].map(s => at(cyl(.62, .62, 1.0, 22), s * .62, 1.55, -1.5, 0, 0, Math.PI / 2))), D());
   P(tor_, merged('hbdr', () => [-1, 1].flatMap(s => [at(cyl(.4, .4, 1.06, 18), s * .62, 1.55, -1.5, 0, 0, Math.PI / 2)])), ME());
@@ -469,6 +478,7 @@ export function heavy_bot() {
     P(sp, cyl(.46, .46, .2, 16), D(), 0, 0, .5, Math.PI / 2); P(sp, cyl(.46, .46, .2, 16), D(), 0, 0, 1.9, Math.PI / 2);
     mzs.push(muzzle(sp, 0, 0, 2.3));
   }
+  for (const sx of [-1, 1]) mzs.push(muzzle(tor_, sx * .7, 3.2 + .95 * Math.cos(.4), -1.1 - .95 * Math.sin(.4)));
   g.userData = {muzzle: mzs[0], muzzles: mzs, turret: tor_, anim: (t, w = 1) => {
     tor_.rotation.y = Math.sin(t * .8) * .12; gait(body, legs, t, 2.4, .28, w, false, tor_); spins.forEach(s => { s.rotation.z = t * 9; });
   }};
@@ -519,7 +529,6 @@ export function titan() {
     {z: -8.2, w: 6, h: 3.4, y: 10.2, n: 3.4}, {z: -7.4, w: 8.6, h: 4.8, y: 10.4, n: 3.4}, {z: 4.6, w: 8.8, h: 5.0, y: 10.5, n: 3.4},
     {z: 7.4, w: 7.6, h: 4.0, y: 10.2, n: 3.4}, {z: 8.4, w: 5.0, h: 2.4, y: 9.9, n: 3}]), M());
   P(body, loft([{z: -7.0, w: 9.0, h: 1.0, y: 9.0, n: 5}, {z: 6.6, w: 9.0, h: 1.0, y: 9.0, n: 5}, {z: 7.6, w: 7.0, h: .8, y: 9.1, n: 5}]), L());
-  P(body, loft([{z: 5.5, w: 5, h: .5, y: 11.2, n: 4}, {z: 7.6, w: 4.2, h: .45, y: 10.9, n: 4}]), glass(0x7fe6ff));
   for (const sx of [-1, 1]) {
     for (let i = 0; i < 3; i++) P(body, cap(.12, 2.2), GL(), sx * 4.45, 10.6, -4 + i * 1.6, Math.PI / 2);
     P(body, cyl(.5, .6, 2.4, 14), ME(), sx * 2.6, 13.4, -6.6);
@@ -605,7 +614,7 @@ export function scout_car() {
   for (const sx of [-1, 1]) P(bar, barrel(.06, 1.4, 8), ME(), sx * .12, 0, 0);
   P(bar, loft([{z: -.2, w: .45, h: .3, n: 4}, {z: .4, w: .4, h: .26, n: 4}]), D());
   P(tur, cyl(.02, .03, 2.0, 6), D(), -.4, 1.4, -.3);
-  g.userData = {muzzle: muzzle(bar, .12, 0, 1.5), muzzles: [muzzle(bar, -.12, 0, 1.5)], turret: tur, barrel: bar, anim: turretSway(tur, 1.2, .8)};
+  g.userData = {muzzle: muzzle(bar, .12, 0, 1.5), muzzles: [muzzle(bar, -.12, 0, 1.5), muzzle(bar, .12, 0, 1.5)], turret: tur, barrel: bar, anim: turretSway(tur, 1.2, .8)};
   return g;
 }
 

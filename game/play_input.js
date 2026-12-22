@@ -23,8 +23,8 @@ export class Input {
   update(dt) {
     const c = this.cam, w = this.sim.w, sp = c.dist * 1.4 * dt; let fx = 0, fz = 0;
     const k = this.keys, sel = this.ownUnitsSelected();
-    if (k.has('ArrowUp') || k.has('w')) fz -= 1; if (k.has('ArrowDown') || (k.has('s') && !sel)) fz += 1;
-    if (k.has('ArrowLeft') || (k.has('a') && !sel)) fx -= 1; if (k.has('ArrowRight') || k.has('d')) fx += 1;
+    if (k.has('ArrowUp') || (k.has('w') && !sel)) fz -= 1; if (k.has('ArrowDown') || (k.has('s') && !sel)) fz += 1;
+    if (k.has('ArrowLeft') || (k.has('a') && !sel)) fx -= 1; if (k.has('ArrowRight') || (k.has('d') && !sel)) fx += 1;
     if (this.mouse.in && this.edgePan && !this.drag) {
       const r = this.dom.getBoundingClientRect(), m = 12;
       if (this.mouse.x < m) fx -= 1; else if (this.mouse.x > r.width - m) fx += 1;
@@ -38,6 +38,9 @@ export class Input {
     this.camGround = gy + ((this.camGround ?? gy) - gy) * Math.exp(-dt * 4);
     const cam = this.camera;
     cam.position.set(c.x + Math.sin(c.yaw) * Math.cos(pitch) * c.dist, this.camGround + Math.sin(pitch) * c.dist, c.z + Math.cos(c.yaw) * Math.cos(pitch) * c.dist);
+    // rise over hills between the camera and what it looks at instead of cutting through them
+    let lift = 0; { const p = cam.position, m = Math.min(9, 3 + c.dist * .03); for (let i = 3; i <= 14; i++) { const t = i / 14, x = c.x + (p.x - c.x) * t, z = c.z + (p.z - c.z) * t, y = this.camGround + (p.y - this.camGround) * t; lift = Math.max(lift, (this.sim.surf(x, z) + m * t - y) / t); } }
+    this.camLift = (this.camLift || 0) + (lift - (this.camLift || 0)) * Math.min(1, dt * (lift > (this.camLift || 0) ? 14 : 2.5)); cam.position.y = Math.max(cam.position.y + this.camLift, this.sim.surf(cam.position.x, cam.position.z) + 3);
     cam.lookAt(c.x, this.camGround, c.z); cam.far = Math.max(2500, w.size * 3); cam.near = Math.max(.5, c.dist / 300); cam.updateProjectionMatrix();
     this.view.camYaw = c.yaw; if (this.place && this.mouse.in) this.updateGhost();
   }
@@ -131,7 +134,7 @@ export class Input {
   // free / taken metal nodes or vents, shown while a building that needs them is being placed
   spots() {
     const d = this.place?.def, W = this.sim.w; if (!d || (d.placement !== 'node' && d.placement !== 'vent') || (d.placement === 'node' && W.metalKind === 'everywhere')) return null;
-    return ((d.placement === 'node' ? W.nodes : W.vents) || []).map(n => ({x: n.x, z: n.z, free: !this.sim.list.some(e => e.alive && e.def.kind === 'building' && Math.abs(e.x - n.x) < 5 && Math.abs(e.z - n.z) < 5 && !(e.team === this.team && e.def.upgradeTo === this.place.id))}));
+    return ((d.placement === 'node' ? W.nodes : W.vents) || []).map(n => ({x: n.x, z: n.z, free: !this.sim.list.some(e => e.alive && e.def.kind === 'building' && this.sim.knows(this.team, e) && Math.abs(e.x - n.x) < 5 && Math.abs(e.z - n.z) < 5 && !(e.team === this.team && e.def.upgradeTo === this.place.id))}));
   }
   setMode(m) { this.mode = m; this.place = null; this.clearGhost(); this.cb.onMode?.(m); }
   doMode(p, queue) {
@@ -144,7 +147,9 @@ export class Input {
     else if (m === 'patrol' && g) s.orderGroup(ids, 'patrol', g.x, g.z, queue);
     else if (m === 'guard' && en && en.team === this.team) s.order(ids, {type: 'guard', target: en.id}, queue);
     else if (m === 'repair' && en && en.team === this.team) s.order(ids, {type: 'repair', target: en.id}, queue);
-    else if (m === 'reclaim' && g) { const f = this.pickFeature(g); if (f) s.order(ids, {type: 'reclaim', fid: f.id}, queue); else this.areaReclaim(ids, g, queue); }
+    else if (m === 'reclaim' && en && en.team === this.team && en.def.kind === 'building' && !en.upgrade) {
+      s.order(ids, {type: 'reclaim', target: en.id}, queue); this.cb.onMsg?.(`Dismantling ${en.def.label} for ${Math.round(en.def.cost.m * (en.built < 1 ? en.built : s.recycleFrac(this.team)))} metal`, 'info');
+    } else if (m === 'reclaim' && g) { const f = this.pickFeature(g); if (f) s.order(ids, {type: 'reclaim', fid: f.id}, queue); else this.areaReclaim(ids, g, queue); }
     if (g) this.cb.onFlash?.(g.x, g.z, m === 'attack' ? '#ff5050' : '#7dff8a');
   }
   areaReclaim(ids, g, queue) {
@@ -177,8 +182,7 @@ export class Input {
     const x = Math.round(g.x / 2) * 2, z = Math.round(g.z / 2) * 2, r = this.sim.canPlace(this.team, this.place.id, x, z, this.place.yaw);
     Object.assign(this.place, {x: r.x ?? x, z: r.z ?? z, ok: r.ok, reason: r.reason, yieldF: r.yieldF});
     const d = this.bank.getDef(this.place.id, this.sim.teams[this.team].faction);
-    this.ghost.position.set(this.place.x, d?.placement === 'water' ? 0 : Math.max(0, this.sim.ground(this.place.x, this.place.z)), this.place.z);
-    this.ghost.rotation.y = r.yaw ?? this.place.yaw; this.bank.setGhostOk(this.ghost, r.ok);
+    this.ghost.rotation.y = r.yaw ?? this.place.yaw; this.ghost.position.set(this.place.x, this.sim.padHeight(d, this.place.x, this.place.z, this.ghost.rotation.y), this.place.z); this.bank.setGhostOk(this.ghost, r.ok);
   }
   doPlace(shift) {
     const pl = this.place; if (!pl) return; this.updateGhost();
@@ -208,6 +212,8 @@ export class Input {
       else if (this.groups[k]) { const ids = this.groups[k].filter(id => this.sim.get(id)); const now = performance.now(); if (this.lastGroup === k && now - this.lastGroupT < 400 && ids.length) { const u = this.sim.get(ids[0]); this.jump(u.x, u.z); } this.lastGroup = k; this.lastGroupT = now; this.setSelection(ids); }
       return;
     }
+    // turn the building that is being placed: R or comma / dot on every keyboard, [ ] too (typed with AltGr on many layouts)
+    if (this.place && /^[r\],.[]$/.test(k)) { this.place.yaw += (k === '[' || k === ',' ? -1 : 1) * Math.PI / 2; return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (k === 'b') { if (this.sel().some(x => x.team === this.team && (x.def.builder || x.def.factory))) { this.armed = true; this.keys.clear(); this.cb.onArmed?.(true); } return; }
     if (k === 'i' || k === '.') { this.nextIdle(); return; }
@@ -220,8 +226,6 @@ export class Input {
     if (k === 'g' && sel) { this.setMode('guard'); return; }
     if (k === 'r' && sel) { this.setMode('reclaim'); return; }
     if (k === 'u') { this.cb.onUpgrade?.(); return; }
-    if (k === '[' && this.place) { this.place.yaw -= Math.PI / 2; return; }
-    if (k === ']' && this.place) { this.place.yaw += Math.PI / 2; return; }
     if (k === '=' || k === '+') { this.cb.onSpeed?.(1); return; }
     if (k === '-') { this.cb.onSpeed?.(-1); return; }
     if (k === 'Home' || k === 'h') { const c = this.sim.get(this.sim.teams[this.team].commander); if (c) { this.jump(c.x, c.z); this.setSelection([c.id]); } return; }

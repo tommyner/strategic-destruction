@@ -1,11 +1,15 @@
 // Owned by the land-units agent. Round 3 land roster for both factions (models in land2_a.js and land2_v.js).
 // stats: [armour, speed, range, agility] 0-5
-import * as A from './land2_a.js';
-import * as V from './land2_v.js';
-const E = (id, cat, tier, label, a, v) => ({id, cat, tier, label, a: {...a, build: A[id]}, v: {...v, build: V[id]}});
+import * as A0 from './land2_a.js';
+import * as V0 from './land2_v.js';
+import * as A5 from './land5_a.js';
+import * as V5 from './land5_v.js';
+import {wrap} from './land5_tags.js';
+const A = {...A0, ...A5}, V = {...V0, ...V5}; // round 4 redesigns win over the older versions
+const E = (id, cat, tier, label, a, v) => ({id, cat, tier, label, a: wrap(id, {...a, build: A[id]}, 'a'), v: wrap(id, {...v, build: V[id]}, 'v')});
 export const CATALOG = [
   E('commander_t4', 'Commander', 4, 'Commander Mk IV',
-    {name: 'Warden Eternal', role: 'Apex upgrade: triple Lance, great tower shield, twin siege guns, two gun houses and missile banks.', stats: [5, 2, 5, 2], size: '≈ 20 m tall'},
+    {name: 'Warden Eternal', role: 'Apex upgrade: four legs, triple Lance, great tower shield, twin siege guns, two gun houses and missile banks.', stats: [5, 2, 5, 2], size: '≈ 20 m tall'},
     {name: 'Harrow Umbra', role: 'Apex upgrade: great rail lance, energy scythe claw, twin beam cannons, blade wings and five drones.', stats: [4, 4, 5, 4], size: '≈ 20 m tall'}),
   E('adv_builder_bot', 'Robots', 2, 'Advanced construction robot',
     {name: 'Artificer engineer', role: 'Walking engineer with nano arm, crane and welding torch. Builds Tier 2 to 4.', stats: [3, 2, 1, 2]},
@@ -29,8 +33,8 @@ export const CATALOG = [
     {name: 'Bathys submarine tank', role: 'Sealed tank that drives along the sea floor. Snorkel, two torpedo tubes and a gun.', stats: [4, 2, 3, 1]},
     {name: 'Stonefish submarine tank', role: 'Sealed hull on four track pods. Torpedo tubes, rail gun and a snorkel sail.', stats: [2, 4, 3, 3]}),
   E('heavy_amphibious_tank', 'Tanks', 3, 'Heavy submarine tank',
-    {name: 'Abyssal submarine tank', role: 'Big sealed hull: twin guns, four torpedo tubes, AA mount and a conning fin.', stats: [5, 1, 4, 1], size: '≈ 15 m long'},
-    {name: 'Lanternjaw submarine tank', role: 'Six track pods, twin rails, four torpedo tubes and a missile quiver.', stats: [4, 3, 4, 3], size: '≈ 16 m long'}),
+    {name: 'Abyssal submarine tank', role: 'Twin pressure hulls: two guns, four torpedo tubes, a machine-gun mount and a conning fin.', stats: [5, 1, 4, 1], size: '≈ 15 m long'},
+    {name: 'Lanternjaw submarine tank', role: 'Six track pods, twin rails, four torpedo tubes in the bow and two tail sails.', stats: [4, 3, 4, 3], size: '≈ 16 m long'}),
   E('apex_walker', 'Robots', 4, 'Apex walker',
     {name: 'Palatine apex walker', role: 'Colossal gun platform on two legs: six main guns, rotary arms, chin beam, missiles and AA.', stats: [5, 1, 5, 1], size: '≈ 27 m tall'},
     {name: 'Empyrean apex walker', role: 'Colossal four-legged walker: chest beam, two twin plasma lances, shoulder rails and missiles.', stats: [5, 2, 5, 2], size: '≈ 27 m tall'}),

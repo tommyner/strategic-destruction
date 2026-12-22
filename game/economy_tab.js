@@ -26,19 +26,29 @@ const CSS = `
 .eco h3{font-size:14px;margin:0 0 8px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:8px}
 .kpi{background:#121a23;border:1px solid var(--line);border-radius:8px;padding:10px 12px}.kpi b{display:block;font-size:20px}.kpi span{color:var(--dim);font-size:12px}
-.tree{display:grid;grid-template-columns:112px repeat(4,minmax(0,1fr));gap:10px 16px;align-items:start}
-.tree .th{font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:.8px;padding:0 4px 2px;border-bottom:1px solid var(--line)}
-.tree .rl{font-weight:600;font-size:13px;padding-top:10px;color:#c9d6e2}
-.tc{position:relative;background:#111922;border:1px solid var(--line);border-radius:8px;padding:8px;min-height:44px}
-.tc.empty{background:transparent;border-style:dashed;opacity:.45}
-.tc.up::before{content:'';position:absolute;left:-19px;top:21px;width:15px;height:2px;background:#5e7891}
-.tc.up::after{content:'';position:absolute;left:-7px;top:17px;border:5px solid transparent;border-left:7px solid #5e7891}
-.node{display:flex;justify-content:space-between;gap:6px;align-items:baseline;font-weight:600;font-size:13px;cursor:pointer;border-radius:5px;padding:2px 4px}
-.node:hover,.chip:hover{background:#1d2a38}.node small{font-weight:400;color:var(--dim);font-size:11px;white-space:nowrap}
-.upc{font-size:11px;color:#9fb6cc;margin:2px 4px 6px}.upc em{font-style:normal;color:var(--acc)}
+.tree{display:grid;grid-template-columns:120px repeat(4,minmax(190px,1fr));gap:8px 22px;align-items:stretch;min-width:940px}
+.tree .th{border-top:4px solid var(--tc);background:#111922;border-radius:6px;padding:7px 10px;font-size:14px;font-weight:700;color:var(--tc)}.tree .th small{display:block;font-weight:400;font-size:11.5px;color:var(--dim)}
+.tree .rl{font-weight:600;font-size:13.5px;padding-top:9px;color:#dbe6f0}.tree .rl small{display:block;font-weight:400;font-size:11.5px;color:var(--dim);margin-top:2px}
+.tree .band{grid-column:1/-1;font-size:12px;letter-spacing:.6px;color:var(--dim);border-bottom:1px solid var(--line);padding:12px 2px 4px}
+.tc{position:relative;background:#111922;border:1px solid var(--line);border-left:3px solid var(--tc);border-radius:8px;padding:8px;min-height:44px}
+.tc.empty{background:transparent;border:1px dashed var(--line);opacity:.35}
+.tc.up::before{content:'';position:absolute;left:-23px;top:20px;width:14px;height:3px;background:#7f9bb5}
+.tc.up::after{content:'';position:absolute;left:-10px;top:15px;border:6px solid transparent;border-left:7px solid #7f9bb5;border-right:0}
+.node{display:block;width:100%;text-align:left;font:inherit;font-weight:700;font-size:13.5px;color:var(--ink);background:none;border:0;cursor:pointer;border-radius:5px;padding:2px 4px}
+.node:hover,.chip:hover{background:#1d2a38}
+.upc{font-size:12px;color:#b4c5d6;margin:1px 4px 7px;font-variant-numeric:tabular-nums}.upc em{font-style:normal;color:var(--acc)}.upc{overflow-wrap:normal}
 .chips{display:flex;flex-wrap:wrap;gap:4px}
-.chip{font:inherit;font-size:12px;color:var(--ink);background:#0c1219;border:1px solid var(--line);border-left:3px solid var(--g);border-radius:4px;padding:3px 7px;cursor:pointer;min-height:26px}
-.chip.sel,.node.sel{outline:2px solid var(--acc)}
+.chip{font:inherit;font-size:12.5px;color:var(--ink);background:#0c1219;border:1px solid var(--line);border-left:3px solid var(--g);border-radius:4px;padding:3px 7px;cursor:pointer;min-height:26px}
+.chip.sel,.node.sel{outline:2px solid var(--acc);outline-offset:1px}
+.tree.focus .tc:not(.on),.tree.focus .tc.on .chip:not(.on){opacity:.4}.tree.focus .tc.on{border-color:var(--acc)}.tree.focus .chip.on{border-color:var(--acc);opacity:1}
+.path{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:34px;margin:0 0 12px;font-size:13px;color:#c9d6e2}.path i{font-style:normal;color:var(--dim)}.path b{color:var(--acc)}
+.path button.clr{font:inherit;font-size:12px;color:var(--ink);background:#0f151c;border:1px solid var(--line);border-radius:5px;padding:4px 9px;cursor:pointer;min-height:28px;margin-left:auto}
+.perks{display:grid;grid-template-columns:minmax(0,1fr) 108px minmax(0,1fr);gap:8px 12px;align-items:stretch}
+.perks .ph{padding:12px 14px;border-radius:8px;background:#111922;border:1px solid var(--line);border-top:4px solid var(--fc)}.perks .ph b{font-size:17px;display:block}.perks .ph span{color:#b9c6d3;font-size:13px}
+.perks .ar{align-self:center;text-align:center;font-weight:700;font-size:13.5px;color:#dbe6f0}
+.perks .pk{background:#111922;border:1px solid var(--line);border-radius:8px;padding:10px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;align-items:center}
+.perks .pk.a{border-left:4px solid #4f7fc4}.perks .pk.v{border-right:4px solid #c63c3c}
+.perks .pk b{font-size:14.5px}.perks .pk p{grid-column:1;margin:0;font-size:12.5px;color:#b9c6d3}.perks .pk em{grid-column:2;grid-row:1/3;font-style:normal;font-weight:700;font-size:19px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .treew{overflow-x:auto}
 .guns{display:grid;gap:8px}.gun{display:grid;grid-template-columns:190px 24px minmax(120px,1fr) minmax(0,1.5fr);gap:4px 12px;align-items:center;background:#111922;border:1px solid var(--line);border-radius:8px;padding:8px 10px}.gun p{grid-column:3/5;margin:0;font-size:12px;color:var(--dim)}.gun .note{margin:0}
 .gun .bx{height:16px;background:#05080b;border-radius:3px;position:relative}.gun .bx i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:#b8743a}.gun .bx span{position:absolute;left:6px;font-size:11px;line-height:16px;color:#fff}
@@ -77,7 +87,7 @@ table.mul{border-collapse:collapse;width:100%;font-size:12.5px}.mul td,.mul th{p
 .pf .jump a:hover{border-color:#4a6580}
 .det{background:#0f151c;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:12.5px}.det h4{margin:0 0 2px;font-size:15px}.det .dl{display:grid;grid-template-columns:96px 1fr;gap:3px 8px;margin:8px 0}.det .dl span{color:var(--dim)}
 .det .chips{margin-top:4px}.det p{margin:6px 0;color:#b9c6d3}
-@media(max-width:900px){.tree{grid-template-columns:84px repeat(4,minmax(150px,1fr));gap:8px}.bal{grid-template-columns:1fr}}
+@media(max-width:900px){.bal{grid-template-columns:1fr}.perks{grid-template-columns:1fr 1fr}.perks .ar{grid-column:1/-1;text-align:left;margin-top:8px}.perks .c0{display:none}}
 `;
 
 // scope every rule under .econ-tab so nothing leaks into other tabs (handles rules nested one level in @media)
@@ -98,7 +108,7 @@ export default async function create(ctx) {
   // ---------- panel ----------
   panel.innerHTML = `<div class="pf">
     <h2>Faction</h2><div class="seg" data-k="fac"><button data-v="a">Aegis</button><button data-v="v">Vex</button><button data-v="both">Compare</button></div>
-    <h2>Jump to</h2><div class="jump"><a href="#eco-tree">Tech tree</a><a href="#eco-guns">Long guns</a><a href="#eco-table">All units &amp; buildings</a><a href="#eco-rules">Resource rules</a><a href="#eco-balance">Faction balance</a></div>
+    <h2>Jump to</h2><div class="jump"><a href="#eco-tree">Tech tree</a><a href="#eco-factions">Factions</a><a href="#eco-guns">Long guns</a><a href="#eco-table">All units &amp; buildings</a><a href="#eco-rules">Resource rules</a></div>
     <h2>Filter</h2><input type="search" placeholder="Search name, id or weapon…" aria-label="Search">
     <div class="fl" data-k="tier">${T_ALL.map(t => `<button data-v="${t}">Tier ${t}</button>`).join('')}</div>
     <div class="fl" data-k="group">${Object.entries(GROUPS).map(([k, [n, c]]) => `<button data-v="${k}" style="--g:${c}">${n}</button>`).join('')}</div>
@@ -120,7 +130,7 @@ export default async function create(ctx) {
   const st = E.START;
   page.innerHTML = `<style>${scoped(CSS)}</style><div class="eco">
   <h1>Economy &amp; tech tree</h1>
-  <p class="sub">A flow economy: metal and energy drain continuously while something is being built, so you never pay up front. Build faster by adding build power (more builders assisting); if income can't keep up, every job slows down together. Commanders and factories upgrade in place, T1 → T2 → T3 → T4 (Apex), and every tier costs about four to six times more and takes several times longer.</p>
+  <p class="sub">A flow economy: metal and energy drain continuously while something is being built, so you never pay up front. Build faster by adding build power (more builders assisting); if income can't keep up, every job slows down together. Commanders and factories upgrade in place, T1 → T2 → T3 → T4 (Apex), and each step costs several times the one before it.</p>
   <div class="kpis">
     <div class="kpi"><b>${fmt(st.m)} m · ${fmt(st.e)} e</b><span>Start resources and caps (commander storage)</span></div>
     <div class="kpi"><b>+${E.DEFS.commander_t1.income.m} m/s · +${E.DEFS.commander_t1.income.e} e/s</b><span>Commander income (T2 ×2, T3 ×4, T4 ×8)</span></div>
@@ -129,42 +139,60 @@ export default async function create(ctx) {
   </div></div>`;
   const root = page.querySelector('.eco');
   const sec = (id, title, intro) => { const s = document.createElement('section'); s.id = id; s.innerHTML = `<h2>${title}</h2><p>${intro}</p><div class="body"></div>`; root.append(s); return s.querySelector('.body'); };
-  const treeEl = sec('eco-tree', 'Tech tree', 'Columns are tiers. Each factory and the commander upgrades in place (arrow = upgrade price and time using its own build power; helpers can assist). Chips are what each tier newly unlocks. A builder may start any item of a tier up to your highest commander or factory tier.');
+  const treeEl = sec('eco-tree', 'Tech tree', 'Read left to right: each arrow is an upgrade in place, with its price and the time it takes on its own build power (helpers speed it up). Your highest commander or factory tier sets which buildings you may place. Click anything to see the way to it.');
+  const balEl = sec('eco-factions', 'The two factions', 'One perk per side in each of six areas, worth about the same but won in different ways. Everything else is within about 10%.');
   const gunEl = sec('eco-guns', 'Long guns', 'Five steps, each with its own job. Longer range costs much more metal and energy, and every one of them needs radar or a spotter to see its target.');
   const tableEl = sec('eco-table', 'All units and buildings', 'Click a column to sort; use the panel to filter or compare both factions (Aegis on top, Vex below). Build time is seconds with 100 build power; divide by 1.2 for a T1 factory, 10 for a T4 factory, 3 for the first commander. DPS sums every weapon.');
   const rulesEl = sec('eco-rules', 'Resource rules', 'How each source produces. The playtest uses these exact functions from economy.js.');
-  const balEl = sec('eco-balance', 'Faction balance', 'Same unit roles on both sides; the difference is how they win. Choose a faction for play style, not power.');
 
   // ---------- tech tree ----------
+  const TC = {1: '#9be37a', 2: '#7fb6ff', 3: '#d3a3ff', 4: '#ffb45a'};
+  const TWHEN = {1: 'from the start', 2: 'usually 6–9 min in', 3: 'usually 15–20 min in', 4: 'usually 25–35 min in'};
+  const lbl = id => E.DEFS[id].label;
+  const tchip = (id, on) => `<button class="chip${S.sel === id ? ' sel' : ''}${on?.has(id) ? ' on' : ''}" data-id="${id}" style="--g:${G(id)[1]}" title="${esc(nm(id))}">${esc(lbl(id))}</button>`;
+  // the steps that lead to an item: factory family up to the needed tier, or the builder's tech tier
+  function pathTo(id) {
+    const d = E.DEFS[id]; if (!d) return [];
+    const chain = x => { const o = []; for (let i = x; i; i = E.DEFS[i].upgradeFrom) o.unshift(i); return o; };
+    if (d.upgradeFrom || d.group === 'factory' || d.group === 'commander') return chain(id);
+    const src = E.IDS.filter(i => E.DEFS[i].produces?.includes(id)).sort((a, b) => E.DEFS[a].tier - E.DEFS[b].tier || E.DEFS[a].cost.m - E.DEFS[b].cost.m)[0];
+    return [...(src ? chain(src) : []), id];
+  }
   function renderTree() {
-    const f = S.fac === 'v' ? 'v' : 'a';
-    let h = '<div class="treew"><div class="tree"><div></div>' + T_ALL.map(t => `<div class="th">${E.TIER_NAMES[t]}</div>`).join('');
+    const f = S.fac === 'v' ? 'v' : 'a', way = S.sel ? pathTo(S.sel) : [], on = new Set(way), sd = S.sel && E.stat(S.sel, f);
+    let h = '<div class="path">';
+    if (S.sel) {
+      const sum = way.reduce((a, i) => { const c = E.stat(i, f).cost; return {m: a.m + c.m, e: a.e + c.e}; }, {m: 0, e: 0}), builderMade = way.length === 1 && sd.tier > 1 && sd.group !== 'commander';
+      h += '<i>Way to it:</i>' + (builderMade ? `<span>any tier ${sd.tier} factory or commander</span><i>→</i>` : '') + way.map(i => tchip(i)).join('<i>→</i>') + `<span>${way.length > 1 ? 'all steps' : 'price'} <b>${fmt(sum.m)} metal · ${fmt(sum.e)} energy</b></span><button class="clr" data-clear="1">Show all</button>`;
+    } else h += '<i>Nothing selected. Click a factory, unit or building.</i>';
+    h += `</div><div class="treew"><div class="tree${S.sel ? ' focus' : ''}"><div></div>` + T_ALL.map(t => `<div class="th" style="--tc:${TC[t]}">${E.TIER_NAMES[t]}<small>${TWHEN[t]}</small></div>`).join('');
+    h += '<div class="band">Upgrade in place, and what each step adds</div>';
     for (const [fam, label] of FAMILIES) {
-      h += `<div class="rl">${label}</div>`;
+      const [n, where] = label.split(' (');
+      h += `<div class="rl">${n}${where ? `<small>${where.replace(')', '')}</small>` : ''}</div>`;
       let prev = [];
       for (const t of T_ALL) {
-        const id = `${fam}_t${t}`, d = E.DEFS[id];
-        if (!d) { h += '<div class="tc empty"></div>'; continue; }
-        const list = fam === 'commander' ? d.buildsByTier[t] : d.produces.filter(x => !prev.includes(x));
-        if (fam !== 'commander') prev = d.produces;
-        let up = '';
-        if (d.upgradeFrom) { const s = E.stat(id, f), from = E.DEFS[d.upgradeFrom]; up = `<div class="upc">upgrade: <em>${fmt(s.cost.m)} m · ${fmt(s.cost.e)} e</em> · ${secs(s.buildTime / from.buildPower)}</div>`; }
-        const meta = d.footprint ? `${d.footprint[0]}×${d.footprint[1]} · ${d.buildPower} BP` : `${d.buildPower} BP · +${d.income.m} m/s`;
-        h += `<div class="tc${d.upgradeFrom ? ' up' : ''}"><div class="node${S.sel === id ? ' sel' : ''}" data-id="${id}"><span>${esc(nm(id))}</span><small>${meta}</small></div>${up}<div class="chips">${list.map(chip).join('') || '<span class="note">faster build power, more hp</span>'}</div></div>`;
+        const id = `${fam}_t${t}`, d = E.DEFS[id]; if (!d) { h += '<div class="tc empty"></div>'; continue; }
+        const s = E.stat(id, f), from = d.upgradeFrom && E.stat(d.upgradeFrom, f), list = fam === 'commander' ? [] : d.produces.filter(x => !prev.includes(x)); prev = d.produces || [];
+        const price = d.cost.m ? `<em>${fmt(s.cost.m)} metal · ${fmt(s.cost.e)} energy</em>${from ? `<br>upgrade takes ${Math.floor(s.buildTime / from.buildPower / 60)}:${String(Math.round(s.buildTime / from.buildPower % 60)).padStart(2, '0')} min` : ''}` : 'your starting unit';
+        h += `<div class="tc${from ? ' up' : ''}${on.has(id) ? ' on' : ''}" style="--tc:${TC[t]}"><button class="node${S.sel === id ? ' sel' : ''}" data-id="${id}">${esc(nm(id, f))}</button><div class="upc">${price}</div>` +
+          (fam === 'commander' ? `<div class="upc">${fmt(s.hp)} hp<br>build power ${s.buildPower} · +${s.income.m} metal/s</div>` : `<div class="chips">${list.map(i => tchip(i, on)).join('') || '<span class="note">faster work, more hit points</span>'}</div>`) + '</div>';
       }
     }
-    // construction rows: buildings by tier, grouped
+    h += '<div class="band">Placed by builders and the commander once the tier is unlocked</div>';
     for (const [g, label] of [['eco', 'Economy'], ['defence', 'Defences'], ['sensor', 'Sensors']]) {
-      h += `<div class="rl">${label}<br><span class="note">built by commander &amp; builders</span></div>`;
+      h += `<div class="rl">${label}</div>`;
       for (const t of T_ALL) {
-        const ids = E.IDS.filter(i => E.DEFS[i].group === g && E.DEFS[i].tier === t);
-        h += `<div class="tc${ids.length ? '' : ' empty'}"><div class="chips">${ids.map(chip).join('')}</div></div>`;
+        const ids = E.IDS.filter(i => E.DEFS[i].group === g && E.stat(i, f).tier === t);
+        h += `<div class="tc${ids.length ? '' : ' empty'}${ids.some(i => on.has(i)) ? ' on' : ''}" style="--tc:${TC[t]}"><div class="chips">${ids.map(i => tchip(i, on)).join('')}</div></div>`;
       }
     }
-    h += '</div></div><div class="legend">' + Object.values(GROUPS).map(([n, c]) => `<span><i style="background:${c}"></i>${n}</span>`).join('') + '</div>';
-    treeEl.innerHTML = h;
+    treeEl.innerHTML = h + '</div></div><div class="legend">' + Object.values(GROUPS).filter(x => !['Commander', 'Factories'].includes(x[0])).map(([n, c]) => `<span><i style="background:${c}"></i>${n}</span>`).join('') + '</div>';
   }
-  treeEl.addEventListener('click', e => { const c = e.target.closest('[data-id]'); if (c) select(c.dataset.id); });
+  treeEl.addEventListener('click', e => {
+    if (e.target.closest('[data-clear]')) { S.sel = null; renderTree(); renderTable(); det.innerHTML = '<p>Click any unit or building in the tree or the table.</p>'; return; }
+    const c = e.target.closest('[data-id]'); if (!c) return; const w = treeEl.querySelector('.treew'), x = w.scrollLeft; select(c.dataset.id, true); treeEl.querySelector('.treew').scrollLeft = x;
+  });
 
   // ---------- long guns ladder ----------
   const LONG = ['long_cannon', 'rapid_howitzer', 'rail_artillery', 'plasma_artillery', 'continental_cannon'];
@@ -366,27 +394,20 @@ export default async function create(ctx) {
   }
   $r('srcs').addEventListener('click', e => { const c = e.target.closest('[data-id]'); if (c) select(c.dataset.id); });
 
-  // ---------- balance ----------
-  const SAMPLE = ['assault_bot', 'light_tank', 'main_tank', 'heavy_tank', 'fighter', 'light_gunship', 'destroyer', 'attack_sub', 'cannon_turret', 'super_tank', 'apex_walker'];
-  const value = (id, f) => { const d = E.stat(id, f); return d.hp * E.dps(d) / Math.pow(d.cost.m + d.cost.e / 60, 2); };
+  // ---------- factions ----------
+  const pc = x => Math.round(x * 100) + '%', up = x => (x >= 1 ? '+' : '−') + Math.abs(Math.round((x - 1) * 100)) + '%';
+  const BIG = { // the one number that says most about each perk
+    dug_in: p => '−' + pc(p.reduction), steady_aim: p => up(p.rangeMult), deep_veins: p => '+' + pc(p.maxBonus), masonry: p => +(p.regenFrac * 100).toFixed(2) + '%/s', long_watch: p => up(p.radarMult), early_dome: p => 'Tier ' + p.shieldTier,
+    slipstream: p => '−' + pc(p.reduction), first_blood: p => up(p.dmgMult), scavengers: p => up(p.reclaimMult), quick_rise: p => up(p.factoryPowerMult), low_signature: p => up(p.detectMult), skimmers: p => up(p.boostMult)
+  };
   function renderBalance() {
     const A = E.FACTION.a, V = E.FACTION.v;
-    const mrow = (k, n, fmtF = x => (x >= 1 ? '+' : '') + Math.round((x - 1) * 100) + '%') => `<tr><td>${n}</td><td class="n fa">${fmtF(A[k])}</td><td class="n fv">${fmtF(V[k])}</td></tr>`;
-    let bars = '<div class="bars"><div class="br"><span></span><span class="fa">Aegis</span><span class="fv">Vex</span></div>';
-    const rel = SAMPLE.map(id => [id, value(id, 'a'), value(id, 'v')]), mx = Math.max(...rel.flatMap(r => [r[1] / (r[1] + r[2]), r[2] / (r[1] + r[2])]));
-    for (const [id, a, v] of rel) { const s = a + v; bars += `<div class="br"><span>${esc(E.DEFS[id].label)}</span>${[[a, '#4f7fc4'], [v, '#c63c3c']].map(([x, c]) => `<div class="bx"><i style="width:${x / s / mx * 100}%;background:${c}"></i><span>${Math.round(x / s * 200)}</span></div>`).join('')}</div>`; }
-    bars += '</div>';
-    const ra = SAMPLE.reduce((s, id) => s + value(id, 'a'), 0), rv = SAMPLE.reduce((s, id) => s + value(id, 'v'), 0);
-    balEl.innerHTML = `<div class="bal"><div class="card"><h3>Multipliers on the shared base stats</h3>
-      <table class="mul"><tr><th>Stat</th><th class="n fa">Aegis</th><th class="n fv">Vex</th></tr>${mrow('hp', 'Hit points')}${mrow('cost', 'Metal & energy cost')}${mrow('buildTime', 'Build time')}${mrow('speed', 'Speed')}${mrow('turn', 'Turn rate')}${mrow('range', 'Weapon range')}${mrow('sight', 'Sight')}${mrow('radar', 'Radar range')}${mrow('ecoHp', 'Economy building hp')}${mrow('storage', 'Storage caps')}
-      <tr><td>Sub stealth</td><td class="n fa">—</td><td class="n fv">${Math.round(V.stealth * 100)}% harder to detect</td></tr></table>
-      <p class="note">Economy buildings and factories cost the same for both sides, so income and tech timing are identical; only units, defences and sensors are priced differently. Damage per shot is the same; Vex hover tanks and scout cars cross water.</p></div>
-      <div class="card"><h3>Why it is balanced</h3><ul>
-      <li><b class="fa">Aegis</b> trades efficiency for reach: units cost ${Math.round((A.cost - 1) * 100)}% more but have ${Math.round((A.hp - 1) * 100)}% more hp and ${Math.round((A.range - 1) * 100)}% more range, so they fire first and win sieges, base defence and long artillery duels.</li>
-      <li><b class="fv">Vex</b> gets about ${Math.round((rv / ra - 1) * 100)}% more raw combat value per metal (hp × dps ÷ cost², a Lanchester-style measure), but must close the range gap: being ${Math.round((V.speed - 1) * 100)}% faster and turning ${Math.round((V.turn - 1) * 100)}% quicker makes up the volleys lost on approach, and lets it pick fights, raid and retreat.</li>
-      <li>In a straight head-on fight at equal metal the two come out within a few percent; terrain, micro and scouting decide it. Vex wins by flanking and denial (raiding extractors), Aegis by holding ground and out-ranging.</li>
-      <li>Late game, Aegis artillery and battleships out-range Vex equivalents by ~${Math.round((A.range / V.range - 1) * 100)}%; Vex answers with cheaper, faster air and stealthier subs.</li></ul>
-      <h3>Combat value per cost (share of 200)</h3>${bars}<p class="note">100 = even. Above 100 means more hp × dps per metal for that side, before range and speed.</p></div></div>`;
+    const head = (F, c) => `<div class="ph" style="--fc:${F.color}"><b class="${c}">${esc(F.name)}</b><span>${esc(F.summary)}</span></div>`;
+    const card = (f, area) => { const p = E.perk(f, area); return p ? `<div class="pk ${f}"><b>${esc(p.name)}</b><em class="f${f}">${esc(BIG[p.id]?.(p) ?? '')}</em><p>${esc(p.text)}</p></div>` : '<div></div>'; };
+    const row = (k, n) => `<tr><td>${n}</td><td class="n fa">${A[k] === 1 ? 'same' : up(A[k])}</td><td class="n fv">${V[k] === 1 ? 'same' : up(V[k])}</td></tr>`;
+    balEl.innerHTML = `<div class="perks">${head(A, 'fa')}<div class="c0"></div>${head(V, 'fv')}${Object.entries(E.AREAS).map(([k, n]) => card('a', k) + `<div class="ar">${n}</div>` + card('v', k)).join('')}</div>
+      <div class="card" style="margin-top:14px"><h3>Basic differences</h3><table class="mul"><tr><th>Compared with the shared base</th><th class="n fa">Aegis</th><th class="n fv">Vex</th></tr>${row('hp', 'Hit points')}${row('speed', 'Speed')}${row('turn', 'Turn rate')}${row('range', 'Weapon range')}${row('cost', 'Price of units and defences')}${row('buildTime', 'Build time of units and defences')}</table>
+      <p class="note">Damage per shot, factory prices and the base output of economy buildings are the same on both sides.</p></div>`;
   }
 
   // ---------- names from the unit/structure catalogs (when available) ----------

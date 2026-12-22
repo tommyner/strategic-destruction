@@ -54,5 +54,5 @@ const clock = new THREE.Clock();
   const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime;
   if (cur && cur.kind !== 'html') { try { cur.frame(dt, t); } catch (e) { console.error(e); cur.frame = () => {}; } }
 })();
-open(location.hash.slice(1));
+open(location.hash.slice(1) || 'play');
 }

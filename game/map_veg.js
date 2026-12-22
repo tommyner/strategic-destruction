@@ -184,6 +184,7 @@ kit('ventcone', () => {
   return {sway: 0, parts: [{geo: merge(c), outline: true}, {geo: merge(gl), kind: 'glow', color: 0xffffff, tint: true}]};
 });
 export const KITS = Object.keys(kits);
+export {piece, blob, cyl, cone, merge, kit, blades}; // for map_landmarks.js
 
 const ZERO = new M4().makeScale(0, 0, 0);
 // Build instanced meshes for a list of placements of one kit. pts: [{x,y,z,s,ry,c(THREE.Color)?}]

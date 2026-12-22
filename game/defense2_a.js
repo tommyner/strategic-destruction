@@ -480,7 +480,10 @@ export function apex_turret() {
     P(g, vloft([{z: 0, w: 2.6, h: 2.6, n: 4}, {z: .9, w: 2.3, h: 2.3, n: 4}]), CO(), x * 6.4, 1.1, z * 6.4); const m = G(); m.position.set(x * 6.4, 2.0, z * 6.4); g.add(m);
     P(m, cyl(.8, .9, .2, 20), ME(), 0, .1); P(m, halfDome(.8), M(), 0, .2); for (const s of [-1, 1]) P(m, barrel(.09, 1.5, 8), D(), s * .24, .5, .55); m.rotation.y = Math.atan2(x, z); minis.push([m, Math.atan2(x, z)]);
   }
-  const tur = G(); tur.position.y = 3.1; g.add(tur);
+  // raised keep with buttresses and gun slits
+  P(g, lathe([[0, 0], [6.1, 0], [5.6, 3.2], [5.9, 3.5], [5.9, 4], [0, 4]], 8), CO(), 0, 3, 0, 0, OCT); P(g, collar(5.7, 6.0, .4, 8), M(), 0, 6.5, 0, 0, OCT);
+  for (let i = 0; i < 4; i++) { const b = G(); b.rotation.y = i * H; g.add(b); P(b, vloft([{z: 0, w: 1.6, h: 2.2, y: -6.3, n: 4}, {z: 5.2, w: 1.3, h: 1.0, y: -5.4, n: 4}]), M(), 0, 1.2, 0); P(b, rbox(.8, .24, .12, 4, .03), GL(), 0, 5.6, 5.95); const c = G(); c.rotation.y = PI / 4; b.add(c); P(c, rbox(2.4, .5, .3, 4, .05), D(), 0, 5.2, 5.28); }
+  const tur = G(); tur.position.y = 7; g.add(tur);
   P(tur, cyl(4.9, 5.2, .6, 40), ME(), 0, .3); P(tur, collar(4.6, 4.95, .12, 40), GL(), 0, .58);
   P(tur, loft([{z: -5.4, w: 6.0, h: 2.4, y: 2.2, n: 3.4}, {z: -4.8, w: 8.0, h: 3.4, y: 2.4, n: 3.4}, {z: 2.2, w: 8.4, h: 3.4, y: 2.4, n: 3.4}, {z: 4.2, w: 7.0, h: 2.6, y: 2.2, n: 3.4}, {z: 4.8, w: 5.4, h: 1.7, y: 2.0, n: 3.4}]), M());
   P(tur, loft([{z: -4.7, w: 7.6, h: .4, y: 3.95, n: 6}, {z: 2.0, w: 7.8, h: .4, y: 3.95, n: 6}]), L());

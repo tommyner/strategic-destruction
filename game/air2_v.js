@@ -42,7 +42,7 @@ export function adv_builder_plane() {
   for (const sx of [-1, 1]) P(b, box(1.0, .5, 1.4), GR(), sx * 3.0, .1, -3.4);
   const claws = G(); rg.add(claws);
   P(claws, mg('vabC', () => seq(3).map(i => { const a = i * Math.PI * 2 / 3; return [vloft([{z: -1.9, w: .12, h: .14}, {z: -1.0, w: .34, h: .4}, {z: .3, w: .3, h: .5}]), Math.sin(a) * 1.75, 0, Math.cos(a) * 1.75, .5, a, 0, 'YXZ']; })), AU());
-  const orb = P(rg, sph(.34, 14, 10), HOT(), 0, -1.7, 0);
+  const orb = P(rg, sph(.34, 14, 10), HOT(), 0, -1.35, 0);
   for (const sx of [-1, 1]) { P(b, box(.9, .6, 1.5), GR(), sx * 1.0, 1.0, 1.6); P(b, box(.5, .05, 1.0), GL(), sx * 1.0, 1.32, 1.6); }
   // nose emitter arm
   const arm = G(); arm.position.set(0, -.65, 4.6); b.add(arm); P(arm, sph(.32, 12, 8), D()); limb(arm, V3(0, 0, 0), V3(0, -.9, 1.5), .16, AU()); limb(arm, V3(0, -.9, 1.5), V3(0, -1.3, 3.0), .12, GR()); P(arm, sph(.2, 12, 8), D(), 0, -.9, 1.5); P(arm, sph(.17, 10, 8), GL(), 0, -1.35, 3.2); P(arm, tor(.27, .05, 16), GL(), 0, -1.27, 2.9);

@@ -1,18 +1,22 @@
 // Owned by the land-units agent. Land roster for both factions (models in land_a.js and land_v.js).
 // stats: [armour, speed, range, agility] 0-5
-import * as A from './land_a.js';
-import * as V from './land_v.js';
-const E = (id, cat, tier, label, a, v) => ({id, cat, tier, label, a: {...a, build: A[id]}, v: {...v, build: V[id]}});
+import * as A0 from './land_a.js';
+import * as V0 from './land_v.js';
+import * as A5 from './land5_a.js';
+import * as V5 from './land5_v.js';
+import {wrap} from './land5_tags.js';
+const A = {...A0, ...A5}, V = {...V0, ...V5}; // round 4 redesigns win over the older versions
+const E = (id, cat, tier, label, a, v) => ({id, cat, tier, label, a: wrap(id, {...a, build: A[id]}, 'a'), v: wrap(id, {...v, build: V[id]}, 'v')});
 export const CATALOG = [
   E('commander_t1', 'Commander', 1, 'Commander Mk I',
-    {name: 'Warden Commander', role: 'Armoured command walker: Lance arm cannon, tower shield, builds and repairs.', stats: [5, 2, 3, 2], size: '≈ 10 m tall'},
+    {name: 'Warden Commander', role: 'Armoured command walker: Lance arm cannon, forearm buckler and builder claw.', stats: [5, 2, 3, 2], size: '≈ 10 m tall'},
     {name: 'Harrow Commander', role: 'Reverse-knee command walker: rail lance and energy claw, builds fast.', stats: [3, 4, 4, 4], size: '≈ 10 m tall'}),
   E('commander_t2', 'Commander', 2, 'Commander Mk II',
-    {name: 'Warden Vanguard', role: 'Upgrade: heavier plating, bigger shield, shoulder missile pod.', stats: [5, 2, 4, 2], size: '≈ 12 m tall'},
-    {name: 'Harrow Ascendant', role: 'Upgrade: longer rail lance, extra wing vanes, shoulder plasma pod.', stats: [3, 4, 4, 4], size: '≈ 12 m tall'}),
+    {name: 'Warden Vanguard', role: 'Upgrade: great tower shield, broad plating and a shoulder missile pod.', stats: [5, 2, 4, 2], size: '≈ 12 m tall'},
+    {name: 'Harrow Ascendant', role: 'Upgrade: longer rail lance, broad back wings and a plasma pod.', stats: [3, 4, 4, 4], size: '≈ 12 m tall'}),
   E('commander_t3', 'Commander', 3, 'Commander Mk III',
-    {name: 'Warden Paragon', role: 'Final upgrade: twin Lance, back-mounted heavy guns, reactor halo.', stats: [5, 2, 5, 2], size: '≈ 15 m tall'},
-    {name: 'Harrow Apex', role: 'Final upgrade: twin beam cannons and an orbiting ring of blade drones.', stats: [4, 4, 5, 4], size: '≈ 15 m tall'}),
+    {name: 'Warden Paragon', role: 'Upgrade: a Lance on each arm, two heavy guns over the shoulders, missile rack and reactor halo.', stats: [5, 2, 5, 2], size: '≈ 15 m tall'},
+    {name: 'Harrow Apex', role: 'Upgrade: four legs, two shoulder beam cannons and an orbiting ring of blade drones.', stats: [4, 4, 5, 4], size: '≈ 15 m tall'}),
 
   E('builder_bot', 'Robots', 1, 'Construction robot',
     {name: 'Mason constructor', role: 'Walking builder with a crane-mounted nano emitter.', stats: [2, 2, 1, 2]},
@@ -34,34 +38,34 @@ export const CATALOG = [
     {name: 'Arachnae siege walker', role: 'Six-legged giant with a dorsal plasma beam cannon.', stats: [4, 2, 4, 2], size: '≈ 14 m tall'}),
 
   E('builder_vehicle', 'Light vehicles', 1, 'Construction vehicle',
-    {name: 'Foreman tracked builder', role: 'Tracked builder with a crane boom, builds bigger structures.', stats: [3, 2, 1, 1]},
+    {name: 'Foreman crane truck', role: 'Six-wheeled crane truck with a tall nano boom.', stats: [3, 2, 1, 1]},
     {name: 'Loom hover builder', role: 'Hovering builder, works on water too.', stats: [2, 4, 1, 3]}),
   E('scout_car', 'Light vehicles', 1, 'Scout car',
     {name: 'Courier scout car', role: '4×4 armoured car with a twin MG turret. Spots for artillery.', stats: [2, 4, 2, 3]},
     {name: 'Flicker skimmer', role: 'One-seat hover skimmer, the fastest unit in the game.', stats: [1, 5, 2, 5]}),
   E('aa_vehicle', 'Light vehicles', 1, 'Anti-air vehicle',
-    {name: 'Canopy flak tank', role: 'Quad autocannons with a tracking radar dish.', stats: [3, 2, 4, 2]},
-    {name: 'Spire AA skimmer', role: 'Hover missile carrier with a spinning sensor ring.', stats: [2, 4, 4, 4]}),
+    {name: 'Canopy flak half-track', role: 'Quad autocannons with a tracking radar dish on a half-track.', stats: [3, 2, 4, 2]},
+    {name: 'Spire AA skimmer', role: 'Hovering disc with two missile quivers and a spinning sensor ring.', stats: [2, 4, 4, 4]}),
 
   E('light_tank', 'Tanks', 1, 'Light tank',
     {name: 'Picket light tank', role: 'Cheap, fast for an Aegis tank, short gun.', stats: [3, 3, 2, 3]},
-    {name: 'Glaive light hover tank', role: 'Nimble hover tank with a single rail gun.', stats: [2, 5, 2, 5]}),
+    {name: 'Glaive light hover tank', role: 'Dart-shaped hover tank with one slim rail gun.', stats: [2, 5, 2, 5]}),
   E('main_tank', 'Tanks', 2, 'Main battle tank',
-    {name: 'Rampart battle tank', role: 'Sloped armour, long gun, smoke dischargers.', stats: [4, 2, 4, 2]},
-    {name: 'Scythe hover tank', role: 'Twin rail guns; hovers over land and water.', stats: [3, 4, 3, 4]}),
+    {name: 'Rampart battle tank', role: 'Long skirted hull, arrowhead turret, long gun and smoke dischargers.', stats: [4, 2, 4, 2]},
+    {name: 'Scythe hover tank', role: 'Two-pronged hull with twin rail guns; hovers over land and water.', stats: [3, 4, 3, 4]}),
   E('heavy_tank', 'Tanks', 2, 'Heavy tank',
-    {name: 'Monolith heavy tank', role: 'Twin-barrel turret, add-on armour, remote MG.', stats: [5, 1, 4, 1]},
-    {name: 'Ravager heavy hover tank', role: 'Four hover pods, big ringed plasma cannon.', stats: [4, 3, 3, 3]}),
+    {name: 'Monolith heavy tank', role: 'Slab hull on four track units, drum turret with twin guns and a remote MG.', stats: [5, 1, 4, 1]},
+    {name: 'Ravager heavy hover tank', role: 'Round shell on four lift discs with a big ringed plasma cannon.', stats: [4, 3, 3, 3]}),
   E('super_tank', 'Tanks', 3, 'Super-heavy tank',
-    {name: 'Dreadhold super tank', role: 'Four tracks, twin main guns, two side turrets, AA and missiles.', stats: [5, 1, 4, 1], size: '≈ 16 m long'},
-    {name: 'Tyrant super hover tank', role: 'Triple rail turret and two plasma side turrets.', stats: [4, 2, 4, 2], size: '≈ 16 m long'}),
+    {name: 'Dreadhold super tank', role: 'Ram prow, twin main guns, two flank sponsons and an anti-air tower.', stats: [5, 1, 4, 1], size: '≈ 16 m long'},
+    {name: 'Tyrant super hover tank', role: 'Hammerhead hull with a triple rail turret, two wing turrets and an anti-air mount.', stats: [4, 2, 4, 2], size: '≈ 16 m long'}),
 
   E('artillery_vehicle', 'Artillery', 2, 'Self-propelled howitzer',
     {name: 'Overcast howitzer', role: 'Tracked long-barrel howitzer with recoil spades.', stats: [3, 1, 5, 1]},
-    {name: 'Cinder hover howitzer', role: 'Ringed plasma mortar on a hover hull, fires and moves.', stats: [2, 3, 4, 3]}),
+    {name: 'Cinder hover howitzer', role: 'Ringed plasma howitzer on a three-pod hull, fires and moves.', stats: [2, 3, 4, 3]}),
   E('rocket_artillery', 'Artillery', 2, 'Rocket artillery',
     {name: 'Hailstorm rocket truck', role: '6×6 truck with a 15-tube rocket box. Saturates an area.', stats: [2, 3, 5, 2]},
-    {name: 'Swarmcaster rocket skimmer', role: 'Hover rack of 12 exposed missiles, ripple fire.', stats: [1, 4, 4, 4]}),
+    {name: 'Swarmcaster rocket skimmer', role: 'Hover raft with two splayed racks of six missiles, ripple fire.', stats: [1, 4, 4, 4]}),
   E('siege_artillery', 'Artillery', 3, 'Siege gun',
     {name: 'Meridian siege gun', role: 'Huge tracked gun with outriggers. Out-ranges every turret.', stats: [4, 1, 5, 1], size: '≈ 26 m with barrel'},
     {name: 'Lancefall siege railgun', role: 'Hovering split-rail cannon, very fast shells.', stats: [3, 2, 5, 2], size: '≈ 25 m with barrel'})

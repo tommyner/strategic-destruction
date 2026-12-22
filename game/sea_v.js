@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import {P, G, toon, glow, glass, loft, wing, fin, lathe, cyl, sph, cap, tor, barrel} from './lib.js';
 import {fanGeo, mg, cg, mz, V3, limb, stAt, xAt, band, belt, wings2, fins2, NL, vloft} from './air_a.js';
+import {dcRack} from './sea_a.js';
 
 const VC = {main: 0xc63c3c, gra: 0x34343c, gold: 0xe9c46a, dark: 0x1e1e24, metal: 0x707079, glow: 0xff7a2e};
 const M = () => toon(VC.main), GR = () => toon(VC.gra), AU = () => toon(VC.gold), D = () => toon(VC.dark), ME = () => toon(VC.metal);
@@ -49,6 +50,7 @@ export function ciws(par, x, y, z, s = 1) {
   P(c, cyl(.45, .55, .4, 6), GR(), 0, .2);
   P(c, loft([{z: -.5, w: .7, h: .5, y: .65, n: 3, tt: .4}, {z: .4, w: .7, h: .5, y: .65, n: 3, tt: .4}, {z: .6, w: .3, h: .25, y: .62}]), M());
   for (const sx of [-1, 1]) P(c, barrel(.05, .9), ME(), sx * .14, .62, .5);
+  mz(c, 0, .62, 1.45).userData.wt = ['flak', 'mg'];
   return c;
 }
 // faceted sensor pyramid with glowing panels
@@ -65,6 +67,7 @@ export const sensorRing = (par, x, y, z, r) => { const g = G(); g.position.set(x
 export function vls(par, x, y, z, nx, nz, cell = .5) {
   P(par, box(nx * cell + .2, .16, nz * cell + .2), D(), x, y + .08, z);
   for (const lit of [0, 1]) P(par, mg(`vvls${lit}_${nx}_${nz}_${cell}`, () => { const q = []; for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) if (!((i + j) % 3) == !!lit) q.push([box(cell * .78, .05, cell * .78), (i - (nx - 1) / 2) * cell, 0, (j - (nz - 1) / 2) * cell]); return q; }), lit ? GL() : GR(), x, y + .18, z);
+  mz(par, x, y + .5, z).userData.wt = ['missile'];
 }
 export const outrigger = (par, x, len, y, mat) => P(par, loft([{z: -len / 2, w: .2, h: .3, y}, {z: -len / 2 + .8, w: .9, h: 1.2, y, tb: .5}, {z: len * .3, w: .9, h: 1.2, y, tb: .5}, {z: len / 2, w: .1, h: .5, y}]), mat, x);
 export const roll = (b, t, k = 1) => { b.rotation.z = Math.sin(t * 1.1) * .022 * k; b.rotation.x = Math.sin(t * .7) * .008 * k; };
@@ -108,7 +111,7 @@ export function patrol_boat() {
   P(b, loft(st, 32), HULL()); belt(b, st, 1.0, .22, M(), .05); belt(b, st, 1.95, .07, DIM(), .04, -8, 8);
   const dy = 2.4; deck(b, st, dy, DECK(), -8.9, 10.4);
   for (const [z, sp] of [[6, 1.8], [-6.5, 2.6]]) {
-    for (const sx of [-1, 1]) P(b, fin([[0, .4], [-2.3, .15], [-2.3, -.4], [0, -.6]], .14), D(), sx * sp * .55, 1.0, z, 0, 0, -sx * .08);
+    for (const sx of [-1, 1]) P(b, fin([[.5, .4], [-2.4, .15], [-2.4, -.4], [.5, -.6]], .14), D(), sx * Math.min(.95, sp * .4), 1.0, z, 0, 0, sx * .1);
     P(b, wing([[-sp, .5], [sp, .5], [sp, -.3], [-sp, -.3]], .16), GR(), 0, -1.35, z);
     slit(b, 0, -1.25, z + .35, sp * 2 - .4, .04, 0, 0, Math.PI / 2);
   }
@@ -119,6 +122,7 @@ export function patrol_boat() {
   const gun = turret(b, 0, dy, 5.4, 0, .5, 2, 2.4);
   const mb = G(); mb.position.set(0, dy, -6.2); b.add(mb);
   for (const sx of [-1, 1]) { P(mb, box(.8, .7, 2.4), GR(), sx * .55, .55, 0, -.3); P(mb, box(.6, .5, .06), GL(), sx * .55, .9, 1.18, -.3); }
+  dcRack(b, 0, dy, -8.0, GR(), GL(), .72);
   g.userData = {muzzle: gun.ms[0], muzzles: [...gun.ms, mz(mb, .55, 1.0, 1.4), mz(mb, -.55, 1.0, 1.4)], turret: gun.t, barrel: gun.bg, turrets: [gun.t], anim: t => {
     b.position.y = Math.sin(t * 1.6) * .08; b.rotation.z = Math.sin(t * 1.2) * .015; b.rotation.x = -.02; ring.rotation.y = t * 3; gun.t.rotation.y = Math.sin(t * .7) * .5;
   }};
@@ -145,6 +149,7 @@ export function destroyer() {
   vls(b, 0, dy, -9.4, 2, 4);
   const c1 = ciws(b, 0, dy + 2.55, -4.5), c2 = ciws(b, 0, dy + 4.72, .75, .7);
   P(b, tor(1.3, .05, 6), GL(), 0, dy + .12, -11.4, Math.PI / 2);
+  dcRack(b, 0, dy, -11.6, GR(), GL(), .95);
   g.userData = {muzzle: t1.ms[0], muzzles: t1.ms, turret: t1.t, barrel: t1.bg, turrets: [t1.t], anim: t => { roll(b, t, .7); ring.rotation.y = t * 2; t1.t.rotation.y = Math.sin(t * .6) * .5; c1.rotation.y = Math.sin(t * 1.3) * 1.2; }};
   return g;
 }
@@ -161,6 +166,9 @@ export function cruiser() {
   pyramid(b, 0, dy + 6.4, -.6, 1.1, 2.8, .2);
   const ring = sensorRing(b, 0, dy + 9.8, -.6, .9);
   const ring2 = sensorRing(b, 0, dy + 3.75, -5.7, .6);
+  // arrowhead stabiliser wings with floats: the only Vex ship that looks like a swept wing from above
+  P(b, wing([[0, 6.0], [2.2, 4.4], [7.4, -6.2], [7.4, -9.6], [2.2, -7.6], [-2.2, -7.6], [-7.4, -9.6], [-7.4, -6.2], [-2.2, 4.4]], .5), GR(), 0, dy - .55);
+  for (const sx of [-1, 1]) { outrigger(b, sx * 7.4, 8.5, .35, HULL()).position.z = -7.6; slit(b, sx * 5.0, dy - .22, -3.4, 5.6, .06, Math.PI / 2, 0, sx * .46); P(b, fin([[0, -7.4], [2.0, -9.4], [2.0, -10.2], [0, -9.6]], .16), M(), sx * 7.4, .8, 0, 0, 0, -sx * .2); }
   const A = turret(b, 0, dy, 11.0, 0, .95, 2, 4.2);
   const X = turret(b, 0, dy, -11.4, Math.PI, .85, 2, 3.6);
   vls(b, 0, dy, 7.6, 4, 4); vls(b, 0, dy, -8.0, 4, 2);

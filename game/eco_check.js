@@ -57,6 +57,14 @@ for (const [id, d] of Object.entries(D)) if (d.group === 'builder') for (const k
 const LONG = ['long_cannon', 'rapid_howitzer', 'rail_artillery', 'plasma_artillery', 'continental_cannon'];
 for (const f of ['a', 'v']) for (let i = 1; i < LONG.length; i++) if (!(E.maxRange(E.stat(LONG[i], f)) > E.maxRange(E.stat(LONG[i - 1], f)))) err(`long guns out of order: ${LONG[i]} ${f}`);
 
+// --- factions: one perk per side in each area, numbers present, raw gaps within 10% of the shared base ---
+for (const f of ['a', 'v']) {
+  const F = E.FACTION[f], ks = Object.keys(E.AREAS);
+  if (F.perks.length !== ks.length || ks.some(k => F.perks.filter(p => p.area === k).length !== 1)) err(`perks of ${f} do not cover the six areas`);
+  for (const p of F.perks) { if (!p.id || !p.name || !p.text || !['data', 'game'].includes(p.by)) err('perk incomplete: ' + p.id); for (const [k, v] of Object.entries(p)) if (typeof v === 'number' && !(v > 0)) err(`perk ${p.id}.${k}`); }
+  for (const k of ['hp', 'cost', 'buildTime', 'speed', 'turn', 'range', 'dmg', 'sight', 'radar', 'sonar', 'ecoHp', 'ecoBuildTime', 'storage']) if (Math.abs(F[k] - 1) > .101) err(`${f}.${k} gap over 10%`);
+}
+
 // --- payback. Energy valued at the best converter of the tier (T1 60:1, T2+ 50:1) ---
 let sun = 0; const N = 480; for (let i = 0; i < N; i++) sun += E.solarOutput(E.sunAt(i / N).elev, 1) / N;
 const conv = t => t >= 2 ? D.adv_metal_maker.convert.e / D.adv_metal_maker.convert.m : D.metal_maker.convert.e / D.metal_maker.convert.m;
@@ -82,6 +90,22 @@ for (const [id, d] of Object.entries(D)) {
   const dps = E.dps(d); if (!dps || d.group === 'commander') continue; const c = d.cost.m + d.cost.e / 60;
   console.log(pad(id, 24), d.tier, num(c), num(d.hp), num(dps, 7), num(E.maxRange(d) > 9999 ? NaN : E.maxRange(d), 6), num(d.hp / c, 7, 1), num(dps / c * 100, 7, 1), num(Math.sqrt(d.hp * dps) / c, 7, 2), num(d.buildTime / BP[d.tier], 7));
 }
+// --- dominated items: something of the same or a lower tier that is at least as good per cost in everything, and moves and hits the same ---
+const eq = d => d.cost.m + d.cost.e / 60, tg = d => ['ground', 'sea', 'air', 'sub'].filter(k => d.weapons.some(w => w[k] && !w.stockpile && w.trigger !== 'proximity'));
+const go = d => ({hover: ['land', 'hover'], amphib: ['land', 'amphib']}[d.domain] || [d.domain]), extra = d => (d.radar ? 1 : 0) + (d.sonar ? 1 : 0) + (d.stealth ? 1 : 0) + (d.placement === 'any' ? 1 : 0);
+for (const f of ['a', 'v']) for (const x of E.IDS) for (const y of E.IDS) {
+  const X = E.stat(x, f), Y = E.stat(y, f); if (x === y || X.kind !== Y.kind || !E.dps(X) || !E.dps(Y) || X.group === 'commander' || Y.group === 'commander' || Y.tier > X.tier) continue;
+  if (!tg(X).length || !tg(X).every(k => tg(Y).includes(k)) || !go(X).every(k => go(Y).includes(k)) || extra(Y) < extra(X)) continue;
+  const sure = d => d.weapons.some(w => ['laser', 'rail', 'beam', 'mg'].includes(w.type) && w.range >= .5 * E.maxRange(d)); if (sure(X) && !sure(Y)) continue; // hits moving targets every time
+  const aoe = d => Math.max(0, ...d.weapons.map(w => w.aoe || 0));
+  // a bigger unit fights on at full strength until it dies, worth about x1.4 at a tier step (Lanchester with whole units)
+  const k = X.tier > Y.tier ? 1.4 : 1;
+  if (Y.hp / eq(Y) >= X.hp / eq(X) * k && E.dps(Y) / eq(Y) >= E.dps(X) / eq(X) * k && E.maxRange(Y) >= E.maxRange(X) && (Y.speed || 0) >= (X.speed || 0) && aoe(Y) >= aoe(X)) err(`dominated (${f}): ${x} by ${y}`);
+}
+// average value of a tier's front-line units compared with the tier below: must not fall by more than the x1.4 a bigger unit is worth
+const front = {land: ['assault_bot,light_tank', 'heavy_bot,main_tank,heavy_tank', 'super_tank,titan', 'apex_walker,land_dreadnought'], sea: ['patrol_boat', 'destroyer', 'cruiser,carrier', 'battleship,flagship'], sub: ['attack_sub', 'missile_sub', 'heavy_sub', 'apex_sub'], gunship: ['light_gunship', 'medium_gunship', 'heavy_gunship', 'sky_fortress']};
+console.log('\nFRONT-LINE VALUE BY TIER  sqrt(hp*dps)/cost');
+for (const [k, ts] of Object.entries(front)) { const v = ts.map(t => { const l = t.split(','); return l.reduce((a, i) => a + Math.sqrt(D[i].hp * E.dps(D[i])) / eq(D[i]), 0) / l.length; }); console.log(pad(k, 9), v.map(x => num(x, 6, 2)).join(' ')); v.forEach((x, i) => { if (i && x * 1.4 < v[i - 1]) err(`${k}: tier ${i + 1} not worth its price (${x.toFixed(2)} after ${v[i - 1].toFixed(2)})`); }); }
 // the silo itself assembles the missile (100 build power), helpers build the silo
 const ds = D.doomsday_silo, dt = (E.stat('doomsday_silo', 'v').buildTime / 2000 + ds.weapons[0].stockpile.buildTime / 100) / 60;
 console.log(`\ndoomsday: ${dt.toFixed(1)} min from start to first missile (Vex, the faster side) with 2000 build power on the silo`);

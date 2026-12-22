@@ -124,7 +124,14 @@ export function vTurret(par, o) {
 function commander(tier) {
   const g = G(), root = G(); g.add(root); root.scale.setScalar([1, 1.26, 1.58][tier - 1]);
   const body = G(); root.add(body);
-  const legs = [-1, 1].map(sx => vLeg(body, sx * 1.15, 4.6, 1.2));
+  // Mk III stands on four legs under a long tail-body; the others on two
+  const legs = tier === 3 ? [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([sx, sz]) => { const l = vLeg(body, sx * 1.55, 4.6, 1.15); l.hip.position.z = sz * 1.75 - .9; return l; }) : [-1, 1].map(sx => vLeg(body, sx * [1.0, 1.25][tier - 1], 4.6, [1.0, 1.25][tier - 1]));
+  if (tier === 3) {
+    P(body, loft([{z: -5.2, w: .3, h: .3, y: 5.9}, {z: -3.9, w: 1.3, h: 1.0, y: 5.2, n: 2.5}, {z: -2.4, w: 2.3, h: 1.6, y: 4.8, n: 2.5, tt: .3}, {z: .4, w: 2.4, h: 1.6, y: 4.7, n: 2.5, tt: .3}, {z: 1.5, w: 1.4, h: .9, y: 4.7}]), M());
+    P(body, merged('cq3', () => [0, 1, 2].map(i => at(loft([{z: -.5, w: 1.5 - i * .35, h: .2, n: 3}, {z: .5, w: 1.8 - i * .35, h: .24, n: 3}], 16), 0, 5.6 + i * .06, -1.4 - i * 1.0, .12))), GR());
+    P(body, merged('cq3f', () => [-1, 1].flatMap(s => [0, 1].map(i => at(fin([[0, .2], [1.7 - i * .4, -1.1], [1.7 - i * .4, -1.6], [0, -.7]], .15), s * .6, 5.3, -1.9 - i * 1.3, 0, 0, s * -.75)))), AU());
+    P(body, merged('cq3g', () => [-1, 1].map(s => at(cap(.07, 1.8, 8), s * 1.14, 4.9, -1.2, Math.PI / 2))), GL());
+  }
   P(body, vloft([{z: 4.2, w: 1.6, h: 1.1}, {z: 4.7, w: 2.5, h: 1.35, n: 2.6}, {z: 5.15, w: 1.6, h: 1.0}]), GR());
   const torso = G(); body.add(torso);
   P(torso, cyl(.6, .72, .8, 16), ME(), 0, 5.2, 0);
@@ -144,14 +151,19 @@ function commander(tier) {
   for (const sx of [-1, 1]) {
     P(torso, sph(.5), ME(), sx * 1.85, 7.15, 0);
     seg(torso, V3(sx * 1.3, 7.75, .1), V3(sx * 2.7, 7.25, -.5), 1.1, .9, M(), .5);
-    P(torso, fin([[0, .4], [2.4, -1.4], [2.4, -1.9], [0, -.9]], .16), AU(), sx * 1.2, 7.1, -.7, 0, 0, sx * -.5);
-    if (tier >= 2) P(torso, fin([[0, .2], [1.8, -1.6], [1.8, -2.0], [0, -.8]], .14), GR(), sx * 1.0, 6.4, -.8, 0, 0, sx * -.9);
+    if (tier === 3) P(torso, fin([[0, .4], [2.4, -1.4], [2.4, -1.9], [0, -.9]], .16), AU(), sx * 1.2, 7.1, -.7, 0, 0, sx * -1.2);
+    if (tier === 2) { // broad glider wings folded out from the back pack
+      const w = p => p.map(([a, c]) => [a * sx, c]), o = p => sx < 0 ? w(p).reverse() : w(p);
+      P(torso, wing(o([[0, .5], [1.9, .1], [3.4, -2.2], [3.4, -3.0], [2.2, -2.1], [0, -1.3]]), .22), M2(), sx * .7, 7.7, -1.1, .1, 0, sx * .42);
+      P(torso, wing(o([[.2, .62], [2.0, .2], [3.55, -2.2], [3.55, -2.9], [3.3, -2.3], [1.8, -.1], [.2, .3]]), .3), AU(), sx * .7, 7.7, -1.1, .1, 0, sx * .42);
+      P(torso, wing(o([[0, .2], [1.6, -.4], [2.9, -2.6], [0, -1.6]]), .16), GR(), sx * .6, 6.7, -1.0, .3, 0, sx * -.25);
+    }
     limb(torso, V3(sx * 1.95, 7.0, 0), V3(sx * 2.1, 5.75, .3), .3, GR());
     P(torso, sph(.36), ME(), sx * 2.1, 5.65, .3);
   }
   // signature weapon: rail lance (its right arm, -x)
   const lance = G(); lance.position.set(-2.15, 5.55, .35); torso.add(lance);
-  const bl = [4.2, 4.8, 5.4][tier - 1];
+  const bl = [3.3, 4.8, 5.6][tier - 1];
   P(lance, loft([{z: -1.2, w: .5, h: .6, n: 2.6}, {z: -.8, w: .8, h: .95, n: 2.6, tt: .3}, {z: .9, w: .72, h: .85, n: 2.6, tt: .3}, {z: 1.2, w: .45, h: .5}]), M());
   for (const s of [-1, 1]) P(lance, loft([{z: .6, w: .16, h: .5, n: 4}, {z: bl, w: .16, h: .46, n: 4}, {z: bl + .4, w: .08, h: .2, n: 4}]), D(), s * .24, 0, 0);
   for (let i = 0; i < 4 + tier; i++) P(lance, tor(.36, .07, 14), GL(), 0, 0, 1.3 + i * (bl - 1.4) / (3 + tier));
@@ -165,13 +177,15 @@ function commander(tier) {
   P(claw, merged('clt', () => [0, 1, 2].map(i => at(fin([[0, -.15], [.4, .7], [.2, 1.6], [-.05, 1.9], [.05, .8], [-.15, .05]], .13), 0, .12, 1.4, 0, 0, i * 2.094))), GR());
   P(claw, merged('clg', () => [0, 1, 2].map(i => at(rod(V3(0, .48, .72), V3(0, .26, 1.55), .05, 8), 0, 0, 1.4, 0, 0, i * 2.094))), GL());
   P(claw, sph(.2, 12, 8), GL(), 0, 0, 1.85);
+  if (tier === 1) for (const sx of [-1, 1]) P(torso, fin([[0, .1], [.9, -.7], [.9, -1.1], [0, -.7]], .12), AU(), sx * .7, 7.4, -.7, 0, 0, sx * -.4);
   // back spine with light bars, chest pads
   P(torso, vloft([{z: 5.6, w: .8, h: .5, y: .6}, {z: 6.2, w: 1.3, h: .8, y: .75, n: 2.6}, {z: 7.4, w: 1.6, h: .9, y: .8, n: 2.6}, {z: 7.9, w: .9, h: .5, y: .7}]), GR());
   P(torso, merged('csp', () => [0, 1, 2, 3].map(i => at(cap(.06, .5, 8), 0, 6.15 + i * .38, -1.2 - Math.min(i, 2) * .04, 0, 0, Math.PI / 2))), GL());
   P(torso, merged('ccp', () => [-1, 1].map(s => at(loft([{z: 0, w: .7, h: .16, n: 3}, {z: .2, w: .95, h: .26, n: 3}, {z: 1.0, w: .75, h: .22, n: 3}, {z: 1.3, w: .35, h: .12, n: 3}]), s * .88, 7.5, .78, Math.PI / 2 - .1, 0, 0))), GR());
   // T2: shoulder plasma pod, T3: drone halo + twin back beam cannons
   if (tier >= 2) {
-    const pod = G(); pod.position.set(-1.9, 8.25, -.1); torso.add(pod);
+    const pod = G(); pod.position.set(tier === 2 ? 0 : -1.55, tier === 2 ? 9.0 : 7.95, tier === 2 ? -1.5 : .25); pod.scale.setScalar(tier === 2 ? 1.35 : .7); torso.add(pod);
+    P(pod, cyl(.22, .34, .9, 12), D(), 0, -.65, -.2);
     P(pod, loft([{z: -.9, w: .6, h: .6, tt: .3}, {z: -.5, w: .9, h: .85, tt: .35, n: 2.6}, {z: .9, w: .8, h: .75, tt: .35, n: 2.6}, {z: 1.2, w: .4, h: .4}]), GR());
     P(pod, barrel(.14, 1.8), ME(), 0, 0, 1.0);
     for (let i = 0; i < 2; i++) P(pod, tor(.24, .06, 14), GL(), 0, 0, 1.5 + i * .6);
@@ -180,14 +194,14 @@ function commander(tier) {
   let ring = null;
   if (tier === 3) {
     for (const sx of [-1, 1]) {
-      const c = G(); c.position.set(sx * 1.0, 8.4, -1.0); torso.add(c);
+      const c = G(); c.position.set(sx * 1.35, 8.95, -1.1); c.scale.setScalar(1.45); torso.add(c); P(c, cyl(.2, .34, .9, 12), D(), 0, -.55, -.2);
       P(c, loft([{z: -1.2, w: .7, h: .6, tt: .3}, {z: .6, w: .75, h: .65, tt: .3, n: 2.6}, {z: .9, w: .4, h: .4}]), M());
       P(c, barrel(.16, 3.4), ME(), 0, 0, .7); P(c, tor(.28, .07, 14), GL(), 0, 0, 2.6); P(c, tor(.28, .07, 14), GL(), 0, 0, 3.4);
       mzs.push(muzzle(c, 0, 0, 4.3));
     }
     ring = G(); ring.position.set(0, 8.9, -.2); torso.add(ring);
     for (let i = 0; i < 3; i++) {
-      const d = G(), a = i / 3 * Math.PI * 2; d.position.set(Math.cos(a) * 2.9, Math.sin(a * 2) * .2, Math.sin(a) * 2.9); d.rotation.y = -a; d.scale.setScalar(1.7); ring.add(d);
+      const d = G(), a = i / 3 * Math.PI * 2; d.position.set(Math.cos(a) * 3.3, Math.sin(a * 2) * .2, Math.sin(a) * 3.3); d.rotation.y = -a; d.scale.setScalar(2.1); ring.add(d);
       P(d, loft([{z: -.5, w: .1, h: .1}, {z: 0, w: .55, h: .3, n: 2}, {z: .5, w: .1, h: .1}]), GR());
       P(d, sph(.12, 10, 8), GL(), 0, -.1, 0);
       P(d, fin([[0, .2], [.4, -.2], [.4, -.4], [0, -.2]], .06), AU(), 0, .1, 0);
@@ -292,6 +306,9 @@ export function heavy_bot() {
   // chin machine guns
   P(pod, merged('vhg', () => [-1, 1].map(s => at(barrel(.07, 1.1, 8), s * .62, -.52, 1.7))), ME());
   P(pod, merged('vhgd', () => [-1, 1].flatMap(s => [at(barrel(.11, .22, 10), s * .62, -.52, 2.62), at(sph(.2, 12, 8), s * .62, -.52, 1.7)])), D());
+  // twin rocket tubes slung on each flank
+  P(pod, merged('vhk', () => [-1, 1].map(s => at(loft([{z: -.9, w: .5, h: .7, n: 4}, {z: .9, w: .56, h: .86, n: 4}, {z: 1.0, w: .48, h: .76, n: 4}]), s * 1.9, -.15, .1))), GR());
+  P(pod, merged('vhkt', () => [-1, 1].flatMap(s => [-1, 1].map(q => at(cyl(.001, .16, .4, 10), s * 1.9, -.15 + q * .2, 1.12, Math.PI / 2)))), GL());
   const mzs = [], cans = [];
   for (const sx of [-1, 1]) {
     const c = G(); c.position.set(sx * 1.3, 1.15, -.2); pod.add(c); cans.push(c);
@@ -302,6 +319,7 @@ export function heavy_bot() {
     P(c, gc('vhm', () => lathe([[.14, 0], [.28, 0], [.37, .28], [.3, .56], [.17, .6], [.14, 0]], 20).rotateX(Math.PI / 2)), D(), 0, .2, 3.35); P(c, gc('vhc', () => cyl(.17, .17, .05, 14).rotateX(Math.PI / 2)), GL(), 0, .2, 3.9);
     mzs.push(muzzle(c, 0, .2, 4.0));
   }
+  for (const s of [-1, 1]) mzs.push(muzzle(pod, s * 1.9, -.15, 1.35));
   g.userData = {muzzle: mzs[0], muzzles: mzs, turret: pod, anim: (t, w = 1) => {
     pod.rotation.y = Math.sin(t * .8) * .14; gait(body, legs, t, 2.8, .28, w, true, pod, 1); cans.forEach((c, i) => { c.rotation.x = Math.sin(t * 1.2 + i) * .08; });
   }};
@@ -361,7 +379,7 @@ export function titan() {
 // =================== VEHICLES (hover) ===================
 export function builder_vehicle() {
   const g = G();
-  const h = vHover(g, {len: 6.4, W: 3.0, H: .95, y: .9, pw: .8, ph: .6});
+  const h = vHover(g, {len: 6.2, W: 3.5, H: 1.0, y: .9, pw: 1.15, ph: .8, podX: 2.25, pods: [[-1.75, .42], [1.75, .42]]});
   P(h.b, sph(.55, 16, 12), CAN(), 0, h.top - .12, 1.3).scale.set(1, .5, 1.5);
   const arm = G(); arm.position.set(0, h.top, -1.2); h.b.add(arm);
   P(arm, cyl(.6, .7, .35, 18), GR(), 0, .15);
@@ -388,7 +406,7 @@ export function scout_car() {
     P(h.b, barrel(.05, 1.2, 8), ME(), sx * .45, h.y + .25, 2.2);
   }
   P(h.b, fin([[0, -1.6], [1.0, -2.4], [1.0, -2.7], [0, -2.5]], .1), M(), 0, h.top - .1);
-  g.userData = {muzzle: muzzle(h.b, .45, h.y + .25, 3.5), muzzles: [muzzle(h.b, -.45, h.y + .25, 3.5)], anim: t => { hoverAnim(h.b, 3)(t); h.b.rotation.z = Math.sin(t * 1.6) * .07; }};
+  g.userData = {muzzle: muzzle(h.b, .45, h.y + .25, 3.5), muzzles: [muzzle(h.b, .45, h.y + .25, 3.5), muzzle(h.b, -.45, h.y + .25, 3.5)], anim: t => { hoverAnim(h.b, 3)(t); h.b.rotation.z = Math.sin(t * 1.6) * .07; }};
   return g;
 }
 
@@ -509,6 +527,7 @@ export function siege_artillery() {
     for (let i = 0; i < 3; i++) P(tur, cyl(.18, .18, 1.25, 10), GL(), sx * 2.4, .9, -2.2 + i * .9, 0, 0, Math.PI / 2);
   }
   const bar = G(); bar.position.set(0, 2.4, 1.0); bar.rotation.x = -.3; tur.add(bar);
+  P(bar, cyl(.55, .55, 3.6, 20), ME(), 0, 0, 0, 0, 0, Math.PI / 2);
   P(bar, loft([{z: -3.4, w: 1.6, h: 1.4, tt: .3, n: 2.6}, {z: 1.6, w: 1.7, h: 1.5, tt: .3, n: 2.6}, {z: 2.2, w: 1.2, h: 1.0}]), GR());
   for (const s of [-1, 1]) P(bar, loft([{z: 1.0, w: .26, h: 1.0, n: 4}, {z: 16, w: .26, h: .9, n: 4}, {z: 16.8, w: .12, h: .4, n: 4}]), D(), s * .36, 0, 0);
   P(bar, cap(.12, 14.4), GL(), 0, 0, 8.6, Math.PI / 2);

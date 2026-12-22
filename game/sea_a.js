@@ -58,6 +58,7 @@ export function ciws(par, x, y, z) {
   P(c, cap(.38, .45, 12), L(), 0, 1.0);
   P(c, cyl(.22, .22, .5, 10), D(), 0, .6, .3, Math.PI / 2);
   P(c, barrel(.06, .9), ME(), 0, .6, .5);
+  mz(c, 0, .6, 1.45).userData.wt = ['flak', 'mg'];
   return c;
 }
 export function radarBar(par, x, y, z, w) {
@@ -77,6 +78,15 @@ export const lifeboat = (par, x, y, z) => { P(par, cap(.35, 1.6, 10), ORG(), x, 
 export function vls(par, x, y, z, nx, nz, cell = .55) {
   P(par, box(nx * cell + .2, .2, nz * cell + .2), D(), x, y + .1, z);
   P(par, mg(`vls${nx}_${nz}_${cell}`, () => { const q = []; for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) q.push([box(cell * .8, .06, cell * .8), (i - (nx - 1) / 2) * cell, 0, (j - (nz - 1) / 2) * cell]); return q; }), ME(), x, y + .22, z);
+  mz(par, x, y + .5, z).userData.wt = ['missile'];
+}
+// depth-charge rack over the stern: two rails with four drums and a launch marker
+export function dcRack(par, x, y, z, drum, trim, s = 1) {
+  const r = G(); r.position.set(x, y, z); r.scale.setScalar(s); r.rotation.x = -.1; par.add(r);
+  P(r, mg('dcR', () => [-1, 1].flatMap(q => [[box(.1, .1, 2.6), q * .42, .22, 0], [box(.1, .9, .1), q * .42, .1, 1.1], [box(.1, .7, .1), q * .42, 0, -.9]])), D());
+  P(r, mg('dcD', () => [0, 1, 2, 3].map(i => [cyl(.3, .3, .74, 14), 0, .58, .9 - i * .64, 0, 0, Math.PI / 2])), drum);
+  P(r, mg('dcB', () => [0, 1, 2, 3].flatMap(i => [-1, 1].map(q => [cyl(.32, .32, .08, 14), q * .22, .58, .9 - i * .64, 0, 0, Math.PI / 2]))), trim);
+  mz(r, 0, .6, -1.5).userData.wt = ['depth_charge']; return r;
 }
 export const roll = (b, t, k = 1) => { b.rotation.z = Math.sin(t * .9) * .025 * k; b.rotation.x = Math.sin(t * .6) * .008 * k; };
 
@@ -135,6 +145,7 @@ export function patrol_boat() {
   P(b, loft([{z: -9.2, w: 1.2, h: .5, y: dy + .35}, {z: -8.6, w: 1.5, h: .6, y: dy + .4}, {z: -6.8, w: 1.5, h: .6, y: dy + .4}, {z: -6.2, w: .8, h: .4, y: dy + .4}]), ORG());
   P(b, box(.8, .2, 1.2), D(), 0, dy + .75, -7.9);
   for (const sx of [-1, 1]) P(b, cyl(.2, .2, .1, 10), D(), sx * .7, .7, -9.4, Math.PI / 2);
+  for (const sx of [-1, 1]) dcRack(b, sx * 1.35, dy, -8.0, toon(0x59626f), toon(0xf2c14e), .62);
   g.userData = {muzzle: gun.ms[0], muzzles: [gun.ms[0], ...mgs.map(m => mz(m, 0, .95, 1.5))], turret: gun.t, barrel: gun.bg, turrets: [gun.t], anim: t => {
     roll(b, t, 1.6); b.rotation.x = -.02 + Math.sin(t * 1.3) * .012; rad.rotation.y = t * 2.5; gun.t.rotation.y = Math.sin(t * .6) * .5;
   }};
@@ -166,7 +177,7 @@ export function destroyer() {
     P(tt, cyl(.3, .35, .3, 12), D(), 0, .15);
     for (let i = 0; i < 3; i++) P(tt, barrel(.13, 2.0), ME(), (i - 1) * .3, .45, -.8);
   }
-  P(b, tor(1.6, .06, 28), L(), 0, dy + .1, -12.3, Math.PI / 2).scale.set(1, .6, 1);
+  for (const sx of [-1, 1]) dcRack(b, sx * 1.1, dy, -12.1, toon(0x59626f), toon(0xf2c14e), .9);
   g.userData = {muzzle: fwd.ms[0], muzzles: [fwd.ms[0], aft.ms[0]], turret: fwd.t, barrel: fwd.bg, turrets: [fwd.t, aft.t], anim: t => {
     roll(b, t); rad.rotation.y = t * 1.6; fwd.t.rotation.y = Math.sin(t * .5) * .5; aft.t.rotation.y = Math.PI + Math.sin(t * .4) * .4;
   }};
@@ -178,6 +189,10 @@ export function cruiser() {
   const g = G(), b = G(); g.add(b);
   const {st, dy} = hull(b, 36, 7.2, 3.6);
   const s1 = [{z: -3.5, w: 5.0, h: 3.0, y: dy + 1.5, n: 4}, {z: 5.0, w: 5.2, h: 3.0, y: dy + 1.5, n: 4}, {z: 5.8, w: 4.4, h: 2.6, y: dy + 1.3, n: 4}];
+  // midship wings: overhanging sponson decks that carry the close-in guns
+  P(b, wing([[-3.2, 6.2], [3.2, 6.2], [5.6, 2.6], [5.6, -3.6], [3.2, -6.6], [-3.2, -6.6], [-5.6, -3.6], [-5.6, 2.6]], .6), HULL(), 0, dy + .1);
+  P(b, wing([[-3.0, 5.9], [3.0, 5.9], [5.2, 2.5], [5.2, -3.5], [3.0, -6.3], [-3.0, -6.3], [-5.2, -3.5], [-5.2, 2.5]], .1), DECK(), 0, dy + .4);
+  P(b, mg('cruS', () => [-1, 1].flatMap(s => [-2.4, .8].map(z => [fin([[0, -.8], [0, .8], [-1.5, .3], [-1.5, -.3]], .3), s * 4.1, dy, z, 0, 0, s * -.75]))), D());
   P(b, loft(s1), L()); belt(b, s1, dy + 1.0, .12, D(), .05);
   const s2 = [{z: -1.2, w: 4.0, h: 2.6, y: dy + 4.3, n: 4}, {z: 4.4, w: 4.2, h: 2.6, y: dy + 4.3, n: 4}, {z: 5.0, w: 3.4, h: 2.0, y: dy + 4.1, n: 4}];
   P(b, loft(s2), L()); belt(b, s2, dy + 4.9, .45, WIN(), .05, 3);
@@ -200,7 +215,7 @@ export function cruiser() {
   const B = turret(b, 0, dy + 1.1, 7.8, 0, 1.0, 2, 4.4);
   const X = turret(b, 0, dy, -12.6, Math.PI, 1.0, 2, 4.4);
   vls(b, 0, dy, 10.0 - 0.4, 4, 2); vls(b, 0, dy, -10.0, 4, 2);
-  ciws(b, 0, dy + 3.0, -3.0); ciws(b, 0, dy + 2.2, -9.4).scale.setScalar(.85);
+  ciws(b, 4.4, dy + .4, 1.4); ciws(b, -4.4, dy + .4, 1.4); ciws(b, 0, dy + 2.2, -9.4).scale.setScalar(.85);
   for (const sx of [-1, 1]) {
     lifeboat(b, sx * 2.8, dy + 2.2, 0); lifeboat(b, sx * 2.35, dy + 1.9, -6.0);
     const ml = G(); ml.position.set(sx * 2.4, dy, -14.3); ml.rotation.y = sx * .5; b.add(ml);
@@ -219,6 +234,8 @@ export function battleship() {
   const g = G(), b = G(); g.add(b);
   const {st, dy} = hull(b, 46, 9.5, 4.4);
   belt(b, st, dy - 1.5, .9, toon(0x76828f), .1, -16, 17);
+  // anti-torpedo bulges: the beam swells amidships
+  { const bu = [{z: -14.5, w: .5, h: 1.0, y: .5}, {z: -11, w: 2.6, h: 2.6, y: .4, n: 3}, {z: 7.5, w: 2.6, h: 2.6, y: .4, n: 3}, {z: 13, w: .4, h: 1.0, y: .6}]; for (const sx of [-1, 1]) { P(b, loft(bu), HULL(), sx * 4.9); belt(b, bu, 1.35, .14, M(), .06, -11.5, 8.5).position.x = sx * 4.9; } }
   const l1 = [{z: -7, w: 6.6, h: 2.6, y: dy + 1.3, n: 4}, {z: 5.5, w: 6.8, h: 2.6, y: dy + 1.3, n: 4}, {z: 6.4, w: 5.8, h: 2.2, y: dy + 1.1, n: 4}];
   P(b, loft(l1), L()); belt(b, l1, dy + 1.1, .14, D(), .05);
   const l2 = [{z: -2.5, w: 5.0, h: 2.2, y: dy + 3.7, n: 4}, {z: 4.2, w: 5.2, h: 2.2, y: dy + 3.7, n: 4}, {z: 4.9, w: 4.4, h: 1.8, y: dy + 3.5, n: 4}];
@@ -299,11 +316,11 @@ export function missile_sub() {
   P(b, loft(st, 32), SUB());
   for (const z of [10.5, 6, -8, -11]) band(b, st, z, D());
   belt(b, st, .9, .18, M(), .05, -10, 12);
-  const hump = [{z: -7.5, w: 1.6, h: 1.6, y: 1.0, n: 3}, {z: -6.4, w: 2.6, h: 2.8, y: .85, n: 3.5}, {z: 4.4, w: 2.6, h: 2.8, y: .85, n: 3.5}, {z: 5.6, w: 1.6, h: 1.8, y: 1.0, n: 3}];
+  const hump = [{z: -9.6, w: 2.4, h: 1.2, y: .7, n: 3}, {z: -6.6, w: 5.0, h: 3.0, y: .76, n: 3.6, tt: .22}, {z: 4.6, w: 5.0, h: 3.0, y: .76, n: 3.6, tt: .22}, {z: 6.6, w: 2.8, h: 1.8, y: .9, n: 3.2}];
   P(b, loft(hump), SUB());
   const hatches = [];
   for (let i = 0; i < 6; i++) for (const sx of [-1, 1]) {
-    const z = -5.3 + i * 1.75, x = sx * .62, open = (i === 1 && sx > 0) || (i === 3 && sx < 0);
+    const z = -5.3 + i * 1.75, x = sx * .95, open = (i === 1 && sx > 0) || (i === 3 && sx < 0);
     P(b, cg('hrim', () => cyl(.55, .55, .08, 18)), D(), x, 2.27, z);
     if (open) {
       const h = G(); h.position.set(x + sx * .55, 2.3, z); b.add(h); hatches.push(h);
@@ -323,6 +340,6 @@ export function missile_sub() {
   P(pr, cyl(.35, .2, .8, 14), ME(), 0, 0, 0, Math.PI / 2);
   P(pr, fanGeo(9, .2, 1.22, .28), ME());
   for (const sx of [-1, 1]) for (const sy of [-1, 1]) P(b, cg('tdoor', () => cyl(.24, .24, .06, 14)), D(), sx * .7, sy * .5, 12.55, Math.PI / 2 + sy * .5, sx * .5, 0);
-  g.userData = {muzzle: mz(b, .62, 2.6, -3.55), muzzles: [mz(b, .62, 2.6, -3.55), mz(b, -.62, 2.6, -.05), mz(b, 0, 0, 13.4)], anim: t => { pr.rotation.z = t * 5; b.position.y = Math.sin(t * .6) * .2; b.rotation.z = Math.sin(t * .45) * .02; }};
+  g.userData = {muzzle: mz(b, .95, 2.6, -3.55), muzzles: [mz(b, .95, 2.6, -3.55), mz(b, -.95, 2.6, -.05), mz(b, 0, 0, 13.4)], anim: t => { pr.rotation.z = t * 5; b.position.y = Math.sin(t * .6) * .2; b.rotation.z = Math.sin(t * .45) * .02; }};
   return g;
 }
