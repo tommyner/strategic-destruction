@@ -27,6 +27,8 @@ export class NavGrid {
   ci(x) { return Math.max(0, Math.min(this.n - 1, Math.floor((x - this.q.x0) / this.cell))); }
   cj(z) { return Math.max(0, Math.min(this.n - 1, Math.floor((z - this.q.z0) / this.cell))); }
   ok(L, i, j) { if (i < 0 || j < 0 || i >= this.n || j >= this.n) return false; const k = j * this.n + i; return this.base[L][k] === 1 && this.block[L][k] === 0; }
+  // is the straight line between two world points free (checked from the real position, not from cell centres)
+  clear(L, x0, z0, x1, z1) { const d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / (this.cell * .34)); for (let i = 1; i <= n; i++) if (!this.okAt(L, x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n)) return false; return true; }
   // roomy cell: all 8 neighbours are open too (for very large units)
   roomy(L, i, j) { for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (!this.ok(L, i + a, j + b)) return false; return true; }
   okAt(L, x, z) { if (L === 'air') return true; return this.ok(L, this.ci(x), this.cj(z)); }

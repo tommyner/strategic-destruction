@@ -118,7 +118,7 @@ export class Sim {
       return no(o.team === team ? (o.upgrade ? 'Already upgrading' : 'Already has an extractor') : 'Enemy extractor here');
     }
     // factories claim the pad of their final tier so they can always upgrade in place, plus a free lane in front
-    const pad = def.factory ? this.padOf(def, team) : [w, d], lane = def.factory && !def.produces.every(p => getDef(p, def.f)?.air) ? this.laneOf(x, z, yaw, pad) : null;
+    const pad = def.factory ? this.padOf(def, team) : [w, d], lane = def.factory && !def.produces.every(p => getDef(p, def.f)?.air) ? this.laneOf(x, z, yaw, pad, ships) : null;
     for (const o of this.list) {
       if (!o.alive || o.def.kind !== 'building' || o === ignore) continue;
       let [ow, od] = this.fp(o); const of = o.def.factory; if (of && !(ignore && ignore.def.factory)) [ow, od] = this.padOf(o.def, o.team);
@@ -126,7 +126,7 @@ export class Sim {
       if (Math.abs(o.x - x) * 2 < ow + sw + gap && Math.abs(o.z - z) * 2 < od + sd + gap) return no((of || def.factory) && !(Math.abs(o.x - x) * 2 < this.fp(o)[0] + w + 1 && Math.abs(o.z - z) * 2 < this.fp(o)[1] + d + 1) ? 'Too close: factories need room to upgrade' : 'Blocked by a building');
       if (o.def.mine || def.mine) continue;
       if (lane && Math.abs(o.x - lane.x) * 2 < ow + lane.w && Math.abs(o.z - lane.z) * 2 < od + lane.d) return no('A building blocks the factory exit');
-      if (of && o.team === team && !ignore) { if (o.lane === undefined || o.laneYaw !== o.yaw) { o.laneYaw = o.yaw; o.lane = o.def.produces.every(p => getDef(p, o.f)?.air) ? null : this.laneOf(o.x, o.z, o.yaw, this.padOf(o.def, o.team)); } const l = o.lane; if (l && Math.abs(l.x - x) * 2 < l.w + w && Math.abs(l.z - z) * 2 < l.d + d) return no('Blocks a factory exit'); }
+      if (of && o.team === team && !ignore) { if (o.lane === undefined || o.laneYaw !== o.yaw) { o.laneYaw = o.yaw; o.lane = o.def.produces.every(p => getDef(p, o.f)?.air) ? null : this.laneOf(o.x, o.z, o.yaw, this.padOf(o.def, o.team), o.def.produces.some(p => getDef(p, o.f)?.sea)); } const l = o.lane; if (l && Math.abs(l.x - x) * 2 < l.w + w && Math.abs(l.z - z) * 2 < l.d + d) return no('Blocks a factory exit'); }
     }
     if (lane && !ignore && !ships) { let bad = 0; for (const q of [4, 12, 20]) if (!this.nav.okAt('land', x + Math.sin(yaw) * (pad[1] / 2 + q), z + Math.cos(yaw) * (pad[1] / 2 + q))) bad++; if (bad > 1) return no('No room for units to leave the factory'); }
     let yieldF = 1;
@@ -137,13 +137,13 @@ export class Sim {
     return {ok: true, x, z, yaw, yieldF};
   }
   // free strip in front of a factory where finished units drive out
-  laneOf(x, z, yaw, pad) { const L = 18, k = Math.round(yaw / (Math.PI / 2)) & 1, q = pad[1] / 2 + L / 2, sx = Math.sin(yaw), sz = Math.cos(yaw); return {x: x + sx * q, z: z + sz * q, w: k ? L : pad[0] * .6, d: k ? pad[0] * .6 : L}; }
+  laneOf(x, z, yaw, pad, ships = false) { const L = ships ? 60 : 18, k = Math.round(yaw / (Math.PI / 2)) & 1, q = pad[1] / 2 + L / 2, sx = Math.sin(yaw), sz = Math.cos(yaw); return {x: x + sx * q, z: z + sz * q, w: k ? L : pad[0] * .6, d: k ? pad[0] * .6 : L}; }
   // room a factory keeps free around itself: the size of its final tier, so every upgrade fits
   padOf(def, team) {
     let d = def; for (let k = 0; k < 5 && d.upgradeTo; k++) { const n = getDef(d.upgradeTo, this.teams[team].faction); if (!n) break; d = n; }
     return d.footprint || def.footprint;
   }
-  findSpot(team, id, cx, cz, maxR = 300, yaw = 0, step = 10) {
+  findSpot(team, id, cx, cz, maxR = 300, yaw = 0, step = 10, good = null) {
     const def = getDef(id, this.teams[team].faction); if (!def) return null;
     if (def.placement === 'node' && this.w.metalKind !== 'everywhere' && this.w.nodes?.length) {
       const ns = this.w.nodes.map(n => ({n, d: (n.x - cx) ** 2 + (n.z - cz) ** 2})).filter(o => o.d < maxR * maxR).sort((a, b) => a.d - b.d);
@@ -162,7 +162,7 @@ export class Sim {
       for (let k = 0; k < n; k++) {
         const a = off + k / n * TAU, x = Math.round((cx + Math.cos(a) * r) / 2) * 2, z = Math.round((cz + Math.sin(a) * r) / 2) * 2;
         if (this.reserved(team, x, z, def.footprint[0])) continue;
-        const res = this.canPlace(team, id, x, z, yaw); if (res.ok) return res;
+        const res = this.canPlace(team, id, x, z, yaw); if (res.ok && (!good || good(res))) return res;
       }
     }
     return null;
@@ -315,7 +315,7 @@ export class Sim {
     }
     for (const j of jobs) {
       const td = j.stock ? {cost: j.stock, buildTime: j.stock.buildTime} : j.up ? getDef(j.tgt.upgrade.to, j.tgt.f) : j.tgt.def; j.td = td; j.k = j.bp * dt / td.buildTime;
-      const t = T[j.who.team]; j.army = !!t.armyShare && !j.up && !j.stock && td.kind === 'unit' && td.armed; t.dm += td.cost.m * j.k; t.de += td.cost.e * j.k; if (j.army) { t.am += td.cost.m * j.k; t.ae += td.cost.e * j.k; }
+      const t = T[j.who.team]; j.army = !!t.armyShare && !j.stock && (td.kind === 'unit' ? !j.up && (td.armed || (td.builder && t.wantBuilders)) : td.extractor); t.dm += td.cost.m * j.k; t.de += td.cost.e * j.k; if (j.army) { t.am += td.cost.m * j.k; t.ae += td.cost.e * j.k; }
     }
     for (const t of T) {
       const am = t.m + t.mIn * dt, ae = t.e + t.eIn * dt, up = t.up * dt;
@@ -332,6 +332,7 @@ export class Sim {
         const M = t.dm * t.scale, En = t.de * t.scale, sA = Math.min(1, Math.max(t.scale, Math.min(M * t.armyShare / Math.max(1e-9, t.am), En * t.armyShare / Math.max(1e-9, t.ae))));
         t.sA = sA; t.sB = clamp(Math.min((M - t.am * sA) / Math.max(1e-9, t.dm - t.am), (En - t.ae * sA) / Math.max(1e-9, t.de - t.ae)), 0, 1);
       }
+      t.short = t.scale < .97 ? (rm <= re ? 'metal' : 'energy') : t.eSat < .97 ? 'energy' : '';
       t.stall = t.scale < .99 && (t.dm > 0 || t.de > 0);
     }
     for (const j of jobs) {
@@ -510,7 +511,10 @@ export class Sim {
     const t = this.teams[f.team], id = f.queue[0], d = getDef(id, f.f);
     if (!d) { f.queue.shift(); return; }
     if (t.units >= UNIT_CAP) { f.capped = true; return; }
-    f.capped = false; f.queue.shift();
+    f.capped = false;
+    // wait until the last unit has left the exit before laying down the next one (10 s at most)
+    if (!d.air) { const fw = this.fwd(f), q = f.def.footprint[1] / 2 + d.size * .55 + 2; let busy = false; this.near(f.x + fw[0] * q, f.z + fw[1] * q, d.size + 34, o => { if (o.from === f.id && o.built >= 1 && o.orders[0]?.exit && Math.hypot(o.x - f.x - fw[0] * q, o.z - f.z - fw[1] * q) < (d.size + o.def.size) * .5 + 1) busy = true; }); if (busy && (f.waitT = (f.waitT || 0) + STEP) < 10) return; f.waitT = 0; }
+    f.queue.shift();
     const fw = this.fwd(f), off = f.def.footprint[1] / 2 + d.size * .55 + 2, L = this.navLayer(d);
     let x = f.x + fw[0] * off, z = f.z + fw[1] * off;
     if (d.air) { x = f.x; z = f.z; }
@@ -532,7 +536,9 @@ export class Sim {
     let budget = 8;
     while (this.pathQ.length && budget-- > 0) {
       const e = this.pathQ.shift(); if (!e.alive || !e.goal) { e.pathPending = false; continue; }
-      e.path = this.nav.path(this.navLayer(e.def), e.x, e.z, e.goal[0], e.goal[1], e.def.size > 11); e.blocked = this.nav.partial; e.pathFor = e.goal.slice(); e.pathPending = false;
+      e.path = this.nav.path(this.navLayer(e.def), e.x, e.z, e.goal[0], e.goal[1], e.def.size > 11); e.blocked = this.nav.partial;
+      // the route starts at the cell centre: go there first when a corner is in the way
+      if (e.path?.length && !e.def.air) { const L = this.navLayer(e.def), p = e.path[0]; if (!this.nav.clear(L, e.x, e.z, p[0], p[1])) { const c = this.nav.nearestOk(L, this.nav.ci(e.x), this.nav.cj(e.z), 4); if (c) e.path.unshift(this.nav.center(c[0], c[1])); } } e.pathFor = e.goal.slice(); e.pathPending = false;
       if (!e.path) { e.path = []; e.stuckGoal = (e.stuckGoal || 0) + 1; if (e.stuckGoal > 2) { e.stuckGoal = 0; e.stallT = 9; e.stallN = 9; } } else e.stuckGoal = 0;
     }
   }
@@ -548,7 +554,7 @@ export class Sim {
         if (!e.pathPending) { e.pathPending = true; this.pathQ.push(e); }
         if (!e.path) { e.speedNow *= .8; return this.applyMove(e, dt, null); }
       }
-      while (e.path.length && (e.path[0][0] - e.x) ** 2 + (e.path[0][1] - e.z) ** 2 < (d.size * .5 + 4) ** 2 && e.path.length > 1) e.path.shift();
+      while (e.path.length && (e.path[0][0] - e.x) ** 2 + (e.path[0][1] - e.z) ** 2 < (d.size * .5 + 4) ** 2 && e.path.length > 1) { if ((e.path[0][0] - e.x) ** 2 + (e.path[0][1] - e.z) ** 2 > 2.5 && !this.nav.clear(this.navLayer(d), e.x, e.z, e.path[1][0], e.path[1][1])) break; e.path.shift(); }
       if (e.path.length) [tx, tz] = e.path[0];
     }
     if (tx === undefined) {
@@ -619,13 +625,16 @@ export class Sim {
       if (!e.alive || e.def.kind !== 'unit' || e.built < 1 || e.def.air) continue;
       const d = e.def, r = d.size * .45, L = this.navLayer(d), moving = e.speedNow > .5, eSub = e.layer === 'sub';
       this.near(e.x, e.z, r + 14, o => {
-        if (o === e || o.def.kind !== 'unit' || o.def.air || (o.layer === 'sub') !== eSub) return;
+        if (o === e || o.def.kind !== 'unit' || o.def.air || (o.layer === 'sub') !== eSub || (o.built < 1 && e.orders[0]?.exit)) return;
         const dx = e.x - o.x, dz = e.z - o.z, dd = dx * dx + dz * dz, rr = r + o.def.size * .45;
         if (dd < rr * rr && dd > 1e-4) {
           // small units give way to large ones; a parked friend is pushed aside by a moving one
           const q = Math.sqrt(dd), m = o.def.size / (o.def.size + d.size) * 2, k = (rr - q) / q * .5 * m * Math.min(1, dt * 8) * (o.built < 1 ? 2 : 1);
           let nx = e.x + dx * k, nz = e.z + dz * k;
-          if (moving && o.speedNow > .5) { nx += dz / q * dt * 1.5; nz -= dx / q * dt * 1.5; } // slide past head-on traffic on the same side
+          if (moving) { // slide around: head-on traffic keeps to one side, a parked neighbour is passed on the shorter side
+            const sn = Math.sin(e.yaw), cs = Math.cos(e.yaw), side = o.speedNow > .5 ? 1 : (dx * cs - dz * sn) >= 0 ? 1 : -1, v = o.speedNow > .5 ? 1.5 : Math.min(5, d.speed * .7);
+            if (dx * sn + dz * cs < 0) { nx += cs * side * v * dt; nz -= sn * side * v * dt; }
+          }
           if (this.nav.okAt(L, nx, nz)) { e.x = nx; e.z = nz; }
         }
       });
@@ -634,7 +643,9 @@ export class Sim {
         if (o.def.kind !== 'building' || o.def.mine || o.wet !== (e.layer === 'sea') && o.def.placement !== 'shore') return;
         const [w, dd] = this.fp(o), px = e.x - o.x, pz = e.z - o.z, ox = w / 2 + d.size * .3 - Math.abs(px), oz = dd / 2 + d.size * .3 - Math.abs(pz);
         if (ox <= 0 || oz <= 0) return; const st = Math.min(1.2, Math.min(ox, oz) * .5);
-        const nx = ox < oz ? e.x + Math.sign(px || 1) * st : e.x, nz = ox < oz ? e.z : e.z + Math.sign(pz || 1) * st;
+        // push out and, when driving, along the wall towards the next waypoint so nobody leans on a corner forever
+        const wp = moving && e.path?.[0], along = (c, half, to) => { if (!wp) return 0; const dir = Math.abs(to) > half + d.size * .5 ? Math.sign(to) : Math.sign(c || 1); return dir * Math.min(.9, d.speed * .12); };
+        const nx = ox < oz ? e.x + Math.sign(px || 1) * st : e.x + along(px, w / 2, wp ? wp[0] - o.x : 0), nz = ox < oz ? e.z + along(pz, dd / 2, wp ? wp[1] - o.z : 0) : e.z + Math.sign(pz || 1) * st;
         if (this.nav.okAt(L, nx, nz)) { e.x = nx; e.z = nz; }
       });
     }

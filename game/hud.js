@@ -298,10 +298,10 @@ export function createHUD(root, styleId = 'classic', opts = {}) {
     if (!R.feed) return;
     R.feed.querySelector('.fl').innerHTML = S.feed.map(m => `<div class="msg k-${m.kind}" data-k="${m.key}">${svg(ICK[m.kind] || 'info')}<time>${m.stamp}</time><p>${esc(m.text)}</p></div>`).join('');
   }
-  function message(text, kind = 'info') {
+  function message(text, kind = 'info', at = null) { // at: game time in seconds for the stamp (default: time since the HUD opened)
     kind = ICK[kind] ? ({bad: 'alert', error: 'alert', success: 'good'}[kind] || kind) : 'info';
     const s = Math.floor((performance.now() - t0) / 1000), key = Math.random().toString(36).slice(2);
-    S.feed.push({text, kind, key, stamp: `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`});
+    S.feed.push({text, kind, key, stamp: `${Math.floor((at ?? s) / 60)}:${String(Math.floor((at ?? s) % 60)).padStart(2, '0')}`});
     if (S.feed.length > 5) S.feed.shift();
     renderFeed();
     setTimeout(() => { const n = R.feed?.querySelector(`[data-k="${key}"]`); n?.classList.add('out'); setTimeout(() => { S.feed = S.feed.filter(m => m.key !== key); n?.remove(); }, 600); }, 9000);
