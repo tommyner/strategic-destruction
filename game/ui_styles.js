@@ -99,6 +99,7 @@ const BASE = `
 .shh .pg i{background:var(--glow)}
 .shh .hpn,.shh .cx{font-size:max(11px,.74em);opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .shh .cx{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-height:1.25}
+.shh .cd>:is(.cn,.cs,.hpn){flex:none}.shh .cd:has(.pg) .cx{-webkit-line-clamp:1!important} /* a progress bar below: the name and the numbers are never squeezed */
 .shh .mh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;column-gap:.6em;margin-bottom:.35em}.shh .mh b{white-space:nowrap}.shh .mh b{font-size:max(11px,.9em)}.shh .mh span{font-size:max(11px,.74em);opacity:.7}
 .shh .mg{display:grid;grid-template-columns:repeat(auto-fill,minmax(2.6em,1fr));gap:.25em;max-height:6em;overflow:hidden}
 .shh .tile{position:relative;aspect-ratio:1;display:grid;place-items:center}
@@ -154,8 +155,8 @@ const BASE = `
 .shh .bi .bc{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;gap:.2em;padding:.12em .3em;font-size:max(11px,.7em);line-height:1.2}
 .shh .cm{color:var(--metal)}.shh .ce{color:var(--energy)}
 .shh .bi .qn{position:absolute;right:.15em;bottom:1.45em;min-width:1.5em;padding:0 .3em;font-size:max(11px,.74em);font-weight:800;text-align:center;background:var(--acc);color:#fff;border-radius:1em;line-height:1.4}
-.shh .bi.lk .bic{opacity:.3;filter:grayscale(1)}.shh .bi.lk .bl{opacity:.75}.shh .bi.lk .tb{z-index:2}
-.shh .bi .lki{position:absolute;inset:0;display:grid;justify-items:center;align-items:start;padding-top:.75em;background:rgba(0,0,0,.28)}
+.shh .bi.lk .bic{opacity:.6;filter:grayscale(.8)}.shh .bi.lk .bl{opacity:.75}.shh .bi.lk .tb{z-index:2}
+.shh .bi .lki{position:absolute;inset:0;display:grid;justify-items:center;align-items:start;padding-top:.75em;background:rgba(0,0,0,.1)}
 .shh .bi .lki .ic{width:1.3em;height:1.3em;opacity:.9}
 .shh .bi.deny{animation:shh-deny .35s}
 .shh .bi.pop{animation:shh-pop .25s}
@@ -212,7 +213,7 @@ const BASE = `
 .shh .tile .cnt{z-index:1;background:rgba(6,9,12,.78);color:#fff;padding:.12em .3em;border-radius:.2em}
 .shh .bsw{position:absolute;inset:0;display:none;pointer-events:none;background:conic-gradient(transparent var(--p,0%),rgba(6,9,12,.66) 0)}
 .shh .bi.run .bsw,.shh .bqi.now .bsw{display:block}
-.shh .bi.poor .pi{filter:saturate(.35) brightness(.72)}
+/* too expensive right now: the picture stays bright, the missing resource turns red at the price */
 .shh .no.no{color:#ff8d7e}
 .shh .bi .lki em{display:none}
 .shh .bf{display:none}
@@ -230,6 +231,13 @@ const BASE = `
 .shh .tip :is(.tg2,.tb2){margin-top:.35em;font-size:max(11px,.8em);line-height:1.3}.shh .tip em{font-style:normal;font-weight:700;margin-right:.4em}
 .shh .tip .tg2 em{color:var(--good)}.shh .tip .tb2 em{color:var(--warn)}
 .shh .cx:empty{display:none}
+/* plate of the selected thing: what it does */
+.shh .tip.about{z-index:12;width:23em;max-width:46%}.shh .tip .th2{margin-top:.35em;font-size:max(11px,.8em);line-height:1.3}
+.shh .tip .us{display:flex;flex-wrap:wrap;gap:.2em .8em;margin-top:.35em;font-size:max(11px,.8em);line-height:1.5}.shh .tip .us kbd{position:static;display:inline-block;font:inherit;font-weight:700;border:1px solid currentColor;border-radius:.2em;padding:0 .3em;margin-right:.35em;background:none;color:inherit;opacity:1}
+.shh .about[data-k=mid] dl,.shh .about[data-k=min] :is(dl,.us,.th2){display:none}
+.shh .tip :is(dt,dd){white-space:nowrap}.shh .tip dl{display:flex;flex-wrap:wrap}.shh .tip dl div{flex:1 1 calc(50% - .5em);min-width:max-content}.shh .tip dl div:last-child{max-width:100%}
+[data-style=holo] .cp .ib.ib{right:auto;bottom:auto;left:50%;top:.1em;transform:translateX(-50%)}
+.shh .cp .ib{position:absolute;right:-.2em;bottom:-.2em;width:1.7em;height:1.7em;min-width:0;padding:0;display:grid;place-items:center;border-radius:50%;border:1px solid rgba(255,255,255,.6);background:rgba(12,16,20,.7);color:#e8eef4;font:italic 700 max(11px,.8em)/1 Georgia,serif;z-index:4;cursor:pointer}.shh .cp .ib.on{background:var(--acc);color:#fff}.shh .cp .ib:hover{border-color:#fff}
 `;
 
 // 0. Iron console (default) — riveted steel panel on the right with picture buttons, minimap bolted to its foot, supply rail on top
@@ -378,6 +386,7 @@ const CLASSIC = `
 [data-style=classic] .d-side>.pn{background:#12161b;border:1px solid;border-color:#07090b #4f5964 #4f5964 #07090b;padding:.3em;flex:none}
 [data-style=classic] .b-mini{padding:.2em!important}
 [data-style=classic] .b-sel{min-height:6.3em}
+[data-style=classic][data-low="1"] .b-mini .mf{width:50%;margin:0 auto}[data-style=classic][data-low="1"] .b-sel{min-height:4em}[data-style=classic][data-low="1"] .d-side{gap:.2em;padding:.3em .45em .2em}
 [data-style=classic] .b-build{flex:1 1 auto!important;min-height:7em}
 [data-style=classic] .bgrid{--bc:3;--cw:1fr;--ch:6.2em}
 [data-style=classic] .bi .bl{font-size:max(11px,.54em);font-family:"Segoe UI","Arial Narrow",system-ui,sans-serif}
@@ -506,6 +515,7 @@ const TACTICAL = `
 [data-style=tactical][data-compact="1"] .b-sel{width:15.5em}
 [data-style=tactical] .b-ord{width:14.4em;flex:none}
 [data-style=tactical] .og{--oc:3;gap:.3em}
+[data-style=tactical] .b-ord[data-w="4"]{width:18.8em}[data-style=tactical] .b-ord[data-w="4"] .og{--oc:4}[data-style=tactical] .b-ord[data-w="5"]{width:23.2em}[data-style=tactical] .b-ord[data-w="5"] .og{--oc:5}
 [data-style=tactical] .ob{min-height:3.75em}
 [data-style=tactical] .ob .ol{display:block;font-size:max(11px,.58em);letter-spacing:-.01em;padding:0}
 [data-style=tactical] .ob{overflow:hidden}[data-style=tactical] .ob .ic{width:1.15em;height:1.15em}

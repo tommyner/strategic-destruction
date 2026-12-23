@@ -46,8 +46,9 @@ body.play-full #panel{display:none}body.play-full #view,body.play-full #overlays
 .pl-quick b{flex:none;font-size:24px;white-space:nowrap}.pl-quick span{font-size:14px}.pl-quick:hover{background:#ffdc85}.pl-quick:disabled{opacity:.6;cursor:wait}.pl-quick:focus-visible{outline:3px solid #5fb0ff;outline-offset:2px}
 .pl-perks{margin:8px 0 0;padding:10px 12px;background:#0b1118;border:1px solid #2a3a4b;border-radius:8px;font-size:12px;color:#b9c6d3}.pl-perks p{margin:0 0 6px}.pl-perks ul{margin:0;padding:0;list-style:none;display:grid;gap:3px}.pl-perks b{color:#e2eaf2}
 .pl-blurb{font-size:12px;color:#8ea0b2;min-height:34px;margin-top:6px}
-.pl-modal{position:absolute;inset:0;display:grid;place-items:center;background:#000a;pointer-events:auto;z-index:20}
-.pl-modal .pl-card{width:min(460px,92%);text-align:center}
+.pl-modal{position:absolute;inset:0;display:grid;grid-template-rows:minmax(0,1fr);place-items:center;background:#000a;pointer-events:auto;z-index:20}
+.pl-modal .pl-card{width:min(460px,92%);text-align:center;max-height:calc(100% - 16px);overflow:auto}
+.pl-foot{position:sticky;bottom:-22px;margin:0 -24px -22px;padding:6px 24px 12px;background:#101820}
 .pl-btn{font:inherit;color:#e2eaf2;background:#17212c;border:1px solid #2a3a4b;border-radius:8px;padding:10px 16px;cursor:pointer;margin:4px;min-height:44px}
 .pl-btn.pri{background:#ffcf5a;color:#14161b;border-color:#ffcf5a;font-weight:700}
 .pl-stats{display:grid;grid-template-columns:auto 1fr 1fr;gap:4px 14px;text-align:left;margin:12px 0;font-size:13px}
@@ -118,13 +119,15 @@ export default async function create(ctx) {
     for (const k in ok) if (o && o[k] !== undefined && ok[k](o[k])) cfg[k] = o[k];
   } catch (e) { /* no storage */ }
   const vols = {...cfg.vol}; // sound sliders, kept on this device
-  const saveCfg = () => { try { localStorage.setItem('sh-setup', JSON.stringify(cfg)); } catch (e) { /* no storage */ } };
+  let mine = null; // the player's own choices while a Quick 1v1 runs with fixed ones: these are saved and come back after it
+  const saveCfg = () => { try { localStorage.setItem('sh-setup', JSON.stringify({...cfg, ...mine})); } catch (e) { /* no storage */ } };
 
   panel.innerHTML = `<h2>Playtest</h2><p style="color:#8ea0b2;margin:0 2px 10px">A small skirmish against the AI to try the economy, building and combat rules.</p>
     <h3>Camera</h3><ul style="margin:0 0 8px;padding-left:18px;font-size:13px">
     <li>W A S D, arrow keys or screen edges: pan</li><li>Mouse wheel: zoom · Q / E: rotate · middle-drag: tilt and turn</li><li>Click the minimap to jump, right-click it to send units or attack · ${GLOBAL.home[1]}: find commander</li></ul>
     <h3>Units</h3><ul style="margin:0 0 8px;padding-left:18px;font-size:13px">
     <li>Click, drag a box, Shift adds, double-click selects that type</li><li>Ctrl+1–9 sets a group, 1–9 recalls (twice to jump)</li>
+    <li>${ORDERS.form[1]}: formation of the selected units (line, column, wedge, box), kept by the group. Right-drag sets width and facing</li>
     <li>F2: next factory, F3: next builder (Shift: back). Changing the selection never stops anyone's work</li><li>Right-click: move / attack / assist / repair / reclaim (Shift queues)</li><li>${ORDERS.ground[1]} then click: fire at that place until Stop. Right-drag draws a line of fire. Alt+click attacks anything, your own things too</li><li>${keyLine(['attack', 'stop', 'patrol', 'guard', 'reclaim', 'move', 'upgrade'])}</li><li>${ORDERS.patrol[1]} patrol: click one or more points or drag a route, also on the minimap. ${ORDERS.patrol[1]}, Enter or right-click finishes</li><li>${ORDERS.assist[1]} assist: builders follow another builder, factory or site and join its work</li><li>${ORDERS.power[1]} switches power plants, extractors, metal makers, sensors, jammers and shields off and on</li></ul>
     <h3>Building</h3><ul style="margin:0 0 8px;padding-left:18px;font-size:13px">
     <li>Select a builder, pick from the build menu, left-click to place (Shift for more, R rotates)</li>
@@ -147,7 +150,7 @@ export default async function create(ctx) {
   let modal = null;
   // interface sounds: one listener for every button of the match (HUD, side bar, menus)
   const REFUSED = /^can't|needs tech|not enough room|not ready|cannot|too close|already|nothing selected/i;
-  root.addEventListener('click', e => { const b = e.target.closest?.('button'); if (!b || !G?.audio || b.dataset.v) return; G.audio.ui(b.closest('.tabs') ? 'tab' : b.classList.contains('lk') ? 'error' : 'click'); }, true);
+  root.addEventListener('click', e => { const b = e.target.closest?.('button'); if (b && e.detail && G) b.blur(); /* or Space and Enter would press it again later, for another selection */ if (!b || !G?.audio || b.dataset.v) return; G.audio.ui(b.closest('.tabs') ? 'tab' : b.classList.contains('lk') ? 'error' : 'click'); }, true);
 
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(45, 1, 1, 4000);
   let G = null, shown = false, W = 1, H = 1;
@@ -188,13 +191,15 @@ export default async function create(ctx) {
   paint.onChange(hudPaint); hudPaint();
   setupEl.addEventListener('click', e => {
     const b = e.target.closest('.pl-opt'); if (b?.dataset.mk) { mapKind = b.dataset.mk; renderSetup(); return; } if (b) { cfg[b.dataset.k] = b.dataset.v; saveCfg(); renderSetup(); return; }
-    if (e.target.closest('.pl-quick')) { snd.init?.(); start({map: QUICK_MAP, mapSize: 'standard', difficulty: 'normal', mode: 'commander', autoplay: false, reveal: false}); return; }
-    if (e.target.closest('.pl-start')) { snd.init?.(); start({...cfg}); }
+    if (e.target.closest('.pl-quick')) { snd.init?.(); mine = {map: cfg.map, mapSize: cfg.mapSize, difficulty: cfg.difficulty, mode: cfg.mode, autoplay: cfg.autoplay, reveal: cfg.reveal}; start({map: QUICK_MAP, mapSize: 'standard', difficulty: 'normal', mode: 'commander', autoplay: false, reveal: false}).catch(failed); return; }
+    if (e.target.closest('.pl-start')) { snd.init?.(); start({...cfg}).catch(failed); }
   });
   setupEl.addEventListener('change', e => { const c = e.target.dataset.c; if (c) { cfg[c] = e.target.checked; saveCfg(); } });
   renderSetup();
 
   // ---------- game ----------
+  function failed(e) { console.error('match did not start', e); if (G) stop(); else { scene.clear(); scene.fog = null; scene.background = null; back(); setupEl.hidden = false; renderSetup(); } const p = setupEl.querySelector('.pl-card>p'); if (p) p.textContent = 'The match could not be started. Try again or pick another map.'; }
+  function back() { if (mine) { Object.assign(cfg, mine); mine = null; saveCfg(); } }
   async function start(o = {}) {
     Object.assign(cfg, o); saveCfg(); stop(true);
     for (const q of setupEl.querySelectorAll('.pl-quick')) { q.disabled = true; q.querySelector('b').textContent = 'Loading…'; }
@@ -241,13 +246,13 @@ export default async function create(ctx) {
     return api.debug();
   }
   function stop(silent) {
-    if (!G) { if (!silent) { setupEl.hidden = false; renderSetup(); } return; }
+    if (!G) { if (!silent) { back(); setupEl.hidden = false; renderSetup(); } return; }
     G.audio?.dispose(); G.input.dispose(); G.view.dispose(); G.hud.destroy(); G.fx?.clear?.(); G.fx?.dispose?.();
-    for (const p of G.bank.protos.values()) for (const m of p.meshes) { scene.remove(m); m.dispose(); }
+    G.bank.dispose();
     G.wl.render.dispose?.(); scene.clear(); scene.fog = null; scene.background = null;
     modal?.remove(); modal = null; G = null; pixels(); document.body.classList.remove('play-full'); tag.hidden = true; side.hidden = true; hint.hidden = true; tip.hidden = true;
     const c = ov.getContext('2d'); c.clearRect(0, 0, ov.width, ov.height);
-    if (!silent) { setupEl.hidden = false; renderSetup(); }
+    if (!silent) { back(); setupEl.hidden = false; renderSetup(); }
   }
   // graphics level, also during a match. The render scale only applies while the playtest is on screen
   function setGfx(k) { if (!GFX[k]) return; cfg.gfx = k; saveCfg(); if (!G) return; G.wl.render.raw?.setQuality?.(k); if (G.fx) G.fx.quality = GFX[k][2]; pixels(); }
@@ -264,7 +269,7 @@ export default async function create(ctx) {
       <fieldset style="border:1px solid #2a3a4b;border-radius:6px;margin:8px 0;padding:6px 10px;color:#c9d6e2"><legend>Sound</legend>${[['master', 'Overall'], ['effects', 'Battle'], ['units', 'Units and engines'], ['interface', 'Interface'], ['ambience', 'Surroundings']].map(([k, n]) => `<label style="display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;margin:3px 0">${n}<input type="range" min="0" max="1" step=".05" data-vol="${k}" value="${snd.getVolume?.(k) ?? 1}" style="width:170px"></label>`).join('')}</fieldset>
       <label style="display:flex;align-items:center;gap:8px;margin:8px 0;color:#c9d6e2">Unit badges (J) <select data-icons style="font:inherit;font-size:16px;padding:6px;background:#17212c;color:#e2eaf2;border:1px solid #2a3a4b;border-radius:6px">${icons.MODES.map(k => `<option value="${k}" ${k === icons.mode ? 'selected' : ''}>${ICON_LABEL[k]}</option>`).join('')}</select></label>
       <div data-paint></div>
-      <button class="pl-btn" data-a="reveal">${G.view.reveal ? 'Hide' : 'Reveal'} map</button><button class="pl-btn" data-a="quit">Exit to setup</button></div>`;
+      <div class="pl-foot"><button class="pl-btn" data-a="reveal">${G.view.reveal ? 'Hide' : 'Reveal'} map</button><button class="pl-btn" data-a="quit">Exit to setup</button></div></div>`;
     modal.onclick = e => { const a = e.target.closest('button')?.dataset.a; if (!a) return;
       if (a === 'resume') setPause(false); else if (a === 'quit') stop(); else if (a === 'reveal') { G.view.setReveal(!G.view.reveal); setPause(true); } };
     for (const r of modal.querySelectorAll('[data-vol]')) r.oninput = () => { snd.setVolume?.(r.dataset.vol, +r.value); vols[r.dataset.vol] = +r.value; cfg.vol = {...vols}; saveCfg(); };
@@ -274,10 +279,10 @@ export default async function create(ctx) {
   }
   const fmtT = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
   function gameOver(w) {
-    if (!G || G.over || G.free) return; G.over = true; G.speed = 1; markSpeed(); modal?.remove();
+    if (!G || G.over || G.free) return; G.input.dropDrag(); G.input.cancel(); G.over = true; G.speed = 1; markSpeed(); modal?.remove();
     const win = w === G.team, st = G.sim.stats();
     modal = document.createElement('div'); modal.className = 'pl-modal';
-    modal.innerHTML = `<div class="pl-card" role="dialog" aria-label="Game over"><h2>${G.ais.length > 1 ? `${FACTIONS[G.sim.teams[w]?.faction]?.name || 'Nobody'} wins` : win ? 'Victory' : 'Defeat'}</h2><p style="color:#8ea0b2">${win ? 'The enemy has been destroyed.' : w === -1 ? 'Everyone is gone.' : 'Your forces have been destroyed.'} Game time ${fmtT(st.t)}.</p>
+    modal.innerHTML = `<div class="pl-card" role="dialog" aria-label="Game over"><h2>${G.ais.length > 1 ? `${FACTIONS[G.sim.teams[w]?.faction]?.name || 'Nobody'} wins` : win ? 'Victory' : w === -1 ? 'Draw' : 'Defeat'}</h2><p style="color:#8ea0b2">${w === -1 ? 'Both sides fell at the same moment.' : G.ais.length > 1 ? 'The other side has been destroyed.' : win ? 'The enemy has been destroyed.' : 'Your forces have been destroyed.'} Game time ${fmtT(st.t)}.</p>
       <div class="pl-stats"><b></b><b>You</b><b>AI</b>${[['Kills', 'kills'], ['Losses', 'losses'], ['Units left', 'units'], ['Buildings left', 'buildings'], ['Tech tier', 'tech']].map(([n, k]) => `<span>${n}</span><span>${st.teams[0][k]}</span><span>${st.teams[1][k]}</span>`).join('')}</div>
       <button class="pl-btn pri" data-a="again">Play again</button><button class="pl-btn" data-a="watch">Keep watching</button><button class="pl-btn" data-a="quit">Exit to setup</button></div>`;
     modal.onclick = e => { const a = e.target.closest('button')?.dataset.a; if (a === 'again') start(); else if (a === 'quit') stop(); else if (a === 'watch') { modal.remove(); modal = null; G.over = false; G.free = G.sim.free = true; } };
@@ -285,21 +290,21 @@ export default async function create(ctx) {
   }
   function upgradeSel() {
     if (!G) return; let n = 0;
-    for (const id of G.view.selected) { const e = G.sim.get(id); if (e && e.team === G.team && e.def.upgradeTo && G.sim.startUpgrade(id)) n++; }
+    for (const id of G.view.selected) { const e = G.sim.get(id); if (e && e.team === G.team && e.def.upgradeTo && G.sim.cmd(G.team, {k: 'upgrade', id})) n++; }
     if (n) G.hud.message(`Upgrade started (${n})`, 'info'); else { G.hud.message('Nothing selected can upgrade right now', 'warn'); G.audio?.ui('error'); }
   }
 
   // power switch: when anything selected is on, all of it goes off, otherwise all of it comes on
   function powerSel() {
     if (!G) return; const sw = selection().filter(e => e.team === G.team && e.built >= 1 && G.sim.canSwitch(e)), on = !sw.some(e => !e.off); if (!sw.length) { G.hud.message('Nothing selected has a power switch', 'info'); G.audio?.ui('error'); return; }
-    const n = G.sim.setPower(sw.map(e => e.id), on); G.hud.message(`${n === 1 ? (sw.find(e => !e.off === on) || sw[0]).def.label : n + ' buildings'} switched ${on ? 'on' : 'off'}`, 'info'); G.selSig = ''; updateHUD(true);
+    const n = G.sim.cmd(G.team, {k: 'power', ids: sw.map(e => e.id), on}); G.hud.message(`${n === 1 ? (sw.find(e => !e.off === on) || sw[0]).def.label : n + ' buildings'} switched ${on ? 'on' : 'off'}`, 'info'); G.selSig = ''; updateHUD(true);
   }
   function destroySel() {
     if (!G || G.ais.length > 1) return; const all = selection().filter(e => e.team === G.team), l = all.filter(e => !e.def.commander); if (!l.length) { if (all.length) { G.hud.message('The commander cannot be destroyed', 'warn'); G.audio?.ui('error'); } return; }
-    const off = l.every(e => e.doom), n = G.sim.destroy(l.map(e => e.id), !off, G.team), w = n === 1 ? l[0].def.label : n + ' selected'; if (n) G.hud.message(off ? `${w}: destruction cancelled` : l.every(e => !e.alive) ? `${w} removed, metal returned` : `${w}: destroyed in 3 seconds, ${ORDERS.destroy[1]} again or ${ORDERS.stop[1]} cancels${all.length > l.length ? '. The commander stays' : ''}`, off ? 'info' : 'warn'); G.selSig = ''; updateHUD(true);
+    const off = l.every(e => e.doom), n = G.sim.cmd(G.team, {k: 'destroy', ids: l.map(e => e.id), on: !off}), w = n === 1 ? l[0].def.label : n + ' selected'; if (n) G.hud.message(off ? `${w}: destruction cancelled` : l.every(e => !e.alive) ? `${w} removed, metal returned` : `${w}: destroyed in 3 seconds, ${ORDERS.destroy[1]} again or ${ORDERS.stop[1]} cancels${all.length > l.length ? '. The commander stays' : ''}`, off ? 'info' : 'warn'); G.selSig = ''; updateHUD(true);
   }
   function dismantleSel() {
-    const l = selection().filter(e => e.team === G.team && e.def.kind === 'building'), b = selection().filter(e => e.team === G.team && e.def.builder && e.def.kind === 'unit').map(e => e.id), m = l.reduce((a, e) => a + G.sim.scrapValue(e), 0), n = G.sim.dismantle(l.map(e => e.id), b.length ? b : null);
+    const l = selection().filter(e => e.team === G.team && e.def.kind === 'building'), b = selection().filter(e => e.team === G.team && e.def.builder && e.def.kind === 'unit').map(e => e.id), m = l.reduce((a, e) => a + G.sim.scrapValue(e), 0), n = G.sim.cmd(G.team, {k: 'dismantle', ids: l.map(e => e.id), only: b.length ? b : null});
     if (n) G.hud.message(`Dismantling ${n === 1 ? l[0].def.label : n + ' buildings'} for ${Math.round(m)} metal`, 'info'); else { G.hud.message('No builder can get there', 'warn'); G.audio?.ui('error'); } G.selSig = ''; updateHUD(true);
   }
   // a key does what the order button carrying it does, so keys and buttons can never differ
@@ -332,7 +337,7 @@ export default async function create(ctx) {
     hud.setTime({dayFrac: env.day, sunElev: env.sunElev, windDir: Math.PI - env.windDir, windStrength: Math.min(1, env.windStrength)});
     const sel = selection(); G.view.selected = new Set(sel.map(e => e.id));
     hud.setSelection(sel.slice(0, 60).map(e => ({id: e.type, label: e.def.label, sub: (e.team === team ? '' : 'Enemy · ') + FACTIONS[e.f].name, tier: e.def.tier, faction: e.f, queue: e.team === team && e.def.factory ? e.queue.slice() : null, prod: e.team === team && e.prod ? sim.get(e.prod)?.type : null, state: e.upgrade ? 'up' : e.off ? 'off' : e.orders?.[0]?.type === 'assist' ? 'assist' : '', noVet: !e.def.armed, vet: Math.min(3, Math.floor((e.kills || 0) / 3)), hp: e.hp, maxHp: e.def.hp,
-      info: [info(e), bonus(e)].filter(Boolean).join(' · '), progress: e.built < 1 ? e.built : e.upgrade ? e.upgrade.p : e.def.factory && e.prod ? sim.get(e.prod)?.built : e.def.weapons.some(w => w.stock) && !e.ammo ? e.ammoP : undefined})),
+      info: [info(e), gunState(e), bonus(e)].filter(Boolean).join(' · '), progress: e.built < 1 ? e.built : e.upgrade ? e.upgrade.p : e.def.factory && e.prod ? sim.get(e.prod)?.built : e.def.weapons.some(w => w.stock) && !e.ammo ? e.ammoP : undefined})),
       id => { G.input.setSelection(selection().filter(e => e.type === id).map(e => e.id)); }, flowSum(sel));
     const own = sel.filter(e => e.team === team && e.built >= 1);
     let sig = own.map(e => e.type + (e.def.factory ? e.queue.join() + (e.prod || '') : '') + (e.upgrade ? 'u' : '') + (e.off ? 'o' : '') + (e.tear ? 't' : '') + (e.def.silo ? e.ammo + ':' + !!e.launching : '')).join('|') + '|' + T.tech + '|' + Math.floor(T.m / 50) + Math.floor(T.e / 500);
@@ -349,13 +354,14 @@ export default async function create(ctx) {
         const f = facs[0], ids = f.def.produces.filter(id => getDef(id, f.f) && sim.offers(f, id));
         hud.setBuildMenu(ids.map(id => { const d = getDef(id, f.f); const q = facs.reduce((a, x) => a + x.queue.filter(z => z === id).length + (sim.get(x.prod)?.type === id ? 1 : 0), 0);
           return {id, label: d.label, tier: d.tier, cost: d.cost, cat: 'fac', queued: q, time: Math.round(d.buildTime / f.def.buildPower), desc: desc(d)}; }),
-          (id, it, o) => { for (const x of facs) o?.remove ? sim.dequeueUnit(x.id, id, o.shift ? 5 : 1) : sim.queueUnit(x.id, id, o?.shift ? 5 : 1); G.selSig = ''; updateHUD(); });
+          (id, it, o) => { for (const x of facs) o?.remove ? sim.cmd(G.team, {k: 'unmake', id: x.id, unit: id, n: o.shift ? 5 : 1}) : sim.cmd(G.team, {k: 'make', id: x.id, unit: id, n: o?.shift ? 5 : 1}); G.selSig = ''; updateHUD(); });
       } else hud.setBuildMenu([], () => {});
       const up = own.find(e => e.upgrade) || own.find(e => e.def.upgradeTo), upD = up && getDef(up.def.upgradeTo, up.f);
-      const orders = own.some(e => e.def.kind === 'unit') ? ['move', 'attack', ...(own.some(e => e.def.armed) ? ['ground'] : []), 'patrol', 'guard', 'stop', ...(own.some(e => e.def.air) ? ['land'] : []), ...(own.some(e => e.def.builder) ? ['reclaim', 'repair', 'assist'] : [])] : own.some(e => e.def.factory) ? ['stop'] : own.some(e => e.def.silo) ? ['launch'] : own.some(e => e.def.armed) ? ['ground', 'stop'] : [];
+      const orders = own.some(e => e.def.kind === 'unit') ? ['move', 'attack', ...(own.some(e => e.def.armed) ? ['ground'] : []), ...(own.some(e => e.def.silo) ? ['launch'] : []), 'patrol', 'guard', 'stop', ...(own.some(e => e.def.air) ? ['land'] : []), ...(own.some(e => e.def.builder) ? ['reclaim', 'repair', 'assist'] : [])] : own.some(e => e.def.factory) ? ['stop'] : own.some(e => e.def.silo) ? ['launch'] : own.some(e => e.def.armed) ? ['ground', 'stop'] : [];
       const btns = orders.map(id => ({id, label: ORDERS[id][0], key: ORDERS[id][1], title: id === 'land' ? 'Land: click a place, water for seaplanes, a repair pad or a carrier' : id === 'ground' ? 'Attack a place: click the map, or drag a line to spread the fire. The guns keep firing there until you press Stop' : id === 'assist' ? 'Assist: follow a builder, factory or site and join its work' : undefined, disabled: id === 'launch' && !own.some(e => sim.canLaunch(e.id))}));
       const sw = own.filter(e => sim.canSwitch(e)), swOn = sw.filter(e => !e.off).length; if (sw.length) btns.push({id: 'power', label: swOn ? 'Switch off' : 'Switch on', key: ORDERS.power[1], active: swOn > 0, title: `${swOn ? 'Switch off' : 'Switch on'} ${sw.length === 1 ? sw[0].def.label : (swOn || sw.length) + ' buildings'}. Off: no income, no use, no function`});
       const fly = own.filter(e => e.def.air && e.def.kind === 'unit'), stay = fly.some(e => e.stay); if (fly.length) btns.push({id: 'perch', label: stay ? 'Keep circling' : 'Land when idle', icon: stay ? 'circling' : 'perch', key: '', active: !stay, title: stay ? 'These aircraft stay in the air when idle. Click: land when idle' : 'These aircraft land by themselves when idle. Click: keep circling'});
+      if (own.filter(e => e.def.kind === 'unit').length > 1) { const k = G.input.formOf(); btns.push({id: 'form', icon: k ? 'form_' + k : 'form', label: k ? G.input.formName(k) : 'Formation', key: ORDERS.form[1], active: !!k, title: 'Formation: off, line, column, wedge, box (Shift steps back). Right-drag on the map sets width and facing. The slowest sets the pace, artillery and anti-air stay behind the front'}); }
       if (upD) btns.push({id: 'upgrade', label: `Upgrade T${upD.tier}`, title: `Upgrade to ${upD.label} (tier ${upD.tier}): ${upD.cost.m.toLocaleString('en-US')} metal, ${upD.cost.e.toLocaleString('en-US')} energy`, key: ORDERS.upgrade[1], icon: 'up', disabled: !!up.upgrade});
       if (up?.upgrade) { btns.splice(btns.findIndex(b => b.id === 'upgrade'), 1); for (let i = btns.length - 1; i >= 0; i--) if (btns[i].id === 'stop') btns.splice(i, 1); btns.push({id: 'stop', label: 'Cancel upgrade', key: ORDERS.stop[1]}); }
       const mine = sel.filter(e => e.team === team && !e.def.commander), doomed = mine.filter(e => e.doom), blds = mine.filter(e => e.def.kind === 'building');
@@ -363,7 +369,7 @@ export default async function create(ctx) {
       if (blds.length && sim.wreckers(blds[0]).length) { const m = Math.round(blds.reduce((a, e) => a + sim.scrapValue(e), 0)); btns.push({id: 'dismantle', icon: 'reclaim', label: `Dismantle +${m < 1e4 ? m : (m / 1000).toFixed(1) + 'k'}`, key: ORDERS.dismantle[1], active: blds.every(e => e.tear), title: `Dismantle: builders take ${blds.length > 1 ? `these ${blds.length} buildings` : 'it'} apart and return ${m.toLocaleString('en-US')} metal. Within a minute of completion all the metal comes back. The ground can be planned on at once`}); }
       if (mine.length) { const all = doomed.length === mine.length, bang = mine.some(e => e.def.kind === 'building' && (e.def.deathAoe || e.def.deathBoom)); btns.push({id: 'destroy', icon: 'stop', label: all ? `Keep (${Math.max(1, Math.ceil(Math.min(...doomed.map(e => e.doom)) - sim.t))})` : 'Destroy', key: ORDERS.destroy[1], active: doomed.length > 0, title: all ? 'Cancel the destruction' : `Destroy: blows up after 3 seconds, no metal back, clear ground. Press again to cancel. Unfinished buildings go at once and are refunded${bang ? '. WARNING: the explosion damages everything near it' : ''}`}); }
       for (const b of btns) if (b.id === G.input.mode) b.active = true; G.btns = btns;
-      hud.setOrders(btns, G.pickOrder = id => { if (id === 'stop') { sim.order([...G.view.selected], {type: 'stop'}); } else if (id === 'upgrade') upgradeSel(); else if (id === 'power') powerSel(); else if (id === 'perch') { const l = selection().filter(e => e.team === G.team && e.def.air); sim.setStay(l.map(e => e.id), !l.some(e => e.stay)); G.selSig = ''; updateHUD(); } else if (id === 'destroy') destroySel(); else if (id === 'dismantle') dismantleSel(); else G.input.setMode(id); });
+      hud.setOrders(btns, G.pickOrder = id => { if (id === 'stop') { sim.cmd(G.team, {k: 'order', ids: [...G.view.selected], o: {type: 'stop'}}); } else if (id === 'upgrade') upgradeSel(); else if (id === 'power') powerSel(); else if (id === 'form') G.input.nextForm(); else if (id === 'perch') { const l = selection().filter(e => e.team === G.team && e.def.air); sim.cmd(G.team, {k: 'stay', ids: l.map(e => e.id), on: !l.some(e => e.stay)}); G.selSig = ''; updateHUD(); } else if (id === 'destroy') destroySel(); else if (id === 'dismantle') dismantleSel(); else G.input.setMode(id); });
     }
   }
   function desc(d) { const w = d.weapons.filter(x => !x.strategic), note = d.note || (d.silo ? 'Builds a missile, then you pick the target' : ''); return [d.kind === 'unit' ? `${d.domain}, speed ${d.speed}` : `footprint ${d.footprint?.join('×')}`, `${Math.round(d.hp)} hp`, w.length ? `range ${Math.round(d.maxRange)}` : '', d.income?.m ? `+${d.income.m} metal/s` : '', d.income?.e ? `+${d.income.e} energy/s` : '', d.radar ? `radar ${d.radar >= 50000 ? 'map-wide' : d.radar}` : '', d.sonar ? `sonar ${d.sonar >= 50000 ? 'map-wide' : d.sonar}` : '', d.jam ? `hides friends within ${d.jam}` : '', d.shield ? `shield ${d.shield.hp} hp, radius ${d.shield.radius}` : '', d.upkeep?.e ? `uses ${d.upkeep.e} energy/s` : '', d.buildPower ? `build power ${d.buildPower}` : '', note].filter(Boolean).join(' · '); }
@@ -394,6 +400,11 @@ export default async function create(ctx) {
   const num1 = v => v >= 100 ? Math.round(v).toLocaleString('en-US') : String(+v.toFixed(1));
   function flow(e) { const m = e.fm || 0, en = e.fe || 0, u = e.fu || 0, l = []; if (m || e.def.income.m) l.push(`+${num1(m)} metal`); if (en || e.def.income.e) l.push(`+${num1(en)} energy`); if (u) l.push(`−${num1(u)} energy`); return l.join(', ') || 'no use'; }
   function flowSum(l) { const q = l.filter(e => e.team === G.team && G.sim.canSwitch(e)); if (q.length < 2) return ''; const S = k => q.reduce((a, e) => a + (e[k] || 0), 0), off = q.filter(e => e.off).length; return [S('fm') && `+${num1(S('fm'))} metal`, S('fe') && `+${num1(S('fe'))} energy`, S('fu') && `−${num1(S('fu'))} energy`, off && `${off} off`].filter(Boolean).join(', '); }
+  // a gun that unfolds or needs energy for its shot: what it is waiting for
+  function gunState(e) {
+    const d = e.def; if (e.team !== G.team || e.built < 1 || e.upgrade || e.off || !d.armed) return ''; const E = Math.max(0, ...d.weapons.map(w => w.energyPerShot || 0));
+    return [d.unfold && ((e.unf || 0) >= 1 ? 'Unfolded' : e.unf > 0 && !e.goal ? `Unfolding ${Math.floor(e.unf * 100)}%` : 'Folded: stop to unfold'), E && G.sim.teams[G.team].e < E && !d.commander && 'Low energy: shots wait'].filter(Boolean).join(' · ');
+  }
   // faction bonus that is active on this unit right now
   function bonus(e) {
     const s = G.sim, n = id => getPerk(e.f, id)?.name; if (e.built < 1 || e.upgrade) return '';
@@ -446,26 +457,16 @@ export default async function create(ctx) {
     const {sim, view, input, wl} = G;
     view.rate = G.paused ? 0 : G.speed;
     if (!G.paused) {
-      G.acc += dt * G.speed; let n = 0;
-      while (G.acc >= STEP && n < 12) { stepSim(1); G.acc -= STEP; n++; }
-      if (n >= 12) G.acc = 0;
+      G.acc += dt * G.speed; let n = 0; const t0 = performance.now(); // a slow computer gets a slower game, not a frozen picture
+      while (G.acc >= STEP && n < 12 && (!n || performance.now() - t0 < 60)) { stepSim(1); G.acc -= STEP; n++; }
+      if (G.acc >= STEP) G.acc = 0;
     }
     G.audio?.update(dt, {x: input.cam.x, z: input.cam.z, dist: input.cam.dist, yaw: input.cam.yaw, speed: G.speed, paused: G.paused}); if (G.spdSnd) { G.spdSnd = false; G.audio?.ui('speed'); } // after update(): its pitch follows the speed
     const ev = sim.events; sim.events = []; view.events(ev, false); if (G.audio) for (const q of ev) G.audio.event(q);
     input.update(dt);
     // day / night lighting on the map's sun
-    const sun = wl.render.sun, hemi = wl.render.hemi, el = sim.env.sunElev, dayK = Math.max(0, Math.min(1, Math.sin(el) * 2.2 + .15));
-    if (sun) { sun.intensity = G.sunI; }
-    if (hemi) hemi.intensity = G.hemiI;
-    wl.render.update?.(dt, t, new THREE.Vector3(input.cam.x, 0, input.cam.z));
-    if (sun) {
-      sun.intensity *= .3 + .7 * dayK; const az = sim.env.sunAz, e = Math.max(.12, el);
-      sun.position.set(Math.sin(az) * Math.cos(e), Math.sin(e), Math.cos(az) * Math.cos(e)).multiplyScalar(sim.w.size * .9); sun.target.position.set(0, 0, 0);
-      sun.color.setHSL(.09 + .04 * dayK, .5 - .3 * dayK, .75 + .2 * dayK);
-    }
-    // moonlight: after sunset the light comes from the other side, high and cool, so nights stay readable
-    if (sun && el < 0) { const k = Math.min(1, -el * 5), a = sim.env.sunAz + Math.PI, h = .95; sun.intensity = G.sunI * (.3 + .32 * k); sun.position.set(Math.sin(a) * Math.cos(h), Math.sin(h), Math.cos(a) * Math.cos(h)).multiplyScalar(sim.w.size * .9); sun.color.setHSL(.6, .45 * k, .8); }
-    if (hemi) hemi.intensity *= .86 + .14 * dayK;
+    const sun = wl.render.sun, hemi = wl.render.hemi; if (sun) sun.intensity = G.sunI; if (hemi) hemi.intensity = G.hemiI;
+    wl.render.update?.(dt, t, new THREE.Vector3(input.cam.x, 0, input.cam.z)); (wl.render.raw || wl.render).setDay?.(sim.env.sunElev, sim.env.sunAz); // one smooth curve for sun, moon, sky, water: daylight() in map_shaders.js
     view.focus = new THREE.Vector3(input.cam.x, 0, input.cam.z); view.fxRange = Math.max(350, input.cam.dist * 2.2);
     view.frame(dt, Math.min(1, G.acc / STEP));
     // effects run on game time, so shells land when the damage happens at every speed
@@ -473,7 +474,7 @@ export default async function create(ctx) {
     snd.setEar?.(view.focus.clone().setY(input.cam.dist * .4), new THREE.Vector3(Math.cos(input.cam.yaw), 0, -Math.sin(input.cam.yaw)));
     // ground flashes for orders
     const strikeW = input.mode === 'launch' ? selection().map(e => sim.strikeWeapon(e)).find(Boolean) : null, gp = strikeW ? input.pick(input.mouse.x, input.mouse.y) : null;
-    view.drawOverlay({box: input.box, place: input.place, nodes: input.spots(), wall: input.wall, hint: input.hint, strike: gp ? {x: gp.x, z: gp.z, aoe: strikeW.aoe} : null, cursorText: input.place ? input.placeText() ?? (input.place.ok ? (input.place.yieldF != null && getDef(input.place.id, sim.teams[G.team].faction)?.extractor ? `Yield ${Math.round(input.place.yieldF * 100)}%` : '') : input.place.reason) : '', mx: input.mouse.x * ov.width / Math.max(1, ov.clientWidth), my: input.mouse.y * ov.height / Math.max(1, ov.clientHeight)});
+    view.drawOverlay({box: input.box, place: input.place, nodes: input.spots(), wall: input.wall, hint: input.hint, strike: gp ? {x: gp.x, z: gp.z, aoe: strikeW.aoe, why: input.strikeWhy(gp.x, gp.z)} : null, cursorText: input.place ? input.placeText() ?? (input.place.ok ? (input.place.yieldF != null && getDef(input.place.id, sim.teams[G.team].faction)?.extractor ? `Yield ${Math.round(input.place.yieldF * 100)}%` : '') : input.place.reason) : '', mx: input.mouse.x * ov.width / Math.max(1, ov.clientWidth), my: input.mouse.y * ov.height / Math.max(1, ov.clientHeight)});
     drawFlashes(dt);
     const off = G.fx?.shakeOffset?.(); if (off) camera.position.add(off);
     renderer.render(scene, camera); if (off) camera.position.sub(off);
@@ -483,7 +484,7 @@ export default async function create(ctx) {
     if ((G.warmT -= dt) <= 0) { G.warmT = .7; while (G.warm.length) { const [id, f] = G.warm.shift(); if (!G.bank.protos.has(id + '|' + f)) { G.bank.proto(id, f); break; } } }
     G.frames++; G.fpsT += dt; if (G.fpsT > 1) { G.fps = G.frames / G.fpsT; G.frames = 0; G.fpsT = 0; }
   }
-  const MODE_TIP = {ground: 'Attack a place: left-click it, or drag a line to spread the fire · Stop (X) ends it · right-click cancels', place: 'Left-click to build · drag for a row · Shift places more · R rotates · right-click or Esc cancels', block: 'Click for one · hold for a growing block · drag to fill an area · Shift places more · right-click a planned one to remove it · Esc cancels', wall: 'Drag to place a line of walls · right-click or Esc cancels', move: 'Move: left-click a point · right-click cancels', attack: 'Attack: left-click an enemy or the ground · right-click cancels', patrol: `Patrol: click one or more points, or drag a route · ${ORDERS.patrol[1]}, Enter or right-click finishes`, guard: 'Guard: left-click a friendly unit · right-click cancels', assist: 'Assist: left-click a builder, factory or building site · right-click cancels', reclaim: 'Reclaim: left-click trees, wrecks or own buildings · right-click cancels', repair: 'Repair: left-click a friendly unit or building · right-click cancels', launch: 'Launch: left-click the target · right-click cancels'};
+  const MODE_TIP = {ground: 'Attack a place: left-click it, or drag a line to spread the fire · Stop (X) ends it · right-click cancels', place: 'Left-click to build · drag for a row · Shift places more · R rotates · right-click or Esc cancels', block: 'Click for one · hold for a growing block · drag to fill an area · Shift places more · right-click a planned one to remove it · Esc cancels', wall: 'Drag to place a line of walls · right-click or Esc cancels', move: 'Move: left-click a point · right-click cancels', attack: 'Attack: left-click an enemy or the ground · right-click cancels', patrol: `Patrol: click one or more points, or drag a route · ${ORDERS.patrol[1]}, Enter or right-click finishes`, guard: 'Guard: left-click a friendly unit · right-click cancels', assist: 'Assist: left-click a builder, factory or building site · right-click cancels', reclaim: 'Reclaim: left-click trees, wrecks or own buildings · right-click cancels', repair: 'Repair: left-click a friendly unit or building · right-click cancels', launch: 'Launch: left-click the target · right-click cancels', land: 'Land: left-click a place, a repair pad or a carrier · right-click cancels'};
   function sidePanel() {
     // the side bar starts right below whatever the current style has in that corner
     { const s = root.dataset.hud, q = {holo: '.d-tl', classic: '.d-top', tactical: '.d-top', modern: '.d-tr', cartoon: '.d-tr'}[s], d = q && hudRoot.querySelector(q); if (!q) { if (G.sideY) { G.sideY = 0; side.style.top = ''; } } else if (d) { const y = Math.round(d.getBoundingClientRect().bottom - root.getBoundingClientRect().top + 12); if (y > 0 && y !== G.sideY) { G.sideY = y; side.style.top = y + 'px'; } } }

@@ -265,12 +265,12 @@ export function commander_t4() {
   P(head, sph(.75, 16, 12), ME());
   P(head, loft([{z: -1.3, w: 1.2, h: 1.1, y: .75, tt: .3}, {z: -.4, w: 1.8, h: 1.7, y: .8, tt: .35, n: 2.4}, {z: .8, w: 1.5, h: 1.25, y: .7, tt: .4}, {z: 1.9, w: .3, h: .3, y: .38}]), GR());
   P(head, merged('d4v', () => both(s => [at(cap(.11, .85), s * .37, .92, 1.12, -.3, 0, s * 1.0)])), GL());
-  P(head, merged('d4cre', () => [at(fin([[0, .4], [2.1, -1.4], [2.2, -2.0], [0, -1.1]], .2), 0, 1.45, 0), ...both(s => [at(fin([[0, .1], [1.7, -1.4], [1.7, -1.9], [0, -.9]], .18), s * .5, 1.25, -.1, 0, 0, s * -.42), at(fin([[0, 0], [1.2, -1.3], [1.2, -1.7], [0, -.8]], .16), s * .75, .9, -.2, 0, 0, s * -.95)])]), AU());
+  P(head, merged('d4cre', () => [at(fin([[0, .4], [2.1, -1.4], [2.2, -2.0], [0, -1.1]], .2), 0, 1.45, 0), ...both(s => [at(fin([[0, .1], [1.7, -1.4], [1.7, -1.9], [0, -.9]], .18), s * .5, 1.25, -.1, 0, 0, s * -.42)])]), AU());
   const mzs = [], turrets = [];
   for (const s of [-1, 1]) {
     // swept triple shoulder blades with a ball-mounted plasma gun on top
     P(T, merged('d4sh' + s, () => [at(loft([{z: 0, w: 1.6, h: 1.5}, {z: 1.0, w: 2.8, h: 1.9, n: 2.5}, {z: 3.0, w: 2.2, h: 1.3, n: 2.5}, {z: 4.6, w: .5, h: .4}]), s * 2.7, 15.8, .2, .05, s * 2.15, 0)]), M());
-    P(T, merged('d4sb' + s, () => quad(i => at(fin([[0, .7 - i * .2], [3.4 - i * .7, -2.0], [3.5 - i * .7, -2.8], [0, -1.2]], .28), s * (4.0 - i * .1), 15.6 - i * .7, -.9 - i * .1, 0, 0, s * (-.55 - i * .35)), 3)), AU());
+    P(T, merged('d4sb' + s, () => quad(i => at(fin([[0, .7 - i * .2], [3.4 - i * .7, -2.0], [3.5 - i * .7, -2.8], [0, -1.2]], .28), s * (4.0 - i * .1), 15.6 - i * .7, -.9 - i * .1, 0, 0, s * (-.55 - i * .35)), 1)), AU());
     P(T, merged('d4sa' + s, () => [at(sph(1.0, 18, 12), s * 4.1, 14.7, .1), rod(V3(s * 4.2, 14.4, .1), V3(s * 4.6, 11.9, .7), .6, 16), at(sph(.75, 16, 12), s * 4.6, 11.7, .7)]), ME());
     P(T, merged('d4sp' + s, () => [at(loft([{z: 0, w: .7, h: .5, n: 2.6}, {z: .6, w: 1.5, h: 1.4, n: 2.6}, {z: 2.0, w: 1.3, h: 1.2, n: 2.6}, {z: 2.4, w: .6, h: .5}]), s * 4.25, 14.3, .15, Math.PI / 2 - .2, 0, 0)]), GR());
     const q = vGun(T, {w: 1.7, l: 2.5, h: .9, x: s * 3.5, y: 16.5, z: .3, n: 2, gap: .5, cal: .12, blen: 3.4, mat: GR(), fins: false}); turrets.push(q.tur); mzs.push(...q.mzs);
@@ -292,8 +292,7 @@ export function commander_t4() {
   // back: core spine, fan of blade-wings, twin beam cannons, missile quivers
   P(T, vloft([{z: 11.8, w: 1.8, h: 1.2, y: 1.9}, {z: 13, w: 2.8, h: 2.0, y: 2.2, n: 2.6}, {z: 15.6, w: 3.4, h: 2.2, y: 2.3, n: 2.6}, {z: 16.6, w: 2.0, h: 1.3, y: 2.1}]), GR());
   P(T, merged('d4bs', () => quad(i => at(cap(.12, .9), 0, 12.9 + i * .8, -3.36, 0, 0, Math.PI / 2), 4)), GL());
-  P(T, merged('d4bw', () => both(s => quad(i => at(fin([[0, .5], [5.6 - i * .9, -1.5], [6.4 - i * .9, -2.4], [5.2 - i * .9, -2.3], [0, -.9]], .22), s * (1.2 + i * .15), 15.4 - i * .95, -2.6, 0, 0, s * (-.5 - i * .42)), 4))), M2());
-  P(T, merged('d4bg', () => both(s => quad(i => { const a = -.5 - i * .42, L = 5.2 - i * .9; return at(rod(V3(0, .9, -.35), V3(0, L, -1.95), .08, 8), s * (1.2 + i * .15), 15.4 - i * .95, -2.42, 0, 0, s * a); }, 4))), GL());
+  P(T, merged('d4bw', () => both(s => quad(i => at(fin([[0, .8], [5.2 - i * 1.4, -1.5], [6.2 - i * 1.4, -2.9], [4.8 - i * 1.4, -3.3], [0, -1.6]], .34), s * (1.2 + i * .15), 15.2 - i * 1.7, -2.6, 0, 0, s * (-.55 - i * .8)), 2))), M2());
   for (const s of [-1, 1]) {
     const c = G(); c.position.set(s * 2.35, 17.55, -1.6); T.add(c);
     P(c, merged('d4c1', () => [at(loft([{z: -2.4, w: .9, h: .8, tt: .3}, {z: -1.6, w: 1.4, h: 1.25, tt: .35, n: 2.6}, {z: 1.4, w: 1.3, h: 1.15, tt: .35, n: 2.6}, {z: 2.1, w: .7, h: .65}])), at(cyl(.3, .45, 1.6, 14), 0, -1.0, -.4)]), GR());
@@ -301,14 +300,10 @@ export function commander_t4() {
     P(c, at(lathe([[.2, 0], [.42, 0], [.54, .4], [.42, .85], [.2, .9], [.2, 0]], 18), 0, 0, 7.4, Math.PI / 2), D());
     mzs.push(muzzle(c, 0, 0, 8.5)); mzs.push(quiver(T, 2, 3, .5, 2.6, s * 3.4, 17.6, -2.4, -.55, s * .12));
   }
-  const ring = G(); ring.position.set(0, 18.2, -.6); T.add(ring);
-  P(ring, merged('d4r1', () => quad(i => { const a = i / 5 * Math.PI * 2; return at(loft([{z: -.9, w: .15, h: .15}, {z: 0, w: 1.0, h: .5, n: 2}, {z: .9, w: .15, h: .15}]), Math.cos(a) * 5.6, Math.sin(a * 2) * .3, Math.sin(a) * 5.6, 0, -a, 0); }, 5)), GR());
-  P(ring, merged('d4r2', () => quad(i => { const a = i / 5 * Math.PI * 2; return at(sph(.26, 12, 8), Math.cos(a) * 5.6, Math.sin(a * 2) * .3 - .14, Math.sin(a) * 5.6); }, 5)), GL());
-  P(ring, merged('d4r3', () => quad(i => { const a = i / 5 * Math.PI * 2; return at(fin([[0, .4], [.8, -.4], [.8, -.8], [0, -.4]], .12), Math.cos(a) * 5.6, Math.sin(a * 2) * .3 + .2, Math.sin(a) * 5.6, 0, -a, 0); }, 5)), AU());
   g.userData = {muzzle: mzs[0], muzzles: mzs, turret: T, turrets, barrel: lance, anim: (t, w = 1) => {
     body.position.y = walkLegs(legs, t, 2.0, .26, w, true);
     T.rotation.y = Math.sin(t * .7) * .12; head.rotation.y = Math.sin(t * .9) * .25; lance.rotation.x = Math.sin(t * .6) * .05; claw.rotation.x = Math.sin(t * 1.1) * .1; claw.rotation.z = Math.sin(t * .8) * .3;
-    ring.rotation.y = t * .9; turrets.forEach((q, i) => { q.rotation.y = Math.sin(t * .9 + i * 2) * .5; });
+    turrets.forEach((q, i) => { q.rotation.y = Math.sin(t * .9 + i * 2) * .5; });
   }};
   return g;
 }
@@ -328,7 +323,7 @@ export function apex_walker() {
   P(body, loft([{z: -9.6, w: 1.2, h: .9, y: hb + 1.4, tt: .3}, {z: -7.6, w: 4.6, h: 3.4, y: hb + .9, tt: .3, n: 2.5}, {z: -2.5, w: 7.0, h: 4.8, y: hb + .3, tt: .35, n: 2.5}, {z: 2.6, w: 6.6, h: 4.6, y: hb + .3, tt: .35, n: 2.5}, {z: 5.2, w: 4.2, h: 3.0, y: hb + .4, tt: .35}, {z: 6.6, w: 1.4, h: 1.0, y: hb + .3}]), M());
   P(body, loft([{z: -7.4, w: 2.4, h: .3, y: hb + 2.55, n: 4}, {z: -2.5, w: 3.9, h: .3, y: hb + 2.72, n: 4}, {z: 2.4, w: 3.7, h: .3, y: hb + 2.6, n: 4}]), GR());
   P(body, merged('e4r', () => [[-7.0, 2.55, 1.95, .95], [-5.7, 2.95, 2.25, .75], [-4.4, 3.3, 2.5, .55]].map(([z, a, b, c]) => at(tor(1, .055, 40), 0, hb + c - .05, z, 0, 0, 0, a, b, 2.2))), GL());
-  P(body, merged('e4s', () => both(s => quad(i => at(fin([[0, .8], [2.6 - i * .4, -1.0], [2.6 - i * .4, -1.8], [0, -1.0]], .3), s * 1.5, hb + 2.4, -2.8 - i * 1.6, 0, 0, s * -.4), 4))), AU());
+  P(body, merged('e4s', () => both(s => quad(i => at(fin([[0, .8], [2.6 - i * .5, -1.0], [2.6 - i * .5, -2.2], [0, -1.4]], .34), s * 1.5, hb + 2.4, -2.8 - i * 2.8, 0, 0, s * -.4), 2))), AU());
   P(body, merged('e4b', () => both(s => [at(cap(.3, 2.2), s * 1.3, hb - 2.0, 1.2, Math.PI / 2)])), GL());
   const T = G(); T.position.set(0, hb + 2.4, 1.6); body.add(T); // upright torso; heights below are relative to its base
   P(T, merged('e4w', () => quad(i => at(cyl(2.0 - i * .12, 2.15 - i * .12, .6, 24), 0, .1 + i * .6, 0), 4)), ME());
@@ -344,11 +339,10 @@ export function apex_walker() {
   const head = G(); head.position.set(0, 9.3, .7); T.add(head);
   P(head, loft([{z: -1.6, w: 1.4, h: 1.3, y: .8, tt: .3}, {z: -.4, w: 2.3, h: 2.0, y: .9, tt: .35, n: 2.4}, {z: 1.2, w: 1.8, h: 1.4, y: .75, tt: .4}, {z: 2.9, w: .35, h: .35, y: .3}]), GR());
   P(head, merged('e4hv', () => both(s => [at(cap(.13, 1.1), s * .46, 1.02, 1.6, -.3, 0, s * 1.0), at(sph(.13, 8, 6), s * .75, 1.35, .7)])), GL());
-  P(head, merged('e4hc', () => [at(fin([[0, .5], [2.9, -1.9], [3.0, -2.6], [0, -1.3]], .26), 0, 1.7, 0), ...both(s => [0, 1].map(i => at(fin([[0, .1], [2.4 - i * .7, -1.9], [2.4 - i * .7, -2.5], [0, -1.1]], .22), s * (.6 + i * .3), 1.45 - i * .45, -.1, 0, 0, s * (-.4 - i * .5))))]), AU());
+  P(head, merged('e4hc', () => [at(fin([[0, .5], [2.9, -1.9], [3.0, -2.6], [0, -1.3]], .26), 0, 1.7, 0), ...both(s => [0].map(i => at(fin([[0, .1], [2.4 - i * .7, -1.9], [2.4 - i * .7, -2.5], [0, -1.1]], .22), s * (.6 + i * .3), 1.45 - i * .45, -.1, 0, 0, s * (-.4 - i * .5))))]), AU());
   for (const s of [-1, 1]) {
     P(T, merged('e4sh' + s, () => [at(loft([{z: 0, w: 2.2, h: 2.0}, {z: 1.4, w: 4.0, h: 2.8, n: 2.5}, {z: 4.0, w: 3.2, h: 2.0, n: 2.5}, {z: 6.2, w: .6, h: .5}]), s * 3.4, 8.2, .3, .05, s * 2.1, 0)]), M());
-    P(T, merged('e4sb' + s, () => quad(i => at(fin([[0, .9 - i * .2], [6.2 - i * 1.2, -2.8], [6.6 - i * 1.2, -4.0], [0, -1.6]], .36), s * (4.6 + i * .15), 8.0 - i * 1.0, -1.4, 0, 0, s * (-.45 - i * .4)), 4)), M2());
-    P(T, merged('e4sg' + s, () => quad(i => at(rod(V3(0, 1.0, -.7), V3(0, 5.5 - i * 1.15, -3.0), .1, 8), s * (4.6 + i * .15), 8.0 - i * 1.0, -1.15, 0, 0, s * (-.45 - i * .4)), 4)), GL());
+    P(T, merged('e4sb' + s, () => quad(i => at(fin([[0, .9 - i * .2], [6.2 - i * 1.8, -2.6], [6.6 - i * 1.8, -4.4], [0, -2.4]], .44), s * (4.6 + i * .15), 8.0 - i * 1.6, -1.4, 0, 0, s * (-.45 - i * .75)), 2)), M2());
     P(T, merged('e4a' + s, () => [at(sph(1.4, 20, 14), s * 5.4, 6.6, .2), rod(V3(s * 5.5, 6.2, .2), V3(s * 6.4, 2.9, 1.4), .85, 16), at(sph(1.1, 18, 12), s * 6.4, 2.6, 1.4)]), ME());
     P(T, merged('e4ap' + s, () => [at(loft([{z: 0, w: 1.0, h: .8, n: 2.6}, {z: .8, w: 2.2, h: 2.0, n: 2.6}, {z: 2.8, w: 1.9, h: 1.7, n: 2.6}, {z: 3.4, w: .8, h: .7}]), s * 5.7, 6.0, .3, Math.PI / 2 - .3, 0, 0)]), GR());
     // forearm: heavy twin plasma lance

@@ -1,10 +1,11 @@
 // Playtest data layer: fallback unit/building table, merged with economy.js when it has real data.
 // Pure data + functions (no three.js) so it ports straight to Godot.
 
+import {DMath as Math} from './dmath.js'; // same bits in every browser
 const W = (type, dmg, range, reload, o = {}) => ({type, dmg, range, reload, ground: true, sea: true, ...o});
 const AA = {air: true, ground: false, sea: false};
 const T1_BUILD = ['metal_extractor', 'metal_maker', 'solar_tracker', 'wind_turbine', 'tidal_generator', 'energy_storage', 'metal_storage',
-  'bot_lab_t1', 'tank_factory_t1', 'airfield_t1', 'harbor_t1', 'sub_yard_t1', 'naval_platform_t1',
+  'bot_lab_t1', 'tank_factory_t1', 'airfield_t1', 'sub_yard_t1', 'naval_platform_t1',
   'mg_turret', 'cannon_turret', 'missile_turret', 'torpedo_launcher', 'radar_tower', 'sonar_station'];
 const T2_BUILD = ['adv_metal_extractor', 'geothermal_plant', 'fusion_reactor', 'heavy_cannon_turret', 'mortar_battery', 'flak_battery', 'long_cannon', 'advanced_radar'];
 const T3_BUILD = ['adv_fusion', 'plasma_artillery', 'missile_silo', 'satellite_uplink'];
@@ -60,9 +61,6 @@ export const FALLBACK = {
   airfield_t1: B(1, 800, 2000, 8000, 2500, 16, {buildPower: 100, produces: ['builder_plane', 'fighter', 'bomber', 'light_gunship'], upgradeTo: 'airfield_t2'}),
   airfield_t2: B(2, 2000, 15000, 22000, 4500, 24, {buildPower: 200, produces: ['builder_plane', 'fighter', 'bomber', 'light_gunship', 'radar_plane', 'strike_fighter', 'medium_gunship'], upgradeTo: 'airfield_t3'}),
   airfield_t3: B(3, 5500, 45000, 54000, 9000, 32, {buildPower: 400, produces: ['builder_plane', 'fighter', 'bomber', 'radar_plane', 'strike_fighter', 'medium_gunship', 'heavy_bomber', 'heavy_gunship']}),
-  harbor_t1: B(1, 700, 1500, 7000, 4000, 16, {placement: 'shore', buildPower: 100, produces: ['builder_boat', 'patrol_boat'], upgradeTo: 'harbor_t2'}),
-  harbor_t2: B(2, 1800, 14000, 21000, 7000, 24, {placement: 'shore', buildPower: 200, produces: ['builder_boat', 'patrol_boat', 'destroyer', 'cruiser'], upgradeTo: 'harbor_t3'}),
-  harbor_t3: B(3, 5200, 42000, 52000, 13000, 32, {placement: 'shore', buildPower: 400, produces: ['builder_boat', 'patrol_boat', 'destroyer', 'cruiser', 'battleship']}),
   sub_yard_t1: B(1, 750, 1600, 7500, 3500, 16, {placement: 'water', buildPower: 100, produces: ['attack_sub'], upgradeTo: 'sub_yard_t2'}),
   sub_yard_t2: B(2, 1900, 15000, 22000, 6000, 24, {placement: 'water', buildPower: 200, produces: ['attack_sub', 'missile_sub'], upgradeTo: 'sub_yard_t3'}),
   sub_yard_t3: B(3, 5400, 43000, 52000, 12000, 32, {placement: 'water', buildPower: 400, produces: ['attack_sub', 'missile_sub']}),
@@ -105,6 +103,9 @@ const NEW = {
   commander_t4: U('land', 4, 20000, 240000, 300000, 32000, 3.8, 320, [W('plasma', 1100, 280, 2, {aoe: 18}), W('missile', 260, 300, 1.2, AA), W('beam', 9000, 140, 8, {energyPerShot: 1500})], {commander: true, buildPower: 1100, buildRange: 130, builds: BUILD_ALL, income: {m: 12, e: 160}, storage: {m: 5000, e: 5000}, radar: 900, size: 18, deathAoe: 320}),
   adv_builder_bot: adv('land', 420, 5000, 9000, 1500, 5, 260, 7), adv_builder_vehicle: adv('land', 480, 5600, 10000, 2400, 6.5, 300, 10),
   adv_builder_plane: adv('air', 520, 14000, 12000, 900, 30, 200, 15, {alt: 34}), builder_sub: U('sub', 1, 240, 2000, 5000, 1100, 6.5, 140, [], {buildPower: 140, buildRange: 80, builds: BUILD_ALL, size: 14, sonar: 200}),
+  adv_builder_boat: adv('sea', 620, 9200, 11500, 3600, 6.5, 340, 28), adv_builder_sub: adv('sub', 640, 10800, 12000, 2600, 6, 300, 26, {sonar: 200}),
+  hunter_sub: U('sub', 2, 820, 12500, 12000, 4600, 9.5, 160, [W('torpedo', 480, 215, 3.5, {sub: true, ground: false, salvo: 2})], {size: 25, sonar: 350}), artillery_ship: U('sea', 3, 13500, 190000, 190000, 15000, 3.6, 180, [W('shell', 3300, 900, 18, {far: 1, aoe: 34, minRange: 150})], {size: 40}),
+  nuclear_sub: U('sub', 4, 12500, 175000, 190000, 24000, 3.8, 170, [W('torpedo', 380, 180, 4.5, {sub: true, ground: false})], {size: 44, sonar: 220}),
   hover_tank: U('hover', 2, 300, 3600, 5000, 2000, 11, 160, [W('cannon', 170, 140, 1.7)], {size: 9}), heavy_hover_tank: U('hover', 3, 1900, 26000, 36000, 11000, 7, 200, [W('plasma', 420, 190, 2.2, {aoe: 8}), W('missile', 110, 220, 1.6, AA)], {size: 15}),
   amphibious_tank: U('amphib', 2, 340, 4000, 5500, 2600, 7, 150, [W('cannon', 170, 135, 1.8), W('torpedo', 260, 170, 4, {sub: true, ground: false})], {size: 10}),
   heavy_amphibious_tank: U('amphib', 3, 2200, 28000, 40000, 14000, 5, 190, [W('cannon', 520, 180, 2.4, {aoe: 6}), W('torpedo', 520, 210, 4, {sub: true, ground: false, salvo: 2})], {size: 15}),
@@ -132,8 +133,8 @@ const NEW = {
   adv_solar: B(2, 900, 6000, 12000, 1800, 14, {income: {e: 240}, solar: true}), adv_wind_turbine: B(2, 380, 3000, 7000, 900, 10, {income: {e: 220}, wind: true}), apex_reactor: B(4, 30000, 260000, 360000, 20000, 28, {placement: 'any', income: {e: 14000}, storage: {e: 30000}, deathAoe: 300}),
   adv_energy_storage: B(2, 900, 12000, 12000, 3600, 12, {storage: {e: 40000}}), adv_metal_storage: B(2, 1200, 8000, 12000, 5000, 12, {storage: {m: 20000}})
 };
-for (const k of ['bot_lab', 'tank_factory', 'airfield', 'harbor', 'sub_yard', 'naval_platform']) {
-  const t3 = FALLBACK[k + '_t3'], top = {bot_lab: ['apex_walker'], tank_factory: ['land_dreadnought'], airfield: ['sky_fortress'], harbor: ['battleship', 'carrier'], sub_yard: ['apex_sub'], naval_platform: ['flagship']}[k];
+for (const k of ['bot_lab', 'tank_factory', 'airfield', 'sub_yard', 'naval_platform']) {
+  const t3 = FALLBACK[k + '_t3'], top = {bot_lab: ['apex_walker'], tank_factory: ['land_dreadnought'], airfield: ['sky_fortress'], sub_yard: ['apex_sub'], naval_platform: ['battleship', 'carrier', 'flagship']}[k];
   NEW[k + '_t4'] = {...t3, tier: 4, cost: {m: 32000, e: 240000}, buildTime: 260000, hp: 34000, footprint: [40, 40], buildPower: 1000, produces: [...t3.produces, ...top], upgradeTo: null};
 }
 for (const [k, v] of Object.entries(NEW)) FALLBACK[k] ??= v;
@@ -162,7 +163,7 @@ function normWeapon(w, fb) {
   if (o.strategic && !o.stock) o.stock = {m: 1500, e: 50000, buildTime: 18000, max: 1};
   o.torp = /torp/.test(o.type); o.flat = /^(mg|cannon|laser|beam|rail|gatling)/.test(o.type);
   o.aoe = num(o.aoe, 0); o.salvo = Math.max(1, Math.round(num(o.salvo ?? o.count, 1)));
-  if (o.interceptor) o.air = o.ground = o.sea = o.sub = false;
+  if (o.interceptor || o.type === 'nuke') o.air = o.ground = o.sea = o.sub = false; // never aimed like a gun: a ship with such a missile uses its other weapons for attack orders
   else if (o.air === undefined && o.ground === undefined && o.sea === undefined && o.sub === undefined) { o.ground = true; o.sea = true; }
   for (const k of ['air', 'ground', 'sea', 'sub']) o[k] = !!o[k];
   if (o.type.includes('torp') || o.type.includes('depth')) o.sub = true;
@@ -212,7 +213,7 @@ export function getDef(id, f = 'a') {
     if (d.placement === 'water' || d.placement === 'shore') d.domain = d.placement === 'water' ? 'water_building' : 'building';
     d.size = Math.max(d.footprint[0], d.footprint[1]);
   } else {
-    d.size = num(d.size, fb?.size ?? 8);
+    d.size = num(d.size, fb?.size ?? 8); if (d.domain === 'air') d.size *= [1, .7, .85][d.tier] || 1; // small aircraft at the start, the large ones later
     d.turn = num(d.turn, d.domain === 'air' ? 1.6 : d.domain === 'sea' ? .6 : 2.2);
   }
   d.alt = num(d.alt, fb?.alt ?? (d.domain === 'air' ? 40 : 0));

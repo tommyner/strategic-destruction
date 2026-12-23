@@ -191,7 +191,6 @@ function commander(tier) {
     for (let i = 0; i < 2; i++) P(pod, tor(.24, .06, 14), GL(), 0, 0, 1.5 + i * .6);
     mzs.push(muzzle(pod, 0, 0, 3.0));
   }
-  let ring = null;
   if (tier === 3) {
     for (const sx of [-1, 1]) {
       const c = G(); c.position.set(sx * 1.35, 8.95, -1.1); c.scale.setScalar(1.45); torso.add(c); P(c, cyl(.2, .34, .9, 12), D(), 0, -.55, -.2);
@@ -199,17 +198,9 @@ function commander(tier) {
       P(c, barrel(.16, 3.4), ME(), 0, 0, .7); P(c, tor(.28, .07, 14), GL(), 0, 0, 2.6); P(c, tor(.28, .07, 14), GL(), 0, 0, 3.4);
       mzs.push(muzzle(c, 0, 0, 4.3));
     }
-    ring = G(); ring.position.set(0, 8.9, -.2); torso.add(ring);
-    for (let i = 0; i < 3; i++) {
-      const d = G(), a = i / 3 * Math.PI * 2; d.position.set(Math.cos(a) * 3.3, Math.sin(a * 2) * .2, Math.sin(a) * 3.3); d.rotation.y = -a; d.scale.setScalar(2.1); ring.add(d);
-      P(d, loft([{z: -.5, w: .1, h: .1}, {z: 0, w: .55, h: .3, n: 2}, {z: .5, w: .1, h: .1}]), GR());
-      P(d, sph(.12, 10, 8), GL(), 0, -.1, 0);
-      P(d, fin([[0, .2], [.4, -.2], [.4, -.4], [0, -.2]], .06), AU(), 0, .1, 0);
-    }
   }
   g.userData = {muzzle: mzs[0], muzzles: mzs, turret: torso, barrel: lance, anim: (t, w = 1) => {
     torso.rotation.y = Math.sin(t * 1.0) * .14; gait(body, legs, t, 2.8, .3, w, true, torso); lance.rotation.x = Math.sin(t * .8) * .05; claw.rotation.x = Math.sin(t * 1.4) * .1;
-    if (ring) ring.rotation.y = t * 1.2;
   }};
   return g;
 }
@@ -340,11 +331,10 @@ export function titan() {
     for (let i = 0; i < 4; i++) P(body, cap(.1, 1.4), GL(), sx * 3.55, hb + .4, -2.5 + i * 1.3, Math.PI / 2);
     seg(body, V3(sx * 1.5, hb - .6, 5.6), V3(sx * .6, hb - 1.8, 7.6), .7, .6, AU(), .3);
   }
-  for (let i = 0; i < 4; i++) P(body, fin([[0, .8], [2.0 - i * .3, -.4], [2.0 - i * .3, -1.0], [0, -.8]], .22), AU(), 0, hb + 2.2, -1.5 - i * 1.5);
-  const T = vTurret(body, {w: 4.4, l: 5.6, h: 1.9, y: hb + 2.2, z: 1.8, kind: 'plasma', blen: 7.5, cal: .48, rings: 4, mat: GR()});
+  const T = vTurret(body, {w: 4.4, l: 5.6, h: 1.9, y: hb + 2.2, z: 1.8, kind: 'plasma', blen: 7.5, cal: .48, rings: 3, mat: GR(), fin: false});
   const mzs = [...T.mzs], sec = [];
   for (const sx of [-1, 1]) {
-    const s = vTurret(body, {w: 1.6, l: 2.0, h: .8, y: hb + 1.6, z: -3.0, kind: 'rail', blen: 2.6, cal: .1, mat: M()});
+    const s = vTurret(body, {w: 1.6, l: 2.0, h: .8, y: hb + 1.6, z: -3.0, kind: 'rail', blen: 2.6, cal: .1, mat: M(), fin: false});
     s.tur.position.x = sx * 2.4; sec.push(s.tur); mzs.push(...s.mzs);
   }
   g.userData = {muzzle: mzs[0], muzzles: mzs, turret: T.tur, barrel: T.bar, anim: (t, w = 1) => {

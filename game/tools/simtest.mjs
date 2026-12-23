@@ -15,7 +15,7 @@ const worlds = {};
 export function world(id) { if (!worlds[id]) { const l = W.loadWorld(id, M, {}); worlds[id] = l.world; } return worlds[id]; }
 export function make(map, seed = 1, o = {}) { seedRandom(seed); const w = world(map); return new S.Sim({...w, trees: (w.trees || []).map(t => ({...t}))}, [{faction: o.f0 || 'a', name: 'A'}, {faction: o.f1 || 'v', name: 'V'}], {mode: o.mode || 'commander', bonus: o.bonus}); }
 export {S, A, D, W, E, M};
-globalThis.T = {S, A, D, W, E, M, make, world, seedRandom};
+globalThis.T = {S, A, D, W, E, M, make, world, seedRandom, tmp};
 if (arg('script')) { await import(pathToFileURL(path.resolve(arg('script'))).href); process.exit(process.exitCode || 0); }
 
 const all = M.MAPS.map(m => m.id), maps = arg('maps', 'greenvale') === 'all' ? all : arg('maps', 'greenvale').split(','), mins = +arg('min', 20), seeds = +arg('seeds', 1), diff = arg('diff', 'normal'), verbose = !!arg('v', false);

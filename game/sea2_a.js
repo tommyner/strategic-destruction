@@ -224,7 +224,7 @@ export function carrier() {
     P(bx, mg('cvMb', () => [-.36, .36].flatMap(a => [-.22, .22].map(c => [cyl(.17, .17, .1, 10), a, c, 1.0, Math.PI / 2]))), TIP(), 0, 1.05, 0, -.4); cells.push(mz(bx, 0, 1.6, 1.2));
   }
   // parking places: small ones ringed, large ones as long bars (same spots as DECK in play_land.js, model units)
-  P(b, mg('cvPk', () => [...[[-2.9, -23.6], [5.6, -18.1], [5.6, -6], [5.3, 4.6], [-1.9, 13.1], [1.2, 23.7]].flatMap(([x, z]) => [[tor(1.5, .09, 20).rotateX(Math.PI / 2), x, 0, z], [box(.2, .05, 1.6), x, 0, z + 2.6]]), ...[[1.2, -20.6], [6.8, -1.2], [0, 17.5]].map(([x, z]) => [box(3.6, .05, .16), x, 0, z])]), YE(), 0, dt + .02, 0, 0, 0, 0, false);
+  P(b, mg('cvPk', () => [...[[-2.3, -24.2], [4.4, -16.9], [6.5, -5.8], [5.3, 4.6], [-1.9, 13.1], [1.2, 23.7]].flatMap(([x, z]) => [[tor(1.5, .09, 20).rotateX(Math.PI / 2), x, 0, z], [box(.2, .05, 1.6), x, 0, z + 2.6]]), ...[[0, -19.4], [6.8, -2.4], [-.6, 20.6]].map(([x, z]) => [box(3.6, .05, .16), x, 0, z])]), YE(), 0, dt + .02, 0, 0, 0, 0, false);
   P(b, mg('cvEd', () => seq(12).map(i => [cyl(.1, .1, .1, 8), -6.45, 0, -25 + i * 3.05])), GLA(), 0, dt + .02, 0);
   g.userData = {muzzle: aa[0].ms[0], muzzles: [...aa.flatMap(q => q.ms), ...cells], turret: aa[0].t, barrel: aa[0].bg, turrets: aa.map(q => q.t), exit: mz(b, 0, dt + 1, 26), pad: mz(b, 2.3, dt, -10), anim: t => {
     roll(b, t, .45); rad.rotation.y = t * 1.3; dish.rotation.y = -t * .7; aa.forEach((q, i) => { q.t.rotation.y = q.t.userData.ry + Math.sin(t * .5 + i) * .35; });

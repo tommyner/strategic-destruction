@@ -7,6 +7,13 @@ export const vegGrad = gradTex([80, 165, 235, 255]);
 
 const ENC = 'vec3 enc(vec3 c){ return mix(c * 12.92, 1.055 * pow(max(c, vec3(.0001)), vec3(1. / 2.4)) - .055, step(.0031308, c)); }'; // linear to screen
 export const dayU = {value: new THREE.Vector4(1, 1, 1, 1)}; // rgb tint of unlit surfaces by time of day, a = daylight 0..1
+export const glintU = {value: 1}; // strength of the light that glitters on the water: 0 while sun and moon change places
+// Light of the whole day from the height of the sun (radians): one lamp plays sun and moon and is dark while it changes sides, the sky light fills the gap.
+// Shadows fade with the lamp below about 12 degrees. key: lamp, fill: sky light (both 1 at noon), day: tint of sky, haze and water, el/az: where the lamp stands
+export function daylight(el, az) {
+  const ss = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, s = ss(.1, .4, el), m = ss(.04, .3, -el), sun = el > .03;
+  return {sun, key: sun ? s : m * .5, fill: s + m * .9 + (1 - s - m) * 2, day: .3 + .7 * ss(-.25, .5, el), el: sun ? Math.max(.1, el) : .95, az: sun ? az : az + Math.PI, glint: sun ? s : m * .45, warm: 1 - ss(.1, .75, el)};
+}
 export const sunU = {value: new THREE.Vector3(.4, .8, .4)}; // direction to the sun, follows the game's day cycle
 const WDEPTH = 'float wK(float d, float D){ return clamp((1. - exp(-1.7 * max(d, 0.) / D)) / .83, 0., 1.); }'; // depth in metres to 0..1 water colour
 const NOISE = `
@@ -134,7 +141,7 @@ export function waterMaterial(o, hTex, size, N) {
   Object.assign(uniforms, {
     uH: {value: hTex}, uSize: {value: size}, uN: {value: N}, uLevel: {value: o.level}, uTime: {value: 0},
     uShallow: {value: C(o.shallow)}, uDeep: {value: C(o.deep)}, uFoam: {value: C(o.foam)}, uTint: {value: C(o.tint ?? 0xffffff)},
-    uHalf: {value: size / 2}, uDay: dayU, uSun: sunU, uStyle: {value: o.style}, uAlpha: {value: o.alpha ?? .82}, uDepth: {value: o.depth ?? 9}, uWave: {value: o.wave ?? .25},
+    uHalf: {value: size / 2}, uDay: dayU, uSun: sunU, uGlint: glintU, uStyle: {value: o.style}, uAlpha: {value: o.alpha ?? .82}, uDepth: {value: o.depth ?? 9}, uWave: {value: o.wave ?? .25},
     uWind: {value: new THREE.Vector2(Math.sin(wind.dir), Math.cos(wind.dir))}
   });
   return new THREE.ShaderMaterial({
@@ -161,7 +168,7 @@ void main(){ vec4 w = modelMatrix * vec4(position, 1.);
 varying vec4 vF;
 #endif
 uniform float uSize, uN, uLevel, uTime, uStyle, uAlpha, uDepth, uWave, uHalf;
-uniform vec3 uShallow, uDeep, uFoam, uTint, uSun; uniform vec4 uDay; uniform vec2 uWind; varying vec3 vW;
+uniform float uGlint; uniform vec3 uShallow, uDeep, uFoam, uTint, uSun; uniform vec4 uDay; uniform vec2 uWind; varying vec3 vW;
 #include <fog_pars_fragment>
 ${NOISE}
 ${ENC}
@@ -234,7 +241,7 @@ void main(){
     float white = max(max(foam, roll), crest);
     col = mix(col, uFoam, white);
     // sun: a soft sheen, with small sparkles only where the sun really mirrors
-    float ld = smoothstep(.02, .2, L.y) * uDay.a, m = max(dot(reflect(-L, vec3(0., 1., 0.)), V), 0.), sheen = pow(m, 26.) * .13, gl = 0., near = 1. - smoothstep(.12, .3, fw);
+    float ld = smoothstep(.02, .2, L.y) * uGlint, m = max(dot(reflect(-L, vec3(0., 1., 0.)), V), 0.), sheen = pow(m, 26.) * .13, gl = 0., near = 1. - smoothstep(.12, .3, fw);
 #ifndef LOWQ
     if (m > .8 && near > .01) { // sparse round twinkles, each at its own place and moment
       vec2 c0 = p / 2.6 + n1 * 2., id = floor(c0); float h1 = mh(id), h2 = mh(id + 57.);

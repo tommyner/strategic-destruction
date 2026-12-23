@@ -1,4 +1,5 @@
 // Seeded random, Perlin noise and shaping helpers for map generation. Owned by the level agent.
+import {DMath as Math} from './dmath.js'; // same bits in every browser
 export function rng(seed) {
   let s = (seed >>> 0) || 1;
   return () => {

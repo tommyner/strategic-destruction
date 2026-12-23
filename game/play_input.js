@@ -2,13 +2,14 @@
 import * as THREE from 'three';
 import {Hint} from './play_aim.js';
 import {ORDERS, GLOBAL, CAMKEY, keyOf} from './keys.js';
+import {FORMS, FORM_LABEL, FORM_AIR} from './play_form.js';
 
 export class Input {
   constructor(o) {
     Object.assign(this, o); // dom, overlay, camera, view, sim, team, bank, scene, cb: {onPause, onSelect, onMode, onMsg, onUpgrade, onSpeed, onFlash}
     const w = this.sim.w;
     this.cam = {x: w.starts[this.team].x, z: w.starts[this.team].z, dist: 150, yaw: 0, pitch: .95};
-    this.keys = new Set(); this.mouse = {x: -1, y: -1, in: false}; this.box = null; this.groups = {}; this.mode = null; this.place = null;
+    this.keys = new Set(); this.mouse = {x: -1, y: -1, in: false}; this.box = null; this.groups = {}; this.forms = new Map(); this.groupForm = {}; this.mode = null; this.place = null;
     this.lastClick = {t: 0, id: 0}; this.drag = null; this.active = true; this.ghost = null; this.edgePan = true;
     this.ray = new THREE.Raycaster(); this.alt = false; this.route = null; this.hint = new Hint(this); // hint: cursor sign and aiming marks
     // aim: where the camera eases to; vx / vz / vyaw: current speeds. Code outside may still write cam.x, z, dist, yaw, pitch directly.
@@ -48,6 +49,7 @@ export class Input {
     const l = Math.hypot(fx, fz); return l > 1 ? [fx / l, fz / l] : [fx, fz];
   }
   update(dt) {
+    if (this.place || this.mode) { const id = this.place?.id; if (!this.sel().some(x => x.team === this.team && (!id || x.def.builds?.includes(id)))) this.cancel(); } // the last unit that could do it is gone
     const c = this.cam, a = this.aim, w = this.sim.w, now = performance.now(), real = Math.max(dt, Math.min(.5, (now - (this.lastT ?? now)) / 1000)); this.lastT = now; dt = Math.min(real, .1); // a hitch never throws the camera
     if (c.x !== a.was.x || c.z !== a.was.z) { a.vx = a.vz = 0; a.glide = null; a.px = null; this.camGround = undefined; } // moved from outside: be there at once
     for (const k of ['dist', 'yaw', 'pitch']) if (c[k] !== a.was[k]) { a[k] = c[k]; if (k === 'dist') { a.px = null; a.vd = 0; } }
@@ -114,7 +116,7 @@ export class Input {
   // 'force' attack anything, 'own' help / guard something of ours. Buildings: the drawn shape. Units: their box plus a margin in screen pixels, so small,
   // fast, high and far ones are as easy to hit as big ones. Enemies win over our own when guns are selected.
   target(px, py, ctx = 'smart', want = null) {
-    const V = this.view, dpr = this.overlay.width / Math.max(1, this.overlay.clientWidth), x = px * dpr, y = py * dpr, s = this.sim, smart = ctx === 'smart', atk = smart || ctx === 'foe', sel = this.sel().filter(e => e.team === this.team), guns = atk ? this.hint.guns() : null, helper = smart && sel.some(e => e.def.builder), silo = sel.some(e => e.def.silo);
+    const V = this.view, dpr = this.overlay.width / Math.max(1, this.overlay.clientWidth), x = px * dpr, y = py * dpr, s = this.sim, smart = ctx === 'smart', atk = smart || ctx === 'foe', sel = this.sel().filter(e => e.team === this.team), guns = atk ? this.hint.guns() : null, helper = smart && sel.some(e => e.def.builder), silo = sel.some(e => e.def.silo && e.def.kind === 'building');
     const kinds = guns && [...new Map(guns.map(e => [e.type, e])).values()].slice(0, 12), hits = new Map(), canHit = e => { const k = e.type + e.layer; if (!hits.has(k)) hits.set(k, silo || kinds.some(g => s.aimState(g, e) !== 'no')); return hits.get(k); };
     const H = this.overlay.clientHeight || 1, focal = H / 2 / Math.tan(this.camera.fov * Math.PI / 360), ray = this.aimRay(px, py), main = {ray: ray.ray.clone()}, near4 = []; let best = null, bs = 1e9;
     const shoot = (o, fn) => { ray.ray.copy(o.ray); return fn(ray); }, around = () => { if (!near4.length) for (const [a, b] of [[3, 0], [-3, 0], [0, 3], [0, -3]]) near4.push({ray: this.aimRay(px + a, py + b).ray.clone()}); return near4; };
@@ -149,7 +151,12 @@ export class Input {
   pickFeature(g) { let best = null, bd = 1e9; for (const f of this.sim.features.values()) { const d = Math.hypot(f.x - g.x, f.z - g.z); if (d < (f.r || 4) + 4 && d < bd) { bd = d; best = f; } } return best; }
   sel() { return [...this.view.selected].map(id => this.sim.get(id)).filter(Boolean); }
   ownUnitsSelected() { return this.sel().some(e => e.team === this.team && e.def.kind === 'unit'); }
-  setSelection(ids) { if (this.mode === 'patrol') this.setMode(null); this.view.selected = new Set(ids); this.cb.onSelect?.(); }
+  // Only looks at something else: never an order. What was aimed for the old selection (order, ghost, line of fire) is dropped, so the next click cannot send the new one away.
+  setSelection(ids) {
+    const old = this.view.selected, l = [...new Set(ids)], mine = l.filter(id => this.sim.get(id)?.team === this.team), now = new Set(mine.length ? mine : l), same = now.size === old.size && [...now].every(id => old.has(id)); this.view.selected = now;
+    if (!same || this.mode === 'patrol') { if (this.drag?.k === 'r' || this.drag?.k === 'fire') this.dropDrag(); if (this.place || this.mode) this.cancel(); }
+    this.cb.onSelect?.();
+  }
   // ---------- pointer ----------
   local(e) { const r = this.dom.getBoundingClientRect(); return {x: e.clientX - r.left, y: e.clientY - r.top, inside: e.clientX >= r.left && e.clientY >= r.top && e.clientX <= r.right && e.clientY <= r.bottom}; }
   down(e) {
@@ -183,7 +190,7 @@ export class Input {
   up(e) {
     if (!this.active) { this.dropDrag(); return; }
     const p = this.local(e), d = this.drag; if (!d || e.button !== (d.k === 'rot' ? 1 : d.k === 'r' ? 2 : 0)) return; this.drag = null;
-    if (d.k === 'r' && e.button === 2) { if (this.place && this.unplanAt(p)) return; if (this.place || this.mode) { this.cancel(); return; } const l = this.fireLine(p, d); if (l) this.fireAt(l, e.shiftKey); else if (d.alt && this.hint.guns().length) this.fireAt(null, e.shiftKey, p); else this.command(d, e.shiftKey, d); return; }
+    if (d.k === 'r' && e.button === 2) { if (this.place && this.unplanAt(p)) return; if (this.place || this.mode) { this.cancel(); return; } const l = this.fireLine(p, d), fl = this.formLine(p, d); if (fl) { const {x, z, ...form} = fl; this.sim.cmd(this.team, {k: 'group', ids: this.marchers().map(q => q.id), type: 'move', x, z, queue: e.shiftKey, form}); this.cb.onFlash?.(x, z, '#7dff8a'); } else if (l) this.fireAt(l, e.shiftKey); else if (d.alt && this.hint.guns().length) this.fireAt(null, e.shiftKey, p); else this.command(d, e.shiftKey, d); return; }
     if (d.k === 'pat') { this.strokeEnd(e.shiftKey); return; }
     if (d.k === 'fire') { this.fireAt(this.fireLine(p, d), e.shiftKey, p); if (this.mode && !e.shiftKey) this.setMode(null); return; }
     if (d.k === 'wall' && d.row) { if (d.block && !d.moved) this.blockHold(d, e.timeStamp || performance.now()); const l = this.wall; this.wall = null; if (l && l.length > 1) (d.block ? this.placeBlock(l, e.shiftKey) : this.placeWall(l, e.shiftKey)); else this.doPlace(e.shiftKey); return; }
@@ -213,39 +220,57 @@ export class Input {
     if (this.place || this.mode) this.cancel(); const at = l.findIndex(e => this.view.selected.has(e.id)), e = l[((at < 0 ? (back ? 0 : -1) : at) + (back ? -1 : 1) + l.length) % l.length]; this.setSelection([e.id]);
     const s = this.view.screen.get(e.id); if (!s?.on) this.glide(e.x, e.z);
   }
+  // ---------- formations: chosen for units, kept by them and by their control group ----------
+  marchers() { return this.sel().filter(e => e.team === this.team && e.def.kind === 'unit' && e.built >= 1); }
+  formOf(l = this.marchers()) { if (l.length < 2) return null; const n = {}; let b = null; for (const e of l) { const k = this.forms.get(e.id); if (k) { n[k] = (n[k] || 0) + 1; if (!b || n[k] > n[b]) b = k; } } return b && n[b] * 2 >= l.length ? b : null; }
+  formName(k, l = this.marchers()) { return (l.every(e => e.def.air) ? FORM_AIR : FORM_LABEL)[k]; }
+  setForm(k) {
+    const l = this.marchers(); if (l.length < 2) return; for (const e of l) k ? this.forms.set(e.id, k) : this.forms.delete(e.id);
+    for (const n in this.groups) { const g = this.groups[n].filter(id => this.sim.get(id)); if (g.length === this.view.selected.size && g.every(id => this.view.selected.has(id))) this.groupForm[n] = k; }
+    this.cb.onMsg?.(k ? `Formation ${this.formName(k, l)}: right-click moves in it, right-drag sets width and facing` : 'Formation off', 'info'); this.cb.onMode?.(this.mode);
+  }
+  nextForm(d = 1) { const L = [null, ...FORMS]; this.setForm(L[(L.indexOf(this.formOf()) + d + L.length) % L.length]); }
+  form() { const k = this.formOf(); return k ? {form: {k}} : null; } // extra for a command
+  // a right drag with a formation: the front stands on the drawn line, facing away from where the group is. {x, z, k, w, dir} or null
+  formLine(p = this.mouse, d = this.drag) {
+    if (d?.k !== 'r' || !d.g || d.alt || this.mode || this.place || Math.hypot(p.x - d.x, p.y - d.y) < 28 || (d.en && this.sim.get(d.en)?.team !== this.team)) return null; const l = this.marchers(), k = this.formOf(l), g = k && this.pick(p.x, p.y); if (!g) return null;
+    const dx = g.x - d.g.x, dz = g.z - d.g.z, w = Math.hypot(dx, dz), x = (g.x + d.g.x) / 2, z = (g.z + d.g.z) / 2; if (w < 4) return null; let cx = 0, cz = 0; for (const e of l) { cx += e.x / l.length; cz += e.z / l.length; }
+    const nx = dz / w, nz = -dx / w, q = (x - cx) * nx + (z - cz) * nz, s = q < -25 ? -1 : 1; return {x, z, k, w, dir: Math.atan2(nx * s, nz * s)};
+  }
   // a drag of 40 px or more with armed units is a line of fire: [start, end] on the ground, or null
   fireLine(p = this.mouse, d = this.drag) {
+    if (d?.k === 'r' && !d.alt && this.formOf()) return null; // with a formation a right drag is its front; Alt keeps the line of fire
     if (!d?.g || (d.k !== 'r' && d.k !== 'fire') || (d.k === 'r' && (this.mode || this.place)) || Math.hypot(p.x - d.x, p.y - d.y) < (d.k === 'r' && d.en && this.sim.get(d.en)?.team !== this.team ? 90 : 40) || !this.hint.guns().length) return null; const g = this.pick(p.x, p.y); return g ? [d.g, g] : null;
   }
   // attack a place, a line of places, or whatever is under the pointer (own things too, when friendly fire is on)
   fireAt(line, queue, p = null) {
     const s = this.sim, ids = this.sel().filter(e => e.team === this.team && e.def.armed).map(e => e.id); if (!ids.length) return;
-    if (line) { s.orderGround(ids, line, queue); for (const q of line) this.cb.onFlash?.(q.x, q.z, '#ff5050'); return; }
+    if (line) { s.cmd(this.team, {k: 'ground', ids, pts: line, queue}); for (const q of line) this.cb.onFlash?.(q.x, q.z, '#ff5050'); return; }
     const en = this.target(p.x, p.y, 'force'), g = this.pick(p.x, p.y), mine = en?.team === this.team;
-    if (en && !(mine && ids.length === 1 && ids[0] === en.id)) { if (mine && !s.ff) { this.cb.onMsg?.('Friendly fire is off in this match', 'warn'); return; } s.order(ids, {type: 'attack', target: en.id, force: mine}, queue); this.hint.light(en); return; }
-    if (g) { s.orderGround(ids, [g], queue); this.cb.onFlash?.(g.x, g.z, '#ff5050'); }
+    if (en && !(mine && ids.length === 1 && ids[0] === en.id)) { if (mine && !s.ff) { this.cb.onMsg?.('Friendly fire is off in this match', 'warn'); return; } s.cmd(this.team, {k: 'order', ids, o: {type: 'attack', target: en.id, force: mine}, queue}); this.hint.light(en); return; }
+    if (g) { s.cmd(this.team, {k: 'ground', ids, pts: [g], queue}); this.cb.onFlash?.(g.x, g.z, '#ff5050'); }
   }
   // right click: smart command
   command(p, queue, d = null) {
     const sel = this.sel().filter(x => x.team === this.team); if (!sel.length) return;
     const g = this.pick(p.x, p.y), s = this.sim, ids = sel.map(x => x.id), en = d?.en ? s.get(d.en) : this.target(p.x, p.y, 'smart'); if (d?.en && !en) return; // it died during the click: no march to the place where it stood
     const builders = sel.filter(x => x.def.builder);
-    const silo = sel.length === 1 && sel[0].def.silo; if (silo) { this.cb.onMsg?.(s.canLaunch(sel[0].id) ? 'Press L, then left-click the target to launch' : 'The missile is not ready yet', 'info'); return; }
-    if (en && en.team !== this.team) { s.order(ids, {type: 'attack', target: en.id}, queue); this.hint.light(en); return; }
+    const silo = sel.length === 1 && sel[0].def.silo && sel[0].def.kind === 'building'; if (silo) { this.cb.onMsg?.(s.canLaunch(sel[0].id) ? 'Press L, then left-click the target to launch' : 'The missile is not ready yet', 'info'); return; }
+    if (en && en.team !== this.team) { s.cmd(this.team, {k: 'order', ids, o: {type: 'attack', target: en.id}, queue, ...this.form()}); this.hint.light(en); return; }
     if (en && en.built >= 1 && s.isDeck(en) && sel.some(x => x.def.air)) { // aircraft on a repair pad or carrier: land there
-      const pl = sel.filter(x => x.def.air && !(x.def.builder && en.hp < en.def.hp)).map(x => x.id); if (pl.length) { s.order(pl, {type: 'dock', target: en.id}, queue); this.cb.onFlash?.(en.x, en.z, '#78e1ff'); const rest = ids.filter(i => !pl.includes(i) && i !== en.id); if (rest.length) s.order(rest, {type: 'guard', target: en.id}, queue); return; }
+      const pl = sel.filter(x => x.def.air && !(x.def.builder && en.hp < en.def.hp)).map(x => x.id); if (pl.length) { s.cmd(this.team, {k: 'order', ids: pl, o: {type: 'dock', target: en.id}, queue}); this.cb.onFlash?.(en.x, en.z, '#78e1ff'); const rest = ids.filter(i => !pl.includes(i) && i !== en.id); if (rest.length) s.cmd(this.team, {k: 'order', ids: rest, o: {type: 'guard', target: en.id}, queue}); return; }
     }
     // builders on a friendly builder, factory, site or upgrade: assist it. On something damaged: repair it.
     const own = en && en.team === this.team ? en : null, helpers = builders.filter(b => b !== en).map(b => b.id);
     if (own && helpers.length && (own.def.builder || own.def.factory || own.built < 1 || own.upgrade || own.hp < own.def.hp)) {
-      const help = own.def.builder || own.def.factory || own.built < 1 || own.upgrade; s.order(helpers, {type: help ? 'assist' : 'repair', target: own.id}, queue); if (help) this.cb.onFlash?.(own.x, own.z, '#78e1ff');
-      const rest = ids.filter(i => i !== own.id && !helpers.includes(i)); if (rest.length && own.def.kind === 'unit') s.order(rest, {type: 'guard', target: own.id}, queue); return;
+      const help = own.def.builder || own.def.factory || own.built < 1 || own.upgrade; s.cmd(this.team, {k: 'order', ids: helpers, o: {type: help ? 'assist' : 'repair', target: own.id}, queue}); if (help) this.cb.onFlash?.(own.x, own.z, '#78e1ff');
+      const rest = ids.filter(i => i !== own.id && !helpers.includes(i)); if (rest.length && own.def.kind === 'unit') s.cmd(this.team, {k: 'order', ids: rest, o: {type: 'guard', target: own.id}, queue}); return;
     }
     if (!g) return;
     const f = builders.length ? this.pickFeature(g) : null;
-    if (f) { s.order(builders.map(b => b.id), {type: 'reclaim', fid: f.id}, queue); return; }
-    if (en && en.team === this.team && !this.view.selected.has(en.id) && en.def.kind === 'unit') { s.order(ids, {type: 'guard', target: en.id}, queue); return; }
-    s.orderGroup(ids, 'move', g.x, g.z, queue); this.cb.onFlash?.(g.x, g.z, '#7dff8a');
+    if (f) { s.cmd(this.team, {k: 'order', ids: builders.map(b => b.id), o: {type: 'reclaim', fid: f.id}, queue}); return; }
+    if (en && en.team === this.team && !this.view.selected.has(en.id) && en.def.kind === 'unit') { s.cmd(this.team, {k: 'order', ids, o: {type: 'guard', target: en.id}, queue}); return; }
+    s.cmd(this.team, {k: 'group', ids, type: 'move', x: g.x, z: g.z, queue, ...this.form()}); this.cb.onFlash?.(g.x, g.z, '#7dff8a');
   }
   // all idle builders, for the button and the I key; each press goes to the next one
   idleBuilders() { return this.sim.list.filter(e => e.alive && e.team === this.team && e.def.builder && e.built >= 1 && !e.orders.length && !e.upgrade && !e.work); }
@@ -260,19 +285,23 @@ export class Input {
     const s = this.sim, ids = this.sel().filter(x => x.team === this.team).map(x => x.id), g = this.pick(p.x, p.y), m = this.mode, help = e => e.def.builder || e.def.factory || e.built < 1 || e.upgrade, en = m === 'attack' || m === 'launch' ? this.target(p.x, p.y, 'foe') : m === 'move' ? null : this.target(p.x, p.y, 'own', m === 'assist' ? help : m === 'repair' ? e => e.hp < e.def.hp || e.built < 1 : m === 'reclaim' ? e => e.def.kind === 'building' : null);
     if (!queue) this.setMode(null);
     if (!ids.length) return;
-    if (m === 'attack' && en) { s.order(ids, {type: 'attack', target: en.id}, queue); this.hint.light(en); return; }
-    if (m === 'launch') { if (g) { const t = en && en.team !== this.team ? en : g; for (const id of ids) if (this.sim.canLaunch(id)) { this.sim.launch(id, t.x, t.z); break; } } }
-    else if (m === 'attack') { if (g) s.orderGroup(ids, 'fight', g.x, g.z, queue); }
-    else if (m === 'move' && g) s.orderGroup(ids, 'move', g.x, g.z, queue);
-    else if (m === 'land' && g) { if (en && s.isDeck(en)) s.order(ids, {type: 'dock', target: en.id}, queue); else s.order(ids, {type: 'land', x: g.x, z: g.z}, queue); }
-    else if (m === 'guard' && en && en.team === this.team) s.order(ids, {type: 'guard', target: en.id}, queue);
-    else if (m === 'assist') { if (en && en.team === this.team && help(en)) s.order(ids, {type: 'assist', target: en.id}, queue); else this.cb.onMsg?.('Assist works on a builder, a factory, a building site or an upgrade', 'info'); }
-    else if (m === 'repair' && en && en.team === this.team) s.order(ids, {type: 'repair', target: en.id}, queue);
+    if (m === 'attack' && en) { s.cmd(this.team, {k: 'order', ids, o: {type: 'attack', target: en.id}, queue, ...this.form()}); this.hint.light(en); return; }
+    if (m === 'launch') { if (g) { const t = en && en.team !== this.team ? en : g; for (const id of ids) if (s.canLaunch(id) && s.cmd(this.team, {k: 'launch', id, x: t.x, z: t.z})) break; } } // one that cannot reach it leaves the shot to the next
+    else if (m === 'attack') { if (g) s.cmd(this.team, {k: 'group', ids, type: 'fight', x: g.x, z: g.z, queue, ...this.form()}); }
+    else if (m === 'move' && g) s.cmd(this.team, {k: 'group', ids, type: 'move', x: g.x, z: g.z, queue, ...this.form()});
+    else if (m === 'land' && g) { if (en && s.isDeck(en)) s.cmd(this.team, {k: 'order', ids, o: {type: 'dock', target: en.id}, queue}); else s.cmd(this.team, {k: 'order', ids, o: {type: 'land', x: g.x, z: g.z}, queue}); }
+    else if (m === 'guard' && en && en.team === this.team) s.cmd(this.team, {k: 'order', ids, o: {type: 'guard', target: en.id}, queue});
+    else if (m === 'assist') { if (en && en.team === this.team && help(en)) s.cmd(this.team, {k: 'order', ids, o: {type: 'assist', target: en.id}, queue}); else this.cb.onMsg?.('Assist works on a builder, a factory, a building site or an upgrade', 'info'); }
+    else if (m === 'repair' && en && en.team === this.team) s.cmd(this.team, {k: 'order', ids, o: {type: 'repair', target: en.id}, queue});
     else if (m === 'reclaim' && en && en.team === this.team && en.def.kind === 'building') { this.cancel(); this.setSelection([en.id]); this.cb.onMsg?.('To take it down, use Dismantle or Destroy in its panel', 'info'); return; }
     else if (m === 'reclaim' && en && en.team === this.team && en.def.kind === 'building' && !en.upgrade) {
-      s.order(ids, {type: 'reclaim', target: en.id}, queue); this.cb.onMsg?.(`Dismantling ${en.def.label} for ${Math.round(en.def.cost.m * (en.built < 1 ? en.built : s.recycleFrac(this.team)))} metal`, 'info');
-    } else if (m === 'reclaim' && g) { const f = this.pickFeature(g); if (f) s.order(ids, {type: 'reclaim', fid: f.id}, queue); else this.areaReclaim(ids, g, queue); }
+      s.cmd(this.team, {k: 'order', ids, o: {type: 'reclaim', target: en.id}, queue}); this.cb.onMsg?.(`Dismantling ${en.def.label} for ${Math.round(en.def.cost.m * (en.built < 1 ? en.built : s.recycleFrac(this.team)))} metal`, 'info');
+    } else if (m === 'reclaim' && g) { const f = this.pickFeature(g); if (f) s.cmd(this.team, {k: 'order', ids, o: {type: 'reclaim', fid: f.id}, queue}); else this.areaReclaim(ids, g, queue); }
     if (g) this.cb.onFlash?.(g.x, g.z, m === 'attack' ? '#ff5050' : '#7dff8a');
+  }
+  // why no selected silo or submarine reaches this place, for the cursor ('' = one does); same limits as launch() in play_sim.js
+  strikeWhy(x, z) {
+    let r = ''; for (const e of this.sel()) { if (e.team !== this.team || !this.sim.canLaunch(e.id)) continue; const w = this.sim.strikeWeapon(e), d = Math.hypot(x - e.x, z - e.z); r = d > w.range ? 'Out of range' : d < Math.max((w.minRange || 0) * .5, (w.aoe || 80) + 5) ? 'Too close' : ''; if (!r) return ''; } return r;
   }
   // ---------- patrol: every click adds a point, a drag adds the drawn way; the units start at once ----------
   strokeStart(x, y, g, eps) { this.stroke = {eps, l: g ? [{x, y, g}] : []}; }
@@ -285,7 +314,7 @@ export class Input {
   }
   addRoute(pts, queue) {
     const ids = this.sel().filter(x => x.team === this.team && x.def.kind === 'unit').map(x => x.id); if (!ids.length) { this.setMode(null); return; }
-    for (const g of pts) { this.sim.addPatrol(ids, g.x, g.z, !this.route, queue); this.route ||= {n: 0}; this.route.n++; this.cb.onFlash?.(g.x, g.z, '#6fd8ff'); }
+    for (const g of pts) { this.sim.cmd(this.team, {k: 'patrol', ids, x: g.x, z: g.z, first: !this.route, queue}); this.route ||= {n: 0}; this.route.n++; this.cb.onFlash?.(g.x, g.z, '#6fd8ff'); }
   }
   // routes of the selected units, each once: {pts: [{x, z}], loop}
   routes() {
@@ -301,9 +330,9 @@ export class Input {
       if (this.mode === 'patrol') { this.miniK = 'pat'; this.strokeStart(u * px, v * px, g, 4); return; }
       const m = e.button === 2 ? null : this.mode, sel = this.sel().filter(q => q.team === this.team), ids = sel.map(q => q.id), q = e.shiftKey, s = this.sim; if (!ids.length) return;
       const guns = this.hint.guns(), foe = guns.length && (!m || m === 'attack') ? this.foeAt(x, z, 8 / px * w.size) : null;
-      if (foe && guns.some(a => s.aimState(a, foe) !== 'no')) { s.order(ids, {type: 'attack', target: foe.id}, q); this.hint.light(foe); }
-      else if (m === 'land') s.order(ids, {type: 'land', x, z}, q); else if (m === 'ground') s.orderGround(ids, [g], q); else if (m === 'launch') { const i = ids.find(i => s.canLaunch(i)); if (i) s.launch(i, x, z); }
-      else if (m === 'reclaim') this.areaReclaim(ids, g, q); else if (!m || m === 'move' || m === 'attack') s.orderGroup(ids, m === 'attack' ? 'fight' : 'move', x, z, q);
+      if (foe && guns.some(a => s.aimState(a, foe) !== 'no')) { s.cmd(this.team, {k: 'order', ids, o: {type: 'attack', target: foe.id}, queue: q, ...this.form()}); this.hint.light(foe); }
+      else if (m === 'land') s.cmd(this.team, {k: 'order', ids, o: {type: 'land', x, z}, queue: q}); else if (m === 'ground') s.cmd(this.team, {k: 'ground', ids, pts: [g], queue: q}); else if (m === 'launch') { for (const id of ids) if (s.canLaunch(id) && s.cmd(this.team, {k: 'launch', id, x, z})) break; }
+      else if (m === 'reclaim') this.areaReclaim(ids, g, q); else if (!m || m === 'move' || m === 'attack') s.cmd(this.team, {k: 'group', ids, type: m === 'attack' ? 'fight' : 'move', x, z, queue: q, ...this.form()});
       else { this.cb.onMsg?.('Pick the target in the main view', 'info'); return; }
       this.cb.onFlash?.(x, z, m === 'attack' || m === 'ground' || foe ? '#ff5050' : '#7dff8a'); if (m && !q) this.setMode(null); return;
     }
@@ -312,7 +341,7 @@ export class Input {
   }
   areaReclaim(ids, g, queue) {
     const fs = [...this.sim.features.values()].filter(f => Math.hypot(f.x - g.x, f.z - g.z) < 60).sort((a, b) => Math.hypot(a.x - g.x, a.z - g.z) - Math.hypot(b.x - g.x, b.z - g.z));
-    fs.forEach((f, i) => this.sim.order(ids, {type: 'reclaim', fid: f.id}, queue || i > 0));
+    fs.forEach((f, i) => this.sim.cmd(this.team, {k: 'order', ids, o: {type: 'reclaim', fid: f.id}, queue: queue || i > 0}));
   }
   // ---------- building placement ----------
   // wall segments every 4 m along the longer axis, so neighbours always touch
@@ -327,35 +356,45 @@ export class Input {
     const s = this.sim, pl = this.place, def = pl.def, dx = g.x - d.gx, dz = g.z - d.gz, out = [], [w, dd] = s.fp({yaw: d.yaw}, def), add = (x, z) => { const r = s.canPlace(this.team, pl.id, x, z, d.yaw); if (out.some(q => Math.abs(q.x - r.x) * 2 < w && Math.abs(q.z - r.z) * 2 < dd)) return; out.push({x: r.x ?? x, z: r.z ?? z, y: r.y ?? s.padHeight(def, x, z, d.yaw), w, d: dd, yaw: r.yaw ?? d.yaw, ok: r.ok, reason: r.reason}); };
     const spots = def.placement === 'vent' ? s.w.vents : def.placement === 'node' && s.w.metalKind !== 'everywhere' ? s.w.nodes : null;
     if (spots) { const L = Math.hypot(dx, dz) || 1; spots.map(n => ({n, t: ((n.x - d.gx) * dx + (n.z - d.gz) * dz) / L, o: Math.abs((n.x - d.gx) * dz - (n.z - d.gz) * dx) / L})).filter(q => q.t > -14 && q.t < L + 14 && q.o < 16).sort((a, b) => a.t - b.t).slice(0, 20).forEach(q => add(q.n.x, q.n.z)); return out; }
-    const ax = Math.abs(dx) >= Math.abs(dz), front = def.factory && Math.abs(ax ? Math.sin(d.yaw) : Math.cos(d.yaw)) > .5, step = (ax ? w : dd) + (front ? 20 : def.factory ? 4 : 1), n = Math.min(19, Math.floor(Math.abs(ax ? dx : dz) / step + .35)), k = Math.sign(ax ? dx : dz) * step;
+    const ax = Math.abs(dx) >= Math.abs(dz), front = def.factory && Math.abs(ax ? Math.sin(d.yaw) : Math.cos(d.yaw)) > .5, pad = def.factory && def.upgradeTo ? s.padOf(def, this.team)[0] : 0, step = pad ? pad + (front && !def.produces.every(p => this.bank.getDef(p, def.f)?.air) ? 14 : 1) : (ax ? w : dd) + (front ? 20 : def.factory ? 4 : 1), n = Math.min(19, Math.floor(Math.abs(ax ? dx : dz) / step + .35)), k = Math.sign(ax ? dx : dz) * step;
     for (let i = 0; i <= n; i++) add(d.gx + (ax ? i * k : 0), d.gz + (ax ? 0 : i * k)); return out;
   }
   // ---------- blocks of economy buildings: hold the button and they multiply, drag and they fill the rectangle ----------
   blocky(def) { return def.group === 'eco' && !def.wall && !def.factory && !def.armed && def.placement !== 'vent' && def.placement !== 'shore' && (def.placement !== 'node' || this.sim.w.metalKind === 'everywhere'); }
-  // offset of column i: neighbours one metre apart, a lane for units after every third
-  cellAt(i, w, plate) { const k = Math.abs(i); return Math.sign(i) * (k * (w + 1) + Math.floor(k / 3) * (plate ? w + 1 : 8)); }
-  blockCell(d, i, j) {
-    const s = this.sim, pl = this.place, key = i + ',' + j, now = performance.now(), hit = d.seen.get(key); if (hit && now - hit.t < 700) return hit.q; const [w, dd] = s.fp({yaw: d.yaw}, pl.def), plate = pl.def.extractor;
-    const x = d.gx + this.cellAt(i, w, plate), z = d.gz + this.cellAt(j, dd, plate), py = this.chunkY(d, Math.trunc(i / 3), Math.trunc(j / 3), w, dd, plate); s.wantY = py; const r = s.canPlace(this.team, pl.id, x, z, d.yaw); s.wantY = null; let ok = r.ok, reason = r.reason; if (ok && Math.abs((r.x ?? x) - x) + Math.abs((r.z ?? z) - z) > .1) { ok = false; reason = 'Another building stands here'; }
+  // One even block of up to 12 x 12, then a lane for units, then the next block (the player's wish).
+  colSplit(n) { const l = []; for (; n > 12; n -= 12) l.push(12); l.push(n); return l; }
+  groupOf(i, n) { let a = 0; for (const [k, m] of this.colSplit(n).entries()) { if (i < a + m) return {k, a, m}; a += m; } return {k: 0, a: 0, m: n}; }
+  // offset of column i of n: neighbours one metre apart, a lane between the groups
+  cellAt(i, n, w, plate) { const k = Math.abs(i); return Math.sign(i) * (k * (w + 1) + this.groupOf(k, n).k * (plate ? w + 1 : 8)); }
+  blockCell(d, i, j, nx, nz) {
+    const s = this.sim, pl = this.place, key = [i, j, nx, nz].join(), now = performance.now(), hit = d.seen.get(key); if (hit && now - hit.t < 700) return hit.q; const [w, dd] = s.fp({yaw: d.yaw}, pl.def), plate = pl.def.extractor;
+    const x = d.gx + this.cellAt(i, nx, w, plate), z = d.gz + this.cellAt(j, nz, dd, plate), py = this.chunkY(d, i, j, nx, nz, w, dd, plate); s.wantY = py; const r = s.canPlace(this.team, pl.id, x, z, d.yaw); s.wantY = null; let ok = r.ok, reason = r.reason; if (ok && Math.abs((r.x ?? x) - x) + Math.abs((r.z ?? z) - z) > .1) { ok = false; reason = 'Another building stands here'; }
     if (ok) { if (!d.plans || now - d.plansT > 700) { d.plans = s.plans(this.team); d.plansT = now; } if (d.plans.some(q => Math.abs(q.x - x) * 2 < q.w + w + 1.9 && Math.abs(q.z - z) * 2 < q.d + dd + 1.9)) { ok = false; reason = 'Already planned here'; } }
     const q = {i, j, x, z, y: r.y ?? s.padHeight(pl.def, x, z, d.yaw), w, d: dd, yaw: d.yaw, ok, reason, py}; d.seen.set(key, {t: now, q}); return q;
   }
-  // Three by three buildings share one level piece of ground: the height of a neighbour that is there already, or the middle one.
-  chunkY(d, a, b, w, dd, plate) {
-    const m = d.levels ||= new Map(), k = a + ',' + b, sx = a < 0 || (!a && d.dirX < 0) ? -1 : 1, sz = b < 0 || (!b && d.dirZ < 0) ? -1 : 1, key = k + sx + sz; if (m.has(key)) return m.get(key); const s = this.sim, l = []; let tied = null;
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const p = s.padAt(this.place.def, d.gx + this.cellAt(sx * (Math.abs(a) * 3 + i), w, plate), d.gz + this.cellAt(sz * (Math.abs(b) * 3 + j), dd, plate), w, dd); if (p.mode !== 'land') continue; if (p.tied && !p.reason) tied ??= p.y; l.push(p.y); }
-    const y = tied ?? (l.length ? l.sort((p, q) => p - q)[l.length >> 1] : undefined); m.set(key, y); return y;
+  // The buildings between two lanes share one level piece of ground: the height of a neighbour that is there already, or the middle one.
+  chunkY(d, i0, j0, nx, nz, w, dd, plate) {
+    const m = d.levels ||= new Map(), sx = d.dirX < 0 ? -1 : 1, sz = d.dirZ < 0 ? -1 : 1, a = this.groupOf(Math.abs(i0), nx), b = this.groupOf(Math.abs(j0), nz), key = [nx, nz, a.k, b.k, sx, sz].join(); if (m.has(key)) return m.get(key); const s = this.sim, l = []; let tied = null, bare = 0;
+    for (let i = 0; i < a.m; i++) for (let j = 0; j < b.m; j++) { const p = s.padAt(this.place.def, d.gx + this.cellAt(sx * (a.a + i), nx, w, plate), d.gz + this.cellAt(sz * (b.a + j), nz, dd, plate), w, dd); if (p.mode !== 'land' && p.mode !== 'flat') continue; if (p.mode === 'flat') bare++; if (p.tied && !p.reason) tied ??= p.y; l.push(p.y); }
+    const y = tied ?? (l.length ? l.sort((p, q) => p - q)[bare === l.length && l[l.length - 1] - l[0] < 1.2 ? l.length - 1 : l.length >> 1] : undefined); m.set(key, y); return y;
   }
-  // while the button is held still: 1, 2x2, 3x3, 4x4 ... about eight a second, whatever the game speed
+  // while the button is held still: 2, 2x2, 2x3, 3x3 ... always a full rectangle up to 12 x 12, about eight a second and faster after 3 s, whatever the game speed
   blockHold(d, now = performance.now()) {
-    const n = Math.min(100, 1 + Math.floor(Math.max(0, now - d.t - 200) / 125)), out = []; if (n < 2) { this.wall = null; return; }
-    for (let k = 0; out.length < n; k++) { for (let j = 0; j < k && out.length < n; j++) out.push(this.blockCell(d, k, j)); for (let i = k; i >= 0 && out.length < n; i--) out.push(this.blockCell(d, i, k)); } this.wall = out;
+    const n = Math.min(144, 1 + Math.floor(Math.max(0, now - d.t - 200) / 125 + Math.max(0, now - d.t - 3200) / 90)), out = []; if (n < 2) { this.wall = null; return; }
+    const a = Math.floor(Math.sqrt(n)), nx = a * (a + 1) <= n ? a + 1 : a; for (let j = 0; j < a; j++) for (let i = 0; i < nx; i++) out.push(this.blockCell(d, i, j, nx, a)); this.wall = this.shoreGap(out);
   }
   blockRect(d, g) {
-    const [w, dd] = this.sim.fp({yaw: d.yaw}, this.place.def), plate = this.place.def.extractor, dx = g.x - d.sx, dz = g.z - d.sz, count = (v, s, max) => { let n = 0; while (n < max - 1 && this.cellAt(n + 1, s, plate) - (s + 1) * .4 <= Math.abs(v)) n++; return n; };
-    let nx = count(dx, w, 20), nz = count(dz, dd, 20); if (nx && nz) { nx = Math.min(nx, 11); nz = Math.min(nz, 11); while ((nx + 1) * (nz + 1) > 100) nx > nz ? nx-- : nz--; }
+    const [w, dd] = this.sim.fp({yaw: d.yaw}, this.place.def), plate = this.place.def.extractor, dx = g.x - d.sx, dz = g.z - d.sz, count = (v, s, max) => { let n = 0; while (n < max - 1 && this.cellAt(n + 1, n + 2, s, plate) - (s + 1) * .4 <= Math.abs(v)) n++; return n; };
+    let nx = count(dx, w, 24), nz = count(dz, dd, 24); while ((nx + 1) * (nz + 1) > 288) nx > nz ? nx-- : nz--; // two full blocks of 12 x 12 at most
     if (d.dirX !== Math.sign(dx) || d.dirZ !== Math.sign(dz)) { d.dirX = Math.sign(dx); d.dirZ = Math.sign(dz); d.seen.clear(); }
-    const out = []; for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) out.push(this.blockCell(d, i * (dx < 0 ? -1 : 1), j * (dz < 0 ? -1 : 1))); return out;
+    const out = []; for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) out.push(this.blockCell(d, i * (dx < 0 ? -1 : 1), j * (dz < 0 ? -1 : 1), nx + 1, nz + 1)); return this.shoreGap(out);
+  }
+  // A block across a shoreline: a building on levelled ground and one on the water cannot share ground points, so the smaller side leaves a gap and every green ghost can really be built.
+  shoreGap(l) {
+    const s = this.sim, def = this.place.def, W = s.w, st = W.step || 4; if (def.placement === 'water' || def.placement === 'land' || !W.flatten) return l;
+    const wet = q => (q.wet ??= s.ground(q.x, q.z) < -.3), ok = l.filter(q => q.ok), a = ok.filter(wet), b = ok.filter(q => !wet(q)); if (!a.length || !b.length) return l;
+    const [few, many] = a.length < b.length ? [a, b] : [b, a], bad = new Set(few.filter(q => many.some(o => Math.abs(o.x - q.x) < q.w + 12 && Math.abs(o.z - q.z) < q.d + 12 && s.sharesGround(q.x, q.w, o.x, o.w, W.x0, st) && s.sharesGround(q.z, q.d, o.z, o.d, W.z0, st))));
+    return l.map(q => bad.has(q) ? {...q, ok: false, reason: 'Too close to the shoreline of this block'} : q);
   }
   // Rows to and fro, starting at the corner next to the builders. Several builders start at different parts of the same list, then help with the rest.
   placeBlock(l, shift) {
@@ -363,8 +402,8 @@ export class Input {
     if (!ok.length) { this.cb.onMsg?.(`Can't build here: ${l[0]?.reason || 'blocked'}`, 'warn'); return; }
     let cx = 0, cz = 0; for (const e of b) { const o = shift && [...e.orders].reverse().find(o => o.x != null) || e; cx += o.x / b.length; cz += o.z / b.length; }
     const xs = ok.map(q => q.x), zs = ok.map(q => q.z), mid = a => (Math.min(...a) + Math.max(...a)) / 2, fx = cx > mid(xs) ? -1 : 1, fz = cz > mid(zs) ? -1 : 1, rows = new Map(); for (const q of ok) { if (!rows.has(q.j)) rows.set(q.j, []); rows.get(q.j).push(q); }
-    const way = [...rows.values()].sort((p, q) => (p[0].z - q[0].z) * fz).flatMap((r, k) => r.sort((p, q) => (p.x - q.x) * fx * (k % 2 ? -1 : 1))), n = way.length, left = [...b];
-    for (let k = 0; k < b.length; k++) { const at = Math.floor(k * n / b.length), q0 = way[at]; left.sort((p, q) => Math.hypot(p.x - q0.x, p.z - q0.z) - Math.hypot(q.x - q0.x, q.z - q0.z)); const e = left.shift(); for (let i = 0; i < n; i++) { const q = way[(at + i) % n]; s.order([e.id], {type: 'build', id, x: q.x, z: q.z, yaw: q.yaw, grid: true, py: q.py}, shift || i > 0); } }
+    const way = [...rows.values()].sort((p, q) => (p[0].z - q[0].z) * fz).flatMap((r, k) => r.sort((p, q) => (p.x - q.x) * fx * (k % 2 ? -1 : 1))).sort((p, q) => !!q.wet - !!p.wet), n = way.length, left = [...b]; // the ones on the water first: levelling the bank would fill their ground
+    for (let k = 0; k < b.length; k++) { const at = Math.floor(k * n / b.length), q0 = way[at]; left.sort((p, q) => Math.hypot(p.x - q0.x, p.z - q0.z) - Math.hypot(q.x - q0.x, q.z - q0.z)); const e = left.shift(); for (let i = 0; i < n; i++) { const q = way[(at + i) % n]; s.cmd(this.team, {k: 'order', ids: [e.id], o: {type: 'build', id, x: q.x, z: q.z, yaw: q.yaw, grid: true, py: q.py}, queue: shift || i > 0}); } }
     this.cb.onFlash?.(way[0].x, way[0].z, '#7dff8a'); this.place.last = null; this.place.at = null; if (!shift) this.cancel();
   }
   // a ghost model on every planned cell
@@ -378,11 +417,11 @@ export class Input {
     const pl = this.place, l = this.wall; if (!pl || !l || l.length < 2) return null; const n = l.filter(q => q.ok).length, m = n * pl.def.cost.m; return n ? `${n} × ${pl.def.label}, ${m < 1000 ? Math.round(m) : +(m / 1000).toFixed(1) + 'k'} metal` : l[0].reason || 'blocked';
   }
   // take back a building that is ordered but not begun
-  unplanAt(p) { const g = this.pick(p.x, p.y), q = g && this.sim.unplan(this.team, g.x, g.z); if (q) this.cb.onMsg?.(`${q.def.label} removed from the plan`, 'info'); return !!q; }
+  unplanAt(p) { const g = this.pick(p.x, p.y), q = g && this.sim.cmd(this.team, {k: 'unplan', x: g.x, z: g.z}); if (q) this.cb.onMsg?.(`${q.def.label} removed from the plan`, 'info'); return !!q; }
   placeWall(l, shift) {
     const id = this.place?.id, b = this.sel().filter(x => x.team === this.team && x.def.builder && x.def.builds.includes(id)).map(x => x.id), ok = l.filter(q => q.ok), z = l[l.length - 1]; if (!b.length) { this.cancel(); return; }
     if (!ok.length) { this.cb.onMsg?.(`Can't build here: ${l[0]?.reason || 'blocked'}`, 'warn'); return; }
-    const yaw = Math.abs(l[0].x - z.x) >= Math.abs(l[0].z - z.z) ? 0 : Math.PI / 2; ok.forEach((q, i) => this.sim.order(b, {type: 'build', id, x: q.x, z: q.z, yaw: q.yaw ?? yaw}, shift || i > 0));
+    const yaw = Math.abs(l[0].x - z.x) >= Math.abs(l[0].z - z.z) ? 0 : Math.PI / 2; ok.forEach((q, i) => this.sim.cmd(this.team, {k: 'order', ids: b, o: {type: 'build', id, x: q.x, z: q.z, yaw: q.yaw ?? yaw}, queue: shift || i > 0}));
     if (!shift) this.cancel();
   }
   startPlace(id) {
@@ -425,7 +464,7 @@ export class Input {
     if (!pl.ok) { this.cb.onMsg?.(`Can't build here: ${pl.reason || 'blocked'}`, 'warn'); return; }
     const b = this.sel().filter(x => x.team === this.team && x.def.builder && x.def.builds.includes(pl.id));
     if (!b.length) { this.cancel(); return; }
-    this.sim.order(b.map(x => x.id), {type: 'build', id: pl.id, x: pl.x, z: pl.z, yaw: pl.face}, shift);
+    this.sim.cmd(this.team, {k: 'order', ids: b.map(x => x.id), o: {type: 'build', id: pl.id, x: pl.x, z: pl.z, yaw: pl.face}, queue: shift});
     this.cb.onFlash?.(pl.x, pl.z, '#7dff8a'); pl.last = null; pl.at = null;
     if (!shift) this.cancel();
   }
@@ -446,14 +485,15 @@ export class Input {
     if (K === 'Enter' && this.mode === 'patrol') { e.preventDefault(); this.setMode(null); return; }
     const n = /^Digit\d$/.test(e.code || '') ? e.code[5] : /^\d$/.test(K) ? K : '';
     if (n) {
-      if (e.ctrlKey || e.metaKey) { e.preventDefault(); this.groups[n] = [...this.view.selected]; this.cb.onMsg?.(`Group ${n} set (${this.groups[n].length})`, 'info'); }
-      else if (this.groups[n]) { const ids = this.groups[n].filter(id => this.sim.get(id)); const now = performance.now(); if (this.lastGroup === n && now - this.lastGroupT < 400 && ids.length) { const u = this.sim.get(ids[0]); this.glide(u.x, u.z); } this.lastGroup = n; this.lastGroupT = now; this.setSelection(ids); }
+      if (e.ctrlKey || e.metaKey) { e.preventDefault(); this.groups[n] = [...this.view.selected]; this.groupForm[n] = this.formOf(); this.cb.onMsg?.(`Group ${n} set (${this.groups[n].length})`, 'info'); }
+      else if (this.groups[n]) { const ids = this.groups[n].filter(id => this.sim.get(id)); const now = performance.now(); if (this.lastGroup === n && now - this.lastGroupT < 400 && ids.length) { const u = this.sim.get(ids[0]); this.glide(u.x, u.z); } this.lastGroup = n; this.lastGroupT = now; const k = this.groupForm[n]; for (const id of ids) k ? this.forms.set(id, k) : this.forms.delete(id); this.setSelection(ids); }
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (K === GLOBAL.menu[1]) { if (this.cb.onBuildTab?.(e.shiftKey ? -1 : 1)) e.preventDefault(); return; }
     if (this.place && K === 'R') { this.place.turned = true; this.place.yaw = (this.place.face ?? this.place.yaw) + (e.shiftKey ? -1 : 1) * Math.PI / 2; return; } // turn the building that is being placed
     if (K === ORDERS.destroy[1]) { e.preventDefault(); if (!(this.mouse.in && this.unplanAt(this.mouse))) this.cb.onDestroy?.(); return; }
+    if (K === ORDERS.form[1] && this.marchers().length > 1) { this.nextForm(e.shiftKey ? -1 : 1); return; }
     if (this.cb.onOrderKey?.(K)) return; // an order button on screen carries this key
     if (this.cb.onBuildKey?.(K, e)) return; // or a build button does
     if (K === GLOBAL.idle[1]) this.nextIdle();

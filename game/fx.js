@@ -619,14 +619,14 @@ export class FX {
     // fading rings and bubbles in the air
     { const L = this.F; let w = 0; for (let i = 0; i < L.length; i++) { const f = L[i]; f.life += dt; const k = f.life / f.max; if (k >= 1) continue; L[w++] = f; const s = f.s0 + (f.s1 - f.s0) * easeOut(k); M4.compose(S.set(f.x, f.y, f.z), f.q, T1.set(s, s, s)); (f.kind === 'bub' ? this.bubs : this.discs).put(M4, f.c[0], f.c[1], f.c[2], f.a0 * (1 - k) ** f.pow); } L.length = w; }
     // puffs
-    { const p = this.pt, wx = this.wind.x * dt, wz = this.wind.z * dt, sp = this.sprites; for (let i = this.np - 1; i >= 0; i--) {
+    { const p = this.pt, wx = this.wind.x * dt, wz = this.wind.z * dt, sp = this.sprites, thin = 1 - .55 * Math.min(1, Math.max(0, this.np / PMAX - .15) * 2); for (let i = this.np - 1; i >= 0; i--) {
       const o = i * ST; p[o + 6] += dt; const k = p[o + 6] / p[o + 7]; if (k >= 1 || p[o + 1] < p[o + 24]) { const l = --this.np * ST; if (l !== o) p.copyWithin(o, l, l + ST); continue; }
       const f = Math.exp(-p[o + 16] * dt), wf = p[o + 18], fr = p[o + 19], sd = p[o + 25]; p[o + 3] *= f; p[o + 4] = p[o + 4] * f - p[o + 17] * dt; p[o + 5] *= f; p[o] += p[o + 3] * dt; p[o + 1] += p[o + 4] * dt; p[o + 2] += p[o + 5] * dt;
       if (wf) { const c = Math.min(1, k * 2.5) * wf; p[o] += wx * c + Math.sin(sd * 9 + time * 1.7) * dt * wf * .5; p[o + 2] += wz * c + Math.cos(sd * 7 + time * 1.4) * dt * wf * .5; }
       const s0 = p[o + 8], s1 = p[o + 9];
       if (fr > 7.5) { const e = fr === 10 ? (k < .5 ? k * 2 : 1) : 1 - (1 - k) ** 2, s = s0 + (s1 - s0) * e, m = p[o + 22] ? Math.min(1, k * 1.4) : 0; sp.put(p[o], p[o + 1], p[o + 2], fr === 10 ? s * (k > .5 ? 1 - (k - .5) * 1.6 : 1) : s, p[o + 10] + (p[o + 13] - p[o + 10]) * m, p[o + 11] + (p[o + 14] - p[o + 11]) * m, p[o + 12] + (p[o + 15] - p[o + 12]) * m, p[o + 23] * (fr === 10 ? Math.min(1, (1 - k) * 4) : (1 - k) ** 1.4), sd, fr, .45, fr === 10 ? 1 - k : 0); continue; }
       const grow = 1 - (1 - Math.min(1, k * 2.4)) ** 3, s = (s0 + (s1 - s0) * grow) * (1.25 + k * .3), m = Math.min(1, k * 1.5), h0 = p[o + 22], heat = h0 > 0 ? Math.max(0, h0 * (1 - Math.max(0, k - .08) * (h0 > .7 ? 1.5 : 3.4))) : 0;
-      sp.put(p[o], p[o + 1], p[o + 2], s, p[o + 10] + (p[o + 13] - p[o + 10]) * m, p[o + 11] + (p[o + 14] - p[o + 11]) * m, p[o + 12] + (p[o + 15] - p[o + 12]) * m, p[o + 23] * (k > .5 ? 1 - ((k - .5) * 2) ** 1.6 : 1) * Math.min(1, k * 12 + .35), p[o + 20] + p[o + 21] * p[o + 6], fr, (p[o + 24] > -1e8 ? .13 + k * .2 : .03) + (k > .4 ? ((k - .4) / .6) ** 1.4 * .6 : 0), heat);
+      sp.put(p[o], p[o + 1], p[o + 2], s, p[o + 10] + (p[o + 13] - p[o + 10]) * m, p[o + 11] + (p[o + 14] - p[o + 11]) * m, p[o + 12] + (p[o + 15] - p[o + 12]) * m, p[o + 23] * (k > .5 ? 1 - ((k - .5) * 2) ** 1.6 : 1) * Math.min(1, k * 12 + .35) * (heat > .05 ? 1 : thin), /* the more smoke there is, the clearer each puff: units stay visible in big fights */ p[o + 20] + p[o + 21] * p[o + 6], fr, (p[o + 24] > -1e8 ? .13 + k * .2 : .03) + (k > .4 ? ((k - .4) / .6) ** 1.4 * .6 : 0), heat);
     } }
     // debris: arcs, bounces, comes to rest on the ground, sinks in water
     { const L = this.deb, im = this.debIM; let w = 0; for (let i = 0; i < L.length; i++) {
@@ -638,12 +638,12 @@ export class FX {
     { const L = this.wrecks; let w = 0; for (const o of L) { o.life += dt; if (o.life > o.keep) o.g.position.y -= dt * 1.2; if (o.life > o.keep + 4) this.scene.remove(o.g); else L[w++] = o; } L.length = w; }
     if (this.domes.length && this.domes.some(d => !d.parent)) this.domes = this.domes.filter(d => d.parent);
     for (const l of this.lights) { l.t += dt; l.l.intensity = l.t < l.dur ? l.i0 * (1 - l.t / l.dur) ** 2 : 0; }
-    this.sprites.end(this.cam); this.lines.end(); this.lines.mesh.visible = true; this.trails.end(time, this.wind); this.rings.end(dt); this.decS.end(); this.decL.end(); this.shapes.end(); this.bubs.end(); this.discs.end();
+    this.pixels?.end(); this.sprites.end(this.cam); this.lines.end(); this.lines.mesh.visible = true; this.trails.end(time, this.wind); this.rings.end(dt); this.decS.end(); this.decL.end(); this.shapes.end(); this.bubs.end(); this.discs.end();
     this.shake *= Math.exp(-5 * dt); this.quake *= Math.exp(-this.quakeDecay * dt); if (this.quake < .01) { this.quake = 0; this.quakeDecay = .42; } this.screenFlash *= Math.exp(-2.2 * dt); const fa = Math.min(1, this.screenFlash); this.flashQ.visible = fa > .01; this.flashQ.material.uniforms.a.value = fa;
   }
   shakeOffset() { const s = Math.min(this.shake, 1.8) * .7, t = this.time, q = Math.min(this.quake, 3); return new V(s * Math.sin(t * 61) + q * (Math.sin(t * 23.1) * .5 + Math.sin(t * 37.3) * .3), s * Math.sin(t * 73 + 1) + q * Math.sin(t * 29.7) * .6, s * Math.sin(t * 67 + 2) + q * (Math.sin(t * 19.3) * .4 + Math.sin(t * 41.9) * .25)); }
   // free the GPU memory of this instance (optional, when a match ends)
-  dispose() { this.clear(); for (const d of this.domes) { d.removeFromParent(); d.material.dispose(); } this.domes = []; for (const l of this.layers) { this.scene.remove(l.mesh); l.mesh.geometry.dispose(); l.mesh.material.dispose(); } }
+  dispose() { this.clear(); this.pixels?.dispose(); this.pixels = null; for (const d of this.domes) { d.removeFromParent(); d.material.dispose(); } this.domes = []; for (const l of this.layers) { this.scene.remove(l.mesh); l.mesh.geometry.dispose(); l.mesh.material.dispose(); } for (const m of [this.debIM, this.debOL, this.flashQ]) { m.removeFromParent(); m.geometry.dispose(); m.dispose?.(); } this.flashQ.material.dispose(); this._domeG?.dispose(); }
 }
 installBig(FX, {R, rdir, qFrom, at3, rgb});
 // thin out what is far away: every effect at a place knows its distance to the camera

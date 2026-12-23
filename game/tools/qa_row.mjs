@@ -1,0 +1,11 @@
+// player points: equal size of factories in a row, ground outside the footprint untouched
+const {S,W,M,D}=T,STEP=S.STEP;let bad=0;const run=(s,t)=>{for(let i=0;i<t/STEP;i++){for(const q of s.teams){q.m=4e5;q.e=4e6}s.step(STEP);s.events=[]}};
+for(const map of (process.env.MAPS||'greenvale,plated_expanse,gearheart,coral_atolls').split(',')){const w=W.loadWorld(map,M,{}).world,s=new S.Sim(w,[{faction:'a'},{faction:'v'}],{mode:'annihilation',seed:3});s.checkWin=()=>{};const c0=s.get(s.teams[0].commander),c=c0;c.def={...c.def,storage:{m:9e5,e:9e6},buildPower:20000};
+ const X0=c.x,Z0=c.z,grid=[];for(let x=-200;x<=200;x+=2)for(let z=-200;z<=200;z+=2)grid.push([c.x+x,c.z+z,s.ground(c.x+x,c.z+z)]);
+ // a player puts four labs side by side: each click right beside the last one
+ const F=[];let x=c.x+40,z=c.z+40;for(let i=0;i<4;i++){const r=s.snapSpot(0,'tank_factory_t1',x,z,0);if(!r.ok){console.log(map,'refused',i,r.reason);x+=30;continue}s.cmd(0,{k:'order',ids:[c.id],o:{type:'build',id:'tank_factory_t1',x:r.x,z:r.z,yaw:r.yaw||0}});run(s,14);const f=s.list.filter(e=>e.type==='tank_factory_t1'&&!F.includes(e)).at(-1);if(f){F.push(f);x=f.x+s.fp(f)[0]+3;z=f.z}}
+ for(const id of ['metal_extractor','solar_tracker','cannon_turret']){const r=s.snapSpot(0,id,c.x-30,c.z-30,0,null,120);if(r.ok){s.cmd(0,{k:'order',ids:[c.id],o:{type:'build',id,x:r.x,z:r.z,yaw:0}});run(s,14)}}
+ const B=s.list.filter(e=>e.def.kind==='building'&&e.team===0),out=grid.map(([x,z,h])=>{const d=Math.min(...B.map(b=>{const[a,q]=b.def.upgradeTo?s.padOf(b.def,0):s.fp(b);return Math.max(Math.abs(b.x-x)-a/2,Math.abs(b.z-z)-q/2)}));return [d,Math.abs(s.ground(x,z)-h)]});const far=k=>Math.max(0,...out.filter(q=>q[0]>k).map(q=>q[1])).toFixed(2);
+ console.log(map,'row',F.map(f=>`${(f.x-X0)|0},${(f.z-Z0)|0} y${f.y.toFixed(1)}`).join(' '),'| ground change outside the ground kept for the last tier: 1 m',far(1),'4 m',far(4),'8 m',far(8),'12 m',far(12));
+ for(let t=2;t<=4;t++){for(const f of F)s.cmd(0,{k:'upgrade',id:f.id});run(s,70);const k=F.map(f=>+(f.fit||1).toFixed(2));const same=Math.max(...k)-Math.min(...k)<.02;if(!same)bad++;console.log('  ',same?'ok  ':'BUG ',F.map(f=>f.type.slice(-2)).join(),'sizes',k.join(' '),'offs',F.map(f=>`${(f.x-X0)|0},${(f.z-Z0)|0}`).join(' '))}}
+console.log(bad,'uneven');

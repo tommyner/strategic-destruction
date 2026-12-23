@@ -42,6 +42,20 @@ class Cloud {
   }
 }
 
+// Hard square points in whole steps of a coarse screen grid: the look of a pixel spray at every distance. One draw call for all builders.
+class Pixels {
+  constructor(scene, max = 9000) {
+    this.max = max; this.n = 0; const g = new THREE.BufferGeometry(); this.p = new THREE.BufferAttribute(new Float32Array(max * 4), 4).setUsage(THREE.DynamicDrawUsage); this.c = new THREE.BufferAttribute(new Float32Array(max * 3), 3).setUsage(THREE.DynamicDrawUsage); g.setAttribute('aP', this.p); g.setAttribute('aC', this.c); g.setAttribute('position', this.p); g.setDrawRange(0, 0);
+    this.mat = new THREE.ShaderMaterial({uniforms: {res: {value: new THREE.Vector2(1, 1)}, g: {value: 2}}, vertexShader: `attribute vec4 aP; attribute vec3 aC; uniform vec2 res; uniform float g; varying vec3 vC;
+void main(){ vC = aC; vec4 m = viewMatrix * vec4(aP.xyz, 1.); vec4 q = projectionMatrix * m; float s = clamp(floor(aP.w * 95. / max(30., -m.z) + .5), 1., 4.) * g;
+  vec2 w = (q.xy / q.w * .5 + .5) * res; w = (floor(w / g) + .5) * g; q.xy = (w / res * 2. - 1.) * q.w; q.z -= .0006 * q.w; gl_Position = q; gl_PointSize = s; }`, fragmentShader: 'varying vec3 vC; void main(){ gl_FragColor = vec4(vC, 1.);\n#include <colorspace_fragment>\n}'});
+    this.mesh = new THREE.Points(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 6; const sz = new THREE.Vector2(); this.mesh.onBeforeRender = r => { r.getDrawingBufferSize(sz); this.mat.uniforms.res.value.copy(sz); this.mat.uniforms.g.value = Math.max(2, Math.round(sz.y / 420)); }; scene.add(this.mesh);
+  }
+  put(x, y, z, s, c) { if (this.n >= this.max) return; const i = this.n++, a = this.p.array, b = this.c.array; a[i * 4] = x; a[i * 4 + 1] = y; a[i * 4 + 2] = z; a[i * 4 + 3] = s; b[i * 3] = c[0]; b[i * 3 + 1] = c[1]; b[i * 3 + 2] = c[2]; }
+  end() { const g = this.mesh.geometry; g.setDrawRange(0, this.n); this.mesh.visible = this.n > 0; if (this.n) for (const [b, k] of [[this.p, 4], [this.c, 3]]) { b.clearUpdateRanges?.(); b.addUpdateRange?.(0, this.n * k); b.needsUpdate = true; } this.n = 0; }
+  dispose() { this.mesh.parent?.remove(this.mesh); this.mesh.geometry.dispose(); this.mat.dispose(); }
+}
+
 export function installBig(FX, {R, rdir, qFrom, at3, rgb}) {
   const T1 = new V(), T2 = new V(), T3 = new V(), M = {};
 
@@ -180,31 +194,25 @@ export function installBig(FX, {R, rdir, qFrom, at3, rgb}) {
       if ((sp += dt) > .16) { sp = 0; T1.set(b.x + R(-.6, .6) * w, b.y + R(-.4, .6) * w, b.z + R(-.6, .6) * w); this.sparks(T1, 2, Y, {speed: 8, col: [0xffffff, color], life: [.2, .45]}); }
     });
   };
-  // construction: an array of thin work beams from the builder's emitter, fanned over the rising edge of the thing being built.
-  // from: position or function, or (i, n, out) => out when each beam has its own emitter. area(out) fills {x, y, z, r, yaw, h}: the work plane. o: {n, dur}
+  // construction: a spray of chunky square pixels from the builder's emitter, fanning out over the rising edge of the thing being built, where they
+  // flash, hop and go out. Drawn as hard squares on a coarse screen grid (Pixels below), nothing is stored per particle.
+  // from: position or function, or (i, n, out) => out when each jet has its own emitter. area(out) fills {x, y, z, r, yaw, h}: the work plane. o: {n, dur}
   M.construct = function (from, area, color = 0x7fe6ff, o = {}) {
-    const N = o.n ?? 6, c = rgb(color), multi = o.multi, a = new V(), b = new V(), sd = Math.random() * 60, A = {x: 0, y: 0, z: 0, r: 3, yaw: 0, h: 1}; let sp = 0;
+    const J = o.n ?? 6, c = rgb(color), multi = o.multi, a = new V(), b = new V(), sd = Math.random() * 60, A = {x: 0, y: 0, z: 0, r: 3, yaw: 0, h: 1}, px = this.pixels ||= new Pixels(this.scene);
+    const tone = [[1, 1, 1], [c[0] * .45 + .55, c[1] * .45 + .55, c[2] * .45 + .55], c, [c[0] * .55, c[1] * .55, c[2] * .55]], h = (i, k) => { const q = Math.sin(i * 12.9898 + k * 78.233 + sd) * 43758.5453; return q - Math.floor(q); };
     return this.emit(o.dur ?? Infinity, (k, dt, e) => {
-      area(A); const t = e.t, cs = Math.cos(A.yaw), sn = Math.sin(A.yaw); if (!multi) at3(from, a);
-      const fx = A.x - a.x, fz = A.z - a.z, fl = Math.hypot(fx, fz) || 1, px = -fz / fl, pz = fx / fl; // sideways, seen from the builder
-      if (!multi) this.glow(a.x, a.y, a.z, 1.5 + .25 * Math.sin(t * 23), color, .85);
-      for (let i = 0; i < N; i++) {
-        // each beam sweeps its own lane across the footprint, like a print head
-        const u = N > 1 ? i / (N - 1) * 2 - 1 : 0, sw = Math.sin(t * (1.3 + i * .17) + sd + i * 2.1), lx = u * A.r * .86, lz = sw * A.r * .8;
-        b.set(A.x + lx * cs + lz * sn, A.y + .15 * Math.sin(t * 5 + i), A.z - lx * sn + lz * cs);
-        let ax, ay, az; if (multi) { from(i, N, a); ax = a.x; ay = a.y; az = a.z; this.glow(ax, ay, az, .9, color, .7); } else { const q = (i - (N - 1) / 2) * .16; ax = a.x + px * q; ay = a.y + Math.abs(q) * -.25; az = a.z + pz * q; }
-        const fl2 = .82 + .18 * Math.sin(t * 31 + i * 5);
-        // short beams are bright all the way; a long one is soft on its way and bright for the last 24 m, so a big base does not fill with lines
-        const bl = Math.hypot(b.x - ax, b.y - ay, b.z - az) || 1, sf = Math.min(1, Math.max(.3, 34 / bl)), m = Math.max(0, 1 - 24 / bl), mx = ax + (b.x - ax) * m, my = ay + (b.y - ay) * m, mz = az + (b.z - az) * m;
-        if (m > .05) this.lines.put(ax, ay, az, mx, my, mz, .06, .1, c[0] * .5 + .5, c[1] * .5 + .5, c[2] * .5 + .5, .9 * fl2 * sf, 1.2, .6, .5, 1);
-        const q0 = m > .05 ? [mx, my, mz] : [ax, ay, az];
-        this.lines.put(q0[0], q0[1], q0[2], b.x, b.y, b.z, .2, .5, c[0], c[1], c[2], .3 * fl2, 1.6, 0, 2, m > .05 ? sf : 1);
-        this.lines.put(q0[0], q0[1], q0[2], b.x, b.y, b.z, .08, .14, c[0] * .5 + .5, c[1] * .5 + .5, c[2] * .5 + .5, .95 * fl2, 1.3, .6, .5, m > .05 ? sf : .6);
-        for (let j = 0; j < 2; j++) { const v = (t * 1.5 + i * .31 + j * .5) % 1, w = Math.min(1, v + .07); this.lines.put(ax + (b.x - ax) * v, ay + (b.y - ay) * v, az + (b.z - az) * v, ax + (b.x - ax) * w, ay + (b.y - ay) * w, az + (b.z - az) * w, .16, .22, 1, 1, 1, .9, 1.2, .6, .5, .1); }
-        this.glow(b.x, b.y, b.z, 1.2 + .5 * Math.sin(t * 27 + i * 3), color, .9);
-        if (i === e.sk % N && sp > .07) { sp = 0; e.sk++; this.sparks(T1.copy(b), 2, Y, {speed: 7, col: [0xffffff, color], life: [.18, .42]}); }
+      area(A); const t = Math.floor(e.t * 30) / 30, cs = Math.cos(A.yaw), sn = Math.sin(A.yaw), per = Math.round((multi ? 13 : 20) * (.55 + .45 * this.quality)); if (!multi) at3(from, a);
+      if (!multi) this.glow(a.x, a.y, a.z, 1 + .3 * Math.sin(t * 23), color, .6);
+      for (let i = 0; i < J; i++) {
+        if (multi) { from(i, J, a); this.glow(a.x, a.y, a.z, .7, color, .5); }
+        const u = J > 1 ? i / (J - 1) * 2 - 1 : 0, sw = Math.sin(t * (1.1 + i * .13) + sd + i * 2.1), lx = u * A.r * .8, lz = sw * A.r * .75; b.set(A.x + lx * cs + lz * sn, A.y, A.z - lx * sn + lz * cs);
+        const L = a.distanceTo(b), rate = Math.min(2.6, Math.max(.8, 34 / Math.max(8, L))), cnt = Math.round(per * Math.min(2.6, Math.max(1, L / 22))), arc = Math.min(2.6, L * .07), wide = .35 + Math.min(1.6, A.r * .22);
+        for (let n = 0; n < cnt; n++) {
+          const ph = t * rate + n / cnt + i * .137, id = Math.floor(ph) * 31 + n * 7 + i * 101, v = ph - Math.floor(ph), ox = (h(id, 1) - .5) * 2 * wide, oy = (h(id, 2) - .5) * wide, oz = (h(id, 3) - .5) * 2 * wide;
+          if (v < .82) { const w = v / .82, f = w * (.35 + .65 * w); px.put(a.x + (b.x - a.x) * w + ox * f, a.y + (b.y - a.y) * w + 4 * arc * w * (1 - w) + oy * f, a.z + (b.z - a.z) * w + oz * f, h(id, 4) < .3 ? 3 : 2, tone[h(id, 5) < .22 ? 0 : h(id, 5) < .6 ? 1 : 2]); }
+          else { const w = (v - .82) / .18, up = 1.5 * w * (1 - w) * 4 * h(id, 6); px.put(b.x + ox * (1 + w * .8), b.y + up + .15, b.z + oz * (1 + w * .8), w < .35 ? 3 : 1, tone[w < .3 ? 0 : w < .65 ? 2 : 3]); }
+        }
       }
-      e.sk = e.sk || 0; sp += dt * this.quality;
     });
   };
   // foam and bubbles above something moving under water (amphibious tanks, submarines). o: {dur (default Infinity), w}. Returns {stop()}.

@@ -1,4 +1,5 @@
 // What the next click will do: cursor signs, attack brackets, range circles and landing marks. Owned by BATTLE.
+import {frame, placeAt} from './play_form.js';
 const RED = '#ff4a3a', AMB = '#ffb13d', GRN = '#7dff8a', BLU = '#78e1ff', GRY = '#c3ccd6';
 const svg = (col, body, hx = 16, hy = 16, fb = 'crosshair') => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="#0b0f15" stroke-width="5">${body}</g><g stroke="${col}" stroke-width="2.2">${body}</g></svg>`)}") ${hx} ${hy}, ${fb}`;
 const CROSS = '<circle cx="16" cy="16" r="8"/><path d="M16 3v8M16 21v8M3 16h8M21 16h8"/>';
@@ -14,16 +15,17 @@ const NAME = {repair: 'Repair', assist: 'Assist', reclaim: 'Reclaim', guard: 'Gu
 
 export class Hint {
   constructor(input) { this.i = input; this.it = null; this.t = -1; this.css = ''; }
-  guns() { const i = this.i; return i.sel().filter(e => e.team === i.team && e.built >= 1 && e.def.armed && !e.def.silo); }
+  guns() { const i = this.i; return i.sel().filter(e => e.team === i.team && e.built >= 1 && e.def.armed && (!e.def.silo || e.def.kind === 'unit')); }
   // how the selected guns stand to a target: how many reach it now, how many must drive, how many cannot
   count(l, t) { const n = {in: 0, far: 0, near: 0, no: 0, drive: 0}; for (const e of l) { if (e === t) continue; const q = this.i.sim.aimState(e, t); n[q]++; if (q !== 'no' && e.def.kind === 'unit') n.drive++; } return n; }
   // {act, t, n, text} for the pointer position; the same rules as Input.command and Input.doMode
   think() {
     const i = this.i, s = i.sim, m = i.mouse, own = i.sel().filter(e => e.team === i.team); if (!m.in || i.place || !i.active || i.drag?.k === 'box' || i.drag?.k === 'rot' || !own.length || i.paused?.()) return null;
-    const md = i.mode, ctx = md === 'attack' || md === 'launch' ? 'foe' : md === 'ground' || (!md && i.alt) ? 'force' : md && md !== 'move' && md !== 'patrol' ? 'own' : 'smart', en = md === 'move' || md === 'patrol' ? null : i.target(m.x, m.y, ctx), foe = en && en.team !== i.team, mode = i.mode, l = this.guns(), g = foe && !mode ? null : i.pick(m.x, m.y), dragging = i.fireLine(), force = !mode && i.alt && l.length;
+    const md = i.mode, ctx = md === 'attack' || md === 'launch' ? 'foe' : md === 'ground' || (!md && i.alt) ? 'force' : md && md !== 'move' && md !== 'patrol' ? 'own' : 'smart', en = md === 'move' || md === 'patrol' ? null : i.target(m.x, m.y, ctx), foe = en && en.team !== i.team, mode = i.mode, l = this.guns(), g = foe && !mode ? null : i.pick(m.x, m.y), dragging = i.fireLine(), fl = i.formLine(), force = !mode && i.alt && l.length;
     const aimed = (t, ground) => { const n = this.count(l, t), k = n.in + n.far + n.near; if (!k) return {act: 'no', t, n, text: ground ? 'These guns cannot fire at the ground' : `Cannot hit ${t.def.air ? 'aircraft' : t.layer === 'sub' ? 'something under water' : 'that'}`};
       const some = k > 1 && n.in < k ? ` (${n.in} of ${k})` : '', b = ground ? 'ground' : 'attack', all = n.in > 0; return {act: all ? b : n.drive ? b + 'Far' : 'no', t, n, text: all ? `In range${some}` : n.near === k ? 'Too close' : n.drive ? 'Out of range: moves closer' : `Out of range: ${Math.round(Math.min(...l.map(e => s.dist(e, t))))} m`}; };
     if (mode === 'launch') return g ? {act: 'ground', t: null, text: ''} : null;
+    if (fl) return {act: 'move', t: null, text: `${i.formName(fl.k)} · ${Math.round(fl.w)} m`, form: fl};
     if (dragging) return {...aimed(s.spotAt(dragging[1].x, dragging[1].z), true), line: dragging};
     if (mode === 'ground' || force) { if (foe) return aimed(en); if (en && l.some(e => e !== en)) return s.ff ? {...aimed(en), own: true} : {act: 'no', t: en, text: 'Friendly fire is off'}; return g && l.length ? aimed(s.spotAt(g.x, g.z), true) : null; }
     if (mode === 'attack') return foe ? aimed(en) : g ? {act: 'attackFar', t: null, text: 'Attack-move'} : null;
@@ -62,11 +64,18 @@ export class Hint {
   }
   at(v, x, z) { const p = v.camera.position.clone().set(x, v.sim.surf(x, z) + .5, z).project(v.camera); return p.z < 1 ? [(p.x * .5 + .5) * v.overlay.width, (-p.y * .5 + .5) * v.overlay.height] : null; }
   blast(l) { return Math.max(0, ...l.slice(0, 40).map(e => { const w = e.def.weapons[e.def.mainW]; return w && (w.ground || w.sea) ? w.aoe || 0 : 0; })); }
+  // where everybody will stand: a ring for each unit (grey: no ground for it there, it takes the next free place) and an arrow for the facing
+  places(v, q) {
+    const i = this.i, s = i.sim, c = v.ctx, dpr = v.overlay.width / Math.max(1, v.overlay.clientWidth), l = i.marchers(), G = '#7dff8a';
+    for (const us of [l.filter(e => !e.def.air), l.filter(e => e.def.air)]) { if (!us.length) continue; const fr = frame(us, q, q.x, q.z); for (const {e, u, f} of fr.L.l) { const [x, z] = placeAt(fr.x, fr.z, fr.dir, u, f); v.ring(x, z, e.def.size * .5, s.nav.okAt(s.navLayer(e.def), x, z) ? e.def.air ? '#7fd6ff' : G : GRY, null, 2); } }
+    const L = Math.max(10, q.w * .15), sn = Math.sin(q.dir), cs = Math.cos(q.dir), P = [[0, 0], [L, 0], [L * .65, L * .22], [L, 0], [L * .65, -L * .22]].map(([f, u]) => this.at(v, ...placeAt(q.x + sn * 8, q.z + cs * 8, q.dir, u, f))); if (P.every(Boolean)) { c.strokeStyle = G; c.lineWidth = 3 * dpr; c.beginPath(); P.forEach((p, k) => c[k ? 'lineTo' : 'moveTo'](p[0], p[1])); c.stroke(); }
+  }
   draw(v) {
     const i = this.i, s = i.sim, c = v.ctx, dpr = v.overlay.width / Math.max(1, v.overlay.clientWidth), it = this.it, l = this.guns(); this.route(v);
     { const now = performance.now(), T = this.lit, seen = new Set(), age = T ? (now - T.t) / 900 : 9; if (T && age < 1 && s.get(T.id)) { this.brackets(v, T.id, RED, 3.4, 5 + 12 * (1 - age) ** 2); seen.add(T.id); }
       for (const e of i.sel()) { if (e.team !== i.team) continue; const o = e.orders[0], id = o?.type === 'attack' ? o.target : e.def.kind === 'building' ? e.forceTarget : 0; if (!id || seen.has(id) || seen.size > 12) continue; seen.add(id); if (s.get(id)) this.brackets(v, id, 'rgba(255,74,58,.85)', 1.8); }
       const h = i.view.hover, H = h && !seen.has(h) && !(it?.t?.id === h) && !i.view.selected.has(h) ? s.get(h) : null; if (H) this.brackets(v, h, H.team === i.team ? '#ffffffb0' : '#ff8a7ac0', 1.6); }
+    if (it?.form) this.places(v, it.form);
     if (!l.length && !it) return;
     // places under fire by the selection
     const seen = new Set(); for (const e of l) { const q = e.spot || e.orders.find(o => o.type === 'ground'); if (!q) continue; const k = `${q.x / 3 | 0},${q.z / 3 | 0}`; if (seen.has(k) || seen.size > 24) continue; seen.add(k); this.mark(v, q.x, q.z, this.blast([e]), 'rgba(255,90,70,.8)', .785); }

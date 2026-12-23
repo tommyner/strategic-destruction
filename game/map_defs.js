@@ -1,8 +1,9 @@
 // Map definitions: height recipes, palettes, sky, weather, vegetation. Owned by the level agent.
 // Height functions take normalised coords u,v in -1..1 (x = u * size/2) and return world height; water level is 0.
+import {DMath as Math, sq} from './dmath.js'; // same bits in every browser
 import {sm, lerp, clamp, polyDist, carve as carve0, terrace, gauss, rng, buckets} from './map_noise.js';
 // rivers and canals grow slower than the map (k = side length compared with the ground plan)
-let RIV = 1; export const setScale = k => { RIV = k ** -.6; };
+let RIV = 1; export const setScale = k => { RIV = Math.pow(k, -.6); };
 const carve = (h, d, w, bottom, bank) => carve0(h, d, w * RIV, bottom, bank * RIV);
 
 export const TEAM = ['#4f7fc4', '#c63c3c', '#3fae5a', '#e9c46a', '#9a5fd0', '#e07a2e', '#3fc0c0', '#d05f9a'];
@@ -95,7 +96,7 @@ export const DEFS = [
   starts: [[-.6, -.55], [.6, .55], [-.55, .6], [.58, -.6]], nodes: {perStart: 4, extra: 12, water: true}, vents: 2, wind: {dir: .3, strength: .6}, energy: {solar: 1.25, wind: 1, tidal: 1.2},
   height(u, v, N) {
     let h = -12 + N.fbm(u * 2, v * 2, 4) * 3;
-    const q = N.k ** -.45; for (const [x, z, r0] of [[-.6, -.55, .3], [.6, .55, .3], [-.55, .6, .26], [.58, -.6, .26], [0, 0, .2], [.05, -.62, .1], [-.05, .64, .1], [-.75, 0, .12], [.74, .05, .12]]) {
+    const q = Math.pow(N.k, -.45); for (const [x, z, r0] of [[-.6, -.55, .3], [.6, .55, .3], [-.55, .6, .26], [.58, -.6, .26], [0, 0, .2], [.05, -.62, .1], [-.05, .64, .1], [-.75, 0, .12], [.74, .05, .12]]) {
       const r = r0 * q, d = hyp(u - x, v - z) * (1 + .3 * N.n(u * 4 + x * 9, v * 4 + z * 7));
       h = max(h, -12 + 22 * sm(r * 1.35, r * .3, d) + 10 * sm(r * .65, 0, d) * N.u01(u * 5, v * 5));
     }
@@ -236,7 +237,7 @@ export const DEFS = [
   height(u, v, N) {
     const d = hyp(u, v);
     let h = 3 + N.fbm(u * 2.5, v * 2.5, 5) * 6 + N.ridge(u * 3, v * 3, 4) * 9;
-    h += 78 * sm(.46, .06, d) ** 1.4 * (1 + .12 * N.n(u * 8, v * 8)); h = lerp(h, -2, sm(.09, .055, d));
+    h += 78 * Math.pow(sm(.46, .06, d), 1.4) * (1 + .12 * N.n(u * 8, v * 8)); h = lerp(h, -2, sm(.09, .055, d));
     for (const a of [.6, 2.4, 4.1, 5.5]) { const pts = []; for (let i = 0; i <= 6; i++) { const r = .36 + i * .12, b = a + .25 * sin(i * 1.7 + a); pts.push([cos(b) * r, sin(b) * r]); } h = carve(h, polyDist(u, v, pts), .02, -2, .04); }
     return lerp(h, -6, sm(.85, 1, max(abs(u), abs(v)) + .05 * N.n(u * 5, v * 5)));
   },
@@ -373,10 +374,10 @@ export const DEFS = [
   blurb: 'A cratered moon under a black sky. Low gravity: shells fly further and jets climb faster. No wind, no water, only solar and fusion power.',
   starts: P4(.7), nodes: {perStart: 4, extra: 14}, vents: 0, wind: {dir: 0, strength: 0}, energy: {solar: 1.5, wind: 0, tidal: 0}, gravity: .35, tags: ['fiction'],
   wander: .4,
-  prep(N, R, K = 1) { const c = []; for (let i = 0; i < 55 * K * K; i++) { const r = (.02 + R() ** 2.2 * .24) / K; c.push([(R() - .5) * 2.1, (R() - .5) * 2.1, r]); } return buckets(c, 1.6); },
+  prep(N, R, K = 1) { const c = []; for (let i = 0; i < 55 * K * K; i++) { const r = (.02 + Math.pow(R(), 2.2) * .24) / K; c.push([(R() - .5) * 2.1, (R() - .5) * 2.1, r]); } return buckets(c, 1.6); },
   height(u, v, N, cr) {
     let h = 6 + N.fbm(u * 2, v * 2, 5) * 5;
-    for (const [x, z, r] of cr(u, v)) { const d = hyp(u - x, v - z) / r; if (d < 1.6) h += r * N.k * 95 * (d < 1 ? -.55 * (1 - d * d) + .3 * d ** 4 : .3 * Math.exp(-(((d - 1) / .25) ** 2))); }
+    for (const [x, z, r] of cr(u, v)) { const d = hyp(u - x, v - z) / r; if (d < 1.6) h += r * N.k * 95 * (d < 1 ? -.55 * (1 - d * d) + .3 * Math.pow(d, 4) : .3 * Math.exp(-(sq((d - 1) / .25)))); }
     return h;
   },
   marks: [{t: 'lm_lander', u: .15, v: .2, r: .25, h: [2, 20], s: 1.4}],

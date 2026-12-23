@@ -1,5 +1,6 @@
 // More maps: island seas for naval war and all-metal worlds. Same format as map_defs.js. Owned by the level agent (WORLD).
 // Recipes here think in ground units: 1 unit = half the ground plan (about 500 m) on every match size, N.k = how many of them fit from the middle to the edge.
+import {DMath as Math, sq} from './dmath.js'; // same bits in every browser
 import {sm, lerp, clamp, terrace, buckets} from './map_noise.js';
 import {pal, water, sky, grass, rocks} from './map_defs.js';
 
@@ -17,7 +18,7 @@ const strewn = (U, V, N, k, {cell, chance, r0, r1, s = 0}) => {
 };
 // home islands: big enough for a base, with a deep bay on the side of the enemy as a harbour
 const harbourHomes = (h, U, V, N, k, starts, top, deep, r0 = .37) => {
-  const r = r0 * k ** .4;
+  const r = r0 * Math.pow(k, .4);
   for (const [x, z] of starts) {
     const d = hyp(U - x * k, V - z * k); if (d > r * 2.2) continue;
     h = lerp(h, max(h, top + N.fbm(U / k * 5, V / k * 5, 3) * 3), isle(U, V, N, k, x, z, r));
@@ -34,7 +35,7 @@ const works = (a, b, n = 1) => [{t: 'pylon', n: 40 * n, sl: .1, c: [a, b]}, {t: 
 const deckAt = (U, V, x, z, r, n = 6, rot = 0) => { const a = Math.atan2(V - z, U - x) - rot, w = 2 * Math.PI / n, d = hyp(U - x, V - z) * cos(a - w * Math.round(a / w)); return sm(r + .018, r - .012, d); };
 // all metal, all water: every side starts on its own deck, nothing on land joins them. rafts: [x, z, r, corners, height] in map halves
 const decks = ({starts, r0 = .33, n = 6, rot = .26, floor: fl = -21, rafts = [], sea = null}) => function (u, v, N) {
-  const k = N.k, U = u * k, V = v * k, g = k ** .4; let h = fl + terrace(N.fbm(U * 1.3, V * 1.3, 3) * 7, 2, .8); if (sea) h = sea(h, u, v, N);
+  const k = N.k, U = u * k, V = v * k, g = Math.pow(k, .4); let h = fl + terrace(N.fbm(U * 1.3, V * 1.3, 3) * 7, 2, .8); if (sea) h = sea(h, u, v, N);
   for (const [x, z, r, m = 4, y = 4.5] of rafts) h = lerp(h, y, deckAt(U, V, x * k, z * k, r * g, m, rot * 2));
   for (const [x, z] of starts) { const r = r0 * g; h = lerp(h, 6, deckAt(U, V, x * k, z * k, r, n, rot)); }
   return h;
@@ -52,7 +53,7 @@ export const DEFS_NEW = [
   starts: S_BRACK, nodes: seaNodes(22), vents: 2, wind: {dir: .8, strength: .8}, energy: {solar: 1.1, wind: 1.2, tidal: 1.5},
   height(u, v, N) {
     const k = N.k, U = u * k, V = v * k; let h = -13 + N.fbm(u * 2, v * 2, 4) * 3;
-    const d = hyp(u, v), ring = sm(.1, .04, abs(d - .4) * k ** .7) * sm(.02, .3, N.n(u * 2.6 + 4, v * 2.6));
+    const d = hyp(u, v), ring = sm(.1, .04, abs(d - .4) * Math.pow(k, .7)) * sm(.02, .3, N.n(u * 2.6 + 4, v * 2.6));
     h = lerp(h, 5 + N.fbm(u * 6, v * 6, 3) * 5, ring); h = lerp(h, 6 + N.u01(u * 5, v * 5) * 9, strewn(U, V, N, k, {cell: .62, chance: .34, r0: .07, r1: .16}));
     return harbourHomes(h, U, V, N, k, S_BRACK, 8, -12);
   },
@@ -66,7 +67,7 @@ export const DEFS_NEW = [
   starts: S_STORM, nodes: seaNodes(22), vents: 3, wind: {dir: 1.4, strength: 1.1}, energy: {solar: .5, wind: 1.7, tidal: 1.7},
   height(u, v, N) {
     const k = N.k, U = u * k, V = v * k; let h = -14 + N.fbm(u * 2.4, v * 2.4, 4) * 3.5;
-    for (const [c, s] of [[-.2, 1], [.22, 2]]) { const a = abs(u - c - .06 * sin(v * 4 + s)) * k ** .6, seg = sm(-.12, .1, N.n(v * 1.9 + s * 9, s * 3)); h = lerp(h, 7 + N.ridge(u * 4, v * 4, 4) * 20, sm(.13, .06, a + .05 * N.n(u * 5, v * 5)) * seg); }
+    for (const [c, s] of [[-.2, 1], [.22, 2]]) { const a = abs(u - c - .06 * sin(v * 4 + s)) * Math.pow(k, .6), seg = sm(-.12, .1, N.n(v * 1.9 + s * 9, s * 3)); h = lerp(h, 7 + N.ridge(u * 4, v * 4, 4) * 20, sm(.13, .06, a + .05 * N.n(u * 5, v * 5)) * seg); }
     h = lerp(h, 5 + N.u01(u * 5, v * 5) * 12, strewn(U, V, N, k, {cell: .7, chance: .3, r0: .06, r1: .14, s: 5}));
     return harbourHomes(h, U, V, N, k, S_STORM, 9, -12);
   },
@@ -107,7 +108,7 @@ export const DEFS_NEW = [
   starts: S_SHIVER, nodes: seaNodes(22), vents: 4, wind: {dir: 3.6, strength: 1}, energy: {solar: .6, wind: 1.5, tidal: 1.2},
   height(u, v, N) {
     const k = N.k, U = u * k, V = v * k, d = hyp(U, V), a = Math.atan2(V, U); let h = -12.5 + N.fbm(u * 2.2, v * 2.2, 4) * 3;
-    h = lerp(h, 6 + N.ridge(u * 4, v * 4, 4) * 9, sm(.08, .03, abs(d - .34 * k ** .5)) * sm(.15, .5, abs(sin(a * 2 + .6))));
+    h = lerp(h, 6 + N.ridge(u * 4, v * 4, 4) * 9, sm(.08, .03, abs(d - .34 * Math.pow(k, .5))) * sm(.15, .5, abs(sin(a * 2 + .6))));
     h = lerp(h, 7 + N.ridge(u * 3, v * 3, 4) * 20, strewn(U, V, N, k, {cell: .72, chance: .36, r0: .07, r1: .17, s: 23}));
     return harbourHomes(h, U, V, N, k, S_SHIVER, 8, -12);
   },
@@ -121,7 +122,7 @@ export const DEFS_NEW = [
   starts: S_EMBER, nodes: seaNodes(32, {sep: 18, amount: 1.1}), vents: 9, wind: {dir: 4.5, strength: .6}, energy: {solar: .7, wind: .9, tidal: 1.2, geo: 1.5},
   height(u, v, N) {
     const k = N.k, U = u * k, V = v * k; let h = -12 + N.fbm(u * 2.4, v * 2.4, 4) * 3.5; const c = strewn(U, V, N, k, {cell: .8, chance: .46, r0: .1, r1: .22, s: 29});
-    h = lerp(h, 3 + 34 * c ** 3 * N.u01(u * 2 + 3, v * 2) + N.ridge(u * 5, v * 5, 3) * 5, sm(0, .45, c)); if (c > .97) h -= 9 * sm(.97, 1, c);
+    h = lerp(h, 3 + 34 * Math.pow(c, 3) * N.u01(u * 2 + 3, v * 2) + N.ridge(u * 5, v * 5, 3) * 5, sm(0, .45, c)); if (c > .97) h -= 9 * sm(.97, 1, c);
     return harbourHomes(h, U, V, N, k, S_EMBER, 8, -12);
   },
   special: (u, v, h, N) => sm(.72, .82, N.u01(u * 5, v * 5, 2)) * sm(3, 9, h) * .9,
@@ -151,7 +152,7 @@ export const DEFS_NEW = [
     const s = .22 + .15 * hash(i, j, 1), on = hash(i, j) < .82, q = max(abs(a), abs(b), (abs(a) + abs(b)) * .72); if (on) { h = lerp(h, 5, sm(s + .035, s, q)); h = lerp(h, 11, sm(s * .55 + .06, s * .55 - .04, q) * (hash(i, j, 2) < .5 ? 1 : 0)); }
     const bx = hash(floor(A + .5), j, 3) < .5, bz = hash(i, floor(B + .5), 4) < .5; // bridges to the neighbours
     if (bx) h = max(h, lerp(-9, 5, sm(.05, .032, abs(b)))); if (bz) h = max(h, lerp(-9, 5, sm(.05, .032, abs(a))));
-    for (const [x, z] of P4(.68)) h = lerp(h, 6, sm(.37 * N.k ** .3, .33 * N.k ** .3, max(abs(u - x), abs(v - z)) * N.k)); return h;
+    for (const [x, z] of P4(.68)) h = lerp(h, 6, sm(.37 * Math.pow(N.k, .3), .33 * Math.pow(N.k, .3), max(abs(u - x), abs(v - z)) * N.k)); return h;
   },
   marks: [{t: 'lm_dish', u: 0, v: 0, r: .4, h: [3, 60], s: 1.5}],
   pal: plate(0x86969a, {rock2: 0x4c5a60}), water: water({shallow: 0x62d0b0, deep: 0x1a5a5a, foam: 0xdcfff0, depth: 9, wave: .2}), shade: {metalAll: true, rockSlope: .25, lineDark: .3},
@@ -181,10 +182,10 @@ export const DEFS_NEW = [
   waterInfo: 'None', weatherInfo: 'Dust', weather: 'clear',
   blurb: 'A dead steel plain, beaten full of craters by old bombardments. Rims give cover and firing positions, bowls hide whole armies. All ground is metal.',
   starts: P4(.7), vents: 7, wind: {dir: 1.1, strength: .6}, energy: {solar: 1.2, wind: .9, tidal: 0}, gravity: .8,
-  prep(N, R, K = 1) { const c = []; for (let i = 0; i < 46 * K * K; i++) c.push([(R() - .5) * 2.1, (R() - .5) * 2.1, (.05 + R() ** 2.4 * .3) / K]); return buckets(c, 1.7); },
+  prep(N, R, K = 1) { const c = []; for (let i = 0; i < 46 * K * K; i++) c.push([(R() - .5) * 2.1, (R() - .5) * 2.1, (.05 + Math.pow(R(), 2.4) * .3) / K]); return buckets(c, 1.7); },
   height(u, v, N, cr) {
     let h = 12 + N.fbm(u * 1.8, v * 1.8, 4) * 7;
-    for (const [x, z, r] of cr(u, v)) { const dx = u - x, dz = v - z; if (abs(dx) > r * 1.7 || abs(dz) > r * 1.7) continue; const d = hyp(dx, dz) / r; if (d < 1.7) h += r * N.k * 105 * (d < 1 ? -.6 * (1 - d * d) + .32 * d ** 6 : .32 * Math.exp(-(((d - 1) / .3) ** 2))); }
+    for (const [x, z, r] of cr(u, v)) { const dx = u - x, dz = v - z; if (abs(dx) > r * 1.7 || abs(dz) > r * 1.7) continue; const d = hyp(dx, dz) / r; if (d < 1.7) h += r * N.k * 105 * (d < 1 ? -.6 * (1 - d * d) + .32 * Math.pow(d, 6) : .32 * Math.exp(-(sq((d - 1) / .3)))); }
     return terrace(h, 3, .55);
   },
   marks: [{t: 'lm_lander', u: .1, v: -.1, r: .3, h: [2, 40], s: 1.5}],
@@ -222,7 +223,7 @@ export const DEFS_NEW = [
   blurb: 'Long smooth waves of copper, polished by dust storms. No walls and no choke points: fast armies and wide flanks win here. All ground is metal.',
   starts: P4(.7), vents: 6, wind: {dir: .9, strength: 1.4}, energy: {solar: 1, wind: 1.7, tidal: 0}, wander: 1,
   height(u, v, N) {
-    const q = u * 9 * N.k + v * 4 * N.k + N.fbm(u * 1.4, v * 1.4, 3) * 5, s = .5 + .5 * sin(q); return 6 + 20 * s ** 1.6 * N.u01(u * 1.5 + 2, v * 1.5, 3) * 1.5 + N.fbm(u * 1.2, v * 1.2, 3) * 7;
+    const q = u * 9 * N.k + v * 4 * N.k + N.fbm(u * 1.4, v * 1.4, 3) * 5, s = .5 + .5 * sin(q); return 6 + 20 * Math.pow(s, 1.6) * N.u01(u * 1.5 + 2, v * 1.5, 3) * 1.5 + N.fbm(u * 1.2, v * 1.2, 3) * 7;
   },
   marks: [{t: 'lm_ribs', u: 0, v: 0, r: .4, h: [2, 40], s: 1.6}],
   pal: plate(0xb8805a, {rock: 0x8a5a40, rock2: 0x6a4634}), water: {style: 'none'}, shade: {metalAll: true, rockSlope: .3, lineDark: .25},

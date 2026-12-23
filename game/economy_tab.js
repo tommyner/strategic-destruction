@@ -14,7 +14,7 @@ const GROUPS = {
   factory: ['Factories', '#e0c38a'], defence: ['Defences', '#ff7f7f'], sensor: ['Sensors', '#9fe8ff'], eco: ['Economy', '#f2d16b']
 };
 const GK = Object.keys(GROUPS);
-const FAMILIES = [['commander', 'Commander'], ['bot_lab', 'Bot lab'], ['tank_factory', 'Tank factory'], ['airfield', 'Airfield'], ['harbor', 'Harbor (shore)'], ['sub_yard', 'Sub yard (water)'], ['naval_platform', 'Naval platform (water)']];
+const FAMILIES = [['commander', 'Commander'], ['bot_lab', 'Bot lab'], ['tank_factory', 'Tank factory'], ['airfield', 'Airfield'], ['sub_yard', 'Sub yard (water)'], ['naval_platform', 'Naval platform (water)']];
 const TGT = {ground: 'G', sea: 'S', air: 'A', sub: 'U'};
 const TGTN = {ground: 'ground', sea: 'sea', air: 'air', sub: 'submarine'};
 

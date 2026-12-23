@@ -31,7 +31,7 @@ with game('/tmp/qa_controls_'+F,(1200,720)) as g:
     ev("A.select([cmd().id])"); g.w(200); keys('commander')
     ev("S.teams[0].tech=4;A.select([]);A.select([cmd().id])"); g.w(200); keys('commander T4','caps'); ev("S.teams[0].tech=4"); keys('commander T4','no')
     ev("S.spawn(0,'bot_lab_t2',C.x-60,C.z,1);S.spawn(0,'tank_factory_t2',C.x,C.z-60,1);A.fast(1);0")
-    for t in ('builder_bot','builder_vehicle','builder_plane','builder_boat','adv_builder_bot','bot_lab_t2','tank_factory_t2','airfield_t1','harbor_t2'):
+    for t in ('builder_bot','builder_vehicle','builder_plane','builder_boat','adv_builder_bot','bot_lab_t2','tank_factory_t2','airfield_t1','naval_platform_t2'):
         ev(f"(()=>{{const e=S.spawn(0,'{t}',C.x+70,C.z,1);A.select([e.id]);window.X=e.id;S.teams[0].tech=2;A.fast(.05);S.teams[0].tech=2;A.select([]);A.select([e.id])}})()"); g.w(120)
         if t=='builder_bot': g.p.click('.pl-speed [data-v="2"]'); g.p.click('.pl-speed [data-v="1"]')
         keys(t); ev("S.kill(S.get(X),true)")

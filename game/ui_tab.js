@@ -7,7 +7,7 @@ export const kind = 'html';
 
 const BUILD_IDS = {
   eco: ['metal_extractor', 'metal_maker', 'solar_tracker', 'wind_turbine', 'tidal_generator', 'energy_storage', 'metal_storage', 'adv_metal_extractor', 'adv_metal_maker', 'adv_solar', 'adv_wind_turbine', 'geothermal_plant', 'fusion_reactor', 'adv_energy_storage', 'adv_metal_storage', 'apex_extractor', 'adv_fusion', 'apex_reactor'],
-  fac: ['bot_lab', 'tank_factory', 'airfield', 'harbor', 'sub_yard', 'naval_platform'].flatMap(f => [1, 2, 3, 4].map(t => `${f}_t${t}`)).sort((a, b) => a.slice(-1) - b.slice(-1)),
+  fac: ['bot_lab', 'tank_factory', 'airfield', 'sub_yard', 'naval_platform'].flatMap(f => [1, 2, 3, 4].map(t => `${f}_t${t}`)).sort((a, b) => a.slice(-1) - b.slice(-1)),
   def: ['mg_turret', 'gatling_tower', 'cannon_turret', 'missile_turret', 'wall_segment', 'torpedo_launcher', 'naval_mine_field', 'heavy_cannon_turret', 'laser_turret', 'mortar_battery', 'flak_battery', 'coastal_gun', 'long_cannon', 'lone_howitzer', 'shield_generator', 'anti_missile', 'rail_artillery', 'rapid_howitzer', 'plasma_artillery', 'farreach_cannon', 'missile_silo', 'apex_turret', 'continental_cannon', 'highspan_cannon', 'worldspan_cannon', 'doomsday_silo'],
   sen: ['air_pad', 'radar_tower', 'sonar_station', 'sonar_buoy', 'advanced_radar', 'advanced_sonar', 'radar_jammer', 'long_range_radar', 'deep_sonar_array', 'satellite_uplink', 'orbital_network']
 };

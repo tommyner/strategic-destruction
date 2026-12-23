@@ -215,10 +215,10 @@ export class ModelBank {
   ensure(p, n) {
     if (n <= p.cap) return;
     const cap = Math.max(4, 1 << Math.ceil(Math.log2(n)));
-    const old = p.meshes;
+    const old = p.meshes, small = p.box.getSize(new THREE.Vector3()).length() * .075;
     p.meshes = p.parts.map((pt, k) => {
       const m = new THREE.InstancedMesh(pt.geo, pt.mat, cap); m.frustumCulled = false; m.count = 0;
-      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.castShadow = !pt.ol && !pt.mat.transparent; m.receiveShadow = !pt.ol;
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.castShadow = !pt.ol && !pt.mat.transparent && !pt.mat.isMeshBasicMaterial && pt.geo.boundingSphere.radius > small; m.receiveShadow = !pt.ol; // lamps and tiny parts: nobody sees their shadow
       if (!pt.ol) { m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); m.instanceColor.setUsage(THREE.DynamicDrawUsage); }
       if (old[k]) { m.instanceMatrix.array.set(old[k].instanceMatrix.array); if (m.instanceColor && old[k].instanceColor) m.instanceColor.array.set(old[k].instanceColor.array); m.userData.n = old[k].userData.n; } else m.userData.n = 0;
       m.userData.node = pt.node; m.userData.glow = pt.mat.isMeshBasicMaterial; m.userData.team = !!pt.mat.paintRow; m.userData.ol = pt.ol; this.scene.add(m); return m;
@@ -252,6 +252,11 @@ export class ModelBank {
     for (const pt of p.parts) { if (pt.ol) continue; const m = new THREE.Mesh(pt.geo, this.ghostOk); if (pt.node >= 0) m.applyMatrix4(p.rest[pt.node]); m.renderOrder = 5; g.add(m); }
     g.scale.setScalar(p.s); g.position.y = p.yOff; const h = new THREE.Group(); h.add(g); h.userData.inner = g;
     this.ghosts.set(key, h); return h;
+  }
+  // end of the match: free what the models hold in graphics memory
+  dispose() {
+    for (const p of this.protos.values()) { for (const m of p.meshes) { this.scene.remove(m); m.dispose(); } for (const pt of p.parts) pt.geo.dispose(); }
+    this.scene.remove(this.shade); this.shade.material.alphaMap?.dispose(); this.shade.material.dispose(); this.shade.geometry.dispose(); this.shade.dispose(); this.ghostOk.dispose(); this.ghostBad.dispose(); this.ghosts.clear();
   }
   ghostCopy(id, f) { const g = this.ghost(id, f), h = new THREE.Group(), n = g.userData.inner.clone(); h.add(n); h.userData.inner = n; return h; } // shares geometry and materials
   setGhostOk(h, ok) { h.userData.inner.traverse(o => { if (o.isMesh) o.material = ok ? this.ghostOk : this.ghostBad; }); }

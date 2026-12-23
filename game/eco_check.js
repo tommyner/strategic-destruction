@@ -52,13 +52,13 @@ for (const f of ['a', 'v']) {
 // every builder's items must fit where it can go
 const WET = ['water', 'any', 'node', 'shore'], DRY = ['land', 'any', 'node', 'vent', 'shore'];
 for (const [id, d] of Object.entries(D)) if (d.group === 'builder') for (const k of d.builds)
-  if (d.domain !== 'air' && !(['sea', 'sub'].includes(d.domain) ? WET : DRY).includes(D[k].placement)) err(`${id}: cannot reach a site for ${k}`);
+  if (d.domain !== 'air' && !(['sea', 'sub'].includes(d.domain) ? WET : DRY).includes(D[k].placement) && k !== 'naval_platform_t1' /* built from the shore */) err(`${id}: cannot reach a site for ${k}`);
 // long guns ordered by range for both factions, even Vex versus Aegis one step below
 const LONG = ['long_cannon', 'rapid_howitzer', 'lone_howitzer', 'rail_artillery', 'plasma_artillery', 'farreach_cannon', 'continental_cannon', 'highspan_cannon', 'worldspan_cannon'];
 for (const f of ['a', 'v']) for (let i = 1; i < LONG.length; i++) if (!(E.maxRange(E.stat(LONG[i], f)) > E.maxRange(E.stat(LONG[i - 1], f)))) err(`long guns out of order: ${LONG[i]} ${f}`);
 
 // tier 1 anti-air: hits aircraft only, cheap, and every tier 1 builder (and factory) that should offer it does
-const AA1 = {flak_bot: ['bot_lab_t1'], aa_buggy: ['tank_factory_t1'], aa_boat: ['harbor_t1', 'naval_platform_t1'], aa_turret: ['commander_t1', 'builder_bot', 'builder_vehicle', 'builder_plane', 'builder_boat', 'builder_sub']};
+const AA1 = {flak_bot: ['bot_lab_t1'], aa_buggy: ['tank_factory_t1'], aa_boat: ['naval_platform_t1'], aa_turret: ['commander_t1', 'builder_bot', 'builder_vehicle', 'builder_plane', 'builder_boat', 'builder_sub']};
 for (const [id, by] of Object.entries(AA1)) {
   if (!D[id] || D[id].tier !== 1 || D[id].weapons.some(w => !w.air || w.ground || w.sea || w.sub)) { err('tier 1 anti-air: ' + id); continue; }
   for (const b of by) if (!(D[b].produces || D[b].builds).includes(id)) err(`${b} does not offer ${id}`);
@@ -89,7 +89,7 @@ for (const [id, d] of Object.entries(D)) {
 // --- tier steps ---
 console.log('\nTIER STEP (T4 price / T3 price, metal)');
 for (const [a, b] of [['titan', 'apex_walker'], ['super_tank', 'land_dreadnought'], ['heavy_gunship', 'sky_fortress'], ['battleship', 'flagship'], ['heavy_sub', 'apex_sub'], ['commander_t3', 'commander_t4'], ['adv_fusion', 'apex_reactor'], ['plasma_artillery', 'continental_cannon'],
-  ...['bot_lab', 'tank_factory', 'airfield', 'harbor', 'sub_yard', 'naval_platform'].map(f => [f + '_t3', f + '_t4'])]) console.log(pad(`${a} -> ${b}`, 46), num(D[b].cost.m / D[a].cost.m, 6, 1), 'x metal', num(D[b].cost.e / D[a].cost.e, 6, 1), 'x energy');
+  ...['bot_lab', 'tank_factory', 'airfield', 'sub_yard', 'naval_platform'].map(f => [f + '_t3', f + '_t4'])]) console.log(pad(`${a} -> ${b}`, 46), num(D[b].cost.m / D[a].cost.m, 6, 1), 'x metal', num(D[b].cost.e / D[a].cost.e, 6, 1), 'x energy');
 // --- combat value ---
 console.log('\nCOMBAT  hp per metal-equivalent, dps per 100, sqrt(hp*dps)/cost, seconds at typical build power');
 const BP = {1: 120, 2: 250, 3: 500, 4: 1000};
@@ -110,7 +110,7 @@ for (const f of ['a', 'v']) for (const x of E.IDS) for (const y of E.IDS) {
   if (Y.hp / eq(Y) >= X.hp / eq(X) * k && E.dps(Y) / eq(Y) >= E.dps(X) / eq(X) * k && E.maxRange(Y) >= E.maxRange(X) && (Y.speed || 0) >= (X.speed || 0) && aoe(Y) >= aoe(X)) err(`dominated (${f}): ${x} by ${y}`);
 }
 // average value of a tier's front-line units compared with the tier below: must not fall by more than the x1.4 a bigger unit is worth
-const front = {land: ['assault_bot,light_tank', 'heavy_bot,main_tank,heavy_tank', 'super_tank,titan', 'apex_walker,land_dreadnought'], sea: ['patrol_boat', 'destroyer', 'cruiser,carrier', 'battleship,flagship'], sub: ['attack_sub', 'missile_sub', 'heavy_sub', 'apex_sub'], gunship: ['light_gunship', 'medium_gunship', 'heavy_gunship', 'sky_fortress']};
+const front = {land: ['assault_bot,light_tank', 'heavy_bot,main_tank,heavy_tank', 'super_tank,titan', 'apex_walker,land_dreadnought'], sea: ['patrol_boat', 'destroyer', 'cruiser,carrier', 'battleship,flagship'], sub: ['attack_sub', 'missile_sub,hunter_sub', 'heavy_sub', 'apex_sub'], gunship: ['light_gunship', 'medium_gunship', 'heavy_gunship', 'sky_fortress']};
 console.log('\nFRONT-LINE VALUE BY TIER  sqrt(hp*dps)/cost');
 for (const [k, ts] of Object.entries(front)) { const v = ts.map(t => { const l = t.split(','); return l.reduce((a, i) => a + Math.sqrt(D[i].hp * E.dps(D[i])) / eq(D[i]), 0) / l.length; }); console.log(pad(k, 9), v.map(x => num(x, 6, 2)).join(' ')); v.forEach((x, i) => { if (i && x * 1.4 < v[i - 1]) err(`${k}: tier ${i + 1} not worth its price (${x.toFixed(2)} after ${v[i - 1].toFixed(2)})`); }); }
 // the silo itself assembles the missile (100 build power), helpers build the silo

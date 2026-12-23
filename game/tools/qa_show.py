@@ -23,6 +23,6 @@ with game(out,(1200,720)) as g:
     row(['metal_maker','solar_tracker','wind_turbine','energy_storage','metal_storage','adv_metal_maker','adv_solar','adv_wind_turbine','fusion_reactor','adv_fusion','apex_reactor','adv_energy_storage'],L,130,'eco',26)
     if W:
         row(['builder_boat','patrol_boat','destroyer','cruiser','battleship','carrier','flagship'],W,190,'ships',48,cols=4)
-        row(['harbor_t1','sub_yard_t1','naval_platform_t1','harbor_t3','sub_yard_t3','naval_platform_t3'],W,190,'navfac',52,cols=3)
+        row(['sub_yard_t1','naval_platform_t1','sub_yard_t3','naval_platform_t3'],W,190,'navfac',52,cols=3)
         row(['attack_sub','missile_sub','heavy_sub','apex_sub','builder_sub','sonar_buoy','advanced_sonar','deep_sonar_array','torpedo_launcher','tidal_generator'],W,150,'subs',36,cols=5)
     print('heights',g.ev("0"))

@@ -79,10 +79,10 @@ export function super_tank() {
   // nacelles on swept struts
   P(b, merged('V5s5s', () => wings([[1.6, -2.0], [4.0, -3.6], [4.0, -5.4], [1.6, -4.6]], .5, y + .7)), M2());
   pods(b, 's', y + .6, [[4.2, -4.4, 6.4, 1.6, 1.5]]);
-  P(b, merged('V5s5f', () => both(s => [at(fin([[0, -4.8], [2.2, -7.0], [2.2, -7.9], [0, -7.0]], .24), s * 4.2, y + 1.1, 0, 0, 0, s * -.35), at(fin([[0, -5.0], [1.5, -6.8], [1.5, -7.6], [0, -6.8]], .2), s * 1.2, y + 1.7, 0, 0, 0, s * -.2)])), AU());
+  P(b, merged('V5s5f', () => both(s => [at(fin([[0, -4.8], [2.2, -7.0], [2.2, -7.9], [0, -7.0]], .24), s * 4.2, y + 1.1, 0, 0, 0, s * -.35)])), AU());
   P(b, merged('V5s5e', () => both(s => [at(cyl(.55, .42, .7, 18), s * .8, y + 1.0, -7.4, Math.PI / 2)])), D()); P(b, merged('V5s5eg', () => [...both(s => [at(cyl(.38, .38, .06, 16), s * .8, y + 1.0, -7.77, Math.PI / 2)]), at(loft([{z: -6, w: 1.8, h: .1, n: 4}, {z: 5.6, w: 1.4, h: .1, n: 4}]), 0, y - .08)]), GL());
   P(b, merged('V5s5h', () => both(s => [at(cap(.08, .9), s * .6, y + .75, 7.5, Math.PI / 2 + .1, 0, s * .55)])), GLY());
-  const T = vTurret(b, {w: 3.9, l: 5.0, h: 1.6, y: y + 2.0, z: -1.9, kind: 'rail', blen: 6.6, cal: .19, twin: .72, mat: M2()});
+  const T = vTurret(b, {w: 3.9, l: 5.0, h: 1.6, y: y + 2.0, z: -1.9, kind: 'rail', blen: 6.6, cal: .19, twin: .72, mat: M2(), fin: false});
   for (const s of [-1, 1]) P(T.bar, loft([{z: -.3, w: .18, h: .5, n: 4}, {z: 5.6, w: .18, h: .5, n: 4}]), D(), s * .2, .48, 0);
   P(T.bar, cap(.07, 4.8), GL(), 0, .48, 2.9, Math.PI / 2);
   const aa = vTurret(T.tur, {w: 1.2, l: 1.5, h: .6, y: 1.5, z: -.9, kind: 'gun', blen: 1.7, cal: .075, twin: .17, pitch: -.65, fin: false});

@@ -1,4 +1,5 @@
 // Coarse-grid navigation for the playtest: passability layers, connected areas, A*, shared flow fields for groups, string pulling. Plain data, no three.js.
+import {DMath as Math, sq} from './dmath.js'; // same bits in every browser
 export const LAYERS = ['land', 'sea', 'sub', 'hover', 'amphib'];
 // cell size of the path grid for a map with this side length: 6 m, a little coarser only on the largest maps
 export const navCell = size => Math.max(6, size / 336);
@@ -39,8 +40,8 @@ export class NavGrid {
     this.D = [1, n, -1, -n, n + 1, n - 1, -n - 1, -n + 1]; this.DA = [0, 0, 0, 0, 1, -1, -1, 1]; this.DB = [0, 0, 0, 0, n, n, -n, -n];
     this.open = {}; this.tight = {}; this.areas = {}; this.rooms = {}; this.ver = 1; this.work = 0; this.limit = 1e9; this.later = false; this.fields = new Map(); this.asked = new Map();
     for (const L of LAYERS) { this.open[L] = this.base[L].slice(); this.tight[L] = new Uint8Array(N); this.retouch(L, 0, 0, n - 1, n - 1); }
-    this.g = new Float32Array(N); this.f = new Float32Array(N); this.stamp = new Uint32Array(N); this.closed = new Uint32Array(N); this.gen = 1;
-    this.heap = new Int32Array(N * 4 + 8);
+    const room = () => ({g: new Float32Array(N), f: new Float32Array(N), from: new Int32Array(N), stamp: new Uint32Array(N), closed: new Uint32Array(N), heap: new Int32Array(N * 4 + 8), gen: 0});
+    this.once = room(); this.slow = room(); this.job = null; // slow: a long search that is spread over several steps (job)
   }
   // what the ground allows in these cells (no buildings)
   survey(i0, j0, i1, j1) {
@@ -71,7 +72,7 @@ export class NavGrid {
   // the ground was levelled inside this rectangle (world units): look at it again, buildings stay marked
   refresh(x0, z0, x1, z1) {
     const n = this.n, diff = this.survey(this.ci(x0) - 1, this.cj(z0) - 1, this.ci(x1) + 1, this.cj(z1) + 1); let ch = false;
-    for (const [L, cells] of diff) { const o = this.open[L], b = this.base[L], bl = this.block[L]; let c = false, i0 = n, i1 = 0, j0 = n, j1 = 0; for (const k of this.settleAt(L, cells)) { const v = b[k] && !bl[k] ? 1 : 0; if (v !== o[k]) { o[k] = v; c = true; const i = k % n, j = (k / n) | 0; i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j); } } if (c) { this.retouch(L, i0 - 1, j0 - 1, i1 + 1, j1 + 1); this.areas[L] = this.rooms[L] = null; ch = true; } }
+    for (const [L, cells] of diff) { const o = this.open[L], b = this.base[L], bl = this.block[L]; let c = false, i0 = n, i1 = 0, j0 = n, j1 = 0; const on = [], off = []; for (const k of this.settleAt(L, cells)) { const v = b[k] && !bl[k] ? 1 : 0; if (v !== o[k]) { o[k] = v; c = true; (v ? on : off).push(k); const i = k % n, j = (k / n) | 0; i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j); } } if (c) { this.retouch(L, i0 - 1, j0 - 1, i1 + 1, j1 + 1); this.touched(L, on, off, i0, j0, i1, j1); ch = true; } }
     if (ch) this.ver++;
   }
   retouch(L, i0, j0, i1, j1) {
@@ -97,10 +98,41 @@ export class NavGrid {
   mark(x, z, w, d, layers, delta) {
     const i0 = this.ci(x - w / 2 + .1), i1 = this.ci(x + w / 2 - .1), j0 = this.cj(z - d / 2 + .1), j1 = this.cj(z + d / 2 - .1); let ch = false;
     for (const L of layers) {
-      let c = false; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * this.n + i, b = this.block[L][k] = Math.max(0, this.block[L][k] + delta), o = this.base[L][k] && !b ? 1 : 0; if (o !== this.open[L][k]) { this.open[L][k] = o; c = true; } }
-      if (c) { this.retouch(L, i0 - 1, j0 - 1, i1 + 1, j1 + 1); this.areas[L] = this.rooms[L] = null; ch = true; }
+      let c = false; const on = [], off = []; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * this.n + i, b = this.block[L][k] = Math.max(0, this.block[L][k] + delta), o = this.base[L][k] && !b ? 1 : 0; if (o !== this.open[L][k]) { this.open[L][k] = o; c = true; (o ? on : off).push(k); } }
+      if (c) { this.retouch(L, i0 - 1, j0 - 1, i1 + 1, j1 + 1); this.touched(L, on, off, i0, j0, i1, j1); ch = true; }
     }
     if (ch) this.ver++;
+  }
+  // cells inside this rectangle opened (on) or closed (off): keep `areas` and `rooms` right without going through the whole map again
+  touched(L, on, off, i0, j0, i1, j1) {
+    const n = this.n, o = this.open[L], a = this.areas[L], r = this.rooms[L];
+    if (a && !(on.length ? !off.length && this.joined(a, on) : this.unsplit(L, a, off, i0, j0, i1, j1))) this.areas[L] = null;
+    if (r) { // a change is felt 8 cells away at most
+      i0 = Math.max(1, i0 - 8); j0 = Math.max(1, j0 - 8); i1 = Math.min(n - 2, i1 + 8); j1 = Math.min(n - 2, j1 + 8);
+      for (let j = j0; j <= j1; j++) for (let k = j * n + i0, e = j * n + i1; k <= e; k++) r[k] = o[k] ? Math.min(9, 1 + Math.min(r[k - 1], r[k - n], r[k - n - 1], r[k - n + 1])) : 0;
+      for (let j = j1; j >= j0; j--) for (let k = j * n + i1, e = j * n + i0; k >= e; k--) if (o[k]) r[k] = Math.min(r[k], 1 + Math.min(r[k + 1], r[k + n], r[k + n + 1], r[k + n - 1]));
+    }
+  }
+  // opened cells take the number of the region they touch; false when they join two regions
+  joined(a, on) {
+    const D = this.D, id = a.id, left = new Set(on);
+    for (const s of on) {
+      if (!left.delete(s)) continue; const q = [s]; let c = 0;
+      for (let h = 0; h < q.length; h++) for (let e = 0; e < 4; e++) { const m = q[h] + D[e]; if (left.delete(m)) q.push(m); else if (id[m] && id[m] !== c) { if (c) return false; c = id[m]; } }
+      if (!c) { c = a.size.length; a.size.push(0); } for (const k of q) id[k] = c; a.size[c] += q.length;
+    }
+    return true;
+  }
+  // cells were closed: true when their open neighbours still reach each other close by, so no region fell apart
+  unsplit(L, a, off, i0, j0, i1, j1) {
+    const n = this.n, D = this.D, o = this.open[L], id = a.id, c = id[off[0]], ask = new Set();
+    for (const k of off) { if (id[k] !== c) return false; for (let e = 0; e < 4; e++) if (o[k + D[e]]) ask.add(k + D[e]); }
+    if (ask.size > 1) {
+      const M = 10, s = ask.values().next().value, seen = new Set([s]), q = [s]; ask.delete(s); i0 -= M; j0 -= M; i1 += M; j1 += M;
+      for (let h = 0; h < q.length && ask.size; h++) for (let e = 0; e < 4; e++) { const m = q[h] + D[e], i = m % n, j = (m / n) | 0; if (!o[m] || seen.has(m) || i < i0 || i > i1 || j < j0 || j > j1) continue; seen.add(m); ask.delete(m); q.push(m); }
+      if (ask.size) return false;
+    }
+    for (const k of off) id[k] = 0; a.size[c] -= off.length; return true;
   }
   // connected regions: {id: region of every cell (0 = closed), size: cells per region}
   area(L) {
@@ -157,11 +189,11 @@ export class NavGrid {
       if (F && !F.reach(S, this.limit) && F.hk.length) { this.later = true; return null; } // the shared way is still being worked out: ask again next step
       if (F && F.done[S]) { cells = this.trace(F, S); let a = Math.max(0, cells.length - 40), hit = -1; for (; a < cells.length; a++) if (this.los(L, cells[a] % n, (cells[a] / n) | 0, T % n, (T / n) | 0, false)) { hit = a; break; } if (hit >= 0) { cells.length = hit + 1; cells.push(T); } else { const r = this.astar(L, cells[cells.length - 1], T, big); if (r) cells.push(...r.slice(1)); } }
     }
-    if (!cells) { // the third unit that asks for the same goal gets a shared field built
+    if (!cells && !(this.limit < 1e9 && this.going(L, S, T, big))) { // the third unit that asks for the same goal gets a shared field built
       const key = L + (big | 0) + ':' + T, F = this.fields.get(key), c = (this.asked.get(key) || 0) + 1; if (this.asked.size > 400) this.asked.clear(); this.asked.set(key, c);
-      if ((F && F.ver === this.ver) || c > 2) { const f = this.field(L, big, T); if (f.reach(S, this.limit)) cells = this.trace(f, S); else if (f.hk.length) { this.later = true; return null; } }
+      if (this.limit < 1e9 ? (F && F.ver === this.ver) || c > 2 : F && F.ver === this.ver && F.done[S]) { const f = this.field(L, big, T); if (f.reach(S, this.limit)) cells = this.trace(f, S); else if (f.hk.length) { this.later = true; return null; } }
     }
-    if (!cells) cells = this.astar(L, S, T, big); if (!cells) { this.partial = true; return null; }
+    if (!cells) cells = this.astar(L, S, T, big); if (this.later) return null; if (!cells) { this.partial = true; return null; }
     const out = this.pull(L, cells, big); out[out.length - 1] = end; return out;
   }
   field(L, big, T) {
@@ -169,19 +201,24 @@ export class NavGrid {
     this.fields.delete(key); if (this.fields.size >= 14) this.fields.delete(this.fields.keys().next().value); this.fields.set(key, F = new Field(this, L, big, T)); return F;
   }
   trace(F, S) { const c = [S]; for (let k = S; k !== F.T && c.length < 4000;) { k = F.to[k]; if (k < 0) break; c.push(k); } this.work += 40; return c; }
-  // cells of the cheapest way from S to T (same region, so there always is one)
+  // is a search for this trip under way? (the unit may have moved on a little since it began)
+  going(L, S, T, big) { const j = this.job, n = this.n; return j && j.ver === this.ver && j.L === L && j.T === T && j.big === big && Math.abs(S % n - j.S % n) < 4 && Math.abs(((S / n) | 0) - ((j.S / n) | 0)) < 4 ? j : null; }
+  // cells of the cheapest way from S to T (same region, so there always is one). With this.limit set it stops after so many cells, sets `later` and goes on at the next call
   astar(L, S, T, big) {
-    if (S === T) return [S]; const n = this.n, ti = T % n, tj = (T / n) | 0, open = this.open[L], tight = this.tight[L], room = big ? this.room(L) : null, gen = ++this.gen, g = this.g, f = this.f, from = this.from, stamp = this.stamp, closed = this.closed, heap = this.heap; let hn = 0, found = false;
-    const H = k => { const dx = Math.abs(k % n - ti), dz = Math.abs(((k / n) | 0) - tj); return Math.max(dx, dz) + .414 * Math.min(dx, dz); };
-    const push = k => { let i = hn++; while (i > 0) { const p = (i - 1) >> 1; if (f[heap[p]] <= f[k]) break; heap[i] = heap[p]; i = p; } heap[i] = k; };
-    const pop = () => { const top = heap[0], last = heap[--hn]; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= hn) break; if (c + 1 < hn && f[heap[c + 1]] < f[heap[c]]) c++; if (f[heap[c]] >= f[last]) break; heap[i] = heap[c]; i = c; } heap[i] = last; return top; };
-    stamp[S] = gen; g[S] = 0; f[S] = H(S); from[S] = -1; push(S);
+    if (S === T) return [S]; const n = this.n, ti = T % n, tj = (T / n) | 0, open = this.open[L], tight = this.tight[L], room = big ? this.room(L) : null, part = this.limit < 1e9, W = part ? this.slow : this.once, {g, f, from, stamp, closed, heap} = W, cap = heap.length, D = this.D, DA = this.DA, DB = this.DB;
+    const old = part ? this.going(L, S, T, big) : null, gen = old ? W.gen : ++W.gen; let hn = 0, found = false, left = part ? this.limit : 1e9; if (part) this.job = null;
+    if (old) hn = old.hn; else { const dx = Math.abs(S % n - ti), dz = Math.abs(((S / n) | 0) - tj); stamp[S] = gen; g[S] = 0; f[S] = Math.max(dx, dz) + .414 * Math.min(dx, dz); from[S] = -1; heap[hn++] = S; }
     while (hn > 0) {
-      const k = pop(); if (closed[k] === gen) continue; closed[k] = gen; this.work++; if (k === T) { found = true; break; }
+      if (left-- <= 0) { this.job = {L, S: old ? old.S : S, T, big, ver: this.ver, hn}; this.later = true; return null; }
+      const k = heap[0], last = heap[--hn], fl = f[last]; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= hn) break; let fc = f[heap[c]]; if (c + 1 < hn) { const f2 = f[heap[c + 1]]; if (f2 < fc) { c++; fc = f2; } } if (fc >= fl) break; heap[i] = heap[c]; i = c; } heap[i] = last;
+      if (closed[k] === gen) continue; closed[k] = gen; this.work++; if (k === T) { found = true; break; } const gk = g[k];
       for (let q = 0; q < 8; q++) {
-        const m = k + this.D[q]; if (!open[m] || closed[m] === gen) continue; if (q > 3 && (!open[k + this.DA[q]] || !open[k + this.DB[q]])) continue;
-        const t = tight[m], ng = g[k] + (q > 3 ? 1.414 : 1) + (t === 2 ? HUG : 0) + (big && room[m] <= big ? NARROW * (big + 1 - room[m]) : 0);
-        if (stamp[m] !== gen || ng < g[m]) { stamp[m] = gen; g[m] = ng; from[m] = k; f[m] = ng + H(m) * 1.05; if (hn < heap.length) push(m); }
+        const m = k + D[q]; if (!open[m] || closed[m] === gen) continue; if (q > 3 && (!open[k + DA[q]] || !open[k + DB[q]])) continue;
+        const ng = gk + (q > 3 ? 1.414 : 1) + (tight[m] === 2 ? HUG : 0) + (big && room[m] <= big ? NARROW * (big + 1 - room[m]) : 0);
+        if (stamp[m] !== gen || ng < g[m]) {
+          stamp[m] = gen; g[m] = ng; from[m] = k; const mj = (m / n) | 0, dx = Math.abs(m - mj * n - ti), dz = Math.abs(mj - tj); f[m] = ng + (dx > dz ? dx + .414 * dz : dz + .414 * dx) * 1.05;
+          if (hn < cap) { const v = f[m]; let i = hn++; while (i > 0) { const p = (i - 1) >> 1; if (f[heap[p]] <= v) break; heap[i] = heap[p]; i = p; } heap[i] = m; }
+        }
       }
     }
     if (!found) return null; const cells = []; for (let k = T; k !== -1; k = from[k]) cells.push(k); return cells.reverse();
@@ -196,7 +233,7 @@ export class NavGrid {
   slots(L, tx, tz, sizes, taken = [], dir = 0, back = [], margin = null) {
     const n = this.n, o = this.open[L], tg = this.tight[L], c = this.cell, n2 = n * 2, f = c / 2, T = this.cj(tz) * n + this.ci(tx); if (!o[T]) return null;
     // candidate points: four per cell, spreading from the goal over open ground only
-    const seen = this.sl ||= new Int32Array(n * n), at = this.sp ||= new Int32Array(n2 * n2), q = [T], need = Math.min(9000, sizes.reduce((a, s) => a + (s + 2) ** 2, 0) / (c * c) * 1.9 + 24 + taken.length * 2); seen.fill(0); at.fill(0); seen[T] = 1;
+    const seen = this.sl ||= new Int32Array(n * n), at = this.sp ||= new Int32Array(n2 * n2), q = [T], need = Math.min(9000, sizes.reduce((a, s) => a + sq(s + 2), 0) / (c * c) * 1.9 + 24 + taken.length * 2); seen.fill(0); at.fill(0); seen[T] = 1;
     for (let h = 0; h < q.length && q.length < need; h++) { const k = q[h], d = seen[k] + 1; for (let e = 0; e < 4; e++) { const m = k + this.D[e]; if (o[m] && !seen[m]) { seen[m] = d; q.push(m); } } }
     const N = q.length * 4, X = new Float32Array(N + 1), Z = new Float32Array(N + 1), S = new Float32Array(N + 1), A = new Float32Array(N + 1), room = new Float32Array(N + 1).fill(1e9), G = new Uint8Array(N + 1), K0 = new Uint8Array(N + 1), wide = margin ? this.room(L) : null, sn = Math.sin(dir), cs = Math.cos(dir), x0 = this.q.x0 + f / 2, z0 = this.q.z0 + f / 2; let p = 1;
     for (const k of q) { const i = k % n, j = (k / n) | 0, way = (seen[k] - 1) * c * .72; for (let u = 0; u < 2; u++) for (let v = 0; v < 2; v++) { const x = x0 + (i * 2 + u) * f, z = z0 + (j * 2 + v) * f; at[(j * 2 + v) * n2 + i * 2 + u] = p; X[p] = x; Z[p] = z; S[p] = Math.max(Math.hypot(x - tx, z - tz), way); A[p] = (x - tx) * sn + (z - tz) * cs; G[p] = tg[k]; K0[p] = margin ? wide[k] : 0; p++; } }

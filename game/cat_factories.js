@@ -48,17 +48,6 @@ const KINDS = [
       ['Delta Deck', 'Swept deck with side fins and a horned watch house.'],
       ['Hive Wall', 'Honeycomb hangar wall under a swept fin.'],
       ['Halo Field', 'Great deck before four horns that hold a burning core.']]},
-  {key: 'harbor', cat: 'Harbors', label: 'Harbor (shipyard)', where: 'shore',
-    a: [
-      ['Anchor Slip', 'Two short piers, a boathouse and a jib crane.'],
-      ['Anchor Hall', 'Boat hall: half vault behind, open arches in front.'],
-      ['Anchor Dockyard', 'Portal crane rolls over the slip between two workshops.'],
-      ['Anchor Citadel', 'Naval keep between two hammerhead cranes.']],
-    v: [
-      ['Shear-leg Jetty', 'Two finger floats and a curved lift arm.'],
-      ['Scale Boathouse', 'Four overlapping shells roof the slip.'],
-      ['Rib Cradle', 'Tall ribs arch over the slip with a crane between them.'],
-      ['Ring Slip', 'A travelling half ring straddles the slip between giant horns.']]},
   {key: 'sub_yard', cat: 'Submarine yards', label: 'Submarine yard', where: 'water',
     a: [
       ['Deepwell Lift', 'Two cantilever arms and a cradle rail reach over open water.'],

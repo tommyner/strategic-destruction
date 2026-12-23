@@ -76,7 +76,7 @@ export function createHUD(root, styleId = 'console', opts = {}) {
   const id = ++uid, t0 = performance.now();
   const S = {style: LAYOUT[styleId] ? styleId : 'console', faction: opts.faction || 'a', res: null, sel: [], selPick: null, selSig: null, selNote: '', alerts: [], buildHtml: null, ordHtml: null, qHtml: null, scroll: {}, page: {}, accent: null,
     build: [], buildPick: null, tab: 'eco', orders: DEFAULT_ORDERS.map(o => ({...o})), orderPick: null, time: null, feed: [],
-    draw: null, mmFns: opts.onMinimap ? [opts.onMinimap] : [], menuOpen: false};
+    about: (() => { try { return localStorage.getItem('sh-about') !== 'off'; } catch (e) { return true; } })(), draw: null, mmFns: opts.onMinimap ? [opts.onMinimap] : [], menuOpen: false};
   const el = document.createElement('div'); el.className = 'shh';
   root.appendChild(el);
   // ---------- pictures ----------
@@ -132,7 +132,7 @@ export function createHUD(root, styleId = 'console', opts = {}) {
       mf.addEventListener('pointerup', e => { if (drag) pick(e); drag = false; }); mf.addEventListener('contextmenu', e => e.preventDefault()); mf.addEventListener('pointercancel', () => drag = false);
       return d;
     },
-    sel() { const d = document.createElement('div'); d.className = 'pn b-sel'; d.innerHTML = '<div class="sc"></div>'; d.querySelector('.sc').onclick = e => { const b = e.target.closest('[data-id]'); if (b) S.selPick?.(b.dataset.id, e); }; return d; },
+    sel() { const d = document.createElement('div'); d.className = 'pn b-sel'; d.innerHTML = '<div class="sc"></div>'; d.querySelector('.sc').onclick = e => { const b = e.target.closest('[data-id]'); if (b) S.selPick?.(b.dataset.id, e); else if (e.target.closest('.ib')) { S.about = !S.about; try { localStorage.setItem('sh-about', S.about ? 'on' : 'off'); } catch (x) { /* private mode */ } renderAbout(); } }; return d; },
     ord() {
       const d = document.createElement('div'); d.className = 'pn b-ord'; d.innerHTML = '<div class="og"></div>';
       d.querySelector('.og').onclick = e => { const b = e.target.closest('button'); if (b) pickOrder(b.dataset.id); };
@@ -171,13 +171,14 @@ export function createHUD(root, styleId = 'console', opts = {}) {
       for (const b of blocks) { const n = B[b](); if (heads[b]) { const h = document.createElement('div'); h.className = 'ph'; h.textContent = heads[b]; n.prepend(h); } dk.appendChild(n); R[b] = n; }
     }
     const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; el.appendChild(tip); R.tip = tip;
+    const ab = document.createElement('div'); ab.className = 'tip about'; ab.hidden = true; el.appendChild(ab); R.about = ab; S.abSig = '';
     const pause = document.createElement('div'); pause.className = 'scrim'; pause.hidden = !S.menuOpen; el.appendChild(pause); R.scrim = pause;
     pause.onclick = () => toggleMenu(false);
     R.canvas = R.mini.querySelector('canvas'); R.ctx = R.canvas.getContext('2d');
     R.resEls = {m: R.res.querySelector('[data-r=m]'), e: R.res.querySelector('[data-r=e]')};
     { const a = document.createElement('div'); a.className = 'dock d-alert'; a.innerHTML = '<div class="al" role="alert"></div>'; el.appendChild(a); R.alerts = a.firstChild; }
     S.selSig = S.buildHtml = S.ordHtml = S.qHtml = null;
-    fit(); renderRes(); renderTime(); renderSel(); renderOrders(); renderQueue(); renderBuild(); renderFeed(); renderAlerts(); sizeCanvas(); moreHint();
+    fit(); renderRes(); renderTime(); renderSel(); renderOrders(); renderQueue(); renderBuild(); renderFeed(); renderAlerts(); sizeCanvas(); moreHint(); renderAbout();
     if (S.menuOpen) toggleMenu(true);
   }
   function applyFaction() {
@@ -234,7 +235,7 @@ export function createHUD(root, styleId = 'console', opts = {}) {
       if (!list.length) box.innerHTML = `<div class="none">${svg('move')}<b>Nothing selected</b><span>Click a unit or draw a box</span></div>`;
       else if (list.length === 1) {
         const u = list[0], v = Math.max(0, Math.min(3, u.vet || 0));
-        box.innerHTML = `<div class="card"><div class="cp">${pic(u.id, facOf(u), u.icon)}${tierB(u.tier)}${badge(u.state)}</div>
+        box.innerHTML = `<div class="card"><div class="cp">${pic(u.id, facOf(u), u.icon)}${tierB(u.tier)}${badge(u.state)}<button class="ib" title="What it does: show or hide" aria-label="What it does">i</button></div>
           <div class="cd"><b class="cn">${esc(u.label || u.id)}</b><span class="cs">${esc(u.sub || (FACTIONS[u.faction || S.faction]?.name || ''))}</span>
           ${u.noVet ? '' : `<div class="vet" title="Veterancy ${v} of 3">${[0, 1, 2].map(i => `<i class="${i < v ? 'on' : ''}">${svg(S.style === 'cartoon' ? 'star' : 'chevron')}</i>`).join('')}<em>${['Recruit', 'Veteran', 'Elite', 'Ace'][v]}</em></div>`}
           <div class="hp"><i></i></div><span class="hpn"></span><span class="cx"></span>${u.progress != null ? '<div class="pg"><i></i><b></b></div>' : ''}</div></div>`;
@@ -254,12 +255,39 @@ export function createHUD(root, styleId = 'console', opts = {}) {
       box.querySelectorAll('.tile').forEach((b, i) => { const g = groups[i]; if (!g) return; const f = g.hp / (g.max || 1); const m = b.querySelector('.mhp i'); m.style.width = (f * 100).toFixed(0) + '%'; m.dataset.l = f < .3 ? 'low' : f < .6 ? 'mid' : ''; });
     }
   }
+  // ---------- what the selected gun, building or unit does ----------
+  const facts = I => `${I.use.length ? `<div class="us">${I.use.map(t => { const m = /^(\S{1,3}): (.*)$/.exec(t); return `<span>${m ? `<kbd>${esc(m[1])}</kbd>${esc(m[2])}` : esc(t)}</span>`; }).join('')}</div>` : ''}
+      ${I.rows.length ? `<dl>${I.rows.map(([k, x]) => `<div><dt>${esc(k)}</dt><dd>${esc(x)}</dd></div>`).join('')}</dl>` : ''}
+      ${I.hits ? `<div class="th2"><em>Can hit</em>${esc(I.hits)}</div>` : ''}${I.good ? `<div class="tg2"><em>Good against</em>${esc(I.good)}</div>` : ''}${I.bad ? `<div class="tb2"><em>Weak against</em>${esc(I.bad)}</div>` : ''}`;
+  function renderAbout() {
+    const n = R.about; if (!n) return; const u = S.sel[0], one = u && S.sel.every(x => x.id === u.id && x.faction === u.faction), I = one && S.about ? infoOf(u.id, facOf(u)) : null, own = !String(u?.sub || '').startsWith('Enemy');
+    R.sel?.querySelector('.ib')?.classList.toggle('on', S.about); if (!I || R.tip && !R.tip.hidden) { n.hidden = true; return; }
+    const sig = [u.id, facOf(u), own, S.style, el.clientWidth, el.clientHeight, R.sel.offsetTop, R.sel.offsetHeight, R.sel.closest('.dock')?.offsetTop, R.build?.offsetHeight, S.feed.length > 0, S.alerts.length].join('|'); if (sig === S.abSig) { n.hidden = +n.dataset.over > 40; return; } S.abSig = sig;
+    n.innerHTML = `<div class="th"><b>${esc(u.label || I.d.label)}</b>${tierB(u.tier)}</div><p>${esc(I.what)}</p>${facts(own ? I : {...I, use: []})}`; n.hidden = false; placeAbout(n);
+  }
+  // beside or above the panel of the selection, where it covers no other part of the interface; in a small window without the table, then with the sentences alone
+  function placeAbout(n) {
+    const er = el.getBoundingClientRect(), root = el.closest('.pl-root') || el, box = q => { const r = q.getBoundingClientRect(); return r.width && r.height ? {x: r.left - er.left, y: r.top - er.top, w: r.width, h: r.height} : null; };
+    const taken = [...el.querySelectorAll('.pn'), ...el.querySelectorAll('.msg,.ab'), ...root.querySelectorAll('.pl-hint,.pl-speed')].map(box).filter(Boolean), s = box(R.sel), d = box(R.sel.closest('.dock') || R.sel); if (!s) { n.hidden = true; return; }
+    let best = null;
+    for (const k of ['', 'mid', 'min']) {
+      n.dataset.k = k; const w = n.offsetWidth, h = n.offsetHeight, X = v => Math.max(4, Math.min(er.width - w - 4, v)), Y = v => Math.max(4, Math.min(er.height - h - 4, v)), c = [];
+      const xs = [s.x, s.x + s.w - w, d.x - w - 8, d.x + d.w + 8, s.x - w - 8, s.x + s.w + 8], ys = [s.y, s.y + s.h - h, d.y - h - 8, s.y - h - 8, er.height - h - 8]; for (const t of taken) ys.push(t.y - h - 8, t.y + t.h + 8);
+      for (const x of xs) for (const y of ys) { const q = {k, x: X(x), y: Y(y)}; q.o = taken.reduce((a, t) => a + Math.max(0, Math.min(q.x + w, t.x + t.w) - Math.max(q.x, t.x)) * Math.max(0, Math.min(q.y + h, t.y + t.h) - Math.max(q.y, t.y)), 0); q.c = q.o * 100 + Math.hypot(q.x + w / 2 - s.x - s.w / 2, q.y + h / 2 - s.y - s.h / 2); c.push(q); }
+      const q = c.reduce((a, b) => b.c < a.c ? b : a); if (!best || q.o < best.o - 1) best = q; if (best.o < 1) break;
+    }
+    n.dataset.k = best.k; n.dataset.over = Math.round(best.o); n.style.left = best.x + 'px'; n.style.top = best.y + 'px'; if (best.o > 40) n.hidden = true; // no free place in a very small window: orders come first
+  }
+  // a button that is pressed right now is not replaced under the finger, or the click would be lost; the panel is drawn again after the release
+  function held(k) { if (!S.held?.isConnected || !R[k]?.contains(S.held)) return false; S.heldLate = true; return true; }
+  const onHold = e => { S.held = e.target.closest?.('button') || null; }, onFree = () => { if (S.held) setTimeout(() => { S.held = null; if (S.heldLate) { S.heldLate = false; renderOrders(); renderBuild(); } }, 0); };
+  el.addEventListener('pointerdown', onHold); addEventListener('pointerup', onFree); addEventListener('pointercancel', onFree);
   // ---------- orders ----------
   function renderOrders() {
     const g = R.ord?.querySelector('.og'); if (!g) return;
     const n = S.orders.length, html = S.orders.map(o => `<button data-id="${esc(o.id)}" class="ob${o.active ? ' on' : ''}${o.group ? ' tg' : ''}" ${o.disabled ? 'disabled' : ''} title="${esc(o.title || o.label)}${o.key ? ' (' + o.key + ')' : ''}" aria-pressed="${!!o.active}">${svg(o.icon || o.id)}<span class="ol">${esc(o.label)}</span>${o.key ? `<kbd>${esc(o.key)}</kbd>` : ''}</button>`).join('');
-    if (html === S.ordHtml) return; const ks = S.orders.map(o => o.key).join(); if (ks !== S.ordKeys) { S.ordKeys = ks; if (R.build) queueMicrotask(renderBuild); } S.ordHtml = html; g.innerHTML = html; // untouched buttons keep a click that is under way
-    g.dataset.n = n; g.style.setProperty('--on', n > 5 ? 5 : Math.max(1, n)); if (PAGED[S.style] && R.build && pageSize() !== S.per) renderBuild();
+    if (html === S.ordHtml || held('ord')) return; const ks = S.orders.map(o => o.key).join(); if (ks !== S.ordKeys) { S.ordKeys = ks; if (R.build) queueMicrotask(renderBuild); } S.ordHtml = html; g.innerHTML = html; // untouched buttons keep a click that is under way
+    g.dataset.n = n; R.ord.dataset.w = n > 12 ? 5 : n > 9 ? 4 : 3; g.style.setProperty('--on', n > 5 ? 5 : Math.max(1, n)); if (PAGED[S.style] && R.build && pageSize() !== S.per) renderBuild();
   }
   function pickOrder(oid) {
     const o = S.orders.find(x => x.id === oid); if (!o || o.disabled) return;
@@ -295,7 +323,7 @@ export function createHUD(root, styleId = 'console', opts = {}) {
     }).join('') || `<div class="empty">${svg('builder')}<b>Nothing to build here</b><span>Select a builder or a factory</span><ul><li><kbd>${GK.home[1]}</kbd>${GK.home[0]}</li><li><kbd>${GK.idle[1]}</kbd>${GK.idle[0]}</li></ul></div>`;
     const g = R.build.querySelector('.bgrid'), key = S.tab + '|' + pg + '|' + S.faction + '|' + html;
     // only touch the page when something changed, so hovering and clicking survive frequent updates
-    if (key !== S.buildHtml) {
+    if (key !== S.buildHtml && !held('build')) {
       S.buildHtml = key; g.innerHTML = html; g.scrollTop = S.scroll[S.tab] || 0; moreHint();
       if (pics) for (const it of all) pics.get(it.id, S.faction); fillPics(g);
       const f = R.build.querySelector('.bpg'); f.innerHTML = pages > 1 ? Array.from({length: pages}, (_, i) => `<button data-p="${i}" class="${i === pg ? 'on' : ''}" aria-label="Page ${i + 1}" title="Page ${i + 1} (mouse wheel, or click the tab again)">${i + 1}</button>`).join('') : '';
@@ -342,10 +370,9 @@ export function createHUD(root, styleId = 'console', opts = {}) {
     R.tip.innerHTML = `<div class="th"><b>${esc(it.label)}</b>${tierB(it.tier)}</div>
       ${I?.what ? `<p>${esc(I.what)}</p>` : it.desc ? `<p>${esc(it.desc)}</p>` : ''}
       <div class="tr"><span class="cm${nm ? ' no' : ''}">${svg('metal')}${fmt(c.m)}</span><span class="ce${ne ? ' no' : ''}">${svg('energy')}${fmt(c.e)}</span>${it.time ? `<span class="tt" title="Build time with the current builder">${svg('clock')}${it.time >= 60 ? Math.floor(it.time / 60) + 'm ' + String(Math.round(it.time % 60)).padStart(2, '0') + 's' : Math.round(it.time) + 's'}</span>` : ''}</div>
-      ${I?.rows.length ? `<dl>${I.rows.map(([k, x]) => `<div><dt>${esc(k)}</dt><dd>${esc(x)}</dd></div>`).join('')}</dl>` : ''}
-      ${I?.good ? `<div class="tg2"><em>Good against</em>${esc(I.good)}</div>` : ''}${I?.bad ? `<div class="tb2"><em>Weak against</em>${esc(I.bad)}</div>` : ''}
+      ${I ? facts({...I, use: []}) : ''}
       ${it.locked ? `<div class="tl">${svg('lock')}${esc(it.lockedReason || 'Locked: needs a higher tier')}</div>` : `${nm || ne ? `<div class="tl">${svg('warn')}Costs more ${nm && ne ? 'metal and energy' : nm ? 'metal' : 'energy'} than you have stored: work may slow down</div>` : ''}<div class="tk">${unit ? 'Click to queue, Shift for five, right-click removes' : 'Click, then pick a place'}${key ? ` · key ${esc(key)} · ${GK.menu[1]}: next page` : ''}</div>`}`;
-    R.tip.hidden = false;
+    R.tip.hidden = false; if (R.about) R.about.hidden = true;
     const er = el.getBoundingClientRect(), br = b.getBoundingClientRect(), tr = R.tip.getBoundingClientRect();
     // beside a narrow column, above a wide bottom bar: never on top of the tabs, the orders or the buttons
     const dk = (R.build.closest('.dock') || R.build).getBoundingClientRect(); let x, y;
@@ -353,7 +380,7 @@ export function createHUD(root, styleId = 'console', opts = {}) {
     else { x = br.left - er.left + br.width / 2 - tr.width / 2; y = Math.min(dk.top, R.build.getBoundingClientRect().top) - er.top - tr.height - 8; }
     R.tip.style.left = Math.max(4, Math.min(er.width - tr.width - 4, x)) + 'px'; R.tip.style.top = Math.max(4, y) + 'px';
   }
-  function hideTip() { if (R.tip) R.tip.hidden = true; }
+  function hideTip() { if (R.tip && !R.tip.hidden) { R.tip.hidden = true; renderAbout(); } }
   // ---------- feed ----------
   const ICK = {info: 'info', warn: 'warn', alert: 'alert', good: 'check', bad: 'alert', error: 'alert', success: 'check'};
   function renderFeed() {
@@ -418,10 +445,10 @@ export function createHUD(root, styleId = 'console', opts = {}) {
     const s = Math.max(.86, Math.min(1.5, Math.min(w / 1280, h / 720)));
     el.style.fontSize = (13 * s).toFixed(2) + 'px';
     el.dataset.compact = w / (13 * s) < 92 ? '1' : '';
-    el.dataset.short = h / (13 * s) < 56 ? '1' : '';
+    el.dataset.short = h / (13 * s) < 56 ? '1' : ''; el.dataset.low = h / (13 * s) < 44 ? '1' : ''; // low: a small window or a large browser zoom
     el.closest('.pl-root')?.style.setProperty('--hud-fs', el.style.fontSize); // the speed bar and hints of play_tab.js follow the size
   }
-  const ro = new ResizeObserver(() => { fit(); sizeCanvas(); hideTip(); if (PAGED[S.style]) renderBuild(); moreHint(); }); ro.observe(el);
+  const ro = new ResizeObserver(() => { fit(); sizeCanvas(); hideTip(); if (PAGED[S.style]) renderBuild(); moreHint(); S.abSig = ''; renderAbout(); }); ro.observe(el);
   // ---------- hotkeys (opt-in) ----------
   function onKey(e) {
     if (e.target.closest?.('input,textarea,select,[contenteditable]') || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -444,24 +471,24 @@ export function createHUD(root, styleId = 'console', opts = {}) {
   const api = {
     el, get minimapCanvas() { return R.canvas; },
     setResources(r) { S.res = {...S.res, ...r}; renderRes(); patchBuild(); },
-    setSelection(list, onPick, note = '') { S.selNote = note; S.sel = Array.isArray(list) ? list : list ? [list] : []; if (onPick) S.selPick = onPick; renderSel(); renderQueue(); patchBuild(); },
+    setSelection(list, onPick, note = '') { S.selNote = note; S.sel = Array.isArray(list) ? list : list ? [list] : []; if (onPick) S.selPick = onPick; renderSel(); renderQueue(); patchBuild(); renderAbout(); },
     setBuildMenu(items, onPick) {
       S.build = items || []; if (onPick) S.buildPick = onPick;
       if (!itemsOf(S.tab).length) { const t = TABS.find(([k]) => itemsOf(k).length); if (t) S.tab = t[0]; }
-      renderBuild();
+      renderBuild(); renderAbout();
     },
     pressBuild, nextPage, relabel() { renderBuild(); },
     setMinimap(fn) { S.draw = fn; last = 0; },
     onMinimap(fn) { S.mmFns.push(fn); },
     message, alert, dismissAlert,
     setTime(t) { S.time = {...S.time, ...t}; renderTime(); },
-    setOrders(buttons, onPick) { if (buttons) S.orders = buttons.map(o => ({...o})); if (onPick) S.orderPick = onPick; renderOrders(); },
+    setOrders(buttons, onPick) { if (buttons) S.orders = buttons.map(o => ({...o})); if (onPick) S.orderPick = onPick; renderOrders(); renderAbout(); },
     setStyle(sid) { if (!LAYOUT[sid] || sid === S.style) return; S.style = sid; hideTip(); mount(); },
     setFaction(f) { if (!FACTIONS[f]) return; S.faction = f; el.dataset.f = f; applyFaction(); S.selSig = S.qHtml = null; renderSel(); renderQueue(); renderBuild(); },
     setAccent(a) { S.accent = a || null; applyFaction(); },
     repaint() { pics?.refresh(); }, get pictures() { return pics?.stats() || null; },
     get style() { return S.style; }, get faction() { return S.faction; },
-    destroy() { cancelAnimationFrame(raf); ro.disconnect(); removeEventListener('keydown', onKey); offPics?.(); if (own) pics?.dispose(); el.remove(); }
+    destroy() { cancelAnimationFrame(raf); ro.disconnect(); removeEventListener('keydown', onKey); removeEventListener('pointerup', onFree); removeEventListener('pointercancel', onFree); offPics?.(); if (own) pics?.dispose(); el.remove(); }
   };
   return api;
 }

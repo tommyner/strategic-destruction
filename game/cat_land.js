@@ -17,7 +17,7 @@ export const CATALOG = [
     {name: 'Harrow Ascendant', role: 'Upgrade: longer rail lance, broad back wings and a plasma pod.', stats: [3, 4, 4, 4], size: '≈ 12 m tall'}),
   E('commander_t3', 'Commander', 3, 'Commander Mk III',
     {name: 'Warden Paragon', role: 'Upgrade: a Lance on each arm, two heavy guns over the shoulders, missile rack and reactor halo.', stats: [5, 2, 5, 2], size: '≈ 15 m tall'},
-    {name: 'Harrow Apex', role: 'Upgrade: four legs, two shoulder beam cannons and an orbiting ring of blade drones.', stats: [4, 4, 5, 4], size: '≈ 15 m tall'}),
+    {name: 'Harrow Apex', role: 'Upgrade: four legs and two shoulder beam cannons.', stats: [4, 4, 5, 4], size: '≈ 15 m tall'}),
 
   E('builder_bot', 'Robots', 1, 'Construction robot',
     {name: 'Mason constructor', role: 'Stooped loader with a folding nozzle arm and a grab.', stats: [2, 2, 1, 2]},

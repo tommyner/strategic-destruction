@@ -1,5 +1,6 @@
 // Metal deposit and geothermal vent markers: outcrop, terrain-draped ring, light shaft, glints, surface buoys,
 // and the "free node" arrows shown while an extractor is being placed. Owned by the level agent.
+import {DMath as Math} from './dmath.js'; // same bits in every browser
 import * as THREE from 'three';
 import {instanceKit} from './map_veg.js';
 

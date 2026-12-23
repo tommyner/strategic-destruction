@@ -20,7 +20,6 @@ const I = {
   bot_lab: '<path class="s" d="M3 21V10l4.5-3 4.5 3 4.5-3L21 10v11z"/><path d="M3 21V10l4.5-3 4.5 3 4.5-3L21 10v11M2 21h20"/><rect x="9" y="12.5" width="6" height="5" rx="1.2"/><path d="M10.8 15h.01M13.2 15h.01M12 12.5v-1.5M9 21v-3.5M15 21v-3.5"/>',
   tank_factory: '<path class="s" d="M3 21V11l6-4v4l6-4v4l6-4v14z"/><path d="M3 21V11l6-4v4l6-4v4l6-4v14M2 21h20"/><rect x="6.5" y="15.5" width="11" height="3" rx="1.5"/><path d="M9.5 15.5v-2h4.5v2M14 14.5h4"/>',
   airfield: '<path class="s" d="M2 18l4-5h16l-4 5z"/><path d="M2 18l4-5h16l-4 5zM8.5 15.5h2M13 15.5h2"/><path class="f" d="M12 2.5c.7 0 1 .8 1 1.6v2.6l5 2.6v1.4l-5-1.3v2.2l1.6 1.1v1.1L12 13.3l-2.6.5v-1.1L11 11.6V9.4L6 10.7V9.3l5-2.6V4.1c0-.8.3-1.6 1-1.6z"/>',
-  harbor: '<circle cx="12" cy="5" r="2"/><path d="M12 7v13M8 10.5h8M4.5 13c0 4.2 3.4 7 7.5 7s7.5-2.8 7.5-7M4.5 13l-1.5 1.5M4.5 13l1.6 1.4M19.5 13l1.5 1.5M19.5 13l-1.6 1.4"/>',
   sub_yard: '<path class="s" d="M3 15c0-1.9 3.6-3.4 9-3.4s9 1.5 9 3.4-3.6 3.4-9 3.4-9-1.5-9-3.4z"/><path d="M3 15c0-1.9 3.6-3.4 9-3.4s9 1.5 9 3.4-3.6 3.4-9 3.4-9-1.5-9-3.4zM10 11.6V8.5h4v3.2M12 8.5V5.5M1.5 21.5c2-1.3 3.5-1.3 5 0s3.5 1.3 5 0 3.5-1.3 5 0 3.5 1.3 5 0M1.5 4c2-1.3 3.5-1.3 5 0"/>',
   naval_platform: '<path class="s" d="M3 15h18l-2 3H5z"/><path d="M3 15h18l-2 3H5zM6 15V9h3v6M9 7h9M9 7l-3 2M17 7v5M17 12l-1.2 1.4M17 12l1.2 1.4M1.5 21.5c2-1.3 3.5-1.3 5 0s3.5 1.3 5 0 3.5-1.3 5 0 3.5 1.3 5 0"/>',
   // defence
@@ -136,12 +135,15 @@ const I = {
 
 // engineers show what they are plus a wrench; every tier-4 or advanced twin keeps its own drawing above
 const withWrench = b => `<g transform="translate(-.5 -1) scale(.8)">${I[b]}</g><g transform="translate(11.800 11.800) scale(.52)" style="stroke-width:3">${I.builder}</g>`;
+const BARS = '<path d="M3 4.500h7M3 7.500h7" style="stroke-width:2"/>'; // tier 2 twin
 Object.assign(I, {
   patrol_seaplane: '<path class="s" d="M2 8.500h20v2.600H2z"/><path d="M2 8.500h20v2.600H2zM10.600 3.500h2.800v13h-2.800zM9 16.500h6v2H9zM6 12.500v7.500M18 12.500v7.500M4.800 13.500l1.200-2 1.200 2v6.500H4.800zM16.800 13.500l1.200-2 1.200 2v6.500h-2.400z"/>',
   torpedo_seaplane: '<path class="s" d="M12 2l1.600 5.500L22 10v2.500l-8.400-.8L13 17l3 2v1.500H8V19l3-2-.6-5.300-8.400.8V10l8.400-2.500z"/><path d="M12 2l1.600 5.500L22 10v2.500l-8.400-.8L13 17l3 2v1.500H8V19l3-2-.6-5.300-8.400.8V10l8.400-2.500zM7 14v7M17 14v7"/><path class="f" d="M6 14.500h2v5H6zM16 14.500h2v5h-2z"/>',
   flying_boat: '<path class="s" d="M3 13h15l4-4v5l-3.500 4.500H7z"/><path d="M3 13h15l4-4v5l-3.500 4.500H7zM2 7.500h14v2H2zM8 9.500V13M12 9.500V13M4.500 5.500v2M9 5.500v2M13.500 5.500v2"/><path d="M2 21.500c2 0 2-1 4-1s2 1 4 1 2-1 4-1 2 1 4 1 2-1 4-1"/>',
   air_pad: '<path class="s" d="M4 4h16v16H4z"/><path d="M4 4h16v16H4zM12 4v3M12 17v3M4 12h3M17 12h3"/><path class="f" d="M10.800 8h2.400v2.800H16v2.400h-2.800V16h-2.400v-2.800H8v-2.400h2.800z"/>',
-  land: '<path d="M3 20h18M12 3v11M7.500 9.800L12 14.300l4.500-4.500"/>', perch: '<path d="M3 20h18M5 15l14-2M9 14.500L7 8l9 5.500"/>', circling: '<path d="M19.500 12a7.500 7.500 0 1 1-2.700-5.800M17 2.500v4h-4"/>', builder_bot: withWrench('bot'), builder_vehicle: withWrench('tank'), builder_plane: withWrench('plane'), builder_boat: withWrench('ship'), builder_sub: withWrench('sub')});
+  form: '<path d="M9.500 5h5v4h-5zM3.500 14h5v4h-5zM15.500 14h5v4h-5z"/>', form_line: '<path class="f" d="M2.500 12h4v4h-4zM10 12h4v4h-4zM17.500 12h4v4h-4z"/><path d="M4.500 7h15"/>', form_column: '<path class="f" d="M10 3h4v4h-4zM10 10h4v4h-4zM10 17h4v4h-4z"/>', form_wedge: '<path class="f" d="M10 4h4v4h-4zM6 10h4v4H6zM14 10h4v4h-4zM2 16h4v4H2zM18 16h4v4h-4z"/>', form_box: '<path class="f" d="M4 4h4v4H4zM16 4h4v4h-4zM4 16h4v4H4zM16 16h4v4h-4z"/>',
+  land: '<path d="M3 20h18M12 3v11M7.500 9.800L12 14.300l4.500-4.500"/>', perch: '<path d="M3 20h18M5 15l14-2M9 14.500L7 8l9 5.500"/>', circling: '<path d="M19.500 12a7.500 7.500 0 1 1-2.700-5.800M17 2.500v4h-4"/>', builder_bot: withWrench('bot'), builder_vehicle: withWrench('tank'), builder_plane: withWrench('plane'), builder_boat: withWrench('ship'), builder_sub: withWrench('sub'), hunter_sub: '<path class="s" d="M2 13c0-1.900 4-3 10-3 5 0 9 1.300 10 3-1 1.700-5 3-10 3-6 0-10-1.100-10-3z"/><path d="M2 13c0-1.900 4-3 10-3 5 0 9 1.300 10 3-1 1.700-5 3-10 3-6 0-10-1.100-10-3zM8 10l1-3h3l1 3M2 9.500v7M12 20h9M18.500 18l2.500 2-2.500 2"/>',
+  artillery_ship: '<path class="s" d="M2 14h20l-3 5H5z"/><path d="M2 14h20l-3 5H5zM8 14v-3.500h6V14M12 10.500L21.500 3M13.500 11.500L22.500 4.800M4 14v-4h2.500v4"/>', nuclear_sub: '<path class="s" d="M2 15c0-2.500 4-4 10-4s10 1.500 10 4-4 4-10 4-10-1.500-10-4z"/><path d="M2 15c0-2.500 4-4 10-4s10 1.500 10 4-4 4-10 4-10-1.500-10-4zM4.500 12V9h3v2.300M12.500 11V5l1.700-2.800L16 5v6"/><path class="f" d="M12.500 5l1.700-2.800L16 5z"/>', adv_builder_boat: withWrench('ship') + BARS, adv_builder_sub: withWrench('sub') + BARS});
 export const ICON_NAMES = Object.keys(I);
 
 // Category + icon lookup for roster ids (SPEC.md). Unknown ids fall back sensibly.
@@ -157,15 +159,15 @@ const BUILD_CAT = {
   radar_tower: 'sen', sonar_station: 'sen', advanced_radar: 'sen', satellite_uplink: 'sen',
   sonar_buoy: 'sen', advanced_sonar: 'sen', radar_jammer: 'sen', deep_sonar_array: 'sen', long_range_radar: 'sen', orbital_network: 'sen'
 };
-const UNIT_ID = /^commander|builder_|_bot$|^titan$|_vehicle$|_car$|_buggy$|_tank$|^(rocket|siege|march)_artillery$|_walker$|dreadnought|fighter$|bomber$|_plane$|gunship$|seaplane$|fortress$|_boat$|destroyer|cruiser|battleship|_sub$|carrier|flagship/;
+const UNIT_ID = /^commander|builder_|_bot$|^titan$|_vehicle$|_car$|_buggy$|_tank$|^(rocket|siege|march)_artillery$|_walker$|dreadnought|fighter$|bomber$|_plane$|gunship$|seaplane$|fortress$|_boat$|destroyer|cruiser|battleship|_sub$|carrier|flagship|_ship$/;
 export function catOf(id = '') {
   if (BUILD_CAT[id]) return BUILD_CAT[id];
   if (UNIT_ID.test(id)) return 'fac'; // units are made in factories
-  if (/^(bot_lab|tank_factory|airfield|harbor|sub_yard|naval_platform)/.test(id)) return 'fac';
+  if (/^(bot_lab|tank_factory|airfield|sub_yard|naval_platform)/.test(id)) return 'fac';
   if (/radar|sonar|satellite|jammer|sensor|listening/.test(id)) return 'sen';
   if (/turret|cannon|artillery|battery|silo|launcher|wall|tower|gun|mine|missile|shield/.test(id)) return 'def';
   if (/radar|sonar|satellite|jammer|sensor/.test(id)) return 'sen';
-  if (/fac|lab|yard|field|harbor|platform/.test(id)) return 'fac';
+  if (/fac|lab|yard|field|platform/.test(id)) return 'fac';
   return 'eco';
 }
 const UNIT_ICON = {heavy_hover_tank: 'hover_tank', heavy_amphibious_tank: 'amphibious_tank', apex_walker: 'walker', titan: 'walker', heavy_bomber: 'bomber', flagship: 'battleship', aa_vehicle: 'aa_unit', carrier: 'carrier', apex_sub: 'sub', heavy_sub: 'sub'};

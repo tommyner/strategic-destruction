@@ -1,12 +1,13 @@
 // Landing, parking and take-off of every aircraft (called by fly() of the sim), repair pads and carrier decks.
 // e.down: 0 flies, 1 stands on the ground, a pad, a deck or the water, 2 climbs away.   e.dock: where it lands or stands: {k: 'land'|'sea'|'host', x, y, z, yaw, host, slot}
 // e.stay: the player wants it to keep circling.   order 'land' {x, z}: land there.   order 'dock' {target, auto}: land on that pad or carrier and get repaired.
+import {DMath as Math} from './dmath.js'; // same bits in every browser
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
 const DEEP = -2.5, REACH = 230, IDLE = 6, LOW = .35;
 // deck height and parking places in metres, in the host's own directions (x, z): small ones first, then the places large aircraft use
 export const DECK = {
-  air_pad: {a: {y: 1.25, slots: [[-6.2, 6.2], [6.2, -6.2], [6.2, 6.2], [-6.2, -6.2], [0, 0]]}, v: {y: 1.15, slots: [[-6.2, 6.2], [6.2, -6.2], [6.2, 6.2], [-6.2, -6.2], [0, 0]]}, n: 4},
-  carrier: {a: {y: 5.7, slots: [[-2.4, -19.5], [4.6, -15], [4.6, -5], [4.4, 3.8], [-1.6, 10.8], [1, 19.6], [1, -17], [5.6, -1], [0, 14.5]]}, v: {y: 3.5, slots: [[-4.8, -19.5], [4.8, -16.8], [-4.8, .5], [4.8, 3.2], [-4, 11.5], [4, 14.2], [0, -18], [0, 2], [0, 17]]}, n: 6}
+  air_pad: {a: {y: 1.25, slots: [[-6, 7.2], [6.2, -6.2], [6, 7.2], [-6.2, -6.2], [0, -3]]}, v: {y: 1.15, slots: [[-6.2, 6.2], [6.2, -6.2], [6.2, 6.2], [-6.2, -6.2], [0, -3]]}, n: 4},
+  carrier: {a: {y: 5.7, slots: [[-1.9, -20], [3.6, -14], [5.4, -4.8], [4.4, 3.8], [-1.6, 10.8], [1, 19.6], [0, -16], [-.5, 17], [5.6, -2]]}, v: {y: 3.5, slots: [[-4.8, -19.5], [4.8, -16.8], [-4.8, 2.2], [4.8, 3.2], [-4, 11.5], [3.8, 12.4], [0, 4.4], [0, 18.9], [0, -20.5]]}, n: 6}
 };
 export const deckOf = e => DECK[e.type]?.[e.f] || null;
 export const fits = (e, h) => e.def.size <= (h.type === 'air_pad' ? 30 : 34); // the giants are too large for any deck
@@ -35,9 +36,9 @@ export function nearestHost(s, e, x, z, R, spare = 0) {
 function field(s, e, x, z, R) {
   const d = e.def, sz = d.size, g = [13, 19, 27, 34, 48].find(q => q >= sz * 1.15) || 52, r = sz * .5, W = s.w, D = docks(s, e), L = [], ci = Math.round(x / g), cj = Math.round(z / g), n = Math.ceil(R / g);
   for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const px = (ci + i) * g, pz = (cj + j) * g, q = Math.hypot(px - x, pz - z); if (q <= R) L.push([q, px, pz]); } L.sort((a, b) => a[0] - b[0]);
-  for (const [, px, pz] of L) {
+  for (const F of [.05, .13]) for (const [, px, pz] of L) { // level ground first, gentle slopes only when there is none
     if (!s.inBounds(px, pz, sz + 14)) continue; let lo = s.ground(px, pz), hi = lo; if (lo < .6) continue;
-    for (let a = 0; a < 8 && hi - lo < sz * .13; a++) for (const k of [.5, 1]) { const h = s.ground(px + Math.cos(a * .785) * r * k, pz + Math.sin(a * .785) * r * k); lo = Math.min(lo, h); hi = Math.max(hi, h); } if (hi - lo >= sz * .13 || lo < .6) continue;
+    for (let a = 0; a < 8 && hi - lo < sz * F; a++) for (const k of [.5, 1]) { const h = s.ground(px + Math.cos(a * .785) * r * k, pz + Math.sin(a * .785) * r * k); lo = Math.min(lo, h); hi = Math.max(hi, h); } if (hi - lo >= sz * F || lo < .6) continue;
     if (D.some(o => o.dock.k === 'land' && Math.hypot(o.dock.x - px, o.dock.z - pz) < (sz + o.def.size) * .52 + 1)) continue;
     if (W.metalKind !== 'everywhere' && [W.nodes, W.vents].some(l => l?.some(q => Math.hypot(q.x - px, q.z - pz) < r + 7))) continue;
     if (!clear(s, e, px, pz, 8)) continue; let bad = false; for (const f of s.features.values()) if (Math.hypot(f.x - px, f.z - pz) < r + (f.r || 2) + 1) { bad = true; break; } if (bad) continue;
@@ -91,7 +92,7 @@ export function thinkLand(s, e, o, done) {
   e.goal = null; const D = e.dock; if (o.type === 'dock') {
     const h = s.get(o.target), end = () => { done(); if (o.auto && e.saved) { e.orders.push(...e.saved); } e.saved = null; };
     if (!h || !deckOf(h) || h.team !== e.team) { end(); return; } if (e.down === 1 && D?.host === h.id) { if (e.hp >= e.def.hp * .995) end(); return; }
-    if (!D && s.t > (e.fullT || 0) && e.down !== 1) { e.fullT = s.t + 1.5; const i = slotOn(s, e, h); if (i === null) { const q = nearestHost(s, e, e.x, e.z, 1200); if (q) o.target = q[0].id; else if (o.auto && s.t > (o.t0 ||= s.t + 20)) end(); } }
+    if (!D && s.t > (e.fullT || 0) && e.down !== 1) { e.fullT = s.t + 1.5; const i = slotOn(s, e, h); if (i === null) { const q = nearestHost(s, e, e.x, e.z, 1200); if (q) o.target = q[0].id; else if (s.t > (o.t0 ||= s.t + 20)) { if (!o.auto && s.human(e.team)) s.msg(e.team, `${e.def.label}: no free place for it on the ${h.def.label.toLowerCase()}`, 'warn'); end(); } } }
     if (!e.dock && Math.hypot(h.x - e.x, h.z - e.z) > 120) e.goal = [h.x, h.z]; return; // wait close by until a place is free
   }
   if (e.down === 1 && e.landed === o) { done(); return; } if (e.down !== 1 && !D && Math.hypot(o.x - e.x, o.z - e.z) > Math.max(REACH, e.def.speed * 5)) e.goal = [o.x, o.z];
@@ -103,7 +104,7 @@ export function lander(s, e, dt) {
   if (e.nanoOn || e.work || (!e.down && !ask && e.wt.some(i => i && s.get(i)))) e.idleT = 0; const hit = s.t - (e.lastHit ?? -99) < 1.5;
   if (e.down === 1) {
     const D = e.dock, h = D.host && s.get(D.host), sick = o?.type === 'dock';
-    if (D.host && !h) { if (D.sea && Math.random() < .4) { s.kill(e); return true; } lift(s, e); return done(s, e, dt); } // the carrier goes down: some get away
+    if (D.host && !h) { if (D.sea && s.rnd() < .4) { s.kill(e); return true; } lift(s, e); return done(s, e, dt); } // the carrier goes down: some get away
     let wake = (o && !(ask && (o.type === 'dock' ? D.host === o.target : Math.hypot(D.x - o.x, D.z - o.z) < d.size))) || g || e.work || (e.nanoOn && d.builder) || (hit && !sick) || (!o && e.stay) || (!sick && !(e.landed && s.t < e.landedT + 4) && threat(s, e));
     if (wake) e.wakeT = s.t + 8; else if (s.t < (e.wakeT || 0)) wake = true; // once woken it goes through with the take-off
     if (!wake && D.k === 'land' && (Math.round(s.t / dt) + e.id) % 20 === 0) { s.near(e.x, e.z, d.size + 40, q => { if (q.def.kind !== 'building' || q.def.mine) return; const [w, l] = s.fp(q); if (Math.abs(q.x - e.x) < w / 2 + d.size * .3 && Math.abs(q.z - e.z) < l / 2 + d.size * .3) wake = true; }); }
@@ -123,7 +124,7 @@ export function lander(s, e, dt) {
   }
   const wish = !e.bomb && !(e.runOut > 0 && !ask) && s.t > (e.landT || 0) && (ask ? !g : !o && !g && !e.stay && !e.work && e.idleT > IDLE && !hit && !threat(s, e));
   if (!wish) { if (e.dock) e.dock = null; return false; } if (ask) e.runOut = 0;
-  if (!e.dock) { if (s.t < (e.dockQ || 0) || s.searchT === s.t) return false; s.searchT = s.t; e.dock = choose(s, e, ask); e.apT = 0; if (!e.dock) { e.dockQ = s.t + 3 + Math.random(); if (o?.type === 'land') { e.orders.shift(); if (e.team === 0) s.msg(0, `${d.label}: no room to land there`, 'warn'); } return false; } }
+  if (!e.dock) { if (s.t < (e.dockQ || 0) || s.searchT === s.t) return false; s.searchT = s.t; e.dock = choose(s, e, ask); e.apT = 0; if (!e.dock) { e.dockQ = s.t + 3 + s.rnd(); if (o?.type === 'land') { e.orders.shift(); if (s.human(e.team)) s.msg(e.team, `${d.label}: no room to land there`, 'warn'); } return false; } }
   if (!place(s, e.dock)) { e.dock = null; return false; }
   // the approach: height follows the distance; hovering ones settle straight down
   const D = e.dock, H = Math.hypot(D.x - e.x, D.z - e.z), cap = hov ? 2.5 : Math.max(8, d.size * .5), host = D.host && s.get(D.host), v0 = host?.speedNow || 0; e.apT = (e.apT || 0) + dt; const still = hov || e.apT > 30 + Math.max(0, H - 150) / d.speed;
@@ -135,7 +136,7 @@ export function lander(s, e, dt) {
 }
 // standing: roll out to the place, turn into the row, tilt with the ground, or lie on the water
 function stand(s, e, dt) {
-  const D = e.dock, d = e.def; if (D.host) return; const q = e.slideO, k = Math.exp(-dt * 1.3);
+  e.bank = 0; const D = e.dock, d = e.def; if (D.host) return; const q = e.slideO, k = Math.exp(-dt * 1.3);
   if (D.k === 'sea') { const y = Math.sin(s.t * 1.25 + e.id * 1.9) * .14; if (q) { q[0] *= k; q[1] *= k; q[2] *= k; if (Math.hypot(q[0], q[2]) < .05) e.slideO = null; } e.speedNow *= k; e.x = D.x + (e.slideO?.[0] || 0); e.z = D.z + (e.slideO?.[2] || 0); e.y += (y - e.y) * Math.min(1, dt * 5); e.w = 0; return; }
   if (!q && e.set) return; e.speedNow *= k; if (q) { q[0] *= k; q[2] *= k; if (Math.hypot(q[0], q[2]) < .05) { e.slideO = null; e.speedNow = 0; } e.set = false; } e.x = D.x + (e.slideO?.[0] || 0); e.z = D.z + (e.slideO?.[2] || 0);
   const w = wrap(D.yaw - e.yaw), turn = s.t > e.landedT + 1.2; if (turn) e.yaw = wrap(e.yaw + clamp(w * 2, -.9, .9) * dt);
@@ -146,7 +147,7 @@ export function hosts(s, dt) {
   let any = null; for (const e of s.list) if (e.alive && e.down === 1 && e.dock?.host) (any ||= []).push(e); if (!any) return;
   for (const e of any) {
     const h = s.get(e.dock.host); if (!h || !place(s, e.dock)) continue; const D = e.dock, q = e.slideO, k = Math.exp(-dt * 1.6); if (q) { q[0] *= k; q[1] *= k; q[2] *= k; if (Math.hypot(...q) < .03) e.slideO = null; }
-    e.x = D.x + (e.slideO?.[0] || 0); e.z = D.z + (e.slideO?.[2] || 0); e.y = D.y + (e.slideO?.[1] || 0); e.yaw = wrap(e.yaw + clamp(wrap(D.yaw - e.yaw) * 2.5, -1.2, 1.2) * dt); e.speedNow = 0; e.w = 0; e.hold = [e.x, e.z]; done(s, e, dt);
+    e.x = D.x + (e.slideO?.[0] || 0); e.z = D.z + (e.slideO?.[2] || 0); e.y = D.y + (e.slideO?.[1] || 0); e.yaw = wrap(e.yaw + clamp(wrap(D.yaw - e.yaw) * 2.5, -1.2, 1.2) * dt); e.speedNow = 0; e.w = 0; e.bank = 0; e.hold = [e.x, e.z]; done(s, e, dt);
     e.wcd?.fill(0); if (e.hp >= e.def.hp || e.slideO || s.t - (h.lastHit ?? -9) < .5) continue;
     const T = s.teams[e.team], f = Math.max(.02, (h.def.repairPower || 200) / e.def.buildTime) * dt, en = e.def.cost.e * f * .1, ok = T.e > en; if (ok) T.e -= en; e.hp = Math.min(e.def.hp, e.hp + e.def.hp * f * (ok ? 1 : .25)); /* without energy it goes on slowly */ h.nanoOn = true; h.nanoAt = s.t; if (!h.beamT || s.t > h.beamT || h.nanoT === e.id) { h.nanoT = e.id; h.nanoF = null; h.beamT = s.t + .3; }
   }

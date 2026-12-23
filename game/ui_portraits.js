@@ -34,16 +34,18 @@ export function createPortraits({renderer, bank, getDef = (i, f) => bank?.getDef
   function setup() {
     if (!scene) {
       scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(20, W / H, 1, 1000);
-      const s = new THREE.DirectionalLight(0xfff4e2, 2.9), r = new THREE.DirectionalLight(0xbfdcff, .7); s.position.set(-.55, 1, .75); r.position.set(.9, .35, -.8);
-      scene.add(s, r, new THREE.HemisphereLight(0xeaf4ff, 0x857a66, 1.35));
+      const s = new THREE.DirectionalLight(0xfff4e2, 2.55), r = new THREE.DirectionalLight(0xcfe4ff, 1.5); s.position.set(-.55, 1, .75); r.position.set(.9, .35, -.8);
+      scene.add(s, r, new THREE.HemisphereLight(0xeaf4ff, 0xa39b8c, 1.8));
       ink = new THREE.ShaderMaterial({uniforms: {px: {value: 1.3 * K}, res: {value: new THREE.Vector2(W * K, H * K)}}, vertexShader: OUT_VS, fragmentShader: 'void main(){gl_FragColor=vec4(.055,.065,.08,1.);}', side: THREE.BackSide});
     }
     if (!rt) rt = new THREE.WebGLRenderTarget(W * K, H * K, {depthBuffer: true, stencilBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter});
   }
+  // black tyres, dark steel and dark team colours are lifted, so their shapes stay readable on a picture of a few centimetres; bright colours stay as they are
+  function lift(c) { const l = .21 * c.r + .72 * c.g + .07 * c.b, T = .09, B = .034; if (l >= T) return c; const to = B + l * (T - B) / T, k = Math.min(3, to / Math.max(l, 1e-4)), add = Math.max(0, to - l * k); c.multiplyScalar(k); c.r += add * .92; c.g += add; c.b += add * 1.15; return c; }
   // own copy of a model's material: same colours, but a plain shader, so the match materials are never recompiled
   function matOf(m) {
     const role = m.userData?.paint, col = role ? new THREE.Color(paint.css(role[1])[role[0]]) : m.color?.clone() || new THREE.Color(0x999999); // faction paint lives in play_paint.js, not in the material
-    const flat = !!m.isMeshBasicMaterial, key = [flat, m.side, m.transparent, m.vertexColors, m.map?.uuid || '', col.getHex(), m.emissive?.getHex() ?? 0, m.opacity, m.gradientMap?.uuid || ''].join(); let q = mats.get(key); if (q) return q;
+    const flat = !!m.isMeshBasicMaterial; if (!flat) lift(col); const key = [flat, m.side, m.transparent, m.vertexColors, m.map?.uuid || '', col.getHex(), m.emissive?.getHex() ?? 0, m.opacity, m.gradientMap?.uuid || ''].join(); let q = mats.get(key); if (q) return q;
     const o = {color: col, side: m.side, transparent: m.transparent, opacity: m.opacity, vertexColors: m.vertexColors, map: m.map || null};
     q = flat ? new THREE.MeshBasicMaterial(o) : new THREE.MeshToonMaterial({...o, gradientMap: m.gradientMap || null, emissive: m.emissive?.clone() || new THREE.Color(0), emissiveIntensity: m.emissiveIntensity ?? 1});
     q.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <colorspace_fragment>', ENC); }; q.customProgramCacheKey = () => 'shh-pic';

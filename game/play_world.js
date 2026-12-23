@@ -1,5 +1,6 @@
 // Playtest world: wraps maps.js (when it works) or builds a small fallback island map.
 // Returns {map: render handle, world: plain query object for the sim}. Water is always at y = 0 in the playtest scene.
+import {DMath as Math} from './dmath.js'; // same bits in every browser
 import * as THREE from 'three';
 import {P, toon, toonSoft, cyl, sph} from './lib.js';
 
@@ -101,7 +102,7 @@ function heightField(geo, S, base) {
     // sinks that was not in the way. keep: [{x, z, w, d, y?}] ground that must not change (free deposits; other buildings: y = their floor).
     // o.soft: never touch theirs. o.cut: only take away what stands above y (quays); o.wet: under water. Returns the changed area or null.
     flatten(x, z, w, d, y, keep = [], o = {}) {
-      const hw = w / 2 + step * .999, hd = d / 2 + step * .999, sl = .8, R = 18, m = hw + R, n = hd + R, i0 = Math.max(0, Math.ceil((x - m + half) / step)), i1 = Math.min(N, Math.floor((x + m + half) / step)), j0 = Math.max(0, Math.ceil((z - n + half) / step)), j1 = Math.min(N, Math.floor((z + n + half) / step));
+      const hw = w / 2 + step * .999, hd = d / 2 + step * .999, sl = .8, R = o.cut ? 18 : 9, m = hw + R, n = hd + R, i0 = Math.max(0, Math.ceil((x - m + half) / step)), i1 = Math.min(N, Math.floor((x + m + half) / step)), j0 = Math.max(0, Math.ceil((z - n + half) / step)), j1 = Math.min(N, Math.floor((z + n + half) / step));
       const near = keep.filter(k => Math.abs(k.x - x) < m + k.w / 2 + step && Math.abs(k.z - z) < n + k.d / 2 + step); let any = false;
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
         const px = -half + i * step, pz = -half + j * step, q = Math.hypot(Math.max(0, Math.abs(px - x) - hw), Math.max(0, Math.abs(pz - z) - hd)); if (q >= R) continue;

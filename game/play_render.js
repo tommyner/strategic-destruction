@@ -1,5 +1,6 @@
 // Playtest renderer: draws the sim state (instanced models, rings, beams, wrecks, fog of war, 2D overlay)
 // and turns sim events into fx.js effects and sounds. Reads the sim, never changes game rules.
+import {deckOf} from './play_land.js';
 import {badge, icons} from './ui_glyphs.js';
 import * as THREE from 'three';
 import {treeMeshes} from './play_world.js';
@@ -10,7 +11,7 @@ import {paint} from './play_paint.js';
 
 const V3 = THREE.Vector3, tmpQ = new THREE.Quaternion(), tmpE = new THREE.Euler(0, 0, 0, 'YXZ'), tmpV = new V3(), tmpV2 = new V3(), Mb = new THREE.Matrix4(), Mp = new THREE.Matrix4(), Mr = new THREE.Matrix4(), Ms = new THREE.Matrix4();
 const Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), S = new V3(), Pv = new V3();
-const OFFCOL = new THREE.Color(.36, .39, .45), WHITE = new THREE.Color(1, 1, 1), FRAME = new THREE.Color(.45, 1, .62), WRECK = new THREE.Color(.2, .19, .18), MEMORY = new THREE.Color(.42, .46, .54);
+const OFFCOL = new THREE.Color(.36, .39, .45), WHITE = new THREE.Color(1, 1, 1), FRAME = new THREE.Color(.45, 1, .62), WRECK = new THREE.Color(.125, .115, .105), MEMORY = new THREE.Color(.42, .46, .54);
 const UP = new V3(0, 1, 0);
 const ORDC = {build: '#ffd24a', fight: '#ff6a5a', attack: '#ff6a5a', reclaim: '#c58cff', repair: '#6fd8ff', patrol: '#6fd8ff', guard: '#6fd8ff', assist: '#78e1ff'};
 const wrapA = a => { a = (a + Math.PI) % (Math.PI * 2); if (a < 0) a += Math.PI * 2; return a - Math.PI; };
@@ -20,6 +21,7 @@ function padTex() {
   const N = 64, d = new Uint8Array(N * N * 4); for (let i = 0; i < N * N; i++) { const r = Math.hypot((i % N) / 31.5 - 1, Math.floor(i / N) / 31.5 - 1), k = Math.max(0, Math.min(1, (1 - r) / .4)); d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = 255 * k * k * (3 - 2 * k); d[i * 4 + 3] = 255; }
   const t = new THREE.DataTexture(d, N, N); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
+const deckV = new THREE.Vector3();
 export class View {
   constructor(o) {
     Object.assign(this, o); // renderer, scene, camera, sim, bank, fx, snd, team, overlay (canvas), worldLoad
@@ -46,15 +48,15 @@ export class View {
     this.fogMesh.renderOrder = 4; this.fogMesh.frustumCulled = false; this.scene.add(this.fogMesh);
     FOW.tex.value = this.fogTex; FOW.box.value = new THREE.Vector4(s.w.x0, s.w.z0, s.w.size, 0); FOW.on.value = 1;
     patchFogOfWar(this.worldLoad.render.group.getObjectByName('vegetation')); patchFogOfWar(this.trees.group);
-    this.ups = new UpgradeShow(this.scene, this.bank); this.blds = new BuildShow(this.scene, this.bank); this.found = new Foundations(this.scene); this.renderer.localClippingEnabled = true; this.mem = new Map(); this.floats = [];
+    this.ups = new UpgradeShow(this.scene, this.bank); this.blds = new BuildShow(this.scene, this.bank); this.found = new Foundations(this.scene, 700, this.bank); this.renderer.localClippingEnabled = true; this.mem = new Map(); this.floats = [];
     this.queue = []; this.fogT = 0; this.ctx = this.overlay.getContext('2d');
     this.lastSnd = {};
   }
   dispose() {
     FOW.on.value = 0; this.ups.dispose(); this.blds.dispose(); this.found.dispose();
     for (const m of this.domes.values()) this.fx.removeDome?.(m); this.domes.clear();
-    for (const o of [this.rings, this.pads, this.fogMesh, this.trees.group]) { this.scene.remove(o); o.geometry?.dispose?.(); }
-    this.fogTex.dispose();
+    for (const o of [this.rings, this.pads, this.fogMesh, this.trees.group]) { this.scene.remove(o); o.geometry?.dispose?.(); if (o.isInstancedMesh) o.dispose(); }
+    this.pads.material.alphaMap?.dispose(); this.fogTex.dispose();
   }
   setReveal(v) { this.reveal = v; this.fogMesh.visible = !v; FOW.on.value = v ? 0 : 1; this.worldLoad.render.raw?.setOutsideFog?.(v ? 0 : .84); }
   vis(e) { return this.reveal ? 2 : this.sim.detect(this.team, e); }
@@ -126,15 +128,17 @@ export class View {
       r.fit = r.fit === undefined ? e.fit || 1 : r.fit + ((e.fit || 1) - r.fit) * Math.min(1, dt * 2.5); 
       // units grow a little with the tier and with the distance, so that they stay readable from high up (picture only, not inside a factory)
       const cd = camP.distanceTo(Pv), zw = d.kind === 'unit' && k >= 1 && !e.leave ? 1 + (.04 * ((d.tier || 1) - 1) * 1.2 + .32 * Math.max(0, Math.min(1, (cd - 70) / 260))) * (d.air || d.sea ? 1 : Math.max(0, Math.min(1, (26 - (d.size || 4)) / 14))) : 1; r.zm = r.zm === undefined ? zw : r.zm + (zw - r.zm) * Math.min(1, dt * 4);
+      // on the deck of a carrier: the ship is drawn larger from afar, so the aircraft goes with the drawn deck (place, height and size), blended in during the last metres of the landing
+      if (d.air && e.dock?.host) { const ho = s.get(e.dock.host), hz = ho?.def.kind === 'unit' ? this.rs.get(ho.id)?.zm || 1 : 1, dk = hz > 1.001 && deckOf(ho); if (dk) { this.pos(ho, alpha, deckV); const near = Math.max(0, 1 - Math.hypot(Pv.x - deckV.x, Pv.z - deckV.z) / (ho.def.size * 1.1 + 1)), w = e.down === 1 ? 1 : Math.min(1, near * 2) * Math.max(0, Math.min(1, 1 - (Pv.y - dk.y - 2) / 14)); r.dk = r.dk === undefined ? w : r.dk + (w - r.dk) * Math.min(1, dt * 5); const g = (hz - 1) * r.dk; Pv.x += (Pv.x - deckV.x) * g; Pv.z += (Pv.z - deckV.z) * g; Pv.y += dk.y * g; r.zm += (hz - r.zm) * r.dk; } } else r.dk = undefined;
       const ps = p.s * r.fit * r.zm; // a building with little room stands smaller
-      S.set(ps, ps * sy, ps); Pv.y += p.yOff * sy * r.fit * r.zm;
+      S.set(ps, ps * sy, ps); Pv.y += p.yOff * sy * r.fit * r.zm; if (d.air && r.gear) Pv.y += r.gear * (r.fit * r.zm - 1); // a bigger picture has longer legs
       if (r.zm > 1.01 && e.pitch !== undefined && !d.air && !d.sea && d.domain !== 'sub') { // the bigger picture needs more room on uneven ground: it stands on its own highest contact point
         if (r.liftT === undefined || (this.fN + e.id) % 3 === 0) { const b = s.hullOf(e.type, e.f, d.size), hv = d.domain === 'hover'; r.liftT = Math.min(d.size * .5, Math.max(0, s.rest(e.x, e.z, e.yaw, b.map(v => v * r.zm), {pitch: e.pitch, roll: e.roll}, 0, e.legs ? .55 : 1, hv) + (hv ? .5 : 0) - e.y)); r.lift ??= r.liftT; }
         r.lift += (r.liftT - r.lift) * Math.min(1, dt * this.rate * 10); Pv.y += r.lift;
       } else r.lift = undefined;
       Mb.compose(Pv, Q, S); r.body.copy(Mb); r.bf = this.fN; r.e = e;
       const scr = this.project(e, alpha, p.h * r.fit * r.zm, w, h, false); this.screen.set(e.id, scr);
-      const near = cd < 560; scr.cd = cd;
+      const near = cd < 560, mg = 1.25 + Math.min(1.5, p.r * 3 / Math.max(20, cd)), inView = scr.front && Math.abs(scr.nx) < mg && Math.abs(scr.ny) < mg; scr.cd = cd; // well outside the picture: no model, no moving parts (their shadows may still reach in, hence the margin)
       // power switch: a building that is off stands still and dark, and comes back to life while it starts up
       const pw = d.kind === 'building' && k >= 1 ? (r.pw = r.pw === undefined ? (e.off ? 0 : 1) : r.pw + Math.max(-dt * 2, Math.min(dt * .8, (e.off ? 0 : 1) - r.pw))) : 1;
       // ---- moving parts ----
@@ -164,17 +168,16 @@ export class View {
         if (d.silo) { r.door += Math.max(-dt * .4, Math.min(dt * .4, (e.launching ? 1 : 0) - r.door)); st.door = r.door; }
         // factory gates open while a finished unit drives out
         const gate = d.factory && !!p.ud.openDoors; if (gate) { const t = e.out ? 1 : 0; r.door += Math.max(-dt * this.rate * .9, Math.min(dt * this.rate * 1.8, t - r.door)); st.door = r.door; }
-        if (d.kind === 'building' && !st.aim && !d.silo && !gate) { if (!p.shared) { bank.pose(p, st); p.shared = true; } mats = p.mats; } // identical buildings share one pose per frame
+        if (!inView) { /* a shot from there works out its own muzzle */ } else if (d.kind === 'building' && !st.aim && !d.silo && !gate) { if (!p.shared) { bank.pose(p, st); p.shared = true; } mats = p.mats; } // identical buildings share one pose per frame
         else mats = bank.pose(p, st);
       } else if (k >= 1) r.st = r.st || {};
       col.copy(k < 1 ? FRAME : WHITE); if (pw < 1) col.lerp(OFFCOL, 1 - pw);
       if (this.time - (r.hitT || -9) < .1) col.setRGB(1.5, 1.35, 1.15);
       if (e.hp < (r.hp ?? e.hp) - 1) r.hitT = this.time; r.hp = e.hp;
-      // skip models well outside the picture (their shadows may still reach in, hence the margin)
-      const mg = 1.25 + Math.min(1.5, p.r * 3 / Math.max(20, cd)); const base = p.yOff * sy * r.fit * r.zm, look = (e.upgrade || k < 1) && {fp: d.kind === 'building' ? s.fp(e) : null, dist: cd, dt: dt * Math.min(2, this.rate), busy: e.upgrade ? e.nanoOn || e.upgrade.rate > 1e-5 : true};
-      if (e.upgrade && scr.front && Math.abs(scr.nx) < mg && Math.abs(scr.ny) < mg && cd < 900) this.ups.show(e, tmpV2.set(Pv.x, Pv.y - base, Pv.z), Q.setFromEuler(E), this.time, look);
+      const base = p.yOff * sy * r.fit * r.zm, look = (e.upgrade || k < 1) && {fp: d.kind === 'building' ? s.fp(e) : null, dist: cd, dt: dt * Math.min(2, this.rate), busy: e.upgrade ? e.nanoOn || e.upgrade.rate > 1e-5 : true};
+      if (e.upgrade && inView && cd < 900) this.ups.show(e, tmpV2.set(Pv.x, Pv.y - base, Pv.z), Q.setFromEuler(E), this.time, look);
       else if (k < 1 && scr.on && cd < 420 && this.blds.show(e, tmpV2.set(Pv.x, Pv.y - base, Pv.z), Q.setFromEuler(E), this.time, look)) { /* drawn as blueprint + rising model */ }
-      else if (scr.front && Math.abs(scr.nx) < mg && Math.abs(scr.ny) < mg) bank.add(p, Mb, mats, col, cd > 460, e.team);
+      else if (inView) bank.add(p, Mb, mats, col, cd > 460, e.team);
       // team / selection rings
       if (nr < 700 && np < 700 && (d.kind === 'unit' ? k >= 1 && !(e.leave && !e.leave.out) : this.selected.has(e.id)) && scr.on) {
         const sel = this.selected.has(e.id), rr = Math.max(2.5, p.r * r.zm * (d.kind === 'building' ? 1.15 : .75)) * (sel ? 1.1 : 1);
@@ -354,7 +357,7 @@ export class View {
     if (ui?.nodes) { const k = .5 + .5 * Math.sin(this.time * 5); for (const n of ui.nodes) { if (!n.free) { this.ring(n.x, n.z, 5, 'rgba(255,90,74,.55)', null, 1.5); continue; } this.ring(n.x, n.z, 7 + k * 2.5, ui.nodeCol || '#7fe6ff', null, 3); } }
     // strategic strikes: target circle and countdown
     for (const q of s.strikes) if (q.doom || q.team === this.team || this.reveal) { const left = Math.max(0, q.hit - s.t); this.ring(q.x, q.z, q.aoe, '#ff3b2a', [12, 8], 2.5); this.ring(q.x, q.z, q.aoe * (left % 1), '#ff3b2a99', null, 1.5); this.label(q.x, q.z, `${q.doom ? 'DOOMSDAY' : 'Missile'} ${Math.ceil(left)} s`, '#ff8a7a'); }
-    if (ui?.strike) { this.ring(ui.strike.x, ui.strike.z, ui.strike.aoe, '#ff3b2a', [12, 8], 2.5); this.label(ui.strike.x, ui.strike.z, 'Click to launch', '#ff8a7a'); }
+    if (ui?.strike) { this.ring(ui.strike.x, ui.strike.z, ui.strike.aoe, '#ff3b2a', [12, 8], 2.5); this.label(ui.strike.x, ui.strike.z, ui.strike.why || 'Click to launch', '#ff8a7a'); }
     // satellite sight circle of the own side
     for (const e of s.list) if (e.team === this.team && e.alive && e.built >= 1 && e.def.sweep && s.powered(e)) { const q = s.sweepPos(e); this.ring(q.x, q.z, q.r, 'rgba(140,220,255,.35)', [6, 8], 1.2); }
     // ordered but not begun: outlines, while a builder is selected or something is being placed
