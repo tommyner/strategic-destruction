@@ -84,3 +84,4 @@ Before = 0.6.1. '?' = not measured. The sea maps marked * did not exist in 0.6.1
 | drowned_foundry* | ? | 7.6 / 24 / 40 | 8.3 / 13 / 22 | ? | 13.6 / 2 / 15 |
 | stairworks | 5.3 / 14 / 27 | 9.7 / 25 / 25 | 11.2 / 24 / 24 | 3.7 / 18 / 26 | 10.7 / 30 / 42 |
 | copper_dunes | 5.3 / 11 / 19 | 3.2 / 21 / 21 | 11.4 / 20 / 37 | 4.0 / 13 / 13 | 10.4 / 22 / 43 |
+## DELIVERED 0.7.0 (Dec 23): page and GitHub version/v0.7.0, from /home/claude/snap070. Open: tier 3 aircraft and titans rarely built by the AI; island base lanes narrow; difficulty order thinly tested on the final build; arrivals thin on xeno_tide Large, ~17 min on Huge sea maps; short steps up to ~60 ms; moving targets at 8x hard to hit

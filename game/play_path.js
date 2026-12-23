@@ -37,7 +37,7 @@ export class NavGrid {
     this.survey(0, 0, n - 1, n - 1); for (const L of LAYERS) this.settle(L);
     // open: free right now · tight: 0 roomy, 1 a corner is closed, 2 a side is closed · areas: number of the connected region
     this.D = [1, n, -1, -n, n + 1, n - 1, -n - 1, -n + 1]; this.DA = [0, 0, 0, 0, 1, -1, -1, 1]; this.DB = [0, 0, 0, 0, n, n, -n, -n];
-    this.open = {}; this.tight = {}; this.areas = {}; this.rooms = {}; this.ver = 1; this.work = 0; this.fields = new Map(); this.asked = new Map();
+    this.open = {}; this.tight = {}; this.areas = {}; this.rooms = {}; this.ver = 1; this.work = 0; this.limit = 1e9; this.later = false; this.fields = new Map(); this.asked = new Map();
     for (const L of LAYERS) { this.open[L] = this.base[L].slice(); this.tight[L] = new Uint8Array(N); this.retouch(L, 0, 0, n - 1, n - 1); }
     this.g = new Float32Array(N); this.f = new Float32Array(N); this.stamp = new Uint32Array(N); this.closed = new Uint32Array(N); this.gen = 1;
     this.heap = new Int32Array(N * 4 + 8);
@@ -147,18 +147,19 @@ export class NavGrid {
   // returns [[x,z],...] (excluding start) or null. this.partial = the goal cell could not be reached (path ends at the nearest point).
   // big: cells of margin that a large hull keeps to walls and shores where possible. group: a point [x,z] near the goal that many units share.
   path(L, sx, sz, tx, tz, big = false, group = null) {
-    this.partial = false; this.end = [tx, tz]; if (L === 'air') return [[tx, tz]];
+    this.partial = this.later = false; this.end = [tx, tz]; if (L === 'air') return [[tx, tz]];
     const e = this.ends(L, sx, sz, tx, tz); if (!e) { this.partial = true; return null; }
     this.partial = e.partial; this.home = e.area; const n = this.n, {S, T} = e, si = S % n, sj = (S / n) | 0, end = e.exact ? [tx, tz] : this.center(T % n, (T / n) | 0); this.end = end;
     if (S === T || this.los(L, si, sj, T % n, (T / n) | 0, big)) return [end];
     let cells = null;
     if (group) { // everybody takes the shared way to the middle of the group and turns off to the own place as soon as it is in sight
       const q = this.ends(L, sx, sz, group[0], group[1]), F = q && this.field(L, big, q.T);
-      if (F && F.reach(S, 1e9)) { cells = this.trace(F, S); let a = Math.max(0, cells.length - 40), hit = -1; for (; a < cells.length; a++) if (this.los(L, cells[a] % n, (cells[a] / n) | 0, T % n, (T / n) | 0, false)) { hit = a; break; } if (hit >= 0) { cells.length = hit + 1; cells.push(T); } else { const r = this.astar(L, cells[cells.length - 1], T, big); if (r) cells.push(...r.slice(1)); } }
+      if (F && !F.reach(S, this.limit) && F.hk.length) { this.later = true; return null; } // the shared way is still being worked out: ask again next step
+      if (F && F.done[S]) { cells = this.trace(F, S); let a = Math.max(0, cells.length - 40), hit = -1; for (; a < cells.length; a++) if (this.los(L, cells[a] % n, (cells[a] / n) | 0, T % n, (T / n) | 0, false)) { hit = a; break; } if (hit >= 0) { cells.length = hit + 1; cells.push(T); } else { const r = this.astar(L, cells[cells.length - 1], T, big); if (r) cells.push(...r.slice(1)); } }
     }
     if (!cells) { // the third unit that asks for the same goal gets a shared field built
       const key = L + (big | 0) + ':' + T, F = this.fields.get(key), c = (this.asked.get(key) || 0) + 1; if (this.asked.size > 400) this.asked.clear(); this.asked.set(key, c);
-      if ((F && F.ver === this.ver) || c > 2) { const f = this.field(L, big, T); if (f.reach(S, 1e9)) cells = this.trace(f, S); }
+      if ((F && F.ver === this.ver) || c > 2) { const f = this.field(L, big, T); if (f.reach(S, this.limit)) cells = this.trace(f, S); else if (f.hk.length) { this.later = true; return null; } }
     }
     if (!cells) cells = this.astar(L, S, T, big); if (!cells) { this.partial = true; return null; }
     const out = this.pull(L, cells, big); out[out.length - 1] = end; return out;

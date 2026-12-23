@@ -5,7 +5,7 @@ import {NavGrid, navCell} from './play_path.js';
 import {ROOF} from './play_roof.js';
 import {HULL} from './play_hull.js';
 import {baySpot} from './factory_bays.js';
-import {lander, thinkLand, hosts, layer as airLayer, seaNear, deckOf} from './play_land.js';
+import {lander, thinkLand, hosts, layer as airLayer, seaNear, deckOf, fits} from './play_land.js';
 
 const TAU = Math.PI * 2;
 const wrapA = a => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
@@ -107,7 +107,7 @@ export class Sim {
       const gx = Math.abs(ox - x) - (ow + w) / 2, gz = Math.abs(oz - z) - (od + d) / 2; if (gx >= 14 || gz >= 14) return;
       if (this.sharesGround(x, w, ox, ow, W.x0, st) && this.sharesGround(z, d, oz, od, W.z0, st)) { a = Math.min(a, y); b = Math.max(b, y); } else if (Math.abs(y - own) < sd) { sd = Math.abs(y - own); soft = y; }
     };
-    for (const o of this.list) if (o.alive && o !== self && o.def.kind === 'building' && !o.def.wall && !o.def.mine && Math.abs(o.x - x) < 70 && Math.abs(o.z - z) < 70) {
+    for (const o of this.scan ? this.scan.all.get(this.scanKey(x, z)) || [] : this.list) if (o.alive && o !== self && o.def.kind === 'building' && !o.def.wall && !o.def.mine && Math.abs(o.x - x) < 70 && Math.abs(o.z - z) < 70) {
       const [ow, od] = this.fp(o); if (o.wet && !o.def.extractor) { if (r.mode === 'land' && this.sharesGround(x, w, o.x, ow, W.x0, st, .5) && this.sharesGround(z, d, o.z, od, W.z0, st, .5)) r.reason = 'Too close to a building on the water'; continue; }
       if (o.wet === (r.mode === 'seabed')) see(o.x, o.z, ow, od, o.padY ?? o.y); else if (this.sharesGround(x, w, o.x, ow, W.x0, st) && this.sharesGround(z, d, o.z, od, W.z0, st)) r.reason = 'The ground next door is at another height'; }
     for (const L of [W.metalKind === 'everywhere' ? null : W.nodes, W.vents]) if (L) for (const n of L) if (Math.abs(n.x - x) < 40 && Math.abs(n.z - z) < 40) { const h = this.ground(n.x, n.z); if (r.mode === 'cut' ? h > r.y && h < 2.4 : h < -.3 === (r.mode === 'seabed')) see(n.x, n.z, 2, 2, h); else if (r.mode === 'cut' && h < r.y) continue; else if (this.sharesGround(x, w, n.x, 2, W.x0, st) && this.sharesGround(z, d, n.z, 2, W.z0, st)) r.reason = 'Keep the deposit free'; }
@@ -120,7 +120,7 @@ export class Sim {
   // strict: roomy spacing with free lanes and pads for the final tier (AI). Players may pack buildings edge to edge.
   canPlace(team, id, x, z, yaw = 0, ignore = null, strict = false) {
     const def = getDef(id, this.teams[team].faction); if (!def) return {ok: false, reason: 'Unknown'};
-    const W = this.w, pl = def.placement, plate = W.metalKind === 'everywhere';
+    const W = this.w, pl = def.placement, plate = W.metalKind === 'everywhere', scan = this.scan?.team === team;
     if (pl === 'node' && !plate && W.nodes?.length) {
       let best = null, bd = 18 * 18; for (const n of W.nodes) { const q = (n.x - x) ** 2 + (n.z - z) ** 2; if (q < bd) { bd = q; best = n; } }
       if (best) { x = best.x; z = best.z; }
@@ -139,8 +139,9 @@ export class Sim {
     let [w, d] = def.footprint; if (Math.round(yaw / (Math.PI / 2)) & 1) [w, d] = [d, w];
     const no = (reason, o = {}) => ({ok: false, x, z, yaw, reason, ...o});
     if (!this.inBounds(x, z, Math.max(w, d) / 2 + 4)) return no('Too close to the edge of the map');
+    const blds = scan ? this.scan.seen.get(this.scanKey(x, z)) || [] : this.list;
     // upgrading an own extractor by building the better one on top of it
-    if (def.extractor) for (const o of this.list) if (o.alive && o !== ignore && o.def.extractor && Math.abs(o.x - x) < 5 && Math.abs(o.z - z) < 5 && this.knows(team, o) && !this.goingAway(o, team)) {
+    if (def.extractor) for (const o of blds) if (o.alive && o !== ignore && o.def.extractor && Math.abs(o.x - x) < 5 && Math.abs(o.z - z) < 5 && (scan || (this.knows(team, o) && !this.goingAway(o, team)))) {
       if (o.team === team && o.built >= 1 && !o.upgrade && o.def.upgradeTo === id) return {ok: true, x: o.x, z: o.z, yaw: 0, yieldF: o.yieldF, over: o.id, y: o.y};
       return no(o.team === team ? (o.upgrade ? 'Already upgrading' : 'Already has an extractor') : 'Enemy extractor here');
     }
@@ -151,8 +152,8 @@ export class Sim {
       if (pl !== 'vent') for (const n of W.vents || []) if (Math.abs(n.x - x) < w / 2 + q && Math.abs(n.z - z) < d / 2 + q) return no('Keep the vent free');
     }
     const grows = q => q.factory || !!q.upgradeTo, pad = strict && !ignore && grows(def) ? this.padOf(def, team) : [w, d], lane = strict && def.factory && !def.produces.every(p => getDef(p, def.f)?.air) ? this.laneOf(x, z, yaw, pad, ships) : null, exits = [];
-    for (const o of this.list) {
-      if (!o.alive || o.def.kind !== 'building' || o === ignore || !this.knows(team, o) || this.goingAway(o, team)) continue;
+    for (const o of blds) {
+      if (!o.alive || o.def.kind !== 'building' || o === ignore || (!scan && (!this.knows(team, o) || this.goingAway(o, team)))) continue;
       const ax = Math.abs(o.x - x) * 2, az = Math.abs(o.z - z) * 2; if (ax > 200 || az > 200) continue;
       let [ow, od] = this.fp(o); const of = o.def.factory, wall = o.def.wall || def.wall;
       if (ax < ow + w + (wall ? -.2 : 1.9) && az < od + d + (wall ? -.2 : 1.9)) return no('Another building stands here');
@@ -250,6 +251,11 @@ export class Sim {
     return d.footprint || def.footprint;
   }
   findSpot(team, id, cx, cz, maxR = 300, yaw = 0, step = 10, good = null, zone = null) { // zone(x, z): cheap test before the placement rules
+    if (!this.scan) { // hundreds of places are tested in one go: collect the buildings and the planned sites once, not for every place
+      const all = this.list.filter(o => o.alive && o.def.kind === 'building'), plans = []; for (const e of this.list) if (e.alive && e.team === team) for (const o of e.orders) if (o.type === 'build' && !o.eid) plans.push(o);
+      const near = l => { const m = new Map(); for (const o of l) for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const k = this.scanKey(o.x + a * 104, o.z + b * 104), q = m.get(k); q ? q.push(o) : m.set(k, [o]); } return m; }; // squares of 104: a place only looks at what can reach it
+      this.scan = {team, all: near(all), seen: near(all.filter(o => this.knows(team, o) && !this.goingAway(o, team))), plans}; try { return this.findSpot(team, id, cx, cz, maxR, yaw, step, good, zone); } finally { this.scan = null; }
+    }
     const def = getDef(id, this.teams[team].faction), strict = this.teams[team].strict !== false; if (!def) return null;
     if (def.placement === 'node' && this.w.metalKind !== 'everywhere' && this.w.nodes?.length) {
       const ns = this.w.nodes.map(n => ({n, d: (n.x - cx) ** 2 + (n.z - cz) ** 2})).filter(o => o.d < maxR * maxR).sort((a, b) => a.d - b.d);
@@ -274,7 +280,9 @@ export class Sim {
     return null;
   }
   // a build order of this team already targets this spot
+  scanKey(x, z) { return Math.floor(x / 104) * 4096 + Math.floor(z / 104); }
   reserved(team, x, z, r) {
+    if (this.scan?.team === team) { for (const o of this.scan.plans) if (Math.abs(o.x - x) < r + 8 && Math.abs(o.z - z) < r + 8) return true; return false; }
     for (const e of this.list) if (e.alive && e.team === team) for (const o of e.orders) if (o.type === 'build' && !o.eid && Math.abs(o.x - x) < r + 8 && Math.abs(o.z - z) < r + 8) return true;
     return false;
   }
@@ -303,6 +311,7 @@ export class Sim {
       }
       if (e.upgrade) { if (o.type === 'stop') this.cancelUpgrade(e.id); continue; }
       if ((o.type === 'land' || o.type === 'dock') && (!d.air || (o.type === 'dock' && !deckOf(this.get(o.target) || {})))) continue;
+      if (o.type === 'dock' && !fits(e, this.get(o.target))) { const h = this.get(o.target); if (e.team === 0) this.msg(0, `${d.label} is too large for the ${h.def.label.toLowerCase()} and stays near it`, 'warn'); this.order([id], {type: 'guard', target: h.id}, queue); continue; }
       if (e.orders[0]?.auto && this.teams[e.team].cpu) { e.saved = [{...o}]; continue; } // a computer player's order waits until the aircraft is mended
       if (o.type === 'stop') { e.orders.length = 0; e.path = null; e.forceTarget = 0; continue; }
       if ((o.type === 'build' || o.type === 'reclaim' || o.type === 'repair') && !d.builder) { if (o.type !== 'repair') continue; }
@@ -772,8 +781,8 @@ export class Sim {
     e.nanoOn = true; e.nanoT = t.id; e.nanoF = null; e.stallT = 0; if (this.t - (t.scrapT ?? -99) > 6) { t.scrap = 0; t.scrapNew = this.t - (t.doneT ?? -99) < 60; } t.scrapT = this.t; t.tear = true; t.tearT = this.t;
     t.scrap = (t.scrap || 0) + e.def.buildPower * dt / Math.max(300, t.def.buildTime * .35 * t.built);
     if (t.scrap < 1) return;
-    const T = this.teams[e.team], m = this.scrapValue(t);
-     T.m = Math.min(T.mMax, T.m + m);
+    const T = this.teams[e.team], m = this.scrapValue(t); if (t.prod) this.scrapProd(t); // the unit on the line is paid back in full
+    T.m = Math.min(T.mMax, T.m + m); if (t.built < 1 || t.scrapNew) T.e = Math.min(T.eMax, T.e + t.def.cost.e * t.built); // a mistake costs nothing, energy included
     this.emit({k: 'gain', x: t.x, y: t.y + 4, z: t.z, m, team: e.team}); if (e.team === 0) this.msg(0, `${t.def.label} recycled: +${Math.round(m)} metal`, 'good'); this.kill(t, true); done();
   }
   // ---------- power switch ----------
@@ -939,7 +948,9 @@ export class Sim {
     const nav = this.nav, w0 = nav.work; let n = 0;
     while (this.pathQ.length && n++ < 60 && nav.work - w0 < 6000) {
       const e = this.pathQ.shift(); e.pathPending = false; if (!e.alive || !e.goal || e.def.air) continue;
-      const d = e.def, L = this.navLayer(d), g = e.goal, o = e.orders[0], own = !!o && o.x === g[0] && o.z === g[1], p = nav.path(L, e.x, e.z, g[0], g[1], this.margin(d), own && o.grp ? [o.gx, o.gz] : null);
+      const d = e.def, L = this.navLayer(d), g = e.goal, o = e.orders[0], own = !!o && o.x === g[0] && o.z === g[1]; nav.limit = (e.pathTry || 0) < 20 ? 8000 : 1e9; // a shared way across a large map is spread over several steps
+      const p = nav.path(L, e.x, e.z, g[0], g[1], this.margin(d), own && o.grp ? [o.gx, o.gz] : null); nav.limit = 1e9;
+      if (nav.later) { e.pathTry = (e.pathTry || 0) + 1; e.pathPending = true; this.pathQ.unshift(e); break; } e.pathTry = 0;
       e.blocked = nav.partial; e.pathVer = nav.ver; e.pathFor = g.slice(); e.pathEnd = nav.end; e.best = 1e9;
       if ((!p || (nav.partial && nav.home < 40)) && !e.esc) this.escape(e, L);
       if (!p) { e.path = []; e.tail = 0; e.stuckGoal = (e.stuckGoal || 0) + 1; if (e.stuckGoal > 2 && !e.esc) { e.stuckGoal = 0; e.stallT = 9; e.stallN = 9; } continue; }

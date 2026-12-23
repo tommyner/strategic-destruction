@@ -125,7 +125,7 @@ export class Input {
       if (p.blip) { if (!p.on) continue; d = Math.hypot(x - p.gx, y - p.gy) / dpr; edge = d - 6; t = 1e6; }
       else {
         if (!r?.body || r.bf !== V.fN || !p.front) continue; const m = V.bank.proto(e.type, e.f), el = r.body.elements, size = m.r * Math.max(Math.hypot(el[0], el[1], el[2]), Math.hypot(el[4], el[5], el[6])), dist = Math.max(1, p.cd || 1), cx = (p.x + p.gx) / 2, cy = (p.y + p.gy) / 2; d = Math.hypot(x - cx, y - cy) / dpr;
-        let tail = 99; if (unit && atk && e.px !== undefined) { // the eye and the hand are a moment late: where it was a sixth of a second ago still counts, which matters at high game speed
+        let tail = 99; if (unit && e.px !== undefined) { // the eye and the hand are a moment late: where it was a sixth of a second ago still counts, which matters at high game speed
           const vx = (e.x - e.px) * 20 * (V.rate || 1) / 6, vz = (e.z - e.pz) * 20 * (V.rate || 1) / 6; if (Math.hypot(vx, vz) > .5) { const q = (this.tailV ||= new THREE.Vector3()).set(el[12] - vx, el[13], el[14] - vz).project(this.camera), qx = (q.x * .5 + .5) * this.overlay.width, qy = (-q.y * .5 + .5) * this.overlay.height, ux = qx - cx, uy = qy - cy, L = ux * ux + uy * uy, u = L ? Math.max(0, Math.min(1, ((x - cx) * ux + (y - cy) * uy) / L)) : 0; tail = Math.hypot(x - cx - ux * u, y - cy - uy * u) / dpr; } }
         const R = size / dist * focal * 1.5; if (tail > tol && d > R + tol + 8 + Math.hypot(p.x - p.gx, p.y - p.gy) / 2 / dpr) continue;
         if (unit) { const g = Math.max(0, 5 - R * .6), box = q => shoot(main, z => this.hitBox(m, r.body, z, q * dist / focal)); if ((t = box(g)) < Infinity) edge = 0; else if ((t = box(g + 4)) < Infinity) edge = 4; else if (tol > 4 && (t = box(g + tol)) < Infinity) edge = tol; else if (tail <= tol) { edge = tol; t = dist; d += 20; } }
@@ -160,6 +160,8 @@ export class Input {
     if (e.button === 1) { e.preventDefault(); this.drag = {k: 'rot', x: p.x, y: p.y, yaw: this.aim.yaw, pitch: this.aim.pitch}; return; }
     if (e.button === 2) { this.drag = {k: 'r', x: p.x, y: p.y, g: this.pick(p.x, p.y), alt: e.altKey, en: this.target(p.x, p.y, 'smart')?.id}; return; } // what was under the pointer when the button went down counts
     if (e.button !== 0) return;
+    // a click right on another own building or factory while a ghost hangs on the cursor means: go there. The builder keeps the work it has.
+    if (this.place && !e.shiftKey && this.overOwn(p)) { this.cancel(); this.drag = {k: 'box', x: p.x, y: p.y, t: performance.now(), en: this.target(p.x, p.y, 'sel')?.id}; return; }
     if (this.place) { const g = this.pick(p.x, p.y); if (!g) return; this.updateGhost(); const pl = this.place, row = !pl.def?.wall; this.drag = {k: 'wall', row, x: p.x, y: p.y, gx: row && pl.ok ? pl.x : g.x, gz: row && pl.ok ? pl.z : g.z, yaw: pl.face, sx: g.x, sz: g.z, block: this.blocky(pl.def), t: e.timeStamp || performance.now(), seen: new Map()}; return; } // a click places one, a drag a row
     if (this.mode === 'ground') { this.drag = {k: 'fire', x: p.x, y: p.y, g: this.pick(p.x, p.y)}; return; }
     if (this.mode === 'patrol') { this.strokeStart(p.x, p.y, this.pick(p.x, p.y), 10); this.drag = {k: 'pat', x: p.x, y: p.y}; return; }
@@ -202,6 +204,14 @@ export class Input {
     } else if (e.shiftKey && own(en)) { const s = new Set(this.view.selected); s.has(en.id) ? s.delete(en.id) : s.add(en.id); this.setSelection([...s]); }
     else this.setSelection([en.id]);
     this.lastClick = {t: now, id: en.id};
+  }
+  // an own finished building under the pointer that the ghost would not replace or upgrade
+  overOwn(p) { const b = this.target(p.x, p.y, 'sel'), q = this.place; return !!b && b.team === this.team && b.def.kind === 'building' && !b.def.wall && !(q?.ok && Math.abs(q.x - b.x) < 3 && Math.abs(q.z - b.z) < 3); }
+  // F2 / F3: step through the factories / builders, busy ones too. Only the selection changes; Shift steps back.
+  cycle(kind, back) {
+    const l = this.sim.list.filter(e => e.alive && e.team === this.team && e.built >= 1 && (kind === 'factory' ? e.def.factory : e.def.builder && e.def.kind === 'unit')).sort((a, b) => a.id - b.id); if (!l.length) { this.cb.onMsg?.(kind === 'factory' ? 'No factory yet' : 'No builder', 'info'); return; }
+    if (this.place || this.mode) this.cancel(); const at = l.findIndex(e => this.view.selected.has(e.id)), e = l[((at < 0 ? (back ? 0 : -1) : at) + (back ? -1 : 1) + l.length) % l.length]; this.setSelection([e.id]);
+    const s = this.view.screen.get(e.id); if (!s?.on) this.glide(e.x, e.z);
   }
   // a drag of 40 px or more with armed units is a line of fire: [start, end] on the ground, or null
   fireLine(p = this.mouse, d = this.drag) {
@@ -258,6 +268,7 @@ export class Input {
     else if (m === 'guard' && en && en.team === this.team) s.order(ids, {type: 'guard', target: en.id}, queue);
     else if (m === 'assist') { if (en && en.team === this.team && help(en)) s.order(ids, {type: 'assist', target: en.id}, queue); else this.cb.onMsg?.('Assist works on a builder, a factory, a building site or an upgrade', 'info'); }
     else if (m === 'repair' && en && en.team === this.team) s.order(ids, {type: 'repair', target: en.id}, queue);
+    else if (m === 'reclaim' && en && en.team === this.team && en.def.kind === 'building') { this.cancel(); this.setSelection([en.id]); this.cb.onMsg?.('To take it down, use Dismantle or Destroy in its panel', 'info'); return; }
     else if (m === 'reclaim' && en && en.team === this.team && en.def.kind === 'building' && !en.upgrade) {
       s.order(ids, {type: 'reclaim', target: en.id}, queue); this.cb.onMsg?.(`Dismantling ${en.def.label} for ${Math.round(en.def.cost.m * (en.built < 1 ? en.built : s.recycleFrac(this.team)))} metal`, 'info');
     } else if (m === 'reclaim' && g) { const f = this.pickFeature(g); if (f) s.order(ids, {type: 'reclaim', fid: f.id}, queue); else this.areaReclaim(ids, g, queue); }
@@ -429,6 +440,7 @@ export class Input {
     // W A S D and the arrows pan and Q / E rotate in every situation
     if (cam && !e.ctrlKey && !e.metaKey && !e.altKey) { if (e.code?.startsWith('Arrow') || k.startsWith('Arrow')) e.preventDefault(); this.keys.add(cam); return; }
     const K = keyOf(e), speed = K === '=' || K === '+' ? 1 : K === '-' ? -1 : 0; if (e.repeat && !speed) return;
+    if (K === 'F2' || K === 'F3') { e.preventDefault(); this.cycle(K === 'F2' ? 'factory' : 'builder', e.shiftKey); return; }
     if (K === 'Escape') { if (this.place || this.mode) this.cancel(); else if (this.view.selected.size && !this.paused?.()) this.setSelection([]); else this.cb.onPause?.(); return; }
     if (this.paused?.()) return;
     if (K === 'Enter' && this.mode === 'patrol') { e.preventDefault(); this.setMode(null); return; }
