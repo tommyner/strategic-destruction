@@ -6,11 +6,11 @@ An original real-time strategy game: Arganium against Cavexlion, on land, at sea
 - `.github/workflows/build.yml` builds the installer on GitHub
 
 ## Get the Windows installer
-1. Open **Actions**, choose **Build Windows installer**, press **Run workflow**, type a version (for example `v0.6.1`).
+1. Open **Actions**, choose **Build Windows installer**, press **Run workflow**, choose a version and press the green button.
 2. After a few minutes it is on the **Releases** page as `Steel-Horizon-Setup.exe`.
 
 ## Go back to an older version
-Every version is a tag that never changes. Run the same workflow with an older version name to get its installer, or open **Tags** to see its code.
+Every version is kept on its own branch, `version/v0.1.0` and so on. Do not change those branches. Run the same workflow with an older version to get its installer, or pick the branch at the top of the **Code** page to see its files.
 
 | Version | What it is |
 |---|---|
