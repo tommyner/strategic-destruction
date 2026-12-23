@@ -29,7 +29,7 @@ for (const f of ['a', 'v']) for (const fam of ['bot_lab', 'tank_factory', 'airfi
   const s0 = open('mirror_lake'), sea = waterAt(s0, -6, 110);
   for (const f of ['a', 'v']) for (const [id, d0] of Object.entries(DEFS)) {
     const d = D.getDef(id, f); if (!d.armed || d.mine) continue; const s = open('mirror_lake', {f0: f, f1: f === 'a' ? 'v' : 'a'}); for (const e of s.list) s.kill(e, true); s.pending = [];
-    const wet = d.sea || d.placement === 'water' || d.placement === 'shore', land = s.w.starts[0], c = wet ? sea : land, me = s.spawn(0, id, c.x, c.z, 1); s.spawn(0, 'adv_energy_storage', land.x - 60, land.z - 60, 1); if (d.kind === 'building') me.wet = wet;
+    const wet = d.sea || d.seaplane || d.placement === 'water' || d.placement === 'shore', land = s.w.starts[0], c = wet ? sea : land, me = s.spawn(0, id, c.x, c.z, 1); s.spawn(0, 'adv_energy_storage', land.x - 60, land.z - 60, 1); if (d.kind === 'building') me.wet = wet;
     for (let wi = 0; wi < d.weapons.length; wi++) {
       const w = d.weapons[wi]; if (w.stock || (d.domain === 'amphib' && w.submergedOnly)) continue; const R = Math.min(w.range * .7, 230), q = Math.max(R, (w.minRange || 0) + 25), a = wet ? .4 : Math.atan2(-c.x, -c.z);
       const tt = w.ground || w.sea ? (wet ? 'battleship' : 'land_dreadnought') : w.air ? 'sky_fortress' : 'apex_sub', t = s.spawn(1, tt, c.x + Math.sin(a) * (w.type === 'bomb' ? 120 : q), c.z + Math.cos(a) * (w.type === 'bomb' ? 120 : q), 1); t.def = {...t.def, weapons: [], speed: 0}; t.layer = s.layerOf(t); if (tt === 'apex_sub') t.layer = 'sub'; t.hp = 1e9; const h0 = t.hp;

@@ -15,7 +15,7 @@ class G:
         so=socket.socket();so.bind(('127.0.0.1',0));s.port=so.getsockname()[1];so.close()
         s.srv=subprocess.Popen([sys.executable,'-m','http.server',str(s.port),'-d',s.site],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(.8)
         s.b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--autoplay-policy=no-user-gesture-required','--js-flags=--expose-gc'])
-        s.p=s.b.new_page(viewport={'width':size[0],'height':size[1]})
+        s.p=s.b.new_page(viewport={'width':size[0],'height':size[1]},device_scale_factor=float(os.environ.get('DSF','1')))
         s.light=os.environ.get('LIGHT','1')=='1'
         if s.light: s.p.add_init_script(INIT)
         s.p.set_default_timeout(400000)

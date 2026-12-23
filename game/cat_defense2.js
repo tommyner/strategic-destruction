@@ -6,8 +6,9 @@ import * as V2 from './defense2_v.js';
 import * as VN from './art_def_v.js';
 import {aa_turret as vexAA} from './vx_def.js';
 import {DEFS} from './economy.js';
-const A = {...A0, ...NA};
-const V = {...V2, ...VN, aa_turret: vexAA};
+import {A as WA, V as WV} from './sea_planes.js';
+const A = {...A0, ...NA, air_pad: WA.air_pad};
+const V = {...V2, ...VN, aa_turret: vexAA, air_pad: WV.air_pad};
 // gallery copies of silos loop their launch sequence: `demo` only matters when something calls userData.anim (the match never does)
 const demo = f => () => { const g = f(); g.userData.demo = true; return g; };
 const e = (id, cat, tier, label, fp, a, v, o = {}) => {
@@ -46,6 +47,9 @@ export const CATALOG = [
   e('shield_generator', AR, 3, 'Shield generator', 8,
     ['Haven shield generator', 'Covers nearby buildings with a dome that absorbs shells, bombs and plasma. Uses a lot of energy.', [3, 0, 3, 0]],
     ['Mirage shield generator', 'A floating crystal projects a protective dome over nearby buildings.', [2, 0, 3, 0]]),
+  e('air_pad', AR, 1, 'Air repair pad', 20,
+    ['Lee Shore repair pad', 'Four parking places with repair arms. Damaged aircraft land here, on land or at sea.', [3, 0, 1, 0]],
+    ['Ember Roost repair pad', 'Four hexagonal perches between two repair thorns. Damaged aircraft land here, on land or at sea.', [2, 0, 1, 0]], {sc: .7}),
   e('anti_missile', AR, 3, 'Anti-missile defence', 10,
     ['Umbrella interceptor battery', 'Shoots down strategic missiles inside its radius. Each interceptor must be built first.', [3, 0, 4, 3]],
     ['Swatter interceptor rack', 'Eight interceptors on swept racks stop strategic missiles inside its radius.', [2, 0, 4, 4]]),

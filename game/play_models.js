@@ -205,6 +205,8 @@ export class ModelBank {
         else if (t.sb && s.mA) { const q = t.main ? s.tp : s.sp; if (q != null) t.sb.rotation.x = -Math.max(-.2, q); }
       }
       if (s.door !== undefined && ud.openDoors) ud.openDoors(s.door);
+      if (s.unf !== undefined && ud.unfold) ud.unfold(s.unf);
+      if (ud.recoil && ud.barrel) { const b = ud.barrel, p0 = b.userData.p0 ||= b.position.clone(), k = (s.rec || 0) * ud.recoil; b.position.set(p0.x, p0.y + Math.sin(b.rotation.x) * k, p0.z - Math.cos(b.rotation.x) * k); }
     }
     for (const o of p.chain) { o.updateMatrix(); const w = p.wm.get(o), par = p.wm.get(o.parent); if (par) w.multiplyMatrices(par, o.matrix); else w.copy(o.matrix); }
     for (let i = 0; i < p.dyn.length; i++) p.mats[i].copy(p.wm.get(p.dyn[i]));
@@ -251,6 +253,7 @@ export class ModelBank {
     g.scale.setScalar(p.s); g.position.y = p.yOff; const h = new THREE.Group(); h.add(g); h.userData.inner = g;
     this.ghosts.set(key, h); return h;
   }
+  ghostCopy(id, f) { const g = this.ghost(id, f), h = new THREE.Group(), n = g.userData.inner.clone(); h.add(n); h.userData.inner = n; return h; } // shares geometry and materials
   setGhostOk(h, ok) { h.userData.inner.traverse(o => { if (o.isMesh) o.material = ok ? this.ghostOk : this.ghostBad; }); }
 }
 const tmpC = new THREE.Color(), tmpA = new THREE.Matrix4(), wrap = a => { a = (a + Math.PI) % (Math.PI * 2); if (a < 0) a += Math.PI * 2; return a - Math.PI; };

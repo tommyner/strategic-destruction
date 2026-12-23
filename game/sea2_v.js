@@ -163,7 +163,9 @@ export function carrier() {
   const aa = [];
   for (const [x, z, ry] of [[7.1, 16.6, .3], [-7.1, 16.6, -.3], [7.9, -22.6, Math.PI - .4], [-7.9, -22.6, Math.PI + .4]]) { P(b, cyl(1.5, .8, .9, 6), GR(), x, fy + .05, z); const q = turret(b, x, dt, z, ry, .72, 2, 2.6); q.t.userData.ry = ry; q.bg.rotation.x = -.3; aa.push(q); }
   for (const sx of [-1, 1]) { P(b, cyl(1.0, .6, .8, 6), GR(), sx * 9.9, fy + .1, -2.4); ciws(b, sx * 9.9, dt, -2.4); vls(b, sx * 9.0, dt - .02, -13.8, 2, 5); ciws(b, sx * 5.4, dt + 6.15, -8.0, .8); }
-  for (const [x, z, r] of [[5.6, -18.2, -.4], [-5.6, -18.2, .4], [5.6, -22.4, -.4], [-5.6, -22.4, .4], [6.3, 4.6, 0], [-6.3, 9.8, .15], [6.3, 9.8, -.15]]) drone(b, x, dt, z, r);
+  // parking places: small ones as gold hexagons, large ones as glowing bars (same spots as DECK in play_land.js, model units)
+  P(b, mg('vcPk', () => [[-5.6, -22.8], [5.6, -19.6], [-5.6, .6], [5.6, 3.7], [-4.7, 13.4], [4.7, 16.6]].flatMap(([x, z]) => [[tor(1.6, .1, 6).rotateX(Math.PI / 2), x, 0, z], [box(.22, .05, 1.7), x, 0, z + 2.6]])), AU(), 0, dt + .02, 0, 0, 0, 0, false);
+  P(b, mg('vcPl', () => [-21, 2.3, 19.8].map(z => [box(3.4, .05, .14), 0, 0, z])), GL(), 0, dt + .02, 0);
   for (const sx of [-1, 1]) P(b, box(1.6, 1.0, .1), GL(), sx * 5.0, 2.3, -26.0);
   g.userData = {muzzle: aa[0].ms[0], muzzles: [...aa.flatMap(q => q.ms), mz(b, 9, dt + 1, -13), mz(b, -9, dt + 1, -13)], turret: aa[0].t, barrel: aa[0].bg, turrets: aa.map(q => q.t), exit: mz(b, 0, dt + 1, 16), pad: mz(b, 0, dt, 0), anim: t => {
     roll(b, t, .35); ring.rotation.y = t * 1.8; rings.forEach((q, i) => { q.rotation.y = (i ? -1 : 1) * t * 2.4; }); aa.forEach((q, i) => { q.t.rotation.y = q.t.userData.ry + Math.sin(t * .6 + i) * .35; });

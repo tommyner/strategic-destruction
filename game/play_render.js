@@ -118,7 +118,7 @@ export class View {
       this.pos(e, alpha, Pv);
       r.ry = e.pyaw === undefined ? e.yaw : e.pyaw + wrapA(e.yaw - e.pyaw) * alpha; if (k < 1 || d.kind === 'building') r.ry = e.yaw;
       let pitch = 0, roll = 0;
-      if (d.air) { r.bank += ((e.bank || 0) * .7 - r.bank) * Math.min(1, dt * 4); roll = -r.bank; const inBay = k < 1 || e.leave; r.ay = Pv.y; r.gear = inBay ? .3 - p.box.min.y * p.s : (r.gear || 0) * Math.max(0, 1 - dt * this.rate * .7); Pv.y = r.ay + r.gear; } // on the floor of the bay the wheels stand on it, in the air the middle of the plane flies at e.y
+      if (d.air) { r.bank += ((e.bank || 0) * .7 - r.bank) * Math.min(1, dt * 4); roll = -r.bank; const inBay = k < 1 || e.leave, wheels = (d.seaplane && e.dock?.k !== 'land' && e.dock?.k !== 'host') || !e.dock ? 0 : e.down === 1 ? 1 : Math.max(0, Math.min(1, 1 - (e.y - e.dock.y) / 12)); if (e.pitch) { pitch = e.pitch; } r.ay = Pv.y; r.gear = inBay ? .3 - p.box.min.y * p.s : wheels ? Math.max((r.gear || 0) * Math.max(0, 1 - dt * this.rate * .7), wheels * (.05 - p.box.min.y * p.s)) : (r.gear || 0) * Math.max(0, 1 - dt * this.rate * .7); if (e.down === 1 && e.roll) roll += e.roll; Pv.y = r.ay + r.gear; } // on the floor of the bay the wheels stand on it, in the air the middle of the plane flies at e.y
       else if (d.domain === 'sea' || d.domain === 'sub') { roll = Math.sin(this.time * .9 + e.id) * .02; pitch = Math.sin(this.time * .7 + e.id * 2) * .012; }
       else if (e.pitch !== undefined) { const a0 = e.ppitch ?? e.pitch, b0 = e.proll ?? (e.roll || 0); pitch = a0 + (e.pitch - a0) * alpha; roll = b0 + ((e.roll || 0) - b0) * alpha; } // the simulation knows how the hull rests on the ground
       E.set(pitch, r.ry, roll); Q.setFromEuler(E);
@@ -142,8 +142,9 @@ export class View {
       if (k >= 1 && p.dyn.length && pw > .55) {
         const st = r.st = r.st || {}, t0 = s.get(e.wt?.[d.mainW]);
         st.t = near ? this.time + (d.kind === 'unit' ? (e.id * 1.7) % 9 : 0) : undefined; st.walk = 0;
+        if (e.down === 1 && !e.orders.length) { r.still ??= st.t; st.t = near ? r.still : undefined; } else r.still = undefined; // parked: propellers and jets stand still
         if (p.legs) { const go = e.speedNow > .4 ? 1 : 0; r.walk += (go - r.walk) * Math.min(1, dt * 6); r.walkT += p.stride > .3 ? e.speedNow * dt * this.rate / (p.stride * p.s) : dt * go; st.walk = r.walk; if (near && (go || r.walk > .05)) st.t = r.walkT; }
-        st.aim = false; st.hold = d.weapons.length > 0; st.fire = s.t - (e.lastFire ?? -9) < .7;
+        st.aim = false; st.hold = d.weapons.length > 0; st.fire = s.t - (e.lastFire ?? -9) < .7; if (d.unfold) st.unf = e.unf || 0; if (p.ud.recoil) { const q = s.t - (e.lastFire ?? -9); st.rec = q < .12 ? q / .12 : q < 2.6 ? (1 - (q - .12) / 2.48) ** 2 : 0; }
         if (d.armed && d.turreted && p.tur.length) {
           const T0 = p.tur[0]; r.tp += ((e.aimed ? e.tp : T0.elev || 0) - r.tp) * Math.min(1, dt * (e.aimed ? 9 : 1.5)); st.aim = true; st.tr = e.tr; st.tp = r.tp; st.idle = false;
           let sec = null; for (let i = 0; i < d.weapons.length; i++) if (i !== d.mainW && e.wt[i]) { const o = s.get(e.wt[i]); if (o) { sec = Math.atan2(o.x - e.x, o.z - e.z) - e.yaw; r.secW = sec + e.yaw; r.secR = Math.hypot(o.x - e.x, o.z - e.z); r.secP = Math.atan2(s.aimY(o) - e.y - p.h * p.s * .6, r.secR); break; } }
@@ -222,7 +223,7 @@ export class View {
   stopFx(r) { if (r.nano) { r.nano.stop?.(); r.nano = null; this.nanos--; } if (r.wake) { r.wake.stop?.(); r.wake = null; } }
   // effects that stay attached to an entity: construction spray, shield dome, underwater wake
   support(e, r, d, near) {
-    const s = this.sim, fx = this.fx, on = e.nanoOn && near && e.built >= 1 && (d.builder || d.factory || d.commander || e.upgrade);
+    const s = this.sim, fx = this.fx, on = e.nanoOn && near && e.built >= 1 && (d.builder || d.factory || d.commander || d.repairPower || e.upgrade);
     const tgt = on ? (e.nanoF ? 'f' + e.nanoF : 'e' + e.nanoT) : '';
     if (r.nano && r.nanoK !== tgt) { r.nano.stop?.(); r.nano = null; this.nanos--; }
     if (tgt && !r.nano && this.nanos < this.maxNano && fx.nano) {
@@ -308,7 +309,7 @@ export class View {
       if (sel && e.sh !== undefined) this.label(e.x, e.z, e.shDown > 0 ? `Shield restarts in ${Math.ceil(e.shDown)} s` : `Shield ${Math.round(e.sh / e.def.shield.hp * 100)}%`, '#9fe6ff', 18);
       if (sel && e.def.kind === 'unit' && e.orders.length && e.team === this.team) {
         const marks = []; c.strokeStyle = paint.bright(e.team) + 'b0'; c.lineWidth = 1.5 * dpr; c.setLineDash([5 * dpr, 4 * dpr]); c.beginPath(); c.moveTo(p.gx, p.gy);
-        for (const o of e.orders.slice(0, 40)) { if (o.type === 'assist') continue; const tx = o.x ?? s.get(o.target)?.x ?? s.features.get(o.fid)?.x, tz = o.z ?? s.get(o.target)?.z ?? s.features.get(o.fid)?.z; if (tx == null) continue; tmpV.set(tx, Math.max(0, s.ground(tx, tz)), tz).project(this.camera); if (tmpV.z > 1) break; const lx = (tmpV.x * .5 + .5) * w, ly = (-tmpV.y * .5 + .5) * h; c.lineTo(lx, ly); marks.push([lx, ly, o.type]); }
+        for (const o of e.orders.slice(0, 40)) { if (o.type === 'assist' || o.type === 'patrol') continue; const tx = o.x ?? s.get(o.target)?.x ?? s.features.get(o.fid)?.x, tz = o.z ?? s.get(o.target)?.z ?? s.features.get(o.fid)?.z; if (tx == null) continue; tmpV.set(tx, Math.max(0, s.ground(tx, tz)), tz).project(this.camera); if (tmpV.z > 1) break; const lx = (tmpV.x * .5 + .5) * w, ly = (-tmpV.y * .5 + .5) * h; c.lineTo(lx, ly); marks.push([lx, ly, o.type]); }
         c.stroke(); c.setLineDash([]);
         for (const [lx, ly, ty] of marks) { c.fillStyle = ORDC[ty] || '#7dff8a'; if (ty === 'build') c.fillRect(lx - 3.5 * dpr, ly - 3.5 * dpr, 7 * dpr, 7 * dpr); else { c.beginPath(); c.arc(lx, ly, 3 * dpr, 0, 7); c.fill(); } }
       }
@@ -319,20 +320,36 @@ export class View {
         c.fillStyle = '#ffd24a'; c.beginPath(); c.arc(rx, ry, 4 * dpr, 0, 7); c.fill();
       }
     }
-    // class badges: above the health bar, a covered one steps up once or stays away
-    if (icons.mode === 'always' || icons.mode === 'auto' && this.camera.position.distanceTo(this.focus || this.camera.position) > 140) {
-      const list = []; for (const [id, p] of this.screen) { if (!p.on || p.blip) continue; const e = s.ents.get(id); if (e?.def.kind === 'unit' && e.built >= 1 && !e.leave) list.push([e, p]); }
-      list.sort((a, b) => (b[0].def.tier || 1) - (a[0].def.tier || 1) || b[1].gy - a[1].gy);
-      for (const [e, p] of list) { const im = badge(e.def, paint.bright(e.team), dpr), W = im.width, H = im.height, x = Math.round(p.x - W / 2); let y = Math.round(p.y - H - 3 * dpr);
-        for (let k = 0; k < 3; k++) { const q = used.find(q => x < q[0] + q[2] - 3 && x + W - 3 > q[0] && y < q[1] + q[3] && y + H > q[1]); if (!q) { used.push([x, y, W, H]); c.drawImage(im, x, y); break; } y = Math.round(q[1] - H - 1); } }
-    }
+    // class badges: above the health bar. Units of one kind that stand or fly close together share one badge with a number, so an
+    // icon never drifts away from its units; another kind may step up once. Every unit keeps its own state (leader, place, fade)
+    // and changes it only when the picture is clearly different: nothing jumps or flickers in a moving crowd.
+    { const B = this.badges ||= new Map(), dt = Math.min(.1, Math.max(0, this.time - (this.badgeT ?? this.time))), far = this.camera.position.distanceTo(this.focus || this.camera.position), ease = 1 - Math.exp(-dt * 10); this.badgeT = this.time;
+      this.badgeFar = far > (this.badgeFar ? 128 : 146); const show = icons.mode === 'always' || (icons.mode === 'auto' && this.badgeFar), list = [];
+      if (show || B.size) for (const [id, p] of this.screen) { if (!p.on || p.blip) continue; const e = s.ents.get(id); if (e?.def.kind === 'unit' && e.alive && e.built >= 1 && !e.leave) list.push([e, p]); }
+      list.sort((a, b) => (b[0].def.tier || 1) - (a[0].def.tier || 1) || a[0].id - b[0].id); const heads = new Map(), kinds = new Map();
+      for (const [e, p] of list) {
+        const im = badge(e.def, paint.bright(e.team), dpr); let b = B.get(e.id); if (!b) { if (!show) continue; B.set(e.id, b = {lead: e.id, a: 0, dy: 0, ox: 0, oy: 0, up: 0, hid: false}); } b.seen = this.time;
+        const near = (h, k) => Math.abs(h.p.x - p.x) < im.width * k && Math.abs(h.p.y - p.y) < im.height * k; let h = heads.get(b.lead); if (!(h && h.im === im && near(h, 1.7))) h = (kinds.get(im) || []).find(q => near(q, 1));
+        if (h && !e.def.commander) { b.lead = h.e.id; h.n++; h.x += p.x; h.y = Math.min(h.y, p.y); b.a += (0 - b.a) * ease; continue; }
+        b.lead = e.id; h = {e, p, b, im, n: 1, x: p.x, y: p.y}; heads.set(e.id, h); if (kinds.has(im)) kinds.get(im).push(h); else kinds.set(im, [h]);
+      }
+      for (const {p, b, im, n, x: sx, y: sy} of heads.values()) {
+        const W = im.width, H = im.height, fresh = b.a < .03; b.ox = fresh ? sx / n - p.x : b.ox + (sx / n - p.x - b.ox) * ease; b.oy = fresh ? sy - p.y : b.oy + (sy - p.y - b.oy) * ease;
+        const x = p.x + b.ox - W / 2, y0 = p.y + b.oy - H - 3 * dpr; let y = y0, free = false, up = 0;
+        for (; up < 2; up++) { const m = (b.hid || b.up > up ? 6 : -3) * dpr, q = used.find(q => x < q[0] + q[2] + m && x + W + m > q[0] && y < q[1] + q[3] + Math.max(0, m) && y + H + Math.max(0, m) > q[1]); if (!q) { free = true; break; } if (up || y0 - (q[1] - H) > H * 1.3) break; y = q[1] - H - 1; }
+        b.hid = !free; if (free) { b.up = up; used.push([x, y, W, H]); } const to = free ? y - y0 : b.dy; b.dy = fresh ? to : b.dy + (to - b.dy) * ease;
+        b.a += ((show && free ? 1 : 0) - b.a) * ease; if (b.a < .03) continue; const X = Math.round(x), Y = Math.round(y0 + b.dy); c.globalAlpha = Math.min(1, b.a * 1.05); c.drawImage(im, X, Y);
+        if (n > 1) { c.font = `700 ${Math.round(11 * dpr)}px system-ui, sans-serif`; const t = '' + n, w2 = c.measureText(t).width + 7 * dpr, hh = 14 * dpr, qx = X + W - 7 * dpr, qy = Y - 4 * dpr; c.fillStyle = '#10151ce6'; c.beginPath(); c.roundRect(qx, qy, w2, hh, 4 * dpr); c.fill(); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, qx + w2 / 2, qy + hh / 2 + .5 * dpr); }
+      }
+      c.globalAlpha = 1; for (const [id, b] of B) if (b.seen !== this.time || (!show && b.a < .03)) B.delete(id); }
     // what is switched off carries a small power sign
     for (const [id, p] of this.screen) { if (!p.on || p.blip || p.cd > 750) continue; const e = s.ents.get(id); if (e?.off && (e.team === this.team || this.reveal)) this.powerMark(p.x, (p.y + p.gy) / 2, dpr); }
     // metal earned by kills and recycling floats up where it happened
     this.floats = this.floats.filter(q => this.time - q.t < 1.6); for (const q of this.floats) { const k = (this.time - q.t) / 1.6; c.globalAlpha = 1 - k * k; this.label(q.x, q.z, q.text, '#bfe9ff', -14 - k * 26); c.globalAlpha = 1; }
     // ranges of what is selected or being placed
     if (ui?.place?.def) this.rangesOf(ui.place.def, ui.place.x, ui.place.z, true);
-    else { const sel = [...this.selected].map(id => s.get(id)).filter(Boolean); if (sel.length && sel.length <= 6) { const seenT = new Set(); for (const e of sel) if (e.built >= 1 && (sel.length <= 2 || !seenT.has(e.type))) { seenT.add(e.type); this.rangesOf(e.def, e.x, e.z, sel.length === 1, e.def.weapons.length ? s.rangeMul(e, e.def.weapons[0]) : 1); if (sel.length === 1 && e.def.builder && e.team === this.team) this.ring(e.x, e.z, e.def.buildRange + 4, '#7dff8a77', [3, 6]); } } }
+    this.incoming();
+    { const sel = [...this.selected].map(id => s.get(id)).filter(Boolean); if (sel.length && sel.length <= 6) { const seenT = new Set(); for (const e of sel) if (e.built >= 1 && (sel.length <= 2 || !seenT.has(e.type))) { seenT.add(e.type); this.rangesOf(e.def, e.x, e.z, sel.length === 1, e.def.weapons.length ? s.rangeMul(e, e.def.weapons[0]) : 1); if (sel.length === 1 && e.def.builder && e.team === this.team) this.ring(e.x, e.z, e.def.buildRange + 4, '#7dff8a77', [3, 6]); } } }
     // free metal nodes (or vents) while an extractor (or geothermal plant) is being placed
     if (ui?.nodes) { const k = .5 + .5 * Math.sin(this.time * 5); for (const n of ui.nodes) { if (!n.free) { this.ring(n.x, n.z, 5, 'rgba(255,90,74,.55)', null, 1.5); continue; } this.ring(n.x, n.z, 7 + k * 2.5, ui.nodeCol || '#7fe6ff', null, 3); } }
     // strategic strikes: target circle and countdown
@@ -340,6 +357,15 @@ export class View {
     if (ui?.strike) { this.ring(ui.strike.x, ui.strike.z, ui.strike.aoe, '#ff3b2a', [12, 8], 2.5); this.label(ui.strike.x, ui.strike.z, 'Click to launch', '#ff8a7a'); }
     // satellite sight circle of the own side
     for (const e of s.list) if (e.team === this.team && e.alive && e.built >= 1 && e.def.sweep && s.powered(e)) { const q = s.sweepPos(e); this.ring(q.x, q.z, q.r, 'rgba(140,220,255,.35)', [6, 8], 1.2); }
+    // ordered but not begun: outlines, while a builder is selected or something is being placed
+    if (ui?.place || [...this.selected].some(i => s.get(i)?.def.builder)) { if (!(this.planT > this.time - .3 && this.planT <= this.time)) { this.planT = this.time; this.planL = s.plans(this.team); } for (const q of this.planL) this.outline(q, 'rgba(255,210,74,.07)', 'rgba(255,210,74,.75)', dpr); }
+    // on its way out: a red cross and the seconds left, or how far the dismantling is
+    for (const [id, p] of this.screen) {
+      const e = p.on && !p.blip ? s.ents.get(id) : null; if (!e || e.team !== this.team || !(e.doom || e.tear)) continue; const x = (p.x + p.gx) / 2, y = (p.y + p.gy) / 2, r = Math.max(8 * dpr, Math.min(26 * dpr, p.r * .5));
+      if (e.def.kind === 'building') { const [fw, fd] = s.fp(e); this.outline({x: e.x, z: e.z, w: fw, d: fd}, e.doom ? 'rgba(255,60,40,.16)' : 'rgba(255,160,60,.1)', e.doom ? '#ff4a3a' : '#ffa04a', dpr); }
+      if (e.doom) { for (const [lw, cl] of [[6, 'rgba(8,10,14,.7)'], [3, '#ff4a3a']]) { c.strokeStyle = cl; c.lineWidth = lw * dpr; c.beginPath(); c.moveTo(x - r, y - r); c.lineTo(x + r, y + r); c.moveTo(x + r, y - r); c.lineTo(x - r, y + r); c.stroke(); } const n = String(Math.max(1, Math.ceil(e.doom - s.t))); c.font = `800 ${18 * dpr}px system-ui,sans-serif`; c.textAlign = 'center'; c.lineWidth = 4 * dpr; c.strokeStyle = 'rgba(8,10,14,.9)'; c.strokeText(n, x, y - r - 4 * dpr); c.fillStyle = '#fff'; c.fillText(n, x, y - r - 4 * dpr); c.textAlign = 'left'; }
+      else if (e.scrap > 0) this.label(e.x, e.z, `${Math.round(e.scrap * 100)}%`, '#ffc27a', 14);
+    }
     if (ui?.wall) for (const q of ui.wall) { if (q.w) { c.beginPath(); let on = true; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { tmpV.set(q.x + a * q.w / 2, q.y + .4, q.z + b * q.d / 2).project(this.camera); if (tmpV.z >= 1) on = false; c.lineTo((tmpV.x * .5 + .5) * w, (-tmpV.y * .5 + .5) * h); } c.closePath(); if (on) { c.fillStyle = q.ok ? 'rgba(125,255,138,.22)' : 'rgba(255,80,60,.22)'; c.strokeStyle = q.ok ? '#7dff8a' : '#ff5a48'; c.lineWidth = 2 * dpr; c.fill(); c.stroke(); } continue; } tmpV.set(q.x, (q.y ?? s.surf(q.x, q.z)) + 1, q.z).project(this.camera); if (tmpV.z < 1) { c.fillStyle = q.ok ? 'rgba(125,255,138,.8)' : 'rgba(255,80,60,.8)'; c.fillRect((tmpV.x * .5 + .5) * w - 4 * dpr, (-tmpV.y * .5 + .5) * h - 4 * dpr, 8 * dpr, 8 * dpr); } }
     ui?.hint?.draw(this);
     if (ui?.box) { const b = ui.box; c.strokeStyle = '#7dff8a'; c.lineWidth = 1.5 * dpr; c.fillStyle = 'rgba(125,255,138,.1)'; c.fillRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0); c.strokeRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0); }
@@ -390,6 +416,7 @@ export class View {
         if (ev.k === 'gain') { if (ev.team === this.team && !fast && this.floats.length < 24) this.floats.push({x: ev.x, z: ev.z, t: this.time, text: `+${Math.round(ev.m)} metal`}); continue; }
         if (ev.k === 'ambush') { const r = this.rs.get(ev.id); if (r) r.amb = this.time; continue; }
         if (ev.k === 'upgraded') { const e = s.get(ev.id); if (e && !fast && near(e) && seen(e.x, e.z)) { fx.setSide?.(e.f); fx.shockwave?.(new V3(e.x, e.y + 1, e.z), Math.min(2.4, e.def.size / 14), {}); fx.sparks?.(new V3(e.x, e.y + e.def.size * .35, e.z), 16); } continue; }
+        if (ev.k === 'land') { if (!fast && near(ev) && seen(ev.x, ev.z)) { const sz = Math.min(2.2, (s.get(ev.id)?.def.size || 12) / 16); if (s.ground(ev.x, ev.z) < -1 && ev.y < .6) fx.splash?.(new V3(ev.x, 0, ev.z), sz * .7); else if (ev.y - s.surf(ev.x, ev.z) < 1) fx.dust?.(new V3(ev.x, ev.y, ev.z), sz * .6); } continue; }
         if (ev.k === 'power') { const e = s.get(ev.id); if (e && ev.on && !fast && near(e) && seen(e.x, e.z)) { fx.setSide?.(e.f); fx.sparks?.(new V3(e.x, e.y + e.def.size * .4, e.z), 8); } continue; }
         if (ev.k === 'clear') { this.worldLoad.veg?.clear(ev.x, ev.z, ev.w, ev.d); continue; }
         if (ev.k === 'alert') { if (ev.team === this.team) this.pings.push({x: ev.x, z: ev.z, t: this.time}); continue; }
@@ -410,7 +437,12 @@ export class View {
   play(ev, near, seen) {
     const s = this.sim, fx = this.fx;
     if (ev.k === 'shot') this.shot(ev, near, seen);
-    else if (ev.k === 'absorb') {
+    else if (ev.k === 'incoming') { if (ev.team === this.team) (this.inc ||= []).push({x: ev.x, z: ev.z, r: ev.r, T: ev.T, t1: s.t + ev.T, shot: ev.shot}); }
+    else if (ev.k === 'shellcut') {
+      if (this.inc) this.inc = this.inc.filter(q => q.shot !== ev.shot); const pr = this.proj.get(ev.shot), src = s.get(ev.src); if (!pr || pr.dead) return; const end = () => { if (pr.dead) return; pr.tick = () => false; this.proj.delete(ev.shot); fx.explode(pr.p.clone(), 1.6, {air: true}); };
+      if (src) { fx.setSide?.(src.f); fx.aaMissile(this.muzzle(src, 0), () => pr.p, {T: ev.T, noBlast: true, scale: 1.4, onHit: end}); } else fx.after(ev.T, end);
+    }
+    else if (ev.k === 'absorb') { if (this.inc) this.inc = this.inc.filter(q => q.shot !== ev.shot);
       const pr = this.proj.get(ev.shot); if (pr) { pr.tick = () => false; this.proj.delete(ev.shot); }
       const e = s.get(ev.id); if (e && near(ev)) fx.shieldHit?.(new V3(ev.x, ev.y, ev.z), new V3(e.x, e.y, e.z), e.def.shield.radius, {col: e.f === 'v' ? 0xff7a2e : 0x7fe6ff, sc: 1.4});
     } else if (ev.k === 'shielddown') { const m = this.domes.get(ev.id); if (m) fx.shieldBreak?.(m); }
@@ -447,7 +479,7 @@ export class View {
     d.y += u.def.air ? 0 : .12; return d.normalize();
   }
   shot(ev, near, seen) {
-    const s = this.sim, fx = this.fx, src = s.get(ev.src), srcSeen = src && this.vis(src) === 2; if (!near(ev.to) && !(src && near(src))) return;
+    const s = this.sim, fx = this.fx, src = s.get(ev.src), srcSeen = src && this.vis(src) === 2; if (!near(ev.to) && !(src && near(src)) && !(ev.T > 6 && this.passes(ev, near))) return;
     if (!seen(ev.to.x, ev.to.z) && !srcSeen) return;
     const to = new V3(ev.to.x, ev.to.y, ev.to.z), ty = ev.type, T = ev.T, vex = src?.f === 'v', big = ev.dmg >= 700;
     const sc = Math.min(4, Math.max(.6, (ev.aoe || 4) / 9 + ev.dmg / 600)), last = to.clone();
@@ -476,13 +508,23 @@ export class View {
     if (ev.delay > 0) fx.after(ev.delay, run); else run();
     const t = s.get(ev.tgt); if (t) t.lastHitR = this.time;
   }
+  // does a long shot fly over the part of the map in view
+  passes(ev, near) { for (let i = 1; i < 12; i++) { const k = i / 12; if (near({x: ev.from.x + (ev.to.x - ev.from.x) * k, z: ev.from.z + (ev.to.z - ev.from.z) * k})) return true; } return false; }
+  // where big enemy shells will land among our own things: blast circle, a circle that closes in as time runs out, the seconds left
+  incoming() {
+    if (!this.inc?.length) return; const c = this.ctx, w = this.overlay.width, h = this.overlay.height, s = this.sim, dpr = w / Math.max(1, this.overlay.clientWidth); this.inc = this.inc.filter(q => q.t1 > s.t);
+    for (const q of this.inc.slice(-24)) { const L = q.t1 - s.t, on = Math.sin(this.time * 8) > -.3; this.ring(q.x, q.z, q.r, on ? 'rgba(255,60,40,.95)' : 'rgba(255,60,40,.45)', null, 2.2); this.ring(q.x, q.z, q.r * (1 + 2.2 * L / q.T), 'rgba(255,170,60,.7)', [8, 6], 1.6);
+      tmpV.set(q.x, s.surf(q.x, q.z) + 1, q.z).project(this.camera); if (tmpV.z > 1) continue; const X = (tmpV.x * .5 + .5) * w, Y = (-tmpV.y * .5 + .5) * h, a = 9 * dpr; c.beginPath(); c.moveTo(X, Y - a); c.lineTo(X + a, Y + a * .8); c.lineTo(X - a, Y + a * .8); c.closePath(); c.fillStyle = '#ff3b2a'; c.fill();
+      c.fillStyle = '#fff'; c.fillRect(X - dpr, Y - a * .35, 2 * dpr, a * .6); c.fillRect(X - dpr, Y + a * .42, 2 * dpr, 2 * dpr); c.font = `700 ${12 * dpr}px system-ui,sans-serif`; c.textAlign = 'center'; c.lineWidth = 3 * dpr; c.strokeStyle = 'rgba(8,10,14,.85)'; const t = Math.ceil(L) + ' s'; c.strokeText(t, X, Y + a * 2.2); c.fillText(t, X, Y + a * 2.2); }
+  }
   // ---------- rings and labels on the ground (2D overlay) ----------
   ring(x, z, R, colr, dash = null, wd = 1.6) {
-    const c = this.ctx, w = this.overlay.width, h = this.overlay.height, s = this.sim, n = 72, dpr = w / Math.max(1, this.overlay.clientWidth); if (!(R > 0) || R > s.w.size * 1.4) return;
+    const c = this.ctx, w = this.overlay.width, h = this.overlay.height, s = this.sim, n = Math.round(Math.min(240, Math.max(72, R / 10))), dpr = w / Math.max(1, this.overlay.clientWidth); if (!(R > 0) || R > s.w.size * 1.4) return;
     c.strokeStyle = colr; c.lineWidth = wd * dpr; c.setLineDash(dash ? dash.map(q => q * dpr) : []); c.beginPath(); let pen = false;
     for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, px = x + Math.sin(a) * R, pz = z + Math.cos(a) * R; tmpV.set(px, s.surf(px, pz) + 1, pz).project(this.camera); if (tmpV.z > 1) { pen = false; continue; } const X = (tmpV.x * .5 + .5) * w, Y = (-tmpV.y * .5 + .5) * h; pen ? c.lineTo(X, Y) : c.moveTo(X, Y); pen = true; }
     c.stroke(); c.setLineDash([]);
   }
+  outline(q, fill, line, dpr) { const c = this.ctx, w = this.overlay.width, h = this.overlay.height; c.beginPath(); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const x = q.x + a * q.w / 2, z = q.z + b * q.d / 2; tmpV.set(x, this.sim.surf(x, z) + .4, z).project(this.camera); if (tmpV.z >= 1) return; c.lineTo((tmpV.x * .5 + .5) * w, (-tmpV.y * .5 + .5) * h); } c.closePath(); c.fillStyle = fill; c.strokeStyle = line; c.lineWidth = 1.5 * dpr; c.fill(); c.stroke(); }
   label(x, z, text, colr = '#fff', dy = 0) { const c = this.ctx, w = this.overlay.width, h = this.overlay.height, dpr = w / Math.max(1, this.overlay.clientWidth); tmpV.set(x, this.sim.surf(x, z) + 1, z).project(this.camera); if (tmpV.z > 1) return; const X = (tmpV.x * .5 + .5) * w, Y = (-tmpV.y * .5 + .5) * h + dy * dpr; c.font = `600 ${12 * dpr}px system-ui,sans-serif`; c.textAlign = 'center'; c.lineWidth = 3 * dpr; c.strokeStyle = 'rgba(0,0,0,.75)'; c.strokeText(text, X, Y); c.fillStyle = colr; c.fillText(text, X, Y); c.textAlign = 'left'; }
   rangesOf(d, x, z, names, mul = 1) {
     const L0 = d.weapons.filter(w => !w.strategic && w.trigger !== 'proximity'), mx = l => l.reduce((a, w) => Math.max(a, w.range), 0), g = mx(L0.filter(w => w.ground)), a = mx(L0.filter(w => w.air)), t = mx(L0.filter(w => !w.ground && !w.air && (w.sea || w.sub))), mn = L0.reduce((q, w) => Math.max(q, w.minRange || 0), 0), ic = d.weapons.find(w => w.interceptor);

@@ -20,7 +20,7 @@ export class Hint {
   // {act, t, n, text} for the pointer position; the same rules as Input.command and Input.doMode
   think() {
     const i = this.i, s = i.sim, m = i.mouse, own = i.sel().filter(e => e.team === i.team); if (!m.in || i.place || !i.active || i.drag?.k === 'box' || i.drag?.k === 'rot' || !own.length || i.paused?.()) return null;
-    const en = i.pickEntity(m.x, m.y), foe = en && en.team !== i.team, mode = i.mode, l = this.guns(), g = foe && !mode ? null : i.pick(m.x, m.y), dragging = i.fireLine(), force = !mode && i.alt && l.length;
+    const md = i.mode, ctx = md === 'attack' || md === 'launch' ? 'foe' : md === 'ground' || (!md && i.alt) ? 'force' : md && md !== 'move' && md !== 'patrol' ? 'own' : 'smart', en = md === 'move' || md === 'patrol' ? null : i.target(m.x, m.y, ctx), foe = en && en.team !== i.team, mode = i.mode, l = this.guns(), g = foe && !mode ? null : i.pick(m.x, m.y), dragging = i.fireLine(), force = !mode && i.alt && l.length;
     const aimed = (t, ground) => { const n = this.count(l, t), k = n.in + n.far + n.near; if (!k) return {act: 'no', t, n, text: ground ? 'These guns cannot fire at the ground' : `Cannot hit ${t.def.air ? 'aircraft' : t.layer === 'sub' ? 'something under water' : 'that'}`};
       const some = k > 1 && n.in < k ? ` (${n.in} of ${k})` : '', b = ground ? 'ground' : 'attack', all = n.in > 0; return {act: all ? b : n.drive ? b + 'Far' : 'no', t, n, text: all ? `In range${some}` : n.near === k ? 'Too close' : n.drive ? 'Out of range: moves closer' : `Out of range: ${Math.round(Math.min(...l.map(e => s.dist(e, t))))} m`}; };
     if (mode === 'launch') return g ? {act: 'ground', t: null, text: ''} : null;
@@ -28,16 +28,33 @@ export class Hint {
     if (mode === 'ground' || force) { if (foe) return aimed(en); if (en && l.some(e => e !== en)) return s.ff ? {...aimed(en), own: true} : {act: 'no', t: en, text: 'Friendly fire is off'}; return g && l.length ? aimed(s.spotAt(g.x, g.z), true) : null; }
     if (mode === 'attack') return foe ? aimed(en) : g ? {act: 'attackFar', t: null, text: 'Attack-move'} : null;
     if (mode) { const ok = mode === 'move' || mode === 'patrol' || mode === 'reclaim' || (en && !foe); return {act: ok ? mode : 'no', t: null, text: ok ? NAME[mode] || mode : `${NAME[mode] || mode}: pick something of your own`}; }
-    if (foe) return l.length ? aimed(en) : own.some(e => e.def.silo) ? null : {act: 'no', t: en, n: null, text: 'No weapons selected'};
+    if (foe) return l.length ? aimed(en) : null;
     const bl = own.filter(e => e.def.builder && e !== en);
     if (en && bl.length) { const d = en.def; if (d.builder || d.factory || en.built < 1 || en.upgrade) return {act: 'assist', t: null, text: 'Assist'}; if (en.hp < d.hp) return {act: 'repair', t: null, text: 'Repair'}; }
     const un = own.some(e => e.def.kind === 'unit'); if (bl.length && g && i.pickFeature(g)) return {act: 'reclaim', t: null, text: 'Reclaim'};
     if (en && un && en.def.kind === 'unit' && !i.view.selected.has(en.id)) return {act: 'guard', t: null, text: 'Guard'};
     return un && !en ? {act: 'move', t: null, text: ''} : null;
   }
+  // the order went to this target: it stays marked, brightly for a moment, then as long as selected units attack it
+  light(e) { this.lit = {id: e.id, t: performance.now()}; }
+  hover() { const i = this.i, m = i.mouse; if (!m.in || !i.active || i.place || (i.drag && i.drag.k !== 'r')) return 0; const own = i.sel().some(e => e.team === i.team), en = own || i.mode ? this.it?.t?.id : 0; return en || i.target(m.x, m.y, 'sel')?.id || 0; }
+  brackets(v, id, col, thick = 2.4, grow = 5) {
+    const p = v.screen.get(id), c = v.ctx, dpr = v.overlay.width / Math.max(1, v.overlay.clientWidth); if (!p?.on) return; const x = p.blip ? p.gx : (p.x + p.gx) / 2, y = p.blip ? p.gy : (p.y + p.gy) / 2, r = Math.max(14 * dpr, Math.min(90 * dpr, p.blip ? 0 : Math.max(p.r, Math.abs(p.gy - p.y) / 2) + grow * dpr)), k = r * .45;
+    for (const [w, cl] of [[thick + 2.6, 'rgba(8,10,14,.75)'], [thick, col]]) { c.strokeStyle = cl; c.lineWidth = w * dpr; c.beginPath(); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c.moveTo(x + a * r, y + b * (r - k)); c.lineTo(x + a * r, y + b * r); c.lineTo(x + a * (r - k), y + b * r); } c.stroke(); }
+  }
+  // patrol routes: lines, arrows and numbers; while a route is being drawn also the way to the pointer
+  route(v) {
+    const i = this.i, c = v.ctx, dpr = v.overlay.width / Math.max(1, v.overlay.clientWidth), L = i.routes(), on = i.mode === 'patrol'; if (!L.length && !on) return;
+    const seg = (a, b, dash) => { const p = this.at(v, a.x, a.z), q = this.at(v, b.x, b.z); if (!p || !q) return; for (const [w, cl] of [[5, 'rgba(8,10,14,.55)'], [2.2, BLU]]) { c.strokeStyle = cl; c.lineWidth = w * dpr; c.setLineDash(dash ? [7 * dpr, 6 * dpr] : []); c.beginPath(); c.moveTo(...p); c.lineTo(...q); c.stroke(); } c.setLineDash([]);
+      const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < 40 * dpr || dash) return; const ux = (q[0] - p[0]) / d, uy = (q[1] - p[1]) / d, x = (p[0] + q[0]) / 2, y = (p[1] + q[1]) / 2, s = 6 * dpr; c.fillStyle = BLU; c.beginPath(); c.moveTo(x + ux * s, y + uy * s); c.lineTo(x - ux * s - uy * s, y - uy * s + ux * s); c.lineTo(x - ux * s + uy * s, y - uy * s - ux * s); c.fill(); };
+    for (const {pts, loop} of L) { for (let k = 1; k < pts.length; k++) seg(pts[k - 1], pts[k]); if (loop) seg(pts[pts.length - 1], pts[0]);
+      pts.forEach((q, k) => { const p = this.at(v, q.x, q.z); if (!p) return; c.beginPath(); c.arc(p[0], p[1], 9 * dpr, 0, 7); c.fillStyle = '#0c1a24'; c.fill(); c.strokeStyle = BLU; c.lineWidth = 2 * dpr; c.stroke(); c.fillStyle = '#fff'; c.font = `700 ${11 * dpr}px system-ui,sans-serif`; c.textAlign = 'center'; c.fillText(String(k + 1), p[0], p[1] + 4 * dpr); c.textAlign = 'left'; }); }
+    if (!on) return; const s = i.stroke?.l; if (s?.length > 1 && i.drag) { for (let k = 1; k < s.length; k++) seg(s[k - 1].g, s[k].g, true); return; }
+    const m = i.mouse, g = m.in ? i.pick(m.x, m.y) : null, e = i.sel()[0], l = i.route && L[0] ? L[0].pts[L[0].pts.length - 1] : e; if (g && l) seg(l, g, true);
+  }
   update() {
     const now = performance.now(), i = this.i, m = i.mouse, k = `${m.x | 0},${m.y | 0},${m.in},${i.mode},${i.alt},${i.drag?.k},${i.view.selected.size}`; if (k === this.k && now - this.t < 140) return; if (now - this.t < 30) return; this.k = k; this.t = now;
-    this.it = this.think(); const css = this.it ? CUR[this.it.act] || '' : ''; if (css !== this.css) { this.css = css; i.dom.style.cursor = css; }
+    this.it = this.think(); i.view.hover = this.hover(); const css = this.it ? CUR[this.it.act] || '' : ''; if (css !== this.css) { this.css = css; if (i.dom.style) i.dom.style.cursor = css; }
   }
   clear() { this.i.dom.style.cursor = ''; }
   mark(v, x, z, r, col, turn = 0) { // landing mark: blast circle and four ticks
@@ -46,7 +63,11 @@ export class Hint {
   at(v, x, z) { const p = v.camera.position.clone().set(x, v.sim.surf(x, z) + .5, z).project(v.camera); return p.z < 1 ? [(p.x * .5 + .5) * v.overlay.width, (-p.y * .5 + .5) * v.overlay.height] : null; }
   blast(l) { return Math.max(0, ...l.slice(0, 40).map(e => { const w = e.def.weapons[e.def.mainW]; return w && (w.ground || w.sea) ? w.aoe || 0 : 0; })); }
   draw(v) {
-    const i = this.i, s = i.sim, c = v.ctx, dpr = v.overlay.width / Math.max(1, v.overlay.clientWidth), it = this.it, l = this.guns(); if (!l.length && !it) return;
+    const i = this.i, s = i.sim, c = v.ctx, dpr = v.overlay.width / Math.max(1, v.overlay.clientWidth), it = this.it, l = this.guns(); this.route(v);
+    { const now = performance.now(), T = this.lit, seen = new Set(), age = T ? (now - T.t) / 900 : 9; if (T && age < 1 && s.get(T.id)) { this.brackets(v, T.id, RED, 3.4, 5 + 12 * (1 - age) ** 2); seen.add(T.id); }
+      for (const e of i.sel()) { if (e.team !== i.team) continue; const o = e.orders[0], id = o?.type === 'attack' ? o.target : e.def.kind === 'building' ? e.forceTarget : 0; if (!id || seen.has(id) || seen.size > 12) continue; seen.add(id); if (s.get(id)) this.brackets(v, id, 'rgba(255,74,58,.85)', 1.8); }
+      const h = i.view.hover, H = h && !seen.has(h) && !(it?.t?.id === h) && !i.view.selected.has(h) ? s.get(h) : null; if (H) this.brackets(v, h, H.team === i.team ? '#ffffffb0' : '#ff8a7ac0', 1.6); }
+    if (!l.length && !it) return;
     // places under fire by the selection
     const seen = new Set(); for (const e of l) { const q = e.spot || e.orders.find(o => o.type === 'ground'); if (!q) continue; const k = `${q.x / 3 | 0},${q.z / 3 | 0}`; if (seen.has(k) || seen.size > 24) continue; seen.add(k); this.mark(v, q.x, q.z, this.blast([e]), 'rgba(255,90,70,.8)', .785); }
     if (!it) return; const far = /Far$|^no$/.test(it.act), col = it.act === 'no' ? GRY : far ? AMB : RED;
@@ -58,8 +79,7 @@ export class Hint {
       }
       if (it.line) { const [a, b] = it.line, n = Math.min(24, Math.max(2, l.length)), r = this.blast(l), p = this.at(v, a.x, a.z), q = this.at(v, b.x, b.z); if (p && q) { c.strokeStyle = col; c.lineWidth = 2 * dpr; c.beginPath(); c.moveTo(...p); c.lineTo(...q); c.stroke(); } for (let k = 0; k < n; k++) this.mark(v, a.x + (b.x - a.x) * k / (n - 1), a.z + (b.z - a.z) * k / (n - 1), r, col); }
       else if (t.spot) this.mark(v, t.x, t.z, this.blast(l), col);
-      else { const p = v.screen.get(t.id); if (p?.on) { const x = (p.x + p.gx) / 2, y = (p.y + p.gy) / 2, r = Math.max(14 * dpr, Math.min(90 * dpr, Math.max(p.r, Math.abs(p.gy - p.y) / 2) + 5 * dpr)), k = r * .45; // brackets around the target
-        for (const [w, cl] of [[5, 'rgba(8,10,14,.75)'], [2.4, col]]) { c.strokeStyle = cl; c.lineWidth = w * dpr; c.beginPath(); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c.moveTo(x + a * r, y + b * (r - k)); c.lineTo(x + a * r, y + b * r); c.lineTo(x + a * (r - k), y + b * r); } c.stroke(); } } }
+      else this.brackets(v, t.id, col);
     }
     if (it.text) { const x = i.mouse.x * dpr + 20 * dpr, y = i.mouse.y * dpr + 26 * dpr; c.font = `600 ${12 * dpr}px system-ui,sans-serif`; c.textAlign = 'left'; c.lineWidth = 3.5 * dpr; c.strokeStyle = 'rgba(8,10,14,.85)'; c.strokeText(it.text, x, y); c.fillStyle = it.t ? (it.own && it.act !== 'no' ? AMB : col) : '#fff'; c.fillText(it.text, x, y); if (it.own && it.act !== 'no') { c.strokeText('Your own!', x, y + 15 * dpr); c.fillText('Your own!', x, y + 15 * dpr); } }
   }

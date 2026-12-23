@@ -7,8 +7,8 @@ on:
         description: Version to build
         required: true
         type: choice
-        default: v0.6.1
-        options: [v0.6.1, v0.6.0, v0.5.0, v0.4.0, v0.3.0, v0.2.0, v0.1.0]
+        default: v0.7.0
+        options: [v0.7.0, v0.6.1, v0.6.0, v0.5.0, v0.4.0, v0.3.0, v0.2.0, v0.1.0]
       release:
         description: Put the installer on the Releases page
         type: boolean

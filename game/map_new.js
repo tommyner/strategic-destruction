@@ -30,10 +30,20 @@ const seaNodes = (extra, o = {}) => ({perStart: 5, extra, water: true, deep: 17,
 const METAL = {kind: 'metal', metal: 'everywhere', size: 576, wander: 0, nodes: {perStart: 0, extra: 0}};
 const plate = (c, o = {}) => ({grass1: c, grass2: c, dirt: c, sand: c, metal: c, rock: 0xa7b0ba, rock2: 0x5d6670, snow: 0xffffff, seabed: 0x46525a, ore: 0xd8b04a, skirtTop: 0x5d6670, skirtBot: 0x2a2e34, ...o});
 const works = (a, b, n = 1) => [{t: 'pylon', n: 40 * n, sl: .1, c: [a, b]}, {t: 'tank', n: 26 * n, sl: .08, c: [0xc8ccd0, b], sc: [.9, 1.3]}, {t: 'scrap', n: 90 * n, sl: .4, c: [a, b, 0x5d6670]}, rocks([a], 80, {sc: [.5, 1]})];
+// a steel deck standing in the deep sea: straight sides (n corners), sheer edges, one flat top. x, z, r in ground units
+const deckAt = (U, V, x, z, r, n = 6, rot = 0) => { const a = Math.atan2(V - z, U - x) - rot, w = 2 * Math.PI / n, d = hyp(U - x, V - z) * cos(a - w * Math.round(a / w)); return sm(r + .018, r - .012, d); };
+// all metal, all water: every side starts on its own deck, nothing on land joins them. rafts: [x, z, r, corners, height] in map halves
+const decks = ({starts, r0 = .33, n = 6, rot = .26, floor: fl = -21, rafts = [], sea = null}) => function (u, v, N) {
+  const k = N.k, U = u * k, V = v * k, g = k ** .4; let h = fl + terrace(N.fbm(U * 1.3, V * 1.3, 3) * 7, 2, .8); if (sea) h = sea(h, u, v, N);
+  for (const [x, z, r, m = 4, y = 4.5] of rafts) h = lerp(h, y, deckAt(U, V, x * k, z * k, r * g, m, rot * 2));
+  for (const [x, z] of starts) { const r = r0 * g; h = lerp(h, 6, deckAt(U, V, x * k, z * k, r, n, rot)); }
+  return h;
+};
 const near = f => abs(f - Math.round(f)); // distance to the next whole number, 0..0.5
 
 const S_BRACK = P4(.66), S_STORM = [[-.68, -.62], [.68, .62], [-.68, .62], [.68, -.62]], S_LANTERN = [[-.72, -.6], [.72, .6], [-.74, .5], [.74, -.5], [0, -.76], [0, .76]], S_DEEP = [[-.68, .1], [.68, -.1]], S_SHIVER = [[0, -.72], [0, .72], [-.72, 0], [.72, 0]], S_EMBER = P4(.68);
 
+const S_ANCHOR = [[-.62, -.5], [.62, .5]], S_RAFT = P4(.62), S_FOUND = [[-.68, 0], [.68, 0], [0, -.68], [0, .68]];
 export const DEFS_NEW = [
 // ---------- sea ----------
 {...SEA, id: 'brackwater_ring', name: 'Brackwater Ring', biome: 'Broken atoll', seed: 307, metal: 'nodes',
@@ -146,6 +156,27 @@ export const DEFS_NEW = [
   marks: [{t: 'lm_dish', u: 0, v: 0, r: .4, h: [3, 60], s: 1.5}],
   pal: plate(0x86969a, {rock2: 0x4c5a60}), water: water({shallow: 0x62d0b0, deep: 0x1a5a5a, foam: 0xdcfff0, depth: 9, wave: .2}), shade: {metalAll: true, rockSlope: .25, lineDark: .3},
   sky: sky({top: 0x4a6a78, horizon: 0xb8d0c8, fogCol: 0xa8c0ba, fog: [.7, 2.4], sunCol: 0xf0ffe8, sunEl: .75, hemiGround: 0x54645e, clouds: {n: 20, color: 0xc8d8d4, y: .2}}), veg: works(0x64747a, 0x4aa890)},
+// ---------- pure sea war on metal: one steel deck each, open water between ----------
+{...METAL, id: 'anchor_fields', name: 'Anchor Fields', biome: 'Steel decks, open sea', seed: 503, size: 700, nodes: {perStart: 0, extra: 0, water: true}, seaWar: true,
+  waterInfo: 'Deep sea everywhere, metal floor', weatherInfo: 'Fresh wind', weather: 'clear',
+  blurb: 'Two great steel decks, a long way apart, and nothing but deep water between them. Room for a base and a few ground units each; the war is won by ships, submarines and aircraft. Metal can be drawn from the sea floor anywhere.',
+  starts: S_ANCHOR, vents: 4, wind: {dir: .7, strength: .9}, energy: {solar: 1, wind: 1.3, tidal: 1.6}, flatR: 104, coreR: 72, height: decks({starts: S_ANCHOR, r0: .33, n: 6}),
+  pal: plate(0x7f8d99, {rock2: 0x3f4c57}), water: water({shallow: 0x3f9fb4, deep: 0x0d3f58, foam: 0xe0f6ff, depth: 16, wave: .32}), shade: {metalAll: true, rockSlope: .25, lineDark: .3},
+  sky: sky({top: 0x3f78b0, horizon: 0xc4dcec, fogCol: 0xb4d0e2, fog: [.8, 2.6], sunCol: 0xfff6e0, sunEl: .85, hemiGround: 0x4a5a66, clouds: {n: 24, color: 0xeef4f8, y: .22}}), veg: works(0x5f6d7a, 0xd8a040, .7)},
+{...METAL, id: 'ironraft_sea', name: 'Ironraft Sea', biome: 'Steel decks and rafts', seed: 509, size: 700, nodes: {perStart: 0, extra: 0, water: true}, seaWar: true,
+  waterInfo: 'Deep sea with small steel rafts', weatherInfo: 'Overcast', weather: 'clear',
+  blurb: 'Four home decks in the corners of a dark sea. Small rafts between them are too small for a base but just right for guns, radar and repair pads. Whoever holds the rafts holds the sea lanes.',
+  starts: S_RAFT, vents: 5, wind: {dir: 2.4, strength: .8}, energy: {solar: .9, wind: 1.2, tidal: 1.5}, flatR: 104, coreR: 72,
+  height: decks({starts: S_RAFT, r0: .32, n: 8, rot: .39, rafts: [[0, 0, .15, 8], [-.3, .02, .07], [.3, -.02, .07], [.02, .32, .07], [-.02, -.32, .07], [0, .68, .09, 6], [0, -.68, .09, 6], [.7, 0, .09, 6], [-.7, 0, .09, 6]]}),
+  pal: plate(0x8a8f92, {rock2: 0x4a5054}), water: water({shallow: 0x58a8a0, deep: 0x123f48, foam: 0xe4fff8, depth: 16, wave: .3}), shade: {metalAll: true, rockSlope: .25, lineDark: .3},
+  sky: sky({top: 0x5a7484, horizon: 0xc0ccd0, fogCol: 0xaebcc2, fog: [.75, 2.4], sunCol: 0xf4f6f0, sunEl: .75, hemiGround: 0x4c585c, clouds: {n: 34, color: 0xc4ccd0, y: .2}}), veg: works(0x646c70, 0xc85a3a, .7)},
+{...METAL, id: 'drowned_foundry', name: 'Drowned Foundry', biome: 'Sunken works', seed: 521, size: 700, nodes: {perStart: 0, extra: 0, water: true}, seaWar: true,
+  waterInfo: 'Deep sea around a sunken steel works', weatherInfo: 'Sunset haze', weather: 'clear',
+  blurb: 'Four decks look at a foundry that sank long ago. Its walls lie just under the waves: hovercraft and floating guns can use them, deep ships have to go around or through the gates. No land road leads to anyone.',
+  starts: S_FOUND, vents: 6, wind: {dir: 1.4, strength: .7}, energy: {solar: 1.1, wind: 1, tidal: 1.5}, flatR: 104, coreR: 72,
+  height: decks({starts: S_FOUND, r0: .33, n: 5, rot: .3, rafts: [[.36, .36, .09, 5], [-.36, -.36, .09, 5], [-.36, .36, .09, 5], [.36, -.36, .09, 5]], sea: (h, u, v) => { const d = max(abs(u), abs(v)), gate = min(abs(u), abs(v)) > .075 ? 1 : 0; return max(h, lerp(-24, -2, sm(.03, .018, abs(d - .27)) * gate), lerp(-24, -11, sm(.17, .15, d))); }}),
+  pal: plate(0x93877c, {rock2: 0x54483f}), water: water({shallow: 0x7fa88c, deep: 0x24424a, foam: 0xfff2dc, depth: 16, wave: .24}), shade: {metalAll: true, rockSlope: .25, lineDark: .3},
+  sky: sky({top: 0x54608c, horizon: 0xf0c49a, fogCol: 0xd8b498, fog: [.8, 2.5], sunCol: 0xffd8a0, sunEl: .45, hemiGround: 0x5c5048, clouds: {n: 22, color: 0xf4d8c0, y: .2}}), veg: works(0x70645a, 0xe0803a, .7)},
 {...METAL, id: 'hammerfall', name: 'Hammerfall', biome: 'Cratered plate', seed: 419,
   waterInfo: 'None', weatherInfo: 'Dust', weather: 'clear',
   blurb: 'A dead steel plain, beaten full of craters by old bombardments. Rims give cover and firing positions, bowls hide whole armies. All ground is metal.',

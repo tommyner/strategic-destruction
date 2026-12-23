@@ -49,6 +49,11 @@ const I = {
   anti_missile: '<path class="s" d=" M3 21l1.5-3.5h9L15 21z"/><path d="M3 21l1.5-3.5h9L15 21zM6 17.5l1.2-6 4.6 1-1.2 5"/><path d="M9 11.6L14 5.6M14 5.6l-.3 2.4M14 5.6l-2.4.4"/><path d="M22 2.5l-4.6 5.2M22 2.5l-2.8.5M22 2.5l-.4 2.8"/><path class="f" d=" M15.8 6.6l.7 1.5 1.5.7-1.5.7-.7 1.5-.7-1.5-1.5-.7 1.5-.7z"/>',
   rail_artillery: '<path class="s" d=" M2.5 21l2-4.5h9l2 4.5z"/><path d="M2.5 21l2-4.5h9l2 4.5zM6 16.5l1.5-4.2h4l1 4.2"/><path d="M8.5 12.3L20 3.2M11 13.6l11-8.7M12 9.5l1.6 2M15 7.2l1.6 2M18 4.8l1.6 2"/><circle class="f" cx="21.6" cy="3.4" r="1"/>',
   rapid_howitzer: '<path class="s" d=" M2.5 21l2-4.5h10l2 4.5z"/><path d="M2.5 21l2-4.5h10l2 4.5zM5.5 16.5c0-2.8 1.8-4.8 4-4.8s4 2 4 4.8"/><path d="M9.2 11.6L18.5 3M10.6 12L20 3.6M12 13l9.4-8.4M18.5 3l2.9 1.6M15 6.4l2.8 1.8"/><circle class="f" cx="9.5" cy="15" r="1.2"/>',
+  lone_howitzer: '<path class="s" d="M3 21l1.500-4h13l1.500 4z"/><path d="M3 21l1.500-4h13l1.500 4zM6 17c0-3 2-5 5-5s5 2 5 5"/><path d="M8.500 12.500L12 5M14 13.500L17.500 7M12 5l5.500 2M11 3.500l7.500 3"/>',
+  farreach_cannon: '<path class="s" d="M2 21l1.500-4h9l1.500 4z"/><path d="M2 21l1.500-4h9l1.500 4zM5 17l1-4h4l1 4M7 12.500L22 4M8.500 14L22.500 6"/><path d="M12.500 9.500L10.500 5M10.500 5L5.500 11.500M10.500 5L20 5"/>',
+  highspan_cannon: '<path class="s" d="M2 21.500h16v-2.500H2z"/><path d="M2 21.500h16v-2.500H2zM4 19l5-9 5 9M6.200 15h5.600"/><path d="M5 12.500L22 2.500M6 14.200L22.600 4.400M3.500 11.500l3.500 4"/><circle class="f" cx="9" cy="10.800" r="1.300"/>',
+  worldspan_cannon: '<path class="s" d="M1 22h19l-2-3.500H3z"/><path d="M1 22h19l-2-3.500H3zM5 18.500l1.500-6h5l2 6"/><path d="M4.500 12L22 1.500M6.500 14.500L23 4.500M10 9L8.500 6M14 6.500L12.500 3.500M13 10.500l1.700 2.800M17 8l1.700 2.800"/><circle class="f" cx="9" cy="12" r="1.300"/>',
+  march_artillery: '<rect class="s" x="3.500" y="15" width="14" height="4" rx="2"/><rect x="3.500" y="15" width="14" height="4" rx="2"/><path d="M7 15v-3h6v3M9.500 12L21 3.500M11 13.500L22 5.500M3.500 17L1 21.500M17.500 17l2.500 4.500M0 21.500h3M18.500 21.500h3"/>',
   continental_cannon: '<path class="s" d=" M1.5 21.5l1.8-4.5h13.4l1.8 4.5z"/><path d="M1.5 21.5l1.8-4.5h13.4l1.8 4.5zM5 17v-3.5h7.5V17"/><path d="M6.4 13.5L19.8 1.8l2.4 2.7L10.4 14.6M9.6 10.6l2.5 2.8M14 6.8l2.4 2.8M18.2 3.2l2.4 2.7"/><circle class="f" cx="8.6" cy="15.4" r="1"/>',
   apex_turret: '<path class="s" d=" M2 21.5l2-5h16l2 5z"/><path d="M2 21.5l2-5h16l2 5zM5 16.5l1.4-5.5h11.2l1.4 5.5M8.5 11l1-3h5l1 3"/><path d="M8 13H1.5M8 15H1.5M16 13h6.5M16 15h6.5M10.5 8V2.5M13.5 8V2.5"/><circle class="f" cx="12" cy="13.6" r="1.6"/>',
   doomsday_silo: '<path class="s" d=" M1.5 21.5h21l-2.4-4.5H3.9z"/><path d="M1.5 21.5h21l-2.4-4.5H3.9zM6 17l-3.4-3.6M18 17l3.4-3.6"/><path class="s" d=" M12 1.2c2.4 1.8 3.4 4.4 3.4 7.4V17H8.6V8.6c0-3 1-5.6 3.4-7.4z"/><path d="M12 1.2c2.4 1.8 3.4 4.4 3.4 7.4V17H8.6V8.6c0-3 1-5.6 3.4-7.4z"/><circle class="f" cx="12" cy="10" r="1.1"/><path class="f" d=" M12 8.2l-1.5-2.6h3zM10.4 10.9l-2.2 2.2-1-2.6zM13.6 10.9l3.2-.4-1 2.6z"/>',
@@ -131,22 +136,28 @@ const I = {
 
 // engineers show what they are plus a wrench; every tier-4 or advanced twin keeps its own drawing above
 const withWrench = b => `<g transform="translate(-.5 -1) scale(.8)">${I[b]}</g><g transform="translate(11.800 11.800) scale(.52)" style="stroke-width:3">${I.builder}</g>`;
-Object.assign(I, {builder_bot: withWrench('bot'), builder_vehicle: withWrench('tank'), builder_plane: withWrench('plane'), builder_boat: withWrench('ship'), builder_sub: withWrench('sub')});
+Object.assign(I, {
+  patrol_seaplane: '<path class="s" d="M2 8.500h20v2.600H2z"/><path d="M2 8.500h20v2.600H2zM10.600 3.500h2.800v13h-2.800zM9 16.500h6v2H9zM6 12.500v7.500M18 12.500v7.500M4.800 13.500l1.200-2 1.200 2v6.500H4.800zM16.800 13.500l1.200-2 1.200 2v6.500h-2.400z"/>',
+  torpedo_seaplane: '<path class="s" d="M12 2l1.600 5.500L22 10v2.500l-8.400-.8L13 17l3 2v1.500H8V19l3-2-.6-5.300-8.400.8V10l8.400-2.500z"/><path d="M12 2l1.600 5.500L22 10v2.500l-8.400-.8L13 17l3 2v1.500H8V19l3-2-.6-5.300-8.400.8V10l8.400-2.500zM7 14v7M17 14v7"/><path class="f" d="M6 14.500h2v5H6zM16 14.500h2v5h-2z"/>',
+  flying_boat: '<path class="s" d="M3 13h15l4-4v5l-3.500 4.500H7z"/><path d="M3 13h15l4-4v5l-3.500 4.500H7zM2 7.500h14v2H2zM8 9.500V13M12 9.500V13M4.500 5.500v2M9 5.500v2M13.500 5.500v2"/><path d="M2 21.500c2 0 2-1 4-1s2 1 4 1 2-1 4-1 2 1 4 1 2-1 4-1"/>',
+  air_pad: '<path class="s" d="M4 4h16v16H4z"/><path d="M4 4h16v16H4zM12 4v3M12 17v3M4 12h3M17 12h3"/><path class="f" d="M10.800 8h2.400v2.800H16v2.400h-2.800V16h-2.400v-2.800H8v-2.400h2.800z"/>',
+  land: '<path d="M3 20h18M12 3v11M7.500 9.800L12 14.300l4.500-4.500"/>', perch: '<path d="M3 20h18M5 15l14-2M9 14.500L7 8l9 5.500"/>', circling: '<path d="M19.500 12a7.500 7.500 0 1 1-2.700-5.800M17 2.500v4h-4"/>', builder_bot: withWrench('bot'), builder_vehicle: withWrench('tank'), builder_plane: withWrench('plane'), builder_boat: withWrench('ship'), builder_sub: withWrench('sub')});
 export const ICON_NAMES = Object.keys(I);
 
 // Category + icon lookup for roster ids (SPEC.md). Unknown ids fall back sensibly.
 const BUILD_CAT = {
+  air_pad: 'def',
   metal_extractor: 'eco', adv_metal_extractor: 'eco', metal_maker: 'eco', solar_tracker: 'eco', wind_turbine: 'eco', tidal_generator: 'eco',
   geothermal_plant: 'eco', fusion_reactor: 'eco', adv_fusion: 'eco', energy_storage: 'eco', metal_storage: 'eco',
   mg_turret: 'def', cannon_turret: 'def', missile_turret: 'def', aa_turret: 'def', heavy_cannon_turret: 'def', mortar_battery: 'def', flak_battery: 'def',
   long_cannon: 'def', plasma_artillery: 'def', missile_silo: 'def', torpedo_launcher: 'def',
   gatling_tower: 'def', wall_segment: 'def', naval_mine_field: 'def', laser_turret: 'def', coastal_gun: 'def', shield_generator: 'def', anti_missile: 'def',
-  rail_artillery: 'def', rapid_howitzer: 'def', continental_cannon: 'def', apex_turret: 'def', doomsday_silo: 'def',
+  rail_artillery: 'def', rapid_howitzer: 'def', continental_cannon: 'def', lone_howitzer: 'def', farreach_cannon: 'def', highspan_cannon: 'def', worldspan_cannon: 'def', apex_turret: 'def', doomsday_silo: 'def',
   apex_extractor: 'eco', adv_metal_maker: 'eco', adv_solar: 'eco', adv_wind_turbine: 'eco', apex_reactor: 'eco', adv_energy_storage: 'eco', adv_metal_storage: 'eco',
   radar_tower: 'sen', sonar_station: 'sen', advanced_radar: 'sen', satellite_uplink: 'sen',
   sonar_buoy: 'sen', advanced_sonar: 'sen', radar_jammer: 'sen', deep_sonar_array: 'sen', long_range_radar: 'sen', orbital_network: 'sen'
 };
-const UNIT_ID = /^commander|builder_|_bot$|^titan$|_vehicle$|_car$|_buggy$|_tank$|^(rocket|siege)_artillery$|_walker$|dreadnought|fighter$|bomber$|_plane$|gunship$|fortress$|_boat$|destroyer|cruiser|battleship|_sub$|carrier|flagship/;
+const UNIT_ID = /^commander|builder_|_bot$|^titan$|_vehicle$|_car$|_buggy$|_tank$|^(rocket|siege|march)_artillery$|_walker$|dreadnought|fighter$|bomber$|_plane$|gunship$|seaplane$|fortress$|_boat$|destroyer|cruiser|battleship|_sub$|carrier|flagship/;
 export function catOf(id = '') {
   if (BUILD_CAT[id]) return BUILD_CAT[id];
   if (UNIT_ID.test(id)) return 'fac'; // units are made in factories

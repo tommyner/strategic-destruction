@@ -4,6 +4,7 @@ import * as SA from './sea2_a.js';
 import * as SV from './sea2_v.js';
 import * as AA from './air2_a.js';
 import * as AV from './air2_v.js';
+import {A as WA, V as WV} from './sea_planes.js';
 import {wrap} from './land5_tags.js';
 const e = (id, cat, tier, label, a, v) => ({id, cat, tier, label, a: wrap(id, a, 'a'), v: wrap(id, v, 'v')});
 export const CATALOG = [
@@ -17,6 +18,16 @@ export const CATALOG = [
   e('sky_fortress', 'Aircraft', 4, 'Sky fortress',
     {name: 'Highmark sky fortress', role: 'Apex flying battleship on six lift fans: nine heavy guns, side turrets, launch cells and a bomb bay.', stats: [5, 1, 5, 1], size: '40 m long', build: AA.sky_fortress},
     {name: 'Cinderwing sky fortress', role: 'Apex crescent warship: rail turrets, launch cells and a plasma lance under a burning reactor.', stats: [4, 3, 4, 3], size: '40 m long, 37 m span', build: AV.sky_fortress}),
+  // ---- seaplanes ----
+  e('patrol_seaplane', 'Aircraft', 1, 'Patrol seaplane',
+    {name: 'Sandgrouse float scout', role: 'High-winged scout on two floats; a sonar drum under the tail and a nose gun.', stats: [2, 3, 2, 3], size: '13 m long', build: WA.patrol_seaplane},
+    {name: 'Skimmer ski scout', role: 'Gull-winged scout on one long ski hull with blade outriggers and a sonar spike.', stats: [1, 4, 2, 4], size: '13 m long', build: WV.patrol_seaplane}),
+  e('torpedo_seaplane', 'Aircraft', 2, 'Torpedo seaplane',
+    {name: 'Harpooner twin-boom', role: 'Two booms on two floats with a pair of torpedoes between them; tail gun against fighters.', stats: [3, 3, 3, 2], size: '18 m long', build: WA.torpedo_seaplane},
+    {name: 'Barbtail arch-wing', role: 'Needle body over two blade floats; a torpedo hangs in each arch of its wings.', stats: [2, 4, 3, 3], size: '18 m long', build: WV.torpedo_seaplane}),
+  e('flying_boat', 'Aircraft', 3, 'Flying boat',
+    {name: 'Longshoreman flying boat', role: 'Deep boat hull under a four-engined wing; heavy missiles from long range and a flak turret.', stats: [5, 2, 5, 1], size: '29 m long, 29 m span', build: WA.flying_boat},
+    {name: 'Tidecrest twin-hull', role: 'Two racing hulls under a crescent wing with eight missile cells and three jets.', stats: [4, 3, 5, 2], size: '27 m long, 29 m span', build: WV.flying_boat}),
   // ---- ships ----
   e('carrier', 'Ships', 3, 'Aircraft carrier',
     {name: 'Bastion carrier', role: 'Floating airbase: angled flight deck, wide-area radar and heavy air defence.', stats: [4, 2, 5, 1], size: '56 m long', build: SA.carrier},

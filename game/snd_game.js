@@ -7,7 +7,7 @@
 // Orders and upgrades are heard by listening on sim.order / sim.startUpgrade of this match (undone in dispose()).
 const CLS = d => d.commander ? 'commander' : d.kind === 'building' ? 'building' : d.builder ? 'builder' : d.air || d.domain === 'air' ? 'air' : d.domain === 'sea' ? 'sea' : d.domain === 'sub' ? 'sub' : d.domain === 'hover' ? 'hover'
   : d.tier >= 3 ? 'heavy' : d.legs || /bot|titan|walker/.test(d.id || '') ? 'bot' : 'vehicle';
-const ENG = (d, id, e) => d.domain === 'air' || d.air ? (/gunship|fortress|builder/.test(id) ? 'rotor' : /bomber|radar/.test(id) ? 'bomber' : 'jet') : d.domain === 'sea' ? (d.tier >= 2 ? 'ship' : 'boat') : d.domain === 'sub' || e.layer === 'sub' ? 'sub' : d.domain === 'hover' ? 'hover'
+const ENG = (d, id, e) => d.domain === 'air' || d.air ? (/gunship|fortress|builder/.test(id) ? 'rotor' : /bomber|radar|seaplane|flying_boat/.test(id) ? 'bomber' : 'jet') : d.domain === 'sea' ? (d.tier >= 2 ? 'ship' : 'boat') : d.domain === 'sub' || e.layer === 'sub' ? 'sub' : d.domain === 'hover' ? 'hover'
   : /bot|titan|walker|commander/.test(id) ? (d.tier >= 3 ? 'giant' : 'walk') : /scout|radar|jammer|builder|aa_|rocket/.test(id) ? 'wheel' : d.tier >= 3 || /heavy|siege/.test(id) ? 'heavy' : 'track';
 const KIND = {move: 'move', patrol: 'move', guard: 'move', stop: 'move', attack: 'atk', fight: 'atk', launch: 'atk', build: 'build', assist: 'build', repair: 'build', reclaim: 'build'};
 // biome text -> ambience layers {layer: strength}; water adds waves near the shore
@@ -49,7 +49,7 @@ export function createGameAudio({snd, sim, view, team = 0, meta = {}, autoplay =
       for (const e of sim.list) {
         if (!e.alive || e.built < 1) continue; const dx = e.x - cam.x, dz = e.z - cam.z; if (Math.abs(dx) > R || Math.abs(dz) > R) continue; const d = e.def, unit = d.kind === 'unit', nano = e.nanoOn; if (!unit && !nano || view?.vis && view.vis(e) !== 2) continue;
         const D = Math.hypot(dx, ey - (e.y || 0), dz), side = (dx * rx + dz * rz) / Math.max(60, D), k = snd.fall(D) ** 1.3, z = d.size || 6;
-        if (unit) { const air = d.domain === 'air' || d.air, mv = air ? 1 : e.speedNow > .5 ? .55 + .45 * Math.min(1, e.speedNow / (d.speed || 10)) : d.domain === 'hover' ? .3 : 0; if (mv) put(`eng_${ENG(d, e.type, e)}_${e.f}`, k * mv * Math.min(1.5, .35 + z / 22), side, z); }
+        if (unit) { const air = d.domain === 'air' || d.air, mv = air ? (e.down === 1 ? (e.speedNow > 4 ? .5 : 0) : 1) : e.speedNow > .5 ? .55 + .45 * Math.min(1, e.speedNow / (d.speed || 10)) : d.domain === 'hover' ? .3 : 0; if (mv) put(`eng_${ENG(d, e.type, e)}_${e.f}`, k * mv * Math.min(1.5, .35 + z / 22), side, z); }
         if (nano) put(`eng_nano_${e.f}`, k * .7, side, 9);
       }
     }
@@ -84,6 +84,7 @@ export function createGameAudio({snd, sim, view, team = 0, meta = {}, autoplay =
         case 'done': if (mine) { const e = sim.get(ev.id), d = e?.def; if (!d) break; if (d.tier >= 3 && once('v' + ev.type, 8)) snd.voice(fac, ev.type, CLS({...d, id: ev.type}), 'sel', {v: 1.1, delay: .35}); ui('unit', 1.2, {v: d.tier >= 3 ? 1.1 : .55, rate: d.tier >= 3 ? .84 : 1}); } break;
         case 'upgraded': if (mine) { const e = sim.get(ev.id), d = e?.def; if (!d) break; if (d.commander) { snd.voice(fac, ev.type, 'commander', 'upg', {v: 1.1}); ui('upbig', .5, {v: .5}); } else { ui(d.tier >= 3 || d.factory ? 'upbig' : 'up', .3, {rate: 1.12 - .06 * d.tier}); snd.flat(`bld_${fac}_${ev.type}`, {delay: d.tier >= 3 || d.factory ? .9 : .5, v: near(e) * .8, gap: .3}); } } break;
         case 'power': if (mine) { const e = sim.get(ev.id); ui(ev.on ? 'pwron' : 'pwroff', .15, {rate: e ? 1.15 - .06 * (e.def.tier || 1) : 1}); } break;
+        case 'destroy': if (ev.team === team && !autoplay) ui(ev.on ? 'alert' : 'pwron', .3); break;
         case 'assist': if (mine && !autoplay) { ui('assist', .25); answer(ev.ids || [], 'build'); } break;
         case 'ammo': if (mine && sim.get(ev.id)?.def.silo) ui('ready', 1); break;
         case 'armed': ui('launch', 2); break; // both sides are told about launches in text

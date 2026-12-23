@@ -16,6 +16,7 @@ import {svg, iconFor, catOf} from './ui_icons.js';
 import {CSS} from './ui_styles.js';
 import {createPortraits} from './ui_portraits.js';
 import {infoOf, shortName} from './ui_info.js';
+import {ORDERS as OK, GLOBAL as GK, buildKeys, keyOf, label as keyLabel} from './keys.js';
 
 export const STYLES = [
   {id: 'console', name: 'Iron console', blurb: 'One solid steel console: a build panel with large pictures of every unit and building, the minimap bolted to its foot and a supply rail across the top. The rest of the screen is battlefield.'},
@@ -45,15 +46,14 @@ const HEAD = { // panel headings (styles that show them use [data-h])
 try { const o = JSON.parse(localStorage.getItem('sh-setup') || 'null'); if (!localStorage.getItem('sh-hud2')) { localStorage.setItem('sh-hud2', '1'); if (o?.hud === 'classic') localStorage.setItem('sh-setup', JSON.stringify({...o, hud: 'console'})); } } catch (e) { /* no storage */ }
 const TABS = [['eco', 'Economy', 'Eco'], ['fac', 'Factories', 'Fact'], ['def', 'Defence', 'Def'], ['sen', 'Sensors', 'Sens']];
 const PAGED = {console: 3}; // styles that show the build menu in pages, with the number of columns
-const KEYS = 'QERTFGZXCVYUIOPHJKLNM'; // B is the build key itself
 export const FACTIONS = {
   a: {name: 'Arganium', acc: '#4f7fc4', glow: '#7fe6ff', hi: '#d8dee6', dark: '#2c3340'},
   v: {name: 'Cavexlion', acc: '#c63c3c', glow: '#ff7a2e', hi: '#e9c46a', dark: '#34343c'}
 };
 export const DEFAULT_ORDERS = [
-  {id: 'move', label: 'Move', key: 'M'}, {id: 'attack', label: 'Attack', key: 'F'}, {id: 'patrol', label: 'Patrol', key: 'P'},
-  {id: 'guard', label: 'Guard', key: 'G'}, {id: 'stop', label: 'Stop', key: 'X'}, {id: 'reclaim', label: 'Reclaim', key: 'R'},
-  {id: 'repair', label: 'Repair', key: 'T'}, {id: 'fire', label: 'Fire at will', key: '', group: 'fire', active: true},
+  {id: 'move', label: 'Move', key: OK.move[1]}, {id: 'attack', label: 'Attack', key: OK.attack[1]}, {id: 'patrol', label: 'Patrol', key: OK.patrol[1]},
+  {id: 'guard', label: 'Guard', key: OK.guard[1]}, {id: 'stop', label: 'Stop', key: OK.stop[1]}, {id: 'reclaim', label: 'Reclaim', key: OK.reclaim[1]},
+  {id: 'repair', label: 'Repair', key: OK.repair[1]}, {id: 'fire', label: 'Fire at will', key: '', group: 'fire', active: true},
   {id: 'hold', label: 'Hold fire', key: '', group: 'fire'}
 ];
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -76,7 +76,7 @@ export function createHUD(root, styleId = 'console', opts = {}) {
   const id = ++uid, t0 = performance.now();
   const S = {style: LAYOUT[styleId] ? styleId : 'console', faction: opts.faction || 'a', res: null, sel: [], selPick: null, selSig: null, selNote: '', alerts: [], buildHtml: null, ordHtml: null, qHtml: null, scroll: {}, page: {}, accent: null,
     build: [], buildPick: null, tab: 'eco', orders: DEFAULT_ORDERS.map(o => ({...o})), orderPick: null, time: null, feed: [],
-    draw: null, mmFns: opts.onMinimap ? [opts.onMinimap] : [], armed: false, menuOpen: false};
+    draw: null, mmFns: opts.onMinimap ? [opts.onMinimap] : [], menuOpen: false};
   const el = document.createElement('div'); el.className = 'shh';
   root.appendChild(el);
   // ---------- pictures ----------
@@ -126,10 +126,10 @@ export function createHUD(root, styleId = 'console', opts = {}) {
       d.innerHTML = `<div class="mf"><canvas></canvas><div class="gx">${L}</div><div class="gy">${N}</div><i class="sweep"></i><i class="cb c1"></i><i class="cb c2"></i><i class="cb c3"></i><i class="cb c4"></i></div>`;
       const cv = d.querySelector('canvas'), mf = d.querySelector('.mf');
       let drag = false;
-      const pick = e => { const r = cv.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height; if (x < 0 || y < 0 || x > 1 || y > 1) return; S.mmFns.forEach(f => f(x, y, e)); };
+      const pick = e => { const r = cv.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height; if (x < 0 || y < 0 || x > 1 || y > 1) { if (e.type !== 'pointerup') return; } S.mmFns.forEach(f => f(x, y, e)); };
       mf.addEventListener('pointerdown', e => { drag = true; mf.setPointerCapture?.(e.pointerId); pick(e); });
       mf.addEventListener('pointermove', e => drag && pick(e));
-      mf.addEventListener('pointerup', () => drag = false); mf.addEventListener('pointercancel', () => drag = false);
+      mf.addEventListener('pointerup', e => { if (drag) pick(e); drag = false; }); mf.addEventListener('contextmenu', e => e.preventDefault()); mf.addEventListener('pointercancel', () => drag = false);
       return d;
     },
     sel() { const d = document.createElement('div'); d.className = 'pn b-sel'; d.innerHTML = '<div class="sc"></div>'; d.querySelector('.sc').onclick = e => { const b = e.target.closest('[data-id]'); if (b) S.selPick?.(b.dataset.id, e); }; return d; },
@@ -258,7 +258,7 @@ export function createHUD(root, styleId = 'console', opts = {}) {
   function renderOrders() {
     const g = R.ord?.querySelector('.og'); if (!g) return;
     const n = S.orders.length, html = S.orders.map(o => `<button data-id="${esc(o.id)}" class="ob${o.active ? ' on' : ''}${o.group ? ' tg' : ''}" ${o.disabled ? 'disabled' : ''} title="${esc(o.title || o.label)}${o.key ? ' (' + o.key + ')' : ''}" aria-pressed="${!!o.active}">${svg(o.icon || o.id)}<span class="ol">${esc(o.label)}</span>${o.key ? `<kbd>${esc(o.key)}</kbd>` : ''}</button>`).join('');
-    if (html === S.ordHtml) return; S.ordHtml = html; g.innerHTML = html; // untouched buttons keep a click that is under way
+    if (html === S.ordHtml) return; const ks = S.orders.map(o => o.key).join(); if (ks !== S.ordKeys) { S.ordKeys = ks; if (R.build) queueMicrotask(renderBuild); } S.ordHtml = html; g.innerHTML = html; // untouched buttons keep a click that is under way
     g.dataset.n = n; g.style.setProperty('--on', n > 5 ? 5 : Math.max(1, n)); if (PAGED[S.style] && R.build && pageSize() !== S.per) renderBuild();
   }
   function pickOrder(oid) {
@@ -269,11 +269,12 @@ export function createHUD(root, styleId = 'console', opts = {}) {
     renderOrders(); S.orderPick?.(oid, o);
   }
   // ---------- build ----------
+  const bkeys = () => buildKeys(S.orders.map(o => (o.key || '').toUpperCase()).filter(Boolean)); // keys of the buttons on the page, in their order
   function itemsOf(cat) { return S.build.filter(it => (it.cat || catOf(it.id)) === cat); }
   // how many buttons fit on one page (paged styles only)
   function pageSize() {
     const cols = PAGED[S.style], w = R.build?.querySelector('.bwrap'); if (!cols || !w) return 999; const fs = parseFloat(el.style.fontSize) || 13, gap = fs * .3, h = w.clientHeight - fs * .5 - 1;
-    const rows = Math.max(1, Math.floor((h + gap) / (fs * 6.7 + gap))); R.build.style.setProperty('--ch', Math.min(fs * 9.2, Math.floor((h - gap * (rows - 1)) / rows)) + 'px'); return cols * rows;
+    const rows = Math.max(1, Math.floor((h + gap) / (fs * 6.7 + gap))); R.build.style.setProperty('--ch', Math.min(fs * 9.2, Math.floor((h - gap * (rows - 1)) / rows)) + 'px'); return cols * Math.max(1, Math.min(rows, Math.floor(bkeys().length / cols)));
   }
   function turnPage(d, wrap) { const n = Math.ceil(itemsOf(S.tab).length / (S.per || 999)), p = (S.page[S.tab] || 0) + d; if (n < 2) return; S.page[S.tab] = wrap ? (p + n) % n : Math.max(0, Math.min(n - 1, p)); renderBuild(); }
   function renderBuild() {
@@ -285,20 +286,20 @@ export function createHUD(root, styleId = 'console', opts = {}) {
       const c = b.querySelector('.tc'), t = qn ? String(qn) : ''; if (c.textContent !== t) c.textContent = t;
     });
     const all = itemsOf(S.tab), per = S.per = pageSize(), pages = Math.max(1, Math.ceil(all.length / per)), pg = S.page[S.tab] = Math.min(S.page[S.tab] || 0, pages - 1), items = all.slice(pg * per, pg * per + per);
-    const html = items.map((it, i) => {
+    const ks = bkeys(), html = items.map((it, i) => {
       const c = costOf(it.cost);
       return `<button class="bi${it.locked ? ' lk' : ''}" data-id="${esc(it.id)}" data-i="${i}" aria-label="${esc(it.label)}, ${fmt(c.m)} metal, ${fmt(c.e)} energy${it.locked ? ' (locked)' : ''}">
-        <span class="bic">${pic(it.id, S.faction, it.icon)}<i class="bsw"></i></span>${tierB(it.tier)}<kbd>${KEYS[i] || ''}</kbd>
+        <span class="bic">${pic(it.id, S.faction, it.icon)}<i class="bsw"></i></span>${tierB(it.tier)}<kbd>${esc(ks[i] ? keyLabel(ks[i]) : '')}</kbd>
         <span class="bl">${esc(shortName(it.id, it.label))}</span><span class="bc"><span class="cm">${fmtS(c.m)}</span><span class="ce">${fmtS(c.e)}</span></span>
         <span class="qn" hidden></span>${it.locked ? `<span class="lki">${svg('lock')}<em>Needs tier ${it.tier || ''}</em></span>` : ''}</button>`;
-    }).join('') || `<div class="empty">${svg('builder')}<b>Nothing to build here</b><span>Select a builder or a factory</span><ul><li><kbd>H</kbd>Commander</li><li><kbd>I</kbd>Next idle builder</li></ul></div>`;
+    }).join('') || `<div class="empty">${svg('builder')}<b>Nothing to build here</b><span>Select a builder or a factory</span><ul><li><kbd>${GK.home[1]}</kbd>${GK.home[0]}</li><li><kbd>${GK.idle[1]}</kbd>${GK.idle[0]}</li></ul></div>`;
     const g = R.build.querySelector('.bgrid'), key = S.tab + '|' + pg + '|' + S.faction + '|' + html;
     // only touch the page when something changed, so hovering and clicking survive frequent updates
     if (key !== S.buildHtml) {
       S.buildHtml = key; g.innerHTML = html; g.scrollTop = S.scroll[S.tab] || 0; moreHint();
       if (pics) for (const it of all) pics.get(it.id, S.faction); fillPics(g);
       const f = R.build.querySelector('.bpg'); f.innerHTML = pages > 1 ? Array.from({length: pages}, (_, i) => `<button data-p="${i}" class="${i === pg ? 'on' : ''}" aria-label="Page ${i + 1}" title="Page ${i + 1} (mouse wheel, or click the tab again)">${i + 1}</button>`).join('') : '';
-      R.build.querySelector('.bft').textContent = !all.length ? '' : pages > 1 ? `Page ${pg + 1} of ${pages}` : 'B + letter builds';
+      R.build.querySelector('.bft').textContent = !all.length ? '' : pages > 1 ? `Page ${pg + 1} of ${pages} · ${GK.menu[1]}: next` : `Press the letter to build · ${GK.menu[1]}: next page`;
       if (R.tip && !R.tip.hidden) { const b = S.tipId && g.querySelector(`.bi[data-id="${CSS_ESC(S.tipId)}"]`); b ? showTip(b) : hideTip(); }
     }
     patchBuild(items);
@@ -337,13 +338,13 @@ export function createHUD(root, styleId = 'console', opts = {}) {
   function showTip(b) {
     const it = S.build.find(x => x.id === b.dataset.id); if (!it || !R.tip) return;
     const c = costOf(it.cost); S.tipId = it.id;
-    const I = infoOf(it.id, S.faction), nm = S.res && c.m > S.res.m, ne = S.res && c.e > S.res.e, key = KEYS[+b.dataset.i], unit = I?.d.kind === 'unit';
+    const I = infoOf(it.id, S.faction), nm = S.res && c.m > S.res.m, ne = S.res && c.e > S.res.e, key = keyLabel(bkeys()[+b.dataset.i] || ''), unit = I?.d.kind === 'unit';
     R.tip.innerHTML = `<div class="th"><b>${esc(it.label)}</b>${tierB(it.tier)}</div>
       ${I?.what ? `<p>${esc(I.what)}</p>` : it.desc ? `<p>${esc(it.desc)}</p>` : ''}
       <div class="tr"><span class="cm${nm ? ' no' : ''}">${svg('metal')}${fmt(c.m)}</span><span class="ce${ne ? ' no' : ''}">${svg('energy')}${fmt(c.e)}</span>${it.time ? `<span class="tt" title="Build time with the current builder">${svg('clock')}${it.time >= 60 ? Math.floor(it.time / 60) + 'm ' + String(Math.round(it.time % 60)).padStart(2, '0') + 's' : Math.round(it.time) + 's'}</span>` : ''}</div>
       ${I?.rows.length ? `<dl>${I.rows.map(([k, x]) => `<div><dt>${esc(k)}</dt><dd>${esc(x)}</dd></div>`).join('')}</dl>` : ''}
       ${I?.good ? `<div class="tg2"><em>Good against</em>${esc(I.good)}</div>` : ''}${I?.bad ? `<div class="tb2"><em>Weak against</em>${esc(I.bad)}</div>` : ''}
-      ${it.locked ? `<div class="tl">${svg('lock')}${esc(it.lockedReason || 'Locked: needs a higher tier')}</div>` : `${nm || ne ? `<div class="tl">${svg('warn')}Costs more ${nm && ne ? 'metal and energy' : nm ? 'metal' : 'energy'} than you have stored: work may slow down</div>` : ''}<div class="tk">${unit ? 'Click to queue, Shift for five, right-click removes' : 'Click, then pick a place'}${key ? ` · keys B, ${key}` : ''}</div>`}`;
+      ${it.locked ? `<div class="tl">${svg('lock')}${esc(it.lockedReason || 'Locked: needs a higher tier')}</div>` : `${nm || ne ? `<div class="tl">${svg('warn')}Costs more ${nm && ne ? 'metal and energy' : nm ? 'metal' : 'energy'} than you have stored: work may slow down</div>` : ''}<div class="tk">${unit ? 'Click to queue, Shift for five, right-click removes' : 'Click, then pick a place'}${key ? ` · key ${esc(key)} · ${GK.menu[1]}: next page` : ''}</div>`}`;
     R.tip.hidden = false;
     const er = el.getBoundingClientRect(), br = b.getBoundingClientRect(), tr = R.tip.getBoundingClientRect();
     // beside a narrow column, above a wide bottom bar: never on top of the tabs, the orders or the buttons
@@ -426,15 +427,17 @@ export function createHUD(root, styleId = 'console', opts = {}) {
     if (e.target.closest?.('input,textarea,select,[contenteditable]') || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.length === 1 ? e.key.toUpperCase() : e.key;
     if (k === 'F10') { e.preventDefault(); toggleMenu(); return; }
-    if (k === 'Escape') { if (S.menuOpen) toggleMenu(false); setArmed(false); return; }
-    if (k === 'B') { setArmed(!S.armed); return; }
-    if (S.armed) {
-      if (k === 'Tab') { e.preventDefault(); const i = TABS.findIndex(t => t[0] === S.tab), n = TABS.length; for (let j = 1; j <= n; j++) { const c = TABS[(i + (e.shiftKey ? -j : j) + n * 2) % n][0]; if (itemsOf(c).length) { if (c === S.tab) turnPage(1, true); S.tab = c; break; } } renderBuild(); return; }
-      const i = KEYS.indexOf(k), it = i < 0 || i >= S.per ? null : itemsOf(S.tab)[(S.page[S.tab] || 0) * S.per + i]; if (it) { e.preventDefault(); pickBuild(it.id, e, false); if (!it.locked) setArmed(false); } return;
-    }
-    const o = S.orders.find(x => (x.key || '').toUpperCase() === k); if (o) { e.preventDefault(); pickOrder(o.id); }
+    if (k === 'Escape') { if (S.menuOpen) toggleMenu(false); return; }
+    if (k === 'Tab') { e.preventDefault(); nextPage(e.shiftKey ? -1 : 1); return; }
+    const o = S.orders.find(x => (x.key || '').toUpperCase() === k); if (o) { e.preventDefault(); pickOrder(o.id); } else pressBuild(keyOf(e), e);
   }
-  function setArmed(v) { S.armed = v; el.classList.toggle('armed', v); }
+  // the build button that carries this key; false when no button has it
+  function pressBuild(k, e) { const i = bkeys().indexOf(k), it = i < 0 || i >= S.per ? null : itemsOf(S.tab)[(S.page[S.tab] || 0) * S.per + i]; if (!it) return false; pickBuild(it.id, e, false); return true; }
+  // next page of the build menu, then the next tab; false when there is nothing to turn
+  function nextPage(d) {
+    if (!S.build.length) return false; const n = Math.ceil(itemsOf(S.tab).length / (S.per || 999)), p = (S.page[S.tab] || 0) + d; if (p >= 0 && p < n) { S.page[S.tab] = p; renderBuild(); return true; }
+    const l = TABS.map(t => t[0]).filter(c => itemsOf(c).length), c = l[(l.indexOf(S.tab) + d + l.length) % l.length]; S.tab = c; S.page[c] = d > 0 ? 0 : Math.ceil(itemsOf(c).length / (S.per || 999)) - 1; renderBuild(); return true;
+  }
   if (opts.hotkeys) addEventListener('keydown', onKey);
 
   mount();
@@ -447,6 +450,7 @@ export function createHUD(root, styleId = 'console', opts = {}) {
       if (!itemsOf(S.tab).length) { const t = TABS.find(([k]) => itemsOf(k).length); if (t) S.tab = t[0]; }
       renderBuild();
     },
+    pressBuild, nextPage, relabel() { renderBuild(); },
     setMinimap(fn) { S.draw = fn; last = 0; },
     onMinimap(fn) { S.mmFns.push(fn); },
     message, alert, dismissAlert,

@@ -195,7 +195,7 @@ export default async function create(ctx) {
   });
 
   // ---------- long guns ladder ----------
-  const LONG = ['long_cannon', 'rapid_howitzer', 'rail_artillery', 'plasma_artillery', 'continental_cannon'];
+  const LONG = ['long_cannon', 'rapid_howitzer', 'lone_howitzer', 'rail_artillery', 'plasma_artillery', 'farreach_cannon', 'continental_cannon', 'highspan_cannon', 'worldspan_cannon'];
   function renderGuns() {
     const f = S.fac === 'v' ? 'v' : 'a', all = LONG.map(i => E.stat(i, f)), mx = E.maxRange(all[all.length - 1]);
     gunEl.innerHTML = '<div class="guns">' + all.map(d => { const w = d.weapons[0], n = w.salvo || 1;
@@ -221,7 +221,7 @@ export default async function create(ctx) {
     if (d.placement && d.placement !== 'land') o.push(d.placement === 'any' ? 'place anywhere' : 'on ' + d.placement);
     if (d.footprint) o.push(`${d.footprint[0]}×${d.footprint[1]}`);
     if (d.domain === 'hover') o.push('hover: land and water'); if (d.domain === 'amphib') o.push('amphibious: land and sea floor');
-    if (d.jammer) o.push(`jams radar r ${d.jammer.radius}`); if (d.visionSweep) o.push(`vision sweep r ${d.visionSweep.radius} every ${d.visionSweep.period} s`); if (d.repairsAir) o.push(`repairs aircraft r ${d.repairsAir}`);
+    if (d.jammer) o.push(`jams radar r ${d.jammer.radius}`); if (d.visionSweep) o.push(`vision sweep r ${d.visionSweep.radius} every ${d.visionSweep.period} s`); if (d.repairPower) o.push('parks and repairs aircraft');
     if (d.stealth) o.push(`stealth ${Math.round(d.stealth * 100)}%`);
     if (d.shield) o.push(`shield ${fmt(d.shield.hp)} hp · r ${d.shield.radius} · +${d.shield.regen}/s`);
     if (d.blocksMovement) o.push('blocks movement');
