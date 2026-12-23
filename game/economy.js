@@ -201,7 +201,7 @@ export const DEFS = {
 
   heavy_sub: U({label: 'Heavy submarine', group: 'sub', domain: 'sub', tier: 3, size: 34, cost: {m: 3300, e: 50000}, buildTime: 420, hp: 18000, speed: 5.5, turn: .5, sight: 170, sonar: 280,
     weapons: [W('torpedo', 1200, 230, 3.5, 'su', {salvo: 2}), W('missile', 900, 460, 12, 'gs', {aoe: 18, salvo: 2})]}),
-  apex_sub: U({label: 'Apex submarine', group: 'sub', domain: 'sub', tier: 4, size: 50, cost: {m: 20000, e: 325000}, buildTime: 3150, hp: 120000, speed: 4.5, turn: .3, sight: 200, sonar: 450, deathAoe: 180,
+  apex_sub: U({label: 'Apex submarine', group: 'sub', domain: 'sub', tier: 4, size: 50, cost: {m: 20000, e: 325000}, buildTime: 3150, hp: 120000, speed: 4.5, turn: .5, sight: 200, sonar: 450, deathAoe: 180,
     weapons: [W('torpedo', 2600, 280, 3, 'su', {salvo: 4}), W('missile', 3000, 620, 12, 'gs', {aoe: 34, salvo: 4}), W('missile', 200, 260, 2, 'a', {salvo: 2, surfaceOnly: true})], note: 'Silent heavy missile platform; surfaces to use its anti-air cells.'}),
 
   // ===== Factories (upgrade in place; cost of t2/t3/t4 = upgrade price) =====

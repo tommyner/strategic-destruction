@@ -61,3 +61,7 @@ Keep the tests small enough for 2 cores; max 4 browser runs each. Write findings
 - [GROUND → WORLD] steps over 25 ms still happen in long hard AI matches: 720 of 30000 on greenvale, 813 on frostspine, worst 117 ms, two runs at once (S2)
 - GROUND open: 36 m dreadnought beside a cliff on red_mesa clips up to 4 m (S3); long hulls float over 0.5 m in 2 to 5% of samples on very rough ground (S3)
 [BASE → ALL] New: sim.doorYaw, Input.rowLine (drag = row of any building), snapSpot searches to 120 m, extractors edge to edge; DIFFICULTY in play_ai.js has six levels with `info` text; AI has sites (further bases) and zones. Checks: tools/ai_base.mjs (AI base layout, duels A= B=), tools/bay_test.mjs, tools/placetest.mjs (SEED=).
+
+## DELIVERED 01:13 UTC Dec 23: page version 1797988377-90e9 and Steel-Horizon-Setup.exe 0.6.0, both from /home/claude/snap (= preview2 at that time)
+Open, ranked: 1 step spikes 50-117 ms in long matches (path searches) · 2 island AI: hover and land units that stay home · 3 apex_sub 6-10 s to first shot · 4 Hard+ AI stalemates, Brutal barely above Expert · 5 big red models busy, smoke hides units · 6 laser_boat, laser_gunship and bombers (+30% drops) unbalanced · 7 one spot queued 5x gives 5 buildings · 8 ships touch bottom in crowds, ship/sub overlap · 9 only two starts used
+The player asked to save tokens: later check-ins take the top 1-3 only, no swarm, no upload while the player may be in a match unless tested.

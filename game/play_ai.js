@@ -326,7 +326,9 @@ export class AI {
       // specialists: one or two are enough
       const sp = list.find(d => !d.armed && !d.builder && own(d.id) < 1 && T.mIn > 18); if (sp && Math.random() < .25) { s.queueUnit(f.id, sp.id); continue; }
       const useful = d => d.armed && (d.air || (d.sea ? this.reach[d.domain] : this.reach[d.domain]));
-      let army = list.filter(useful); if (!army.length) { army = list.filter(d => d.armed && own(d.id) < 3); if (!army.length) continue; }
+      let army = list.filter(useful); if (!army.length) { if (units.filter(u => u.def.armed && !u.def.commander && !this.reach[u.def.domain]).length >= 3) continue; army = list.filter(d => d.armed && own(d.id) < 1); if (!army.length) continue; } // a few guards that cannot leave the island are enough
+      // on island maps the ships carry the war: only one landing group of light hover and amphibious units at a time
+      if (!this.landMap && !seaFac && f.def.tier < 3 && !army.some(d => d.air) && units.filter(u => u.def.armed && !u.def.air && !u.def.sea && u.def.cost.m < 260).length >= 14 && !c.threat) continue;
       if (c.units.length - builders.length >= D.army) continue;
       // aircraft in sight: mobile anti-air first, one gun for every two planes
       if (this.airSeen > .3 && aaOnly + queuedAA < 1 + this.airSeen * .5) { const aa = army.filter(d => !d.weapons.some(x => x.ground || x.sea) && (!d.air || army.length === army.filter(q => q.air).length)); if (aa.length) { s.queueUnit(f.id, pick(aa).id); queuedAA++; continue; } }
@@ -379,7 +381,7 @@ export class AI {
       const late = s.t > 1200 ? Math.max(2200, c.armyV * .45) : 1e9; // from minute 20 the pressure never stops
       for (const g of ['land', 'sea', 'air']) {
         let l = free.filter(u => this.group(u) === g && !u.healing && u.hp > u.def.hp * .5 && (g !== 'air' || u.def.weapons.some(w => w.ground)) && (g === 'air' || this.reach[u.def.domain]));
-        const cap = c.T.units >= 120 || l.length >= this.D.army * .8; if (this.power(l) < Math.min(need, late) * finish * (g === 'sea' ? .7 : 1) && !cap) continue;
+        const cap = c.T.units >= 120 || l.length >= this.D.army * .8; if (this.power(l) < Math.min(need, late) * finish * (g === 'sea' ? .7 : 1) && !cap && !(g === 'land' && !this.landMap && l.length >= 10)) continue; // on island maps a landing group goes when it is complete
         if (l.length < (g === 'air' ? 5 : 2)) continue;
         // keep a small guard at home
         if (g === 'land' && l.length > 7) l = l.sort((a, b) => b.def.cost.m - a.def.cost.m).slice(0, Math.ceil(l.length * .85));
