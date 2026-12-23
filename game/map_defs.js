@@ -1,6 +1,9 @@
 // Map definitions: height recipes, palettes, sky, weather, vegetation. Owned by the level agent.
 // Height functions take normalised coords u,v in -1..1 (x = u * size/2) and return world height; water level is 0.
-import {sm, lerp, clamp, polyDist, carve, terrace, gauss, rng} from './map_noise.js';
+import {sm, lerp, clamp, polyDist, carve as carve0, terrace, gauss, rng, buckets} from './map_noise.js';
+// rivers and canals grow slower than the map (k = side length compared with the ground plan)
+let RIV = 1; export const setScale = k => { RIV = k ** -.6; };
+const carve = (h, d, w, bottom, bank) => carve0(h, d, w * RIV, bottom, bank * RIV);
 
 export const TEAM = ['#4f7fc4', '#c63c3c', '#3fae5a', '#e9c46a', '#9a5fd0', '#e07a2e', '#3fc0c0', '#d05f9a'];
 const P4 = (k = .72) => [[-k, -k], [k, k], [-k, k], [k, -k]];
@@ -9,22 +12,22 @@ const abs = Math.abs, hyp = Math.hypot, sin = Math.sin, cos = Math.cos, max = Ma
 // polyline of a river given as a function of one axis; ax = 'v': u = f(v), ax = 'u': v = f(u)
 const course = (ax, f, n = 26) => Array.from({length: n + 1}, (_, i) => { const t = -1.3 + 2.6 * i / n; return ax === 'v' ? [f(t), t] : [t, f(t)]; });
 // raise ground to at least hh around each start (keeps homes on land)
-const homes = (h, u, v, starts, r, hh) => { for (const [x, z] of starts) h = max(h, lerp(h, hh, sm(r, r * .45, hyp(u - x, v - z)))); return h; };
+export const homes = (h, u, v, starts, r, hh) => { for (const [x, z] of starts) h = max(h, lerp(h, hh, sm(r, r * .45, hyp(u - x, v - z)))); return h; };
 
 const PAL = {
   temperate: {grass1: 0x7cc94e, grass2: 0x5faa3f, dirt: 0x9a7a4e, sand: 0xe8d590, rock: 0x8a8378, rock2: 0x9d968a, snow: 0xf4f8fc, seabed: 0x6f8f78, ore: 0x8a96a8},
 };
-const pal = (o = {}) => ({...PAL.temperate, ...o});
+export const pal = (o = {}) => ({...PAL.temperate, ...o});
 const W = {
   blue: {style: 'water', shallow: 0x5fc8e0, deep: 0x1f5fa8, foam: 0xf2fbff, depth: 10, alpha: .82, wave: .25},
 };
-const water = (o = {}) => ({...W.blue, ...o});
-const sky = o => ({top: 0x4f9fe8, horizon: 0xbfe2ff, bottom: 0x9fc8e8, sunCol: 0xfff2dc, sunInt: 2.4, sunEl: .85, sunAz: -2.3, hemiSky: 0xffffff, hemiGround: 0x667755, hemiInt: 1.15,
+export const water = (o = {}) => ({...W.blue, ...o});
+export const sky = o => ({top: 0x4f9fe8, horizon: 0xbfe2ff, bottom: 0x9fc8e8, sunCol: 0xfff2dc, sunInt: 2.4, sunEl: .85, sunAz: -2.3, hemiSky: 0xffffff, hemiGround: 0x667755, hemiInt: 1.15,
   clouds: {n: 16, color: 0xffffff, y: .22}, ...o});
 
 // vegetation presets
-const grass = (c, n = 2600, o = {}) => ({t: 'grass', n, c, sc: [.8, 1.4], sl: .3, p: .9, ...o});
-const rocks = (c, n = 220, o = {}) => ({t: 'rock', n, c, sc: [.6, 1.8], sl: 1, tilt: .5, f: (u, v, h, s) => .25 + s * 3, ...o});
+export const grass = (c, n = 2600, o = {}) => ({t: 'grass', n, c, sc: [.8, 1.4], sl: .3, p: .9, ...o});
+export const rocks = (c, n = 220, o = {}) => ({t: 'rock', n, c, sc: [.6, 1.8], sl: 1, tilt: .5, f: (u, v, h, s) => .25 + s * 3, ...o});
 
 export const DEFS = [
 // 1 ---------------------------------------------------------------
@@ -86,14 +89,14 @@ export const DEFS = [
     {t: 'broadleaf', n: 250, c: [0x3f9a35, 0x5ab040]}, {t: 'palm', n: 160, h: [.5, 4], wet: 5, c: [0x5ab040, 0x4fa83a]}, {t: 'bush', n: 400, c: [0x3f9a35, 0x4fae3a]},
     grass([0x4fa83a, 0x5ab846], 2000), {t: 'reeds', n: 250, h: [.3, 2], wet: 2.5, c: [0x7aa040]}, {t: 'pillar', n: 18, sl: .15, c: [0xa8a088, 0x9a9a80], sc: [.9, 1.3], tilt: .25}, rocks([0x7a8270], 120)]},
 // 4 ---------------------------------------------------------------
-{id: 'coral_atolls', name: 'Coral Atolls', biome: 'Tropical islands', size: 576, seed: 41, metal: 'nodes',
+{kind: 'sea', id: 'coral_atolls', name: 'Coral Atolls', biome: 'Tropical islands', size: 576, seed: 41, metal: 'nodes',
   waterInfo: 'Open sea, reefs and lagoons', weatherInfo: 'Sunny', weather: 'clear',
   blurb: 'Palm-lined islands in a turquoise sea. Bases are island-bound, so navies and air decide who controls the reefs.',
   starts: [[-.6, -.55], [.6, .55], [-.55, .6], [.58, -.6]], nodes: {perStart: 4, extra: 12, water: true}, vents: 2, wind: {dir: .3, strength: .6}, energy: {solar: 1.25, wind: 1, tidal: 1.2},
   height(u, v, N) {
     let h = -12 + N.fbm(u * 2, v * 2, 4) * 3;
-    for (const [x, z, r] of [[-.6, -.55, .3], [.6, .55, .3], [-.55, .6, .26], [.58, -.6, .26], [0, 0, .2], [.05, -.62, .1], [-.05, .64, .1], [-.75, 0, .12], [.74, .05, .12]]) {
-      const d = hyp(u - x, v - z) * (1 + .3 * N.n(u * 4 + x * 9, v * 4 + z * 7));
+    const q = N.k ** -.45; for (const [x, z, r0] of [[-.6, -.55, .3], [.6, .55, .3], [-.55, .6, .26], [.58, -.6, .26], [0, 0, .2], [.05, -.62, .1], [-.05, .64, .1], [-.75, 0, .12], [.74, .05, .12]]) {
+      const r = r0 * q, d = hyp(u - x, v - z) * (1 + .3 * N.n(u * 4 + x * 9, v * 4 + z * 7));
       h = max(h, -12 + 22 * sm(r * 1.35, r * .3, d) + 10 * sm(r * .65, 0, d) * N.u01(u * 5, v * 5));
     }
     const dc = hyp(u, v), reef = sm(.09, 0, abs(dc - .4)) * sm(-.35, .15, N.n(u * 5 + 2, v * 5)); // broken ring reef, deep water inside and out
@@ -126,7 +129,7 @@ export const DEFS = [
   veg: [{t: 'pine', n: 500, patch: .5, c: [0x2f5a3e, 0x3a6a44]}, {t: 'broadleaf', n: 300, patch: .5, c: [0x3f7a3a, 0x4a8a40]}, {t: 'bush', n: 300, c: [0x3f7a3a]},
     grass([0x5a8a4a, 0x4a7a40], 2200), rocks([0x6e727a], 300), {t: 'boulder', n: 80, h: [.2, 4], sl: .5, c: [0x6e727a]}]},
 // 6 ---------------------------------------------------------------
-{id: 'xeno_tide', name: 'Xeno Tide', biome: 'Alien ocean world', size: 576, seed: 67, metal: 'rich',
+{kind: 'sea', id: 'xeno_tide', name: 'Xeno Tide', biome: 'Alien ocean world', size: 576, seed: 67, metal: 'rich',
   waterInfo: 'Glowing alien sea, wide shallows', weatherInfo: 'Bioluminescent spores', weather: 'spores', sporeCol: 0xff7ae8, sporeCol2: 0x6afff0,
   blurb: 'A violet world under a ringed giant. Mushroom-cap islands rise from a glowing sea packed with metal deposits, many in the shallows.',
   starts: P4(.68), nodes: {perStart: 6, extra: 42, water: true, sep: 16}, vents: 5, wind: {dir: 4, strength: .5}, energy: {solar: .7, wind: .8, tidal: 1.6}, gravity: .8, tags: ['fiction'],
@@ -207,7 +210,7 @@ export const DEFS = [
   veg: [{t: 'cactus', n: 260, c: [0x5a8a4a, 0x6a9a50], sc: [.8, 1.4]}, {t: 'dead', n: 80, c: [0x8a6a50]}, {t: 'bush', n: 300, c: [0x9a9a5a, 0x8a8a50], sc: [.5, 1]},
     grass([0xc8a860, 0xb89a50], 1500), rocks([0xb0583a, 0xc06a40], 380), {t: 'boulder', n: 120, sl: .5, c: [0xb0583a, 0xa04a30]}]},
 // 10 --------------------------------------------------------------
-{id: 'glacier_floes', name: 'Glacier Floes', biome: 'Arctic', size: 576, seed: 101, metal: 'nodes',
+{kind: 'sea', id: 'glacier_floes', name: 'Glacier Floes', biome: 'Arctic', size: 576, seed: 101, metal: 'nodes',
   waterInfo: 'Icy sea with drifting floes and icebergs', weatherInfo: 'Snowfall', weather: 'snow',
   blurb: 'Frozen islands in a dark polar sea. Ice floes and bergs break up naval lanes; submarines hunt beneath them.',
   starts: P4(.7), nodes: {perStart: 4, extra: 12, water: true}, vents: 4, wind: {dir: 2.2, strength: .9}, energy: {solar: .5, wind: 1.5, tidal: 1.1},
@@ -215,7 +218,9 @@ export const DEFS = [
     let h = -10 + N.fbm(u * 2, v * 2, 4) * 4;
     const k = N.u01(u * 2.6 + 2, v * 2.6 + 8, 5);
     h = max(h, lerp(-10, 6 + N.ridge(u * 3, v * 3, 5) * 30, sm(.5, .6, k)));
-    return homes(h, u, v, P4(.7), .26, 6);
+    h = homes(h, u, v, P4(.7), .26, 6);
+    for (const [x, z] of P4(.7)) h = lerp(h, -9, sm(.075, .035, polyDist(u, v, [[x * .74, z * .74], [0, 0]]))); // a fjord from the inner sea to every base
+    return h;
   },
   marks: [{t: 'lm_ice', u: 0, v: 0, r: .4, h: [2, 30], s: 1.5}],
   pal: pal({grass1: 0xdfe8ee, grass2: 0xcfdce6, dirt: 0x9aa4ac, sand: 0x8a9098, rock: 0x5e6a78, rock2: 0x72808e, snow: 0xf4f9fd, seabed: 0x3a5468}),
@@ -281,7 +286,7 @@ export const DEFS = [
   veg: [{t: 'broadleaf', n: 450, patch: .5, c: [0x5fae3b, 0x6cc24a]}, {t: 'cypress', n: 260, h: [.4, 5], wet: 6, c: [0x4a7a3a, 0x5a8a40]}, {t: 'reeds', n: 1100, h: [.2, 2.5], wet: 3, c: [0x8ab04a, 0x9ab858]},
     {t: 'lily', n: 300, w: 'on', d: [.3, 2.5], sc: [.8, 1.5]}, {t: 'bush', n: 300, c: [0x5fae3b]}, grass([0x7ac850, 0x8ad058], 2600), {t: 'palm', n: 60, h: [.4, 3], c: [0x6ab040]}, rocks([0x8a8378], 100)]},
 // 14 --------------------------------------------------------------
-{id: 'thousand_isles', name: 'Thousand Isles', biome: 'Archipelago', size: 576, seed: 139, metal: 'nodes',
+{kind: 'sea', id: 'thousand_isles', name: 'Thousand Isles', biome: 'Archipelago', size: 576, seed: 139, metal: 'nodes',
   waterInfo: 'Shallow straits between dozens of islands', weatherInfo: 'Overcast', weather: 'clear',
   blurb: 'Six players, dozens of rocky pine islands and narrow straits. A naval knife fight where destroyers and subs rule.',
   starts: [[-.72, -.7], [0, -.78], [.72, -.7], [-.72, .7], [0, .78], [.72, .7]], nodes: {perStart: 3, extra: 20, water: true}, vents: 3, wind: {dir: 2.8, strength: .8}, energy: {solar: .8, wind: 1.3, tidal: 1.4},
@@ -368,10 +373,10 @@ export const DEFS = [
   blurb: 'A cratered moon under a black sky. Low gravity: shells fly further and jets climb faster. No wind, no water, only solar and fusion power.',
   starts: P4(.7), nodes: {perStart: 4, extra: 14}, vents: 0, wind: {dir: 0, strength: 0}, energy: {solar: 1.5, wind: 0, tidal: 0}, gravity: .35, tags: ['fiction'],
   wander: .4,
-  prep(N, R) { const c = []; for (let i = 0; i < 55; i++) { const r = .02 + R() ** 2.2 * .24; c.push([(R() - .5) * 2.1, (R() - .5) * 2.1, r]); } return c; },
+  prep(N, R, K = 1) { const c = []; for (let i = 0; i < 55 * K * K; i++) { const r = (.02 + R() ** 2.2 * .24) / K; c.push([(R() - .5) * 2.1, (R() - .5) * 2.1, r]); } return buckets(c, 1.6); },
   height(u, v, N, cr) {
     let h = 6 + N.fbm(u * 2, v * 2, 5) * 5;
-    for (const [x, z, r] of cr) { const d = hyp(u - x, v - z) / r; if (d < 1.6) h += r * 95 * (d < 1 ? -.55 * (1 - d * d) + .3 * d ** 4 : .3 * Math.exp(-(((d - 1) / .25) ** 2))); }
+    for (const [x, z, r] of cr(u, v)) { const d = hyp(u - x, v - z) / r; if (d < 1.6) h += r * N.k * 95 * (d < 1 ? -.55 * (1 - d * d) + .3 * d ** 4 : .3 * Math.exp(-(((d - 1) / .25) ** 2))); }
     return h;
   },
   marks: [{t: 'lm_lander', u: .15, v: .2, r: .25, h: [2, 20], s: 1.4}],

@@ -34,6 +34,7 @@ export function finish(m, kind) {
 #ifdef USE_COLOR
   k *= smoothstep(.3, 1., vColor.g);
 #endif
+  outgoingLight *= mix(.84, 1.2, smoothstep(.1, .85, dot(normal, normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz)))); // light decks, darker sides: the form reads from above
   outgoingLight += k * mix(vec3(1.), diffuseColor.rgb, .3) * min(vec3(1.), directionalLights[0].color); }
 #endif
 #include <opaque_fragment>`);
@@ -67,7 +68,8 @@ export const outlineMat = new THREE.ShaderMaterial({
 w=instanceMatrix*w;n=mat3(instanceMatrix)*n;
 #endif
 vec4 v=modelViewMatrix*w;float px=projectionMatrix[2][3]<0.?-v.z/(projectionMatrix[1][1]*430.):t;n=normalize(normalMatrix*n);
-v.xyz+=n*clamp(px*1.25,t*.6,t*2.3);gl_Position=projectionMatrix*v;}`,
+v.xyz+=n*clamp(px*1.25,t*.6,t*2.3);float o=projectionMatrix[2][3]<0.?clamp((-v.z-60.)/90.,0.,1.)*1.1:0.;v.xyz*=1.+o/max(1.,-v.z); // from afar only the contour of big shapes is inked: lines inside a model sink into it
+gl_Position=projectionMatrix*v;}`,
   fragmentShader: 'uniform vec3 c;void main(){gl_FragColor=vec4(c,1.);}',
   side: THREE.BackSide
 });

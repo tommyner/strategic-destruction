@@ -48,11 +48,24 @@ document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () =>
 addEventListener('hashchange', () => open(location.hash.slice(1)));
 function resize() { const w = view.clientWidth || 1, h = view.clientHeight || 1; renderer.setSize(w, h); cur?.resize?.(w, h); }
 new ResizeObserver(resize).observe(view);
+function failBox(tab, e) {
+  const d = document.createElement('div'); d.className = 'fail'; d.setAttribute('role', 'alertdialog');
+  d.style.cssText = 'position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:#0009';
+  d.innerHTML = '<div style="max-width:420px;padding:20px;background:var(--pan);border:1px solid var(--line);border-radius:8px"><b>The picture has stopped</b><p style="margin:8px 0 14px;color:var(--dim)"></p><button class="act" data-k="go">Try to continue</button> <button class="act" data-k="out">Leave and reload</button></div>';
+  d.querySelector('p').textContent = 'The same error came up 60 times in a row: ' + (e?.message || e);
+  d.onclick = q => { const k = q.target.dataset?.k; if (k === 'go') { tab.fails = 0; tab.stopped = false; d.remove(); } else if (k === 'out') location.reload(); };
+  document.body.append(d); d.querySelector('button').focus();
+}
 const clock = new THREE.Clock();
 (function loop() {
   requestAnimationFrame(loop);
   const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime;
-  if (cur && cur.kind !== 'html') { try { cur.frame(dt, t); } catch (e) { console.error(e); cur.frame = () => {}; } }
+  if (!cur || cur.kind === 'html' || cur.stopped) return;
+  // a failed frame is skipped; only a long unbroken row of failures stops the tab, with a message and a way out
+  try { cur.frame(dt, t); cur.fails = 0; } catch (e) {
+    const n = cur.fails = (cur.fails || 0) + 1; if (n === 1 || n === 60) console.error('frame failed (' + n + ' in a row)', e);
+    if (n >= 60) { cur.stopped = true; failBox(cur, e); }
+  }
 })();
 open(location.hash.slice(1) || 'play');
 }

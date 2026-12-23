@@ -27,8 +27,8 @@ export function createGameAudio({snd, sim, view, team = 0, meta = {}, autoplay =
   const ui = (n, gap = .1, o) => !dead && once(n, gap) && snd.ui(n, n === 'speed' ? {rate: Math.pow(2, Math.log2(cam.speed || 1) * .17), ...o} : o);
   const lead = ids => { let best = null, s = -1; for (const id of ids) { const e = sim.get(id); if (!e || !e.alive || e.team !== team) continue; const q = (e.def.commander ? 1e3 : 0) + (e.def.kind === 'unit' ? 100 : 0) + (e.def.size || 0); if (q > s) { s = q; best = e; } } return best; };
   // a busy commander hears each further answer more softly, and after a flurry only the order tick
-  let busy = 0, busyT = 0; const calm = () => { busy = Math.max(0, busy - (time - busyT) * .55); busyT = time; return busy; };
-  const answer = (ids, kind) => { if (dead || time - ackT < .14) return; const e = lead(ids); if (!e) return; const n = calm(); if (n > 6 && !e.def.commander) return; ackT = time; busy = n + 1; const v = 1 / (1 + .16 * n);
+  let busy = 0, busyT = 0, lastAck = ''; const calm = () => { busy = Math.max(0, busy - (time - busyT) * .55); busyT = time; return busy; };
+  const answer = (ids, kind) => { if (dead || time - ackT < .3) return; const e = lead(ids); if (!e) return; const n = calm(); if (n > 4 && !e.def.commander) return; ackT = time; busy = n + 1; const v = (e.type === lastAck && n > .5 ? .65 : 1) / (1 + .3 * n); lastAck = e.type;
     if (e.def.kind === 'building') { if (kind === 'sel') snd.flat(`bsel_${fac}_${e.type}`, {gap: .12, v, rate: 1 + (Math.random() - .5) * .04}); return; }
     snd.voice(fac, e.type, CLS({...e.def, id: e.type}), kind === 'atk' && !e.def.armed ? 'move' : kind, {v}) || kind === 'sel' && ui('select', .1); };
   // sound of something the player owns at a place: softer when it is far from the view, never silent
@@ -40,7 +40,7 @@ export function createGameAudio({snd, sim, view, team = 0, meta = {}, autoplay =
     sim.startUpgrade = function (id, ...r) { const ok = up0.call(this, id, ...r); if (ok && sim.get(id)?.team === team) { ui('upstart', .4); const to = sim.get(id).def.upgradeTo; if (to) want(to); } return ok; };
   }
   // ---------- engines: one loop per class and faction stands for all such units near the camera ----------
-  const mix = new Map(), KEYS = ['track', 'walk', 'hover', 'rotor', 'jet', 'ship', 'sub', 'nano', 'wheel', 'heavy', 'giant', 'bomber', 'boat'].flatMap(c => ['a', 'v'].map(f => `eng_${c}_${f}`)), TOP = 6;
+  const mix = new Map(), KEYS = ['track', 'walk', 'hover', 'rotor', 'jet', 'ship', 'sub', 'nano', 'wheel', 'heavy', 'giant', 'bomber', 'boat'].flatMap(c => ['a', 'v'].map(f => `eng_${c}_${f}`)), TOP = 4;
   function engines(paused) {
     for (const m of mix.values()) { m.p = 0; m.x = 0; m.s = 0; m.n = 0; }
     if (!paused) {
@@ -54,7 +54,9 @@ export function createGameAudio({snd, sim, view, team = 0, meta = {}, autoplay =
       }
     }
     const L = [...mix].filter(m => m[1].p > .0009).sort((a, b) => b[1].p - a[1].p).slice(0, TOP).map(m => m[0]);
-    for (const [key, m] of mix) { const on = L.includes(key), g = on ? Math.min(1.3, m.p ** .36 * .8) * (key.startsWith('eng_nano') ? .8 : 1) : 0; snd.loop(key, key, g, on ? m.x / m.p * .85 : 0, on ? Math.max(.72, Math.min(1.25, 1.22 - m.s / m.p / 60)) : 1); }
+    // all engines together never get louder than about one near vehicle, however large the army is
+    const lvl = m => Math.min(.8, m.p ** .36 * .7), sum = Math.sqrt(L.reduce((a, k) => a + lvl(mix.get(k)) ** 2, 0)), cap = sum > .75 ? .75 / sum : 1;
+    for (const [key, m] of mix) { const on = L.includes(key), g = on ? lvl(m) * cap * (key.startsWith('eng_nano') ? .8 : 1) : 0; snd.loop(key, key, g, on ? m.x / m.p * .85 : 0, on ? Math.max(.72, Math.min(1.25, 1.22 - m.s / m.p / 60)) : 1); }
   }
   function ambient() {
     const z = Math.min(1, cam.dist / 420), r = 25 + cam.dist * .45; let n = 0; if (sea) for (let i = 0; i < 9; i++) { const a = i * 2.4, q = r * Math.sqrt(i / 8); if (sim.ground(cam.x + Math.cos(a) * q, cam.z + Math.sin(a) * q) < -.2) n++; }

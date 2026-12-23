@@ -22,6 +22,12 @@ export function polyDist(px, pz, pts) {
   }
   return Math.sqrt(best);
 }
+// round things [x, z, r] sorted into cells, so a point only looks at those near it. reach: how far one acts, in radii
+export function buckets(list, reach) {
+  const n = 80, L = 1.5, c = v => Math.floor((v + L) / (2 * L) * n), cells = Array.from({length: n * n}, () => []), none = [], cl = i => Math.max(0, Math.min(n - 1, i));
+  for (const o of list) for (let j = cl(c(o[1] - o[2] * reach)); j <= cl(c(o[1] + o[2] * reach)); j++) for (let i = cl(c(o[0] - o[2] * reach)); i <= cl(c(o[0] + o[2] * reach)); i++) cells[j * n + i].push(o);
+  return (x, z) => { const i = c(x), j = c(z); return i < 0 || j < 0 || i >= n || j >= n ? none : cells[j * n + i]; };
+}
 // carve a channel: depth below 0 at the centre, smooth banks back to h
 export function carve(h, d, w, bottom, bank) { return lerp(bottom, h, sm(w * .5, w + bank, d)); }
 // soft terraces: steps of `step` height, k = sharpness 0..1

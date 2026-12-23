@@ -169,7 +169,7 @@ export function aa_buggy() {
   P(T, merged('V5bgy', () => both(s => [at(fin([[.7, .3], [1.0, .1], [1.75, -.5], [1.75, -.85], [.7, -.4]], .12), s * .26, 0, 0, 0, 0, s * -.35)])), AU());
   const bar = G(); bar.position.set(0, 1.15, 0); bar.rotation.x = -1.3; T.add(bar);
   P(bar, merged('V5bgh', () => [at(loft([{z: -.8, w: .3, h: .3}, {z: -.4, w: .8, h: .55, n: 2.6}, {z: .35, w: .9, h: .5, n: 2.6}, {z: .55, w: .7, h: .3}], 18))]), M());
-  const mzs = needles(bar, 'b', 3.2, [[-.26, 0, -.26], [.26, 0, .26]]);
+  const mzs = needles(bar, 'b', 3.2, [[-.26, 0, -.03], [.26, 0, .03]]);
   g.userData = {muzzle: mzs[0], muzzles: mzs, turret: T, barrel: bar, anim: t => { hoverAnim(b, 3)(t); T.rotation.y = Math.sin(t * 1.1) * .7; bar.rotation.x = -1.3 + Math.sin(t * 1.4) * .12; }};
   return g;
 }

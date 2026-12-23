@@ -1,5 +1,7 @@
 // Coarse-grid navigation for the playtest: passability layers, connected areas, A*, shared flow fields for groups, string pulling. Plain data, no three.js.
 export const LAYERS = ['land', 'sea', 'sub', 'hover', 'amphib'];
+// cell size of the path grid for a map with this side length: 6 m, a little coarser only on the largest maps
+export const navCell = size => Math.max(6, size / 336);
 const HUG = .7, NARROW = 7; // extra cost next to a wall; for very large units in a cell without room on every side
 
 // Way from every cell to one goal, worked out only as far as somebody asks (Dijkstra from the goal, resumable). A whole group shares one.
@@ -42,11 +44,11 @@ export class NavGrid {
   }
   // what the ground allows in these cells (no buildings)
   survey(i0, j0, i1, j1) {
-    const n = this.n, h = this.h, c = this.cell, ch = new Set(); i0 = Math.max(0, i0); j0 = Math.max(0, j0); i1 = Math.min(n - 1, i1); j1 = Math.min(n - 1, j1);
+    const n = this.n, h = this.h, c = this.cell, ch = new Map(); i0 = Math.max(0, i0); j0 = Math.max(0, j0); i1 = Math.min(n - 1, i1); j1 = Math.min(n - 1, j1);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const [x, z] = this.center(i, j); h[j * n + i] = this.q.height(x, z); }
     for (let j = Math.max(1, j0 - 1); j <= Math.min(n - 2, j1 + 1); j++) for (let i = Math.max(1, i0 - 1); i <= Math.min(n - 2, i1 + 1); i++) { // the edges of the map stay closed
       const k = j * n + i, y = h[k], slope = Math.max(Math.abs(h[k + 1] - y), Math.abs(h[k - 1] - y), Math.abs(h[k + n] - y), Math.abs(h[k - n] - y)) / c, land = y > -2.2 && slope < 1, R = this.raw;
-      const set = (L, v) => { if (R[L][k] !== v) { R[L][k] = v; ch.add(L); } };
+      const set = (L, v) => { if (R[L][k] !== v) { R[L][k] = v; if (!ch.has(L)) ch.set(L, []); ch.get(L).push(k); } };
       set('land', land ? 1 : 0); set('sea', y < -2.4 ? 1 : 0); set('sub', y < -5 ? 1 : 0); set('hover', y <= 0 || (land && slope < .8) ? 1 : 0); set('amphib', slope < 1 ? 1 : 0); // amphib drives on land and along the sea floor
     }
     return ch;
@@ -56,10 +58,20 @@ export class NavGrid {
     const n = this.n, r = this.raw[L], b = this.base[L], q = this.from ||= new Int32Array(n * n), seen = new Uint8Array(n * n), D = [1, -1, n, -n], keep = (this.q.starts || []).map(p => this.cj(p.z) * n + this.ci(p.x));
     for (let s = 0; s < r.length; s++) { if (!r[s]) { b[s] = 0; continue; } if (seen[s]) continue; let h = 0, t = 0; seen[s] = 1; q[t++] = s; while (h < t) { const k = q[h++]; for (const e of D) if (r[k + e] && !seen[k + e]) { seen[k + e] = 1; q[t++] = k + e; } } let v = 1; if (t < 60) { v = 0; for (let i = 0; i < t && !v; i++) if (keep.includes(q[i])) v = 1; } for (let i = 0; i < t; i++) b[q[i]] = v; }
   }
+  // the same after a few cells changed: only the regions they touch are looked at. Returns the cells whose base changed
+  settleAt(L, cells) {
+    const n = this.n, r = this.raw[L], b = this.base[L], D = [1, -1, n, -n], keep = (this.q.starts || []).map(p => this.cj(p.z) * n + this.ci(p.x)), out = [], put = (k, v) => { if (b[k] !== v) { b[k] = v; out.push(k); } }, done = new Set();
+    for (const c of cells) { if (!r[c]) put(c, 0); for (const s of [c, c + 1, c - 1, c + n, c - n]) {
+      if (!r[s] || done.has(s)) continue; const q = [s], seen = new Set(q); for (let h = 0; h < q.length && q.length < 60; h++) for (const e of D) { const k = q[h] + e; if (r[k] && !seen.has(k)) { seen.add(k); q.push(k); } }
+      const v = q.length >= 60 || q.some(k => keep.includes(k)) ? 1 : 0; for (const k of q) { done.add(k); put(k, v); }
+      if (v) for (let h = 0; h < q.length; h++) for (const e of D) { const k = q[h] + e; if (r[k] && !b[k]) { put(k, 1); q.push(k); } } // ground that was cut off before belongs to it now
+    } }
+    return out;
+  }
   // the ground was levelled inside this rectangle (world units): look at it again, buildings stay marked
   refresh(x0, z0, x1, z1) {
     const n = this.n, diff = this.survey(this.ci(x0) - 1, this.cj(z0) - 1, this.ci(x1) + 1, this.cj(z1) + 1); let ch = false;
-    for (const L of diff) { this.settle(L); const o = this.open[L], b = this.base[L], bl = this.block[L]; let c = false; for (let k = 0; k < o.length; k++) { const v = b[k] && !bl[k] ? 1 : 0; if (v !== o[k]) { o[k] = v; c = true; } } if (c) { this.retouch(L, 0, 0, n - 1, n - 1); this.areas[L] = this.rooms[L] = null; ch = true; } }
+    for (const [L, cells] of diff) { const o = this.open[L], b = this.base[L], bl = this.block[L]; let c = false, i0 = n, i1 = 0, j0 = n, j1 = 0; for (const k of this.settleAt(L, cells)) { const v = b[k] && !bl[k] ? 1 : 0; if (v !== o[k]) { o[k] = v; c = true; const i = k % n, j = (k / n) | 0; i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j); } } if (c) { this.retouch(L, i0 - 1, j0 - 1, i1 + 1, j1 + 1); this.areas[L] = this.rooms[L] = null; ch = true; } }
     if (ch) this.ver++;
   }
   retouch(L, i0, j0, i1, j1) {

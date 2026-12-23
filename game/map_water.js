@@ -27,26 +27,32 @@ const FAR = 60;
 // o: {W, step, half, level, H, flow} -> {tex (RGBA half float: height, metres to shore (minus = on land), flow x, flow z), refresh(getHeight), at(x,z,h,heightOut)}
 export function waterField(o) {
   const {W, step, half, level, flow} = o, n = W * W, D = new Float32Array(n), data = new Uint16Array(n * 4), hf = THREE.DataUtils.toHalfFloat, h = Float32Array.from(o.H);
-  function distances() {
-    for (let k = 0; k < n; k++) {
-      const c = k % W, r = (k / W) | 0, a = h[k] - level; let dx = 1e9, dz = 1e9;
-      const hit = q => { const b = h[q] - level; return (a > 0) !== (b > 0) ? Math.abs(a) / (Math.abs(a) + Math.abs(b) || 1) * step : 1e9; };
+  // box: only these columns and rows are worked out again; the values around them stay and lead in
+  function distances(c0 = 0, r0 = 0, c1 = W - 1, r1 = W - 1) {
+    for (let r = r0; r <= r1; r++) for (let q = c0; q <= c1; q++) {
+      const k = r * W + q;
+      const c = q, a = h[k] - level; let dx = 1e9, dz = 1e9;
+      const hit = p => { const b = h[p] - level; return (a > 0) !== (b > 0) ? Math.abs(a) / (Math.abs(a) + Math.abs(b) || 1) * step : 1e9; };
       if (c > 0) dx = hit(k - 1); if (c < W - 1) dx = Math.min(dx, hit(k + 1)); if (r > 0) dz = hit(k - W); if (r < W - 1) dz = Math.min(dz, hit(k + W));
       D[k] = dx > 1e8 && dz > 1e8 ? 1e9 : dx > 1e8 ? dz : dz > 1e8 ? dx : dx * dz / (Math.hypot(dx, dz) || 1);
     }
     // fast sweeping: solves |grad D| = 1 outwards from the shoreline
     const cell = (c, r) => {
-      const k = r * W + c, x = Math.min(c > 0 ? D[k - 1] : 1e9, c < W - 1 ? D[k + 1] : 1e9), z = Math.min(r > 0 ? D[k - W] : 1e9, r < W - 1 ? D[k + W] : 1e9), lo = Math.min(x, z); if (lo > 1e8) return;
+      const k = r * W + c, A = (p, on) => on ? Math.abs(D[p]) : 1e9, x = Math.min(A(k - 1, c > 0), A(k + 1, c < W - 1)), z = Math.min(A(k - W, r > 0), A(k + W, r < W - 1)), lo = Math.min(x, z); if (lo > 1e8) return;
       const df = Math.abs(x - z), v = df >= step ? lo + step : (x + z + Math.sqrt(2 * step * step - df * df)) / 2; if (v < D[k]) D[k] = v;
     };
-    for (const [cf, rf] of [[1, 1], [0, 1], [0, 0], [1, 0]]) for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) cell(cf ? i : W - 1 - i, rf ? j : W - 1 - j);
-    for (let k = 0; k < n; k++) { const d = Math.min(FAR, D[k]); D[k] = h[k] > level ? -d : d; }
+    for (const [cf, rf] of [[1, 1], [0, 1], [0, 0], [1, 0]]) for (let j = r0; j <= r1; j++) for (let i = c0; i <= c1; i++) cell(cf ? i : c0 + c1 - i, rf ? j : r0 + r1 - j);
+    for (let r = r0; r <= r1; r++) for (let k = r * W + c0; k <= r * W + c1; k++) { const d = Math.min(FAR, Math.abs(D[k])); D[k] = h[k] > level ? -d : d; }
   }
   distances();
   for (let k = 0; k < n; k++) { const f = flow && D[k] > -step * 2 ? flow(-half + (k % W) * step, -half + ((k / W) | 0) * step) : [0, 0]; data[k * 4] = hf(h[k]); data[k * 4 + 1] = hf(D[k]); data[k * 4 + 2] = hf(f[0]); data[k * 4 + 3] = hf(f[1]); }
   const tex = new THREE.DataTexture(data, W, W, THREE.RGBAFormat, THREE.HalfFloatType); tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.needsUpdate = true;
   return {tex, D,
-    refresh(get) { let ch = false; for (let k = 0; k < n; k++) { const v = get(k); if (Math.abs(v - h[k]) > .01) { h[k] = v; ch = true; } } if (!ch) return; distances(); for (let k = 0; k < n; k++) { data[k * 4] = hf(h[k]); data[k * 4 + 1] = hf(D[k]); } tex.needsUpdate = true; },
+    refresh(get) {
+      let i0 = W, i1 = -1, j0 = W, j1 = -1; for (let k = 0; k < n; k++) { const v = get(k); if (Math.abs(v - h[k]) > .01) { h[k] = v; const i = k % W, j = (k / W) | 0; i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j); } }
+      if (i1 < 0) return; const m = Math.ceil(FAR / step) + 2; i0 = Math.max(0, i0 - m); i1 = Math.min(W - 1, i1 + m); j0 = Math.max(0, j0 - m); j1 = Math.min(W - 1, j1 + m); distances(i0, j0, i1, j1);
+      for (let j = j0; j <= j1; j++) for (let k = j * W + i0; k <= j * W + i1; k++) { data[k * 4] = hf(h[k]); data[k * 4 + 1] = hf(D[k]); } tex.needsUpdate = true;
+    },
     // same values for one point; outside the map the shore distance comes from depth and slope
     at(x, z, y, out) {
       const f = flow ? flow(x, z) : [0, 0], d = level - y; let s;

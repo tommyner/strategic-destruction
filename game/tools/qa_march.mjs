@@ -1,0 +1,6 @@
+const {S,D,M,make}=T; const maps=(process.env.MAPS||M.MAPS.filter(m=>m.kind==='land'||m.kind==='metal').map(m=>m.id).join()).split(','); let bad=0;
+for(const map of maps){let s;try{s=make(map,7,{mode:'annihilation'});}catch(e){console.log(map,'ERR',e.message);continue;} s.checkWin=()=>{}; const st=s.w.starts,a=st[0],b=st[1],n=s.nav; for(const e of [...s.list])if(e.def.kind==='unit'||e.team===1)s.kill(e,true);
+ const us=['land_dreadnought','apex_walker','super_tank','siege_artillery','main_tank','laser_bot'].map((id,i)=>{const q=n.nearestOk('land',n.ci(a.x+Math.sign(-a.x)*(30+i*26)),n.cj(a.z+Math.sign(-a.z)*50),30);if(!q)return;const p=n.center(...q),e=s.spawn(i%2,id,p[0],p[1],1);e.def={...e.def,weapons:[],armed:false,speed:e.def.speed*(e.def.speed<4?2:1)};s.order([e.id],{type:'move',x:b.x-Math.sign(b.x)*i*14,z:b.z-Math.sign(b.z)*60});return e;}).filter(Boolean);
+ let mx=0; for(let i=0;i<20*600&&us.some(e=>e.orders.length);i++){const t=performance.now();s.step(.05);mx=Math.max(mx,performance.now()-t);s.events=[];}
+ const l=us.filter(e=>Math.hypot(e.x-b.x,e.z-b.z)>170).map(e=>`${e.type}@${e.x|0},${e.z|0} ${Math.hypot(e.x-b.x,e.z-b.z)|0}m left ${e.orders.length?'driving':'gave up'}${e.blocked?' blocked':''}`); bad+=l.length; console.log(l.length?'BUG ':'ok  ',map,s.w.size,s.t|0,'s',l.join('; ')); }
+console.log(bad,'late');

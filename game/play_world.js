@@ -138,10 +138,11 @@ function vegetation(root, base) {
 
 // opts: {maps: maps.js module or null, snd}
 export function loadWorld(mapId, mod, opts = {}) {
-  if (mod?.buildMap && mod.MAPS?.some(m => m.id === mapId)) {
+  const [baseId, sizeId] = mod?.splitId ? mod.splitId(mapId, opts.size) : [mapId];
+  if (mod?.buildMap && mod.MAPS?.some(m => m.id === baseId)) {
     try {
-      const m = mod.buildMap(mapId, {snd: opts.snd, markers: true, startMarkers: false});
-      const meta = mod.MAPS.find(x => x.id === mapId);
+      const m = mod.buildMap(baseId, {size: sizeId, snd: opts.snd, markers: true, startMarkers: false});
+      const meta0 = mod.MAPS.find(x => x.id === baseId), meta = {...meta0, size: meta0.sizes?.[sizeId] ?? meta0.size, sizeId};
       const S = m.size, half = S / 2, hasW = m.waterLevel > -500;
       let minH = 1e9; for (let j = 0; j <= 64; j++) for (let i = 0; i <= 64; i++) minH = Math.min(minH, m.height(-half + i * S / 64, -half + j * S / 64));
       const base = hasW ? m.waterLevel : minH - 1;
@@ -155,7 +156,7 @@ export function loadWorld(mapId, mod, opts = {}) {
       };
     } catch (e) { console.warn('maps.js buildMap failed, using built-in map:', e); }
   }
-  return fallbackMap(FALLBACK_MAPS.some(f => f.id === mapId) ? mapId : FALLBACK_MAPS[0].id);
+  return fallbackMap(FALLBACK_MAPS.some(f => f.id === baseId) ? baseId : FALLBACK_MAPS[0].id);
 }
 
 // instanced trees for the fallback map (features the sim can reclaim)

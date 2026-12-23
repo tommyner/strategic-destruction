@@ -1,7 +1,7 @@
 // Maps tab: browse all maps in 3D. Owned by the level agent. api.select(id)
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {MAPS, buildMap, TEAM} from './maps.js';
+import {MAPS, SIZES, buildMap, TEAM} from './maps.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const METAL = {nodes: 'Metal nodes', scarce: 'Very few nodes', rich: 'Rich: many nodes', everywhere: 'Metal everywhere'};
@@ -19,12 +19,12 @@ export default async function create(ctx) {
 .mleg ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:3px}.mleg li{display:flex;gap:8px;align-items:center}
 .mleg .sw{width:14px;height:14px;border-radius:50%;flex:none;border:2px solid #14161b}
 .mleg .st{display:block;color:var(--dim);margin-top:6px}
-</style><div class="mopt"><label><input type="checkbox" class="o-mk" checked> Markers</label><label><input type="checkbox" class="o-wx" checked> Weather</label></div>` +
-    MAPS.map(m => `<button class="mp" data-id="${esc(m.id)}"><b>${esc(m.name)}</b><span class="m"><span>${esc(m.biome)}</span><i>${m.players} players</i><i>${esc(METAL[m.metal] || m.metal)}</i><i>${m.size} m</i></span><p>${esc(m.blurb)}</p></button>`).join('');
+</style><div class="mopt"><label><input type="checkbox" class="o-mk" checked> Markers</label><label><input type="checkbox" class="o-wx" checked> Weather</label><label>Size <select class="o-sz">${Object.entries(SIZES).map(([k, q]) => `<option value="${k}">${q.label}</option>`).join('')}</select></label></div>` +
+    MAPS.map(m => `<button class="mp" data-id="${esc(m.id)}"><b>${esc(m.name)}</b><span class="m"><span>${esc(m.biome)}</span><i>${m.players} players</i><i>${esc(METAL[m.metal] || m.metal)}</i><i>${m.sizes.standard}–${m.sizes.huge} m</i></span><p>${esc(m.blurb)}</p></button>`).join('');
   overlay.innerHTML = '<div class="mleg"></div>';
-  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(45, 1, 1, 6000);
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(45, 1, 1, 12000);
   const ctl = new OrbitControls(cam, renderer.domElement); ctl.enableDamping = true; ctl.maxPolarAngle = 1.42; ctl.screenSpacePanning = false;
-  let map = null, curId = null, opts = {markers: true, weather: true};
+  let map = null, curId = null, opts = {markers: true, weather: true, size: 'standard'};
   const leg = overlay.querySelector('.mleg');
   function select(id) {
     const m = MAPS.find(x => x.id === id) || MAPS[0]; if (!m) return; curId = m.id;
@@ -47,6 +47,7 @@ export default async function create(ctx) {
   panel.addEventListener('click', e => { const b = e.target.closest('.mp'); if (b) select(b.dataset.id); });
   panel.querySelector('.o-mk').addEventListener('change', e => { opts.markers = e.target.checked; select(curId); });
   panel.querySelector('.o-wx').addEventListener('change', e => { opts.weather = e.target.checked; select(curId); });
+  panel.querySelector('.o-sz').addEventListener('change', e => { opts.size = e.target.value; select(curId); });
   select(MAPS[0].id);
   return {
     api: {select, ids: () => MAPS.map(m => m.id), current: () => map, camera: () => cam, controls: () => ctl,

@@ -1,5 +1,6 @@
 // Playtest input: RTS camera, selection, orders, building placement, control groups. Talks to the sim only via commands.
 import * as THREE from 'three';
+import {Hint} from './play_aim.js';
 
 // camera keys by their place on the keyboard, so they hold on every layout and Shift or Caps Lock cannot make one hang
 const CAMKEY = {KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyQ: 'q', KeyE: 'e'};
@@ -12,7 +13,7 @@ export class Input {
     const c = {x: w.x0 + w.size / 2, z: w.z0 + w.size / 2}; this.cam.yaw = Math.atan2(this.cam.x - c.x, this.cam.z - c.z);
     this.keys = new Set(); this.mouse = {x: -1, y: -1, in: false}; this.box = null; this.groups = {}; this.mode = null; this.place = null;
     this.lastClick = {t: 0, id: 0}; this.drag = null; this.active = true; this.ghost = null; this.edgePan = true;
-    this.ray = new THREE.Raycaster(); this.armed = false;
+    this.ray = new THREE.Raycaster(); this.armed = false; this.alt = false; this.hint = new Hint(this); // hint: cursor sign and aiming marks
     // aim: where the camera eases to; vx / vz / vyaw: current speeds. Code outside may still write cam.x, z, dist, yaw, pitch directly.
     this.aim = {dist: this.cam.dist, yaw: this.cam.yaw, pitch: this.cam.pitch, vx: 0, vz: 0, vyaw: 0, vd: 0, px: null, pz: null, glide: null, was: {...this.cam}}; this.edge = {x: 0, y: 0, in: false, ui: false, t: 0};
     const on = (el, ev, fn, opt) => { el.addEventListener(ev, fn, opt); (this.offs ||= []).push(() => el.removeEventListener(ev, fn, opt)); };
@@ -22,17 +23,17 @@ export class Input {
     on(this.dom, 'pointerleave', () => { this.mouse.in = false; });
     on(window, 'keydown', e => this.key(e, true)); on(window, 'keyup', e => this.key(e, false));
     // keys can never hang: everything is released when the page loses the keyboard; a used select box gives the keyboard back
-    const free = () => { this.keys.clear(); this.edge.in = false; this.dropDrag(); };
+    const free = () => { this.keys.clear(); this.alt = false; this.edge.in = false; this.dropDrag(); };
     on(window, 'blur', free); on(document, 'visibilitychange', () => { if (document.hidden) free(); });
     on(document.documentElement, 'pointerleave', () => { this.edge.in = false; });
     on(window, 'change', e => { if (this.active && e.target?.matches?.('select,input[type=range],input[type=checkbox]')) e.target.blur(); });
   }
-  dispose() { for (const f of this.offs || []) f(); this.clearGhost(); }
+  dispose() { for (const f of this.offs || []) f(); this.hint.clear(); this.clearGhost(); }
   dropDrag() { this.drag = null; this.box = null; this.wall = null; }
   // ---------- camera ----------
   wheel(e) {
     const px = (e.deltaY || e.deltaX) * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1) * (e.ctrlKey ? 6 : 1), a = this.aim, w = this.sim.w; // ctrlKey: pinch on a touchpad
-    a.dist = Math.max(32, Math.min(w.size * .9, a.dist * Math.exp(Math.max(-260, Math.min(260, px)) * .00125)));
+    a.dist = Math.max(32, Math.min(w.size * .9, 2000, a.dist * Math.exp(Math.max(-260, Math.min(260, px)) * .00125)));
     const p = this.local(e), g = this.pick(p.x, p.y), c = this.cam, m = c.dist * 1.2, d = g ? Math.hypot(g.x - c.x, g.z - c.z) : 0, k = d > m ? m / d : 1;
     if (g) { a.px = c.x + (g.x - c.x) * k; a.pz = c.z + (g.z - c.z) * k; } else a.px = null; a.glide = null;
   }
@@ -80,7 +81,7 @@ export class Input {
     { const W = lift > this.camLift ? 9 : 3, e = Math.exp(-W * real), d = this.camLift - lift, u = (this.liftV + W * d) * real; this.liftV = (this.liftV - W * u) * e; this.camLift = lift + (d + u) * e; }
     cam.position.y = Math.max(cam.position.y + this.camLift, S.surf(cam.position.x, cam.position.z) + 2);
     cam.lookAt(c.x, this.camGround, c.z); cam.far = Math.max(2500, w.size * 3); cam.near = Math.max(.5, c.dist / 300); cam.updateProjectionMatrix();
-    Object.assign(a.was, c); this.view.camYaw = c.yaw; if (this.place && this.mouse.in) this.updateGhost(dt);
+    Object.assign(a.was, c); this.view.camYaw = c.yaw; if (this.place && this.mouse.in) this.updateGhost(dt); this.hint.update();
   }
   // fly to a point (units, groups, the commander); jump() is for the minimap
   glide(x, z) { const w = this.sim.w; this.aim.glide = {x: Math.max(w.x0, Math.min(w.x0 + w.size, x)), z: Math.max(w.z0, Math.min(w.z0 + w.size, z))}; this.aim.px = null; }
@@ -114,32 +115,36 @@ export class Input {
   // ---------- pointer ----------
   local(e) { const r = this.dom.getBoundingClientRect(); return {x: e.clientX - r.left, y: e.clientY - r.top, inside: e.clientX >= r.left && e.clientY >= r.top && e.clientX <= r.right && e.clientY <= r.bottom}; }
   down(e) {
-    if (!this.active || this.paused?.()) return; const p = this.local(e);
+    if (!this.active || this.paused?.()) return; const p = this.local(e); this.alt = e.altKey;
     const f = document.activeElement; if (f && f !== document.body) f.blur?.(); // the map takes the keyboard back from buttons and lists
     if (this.drag && (this.drag.k === 'box' || this.drag.k === 'wall') && e.button !== 0) { if (e.button === 2) { this.cancel(); this.dropDrag(); } return; } // right click drops a started box or wall
     try { this.dom.setPointerCapture(e.pointerId); } catch { /* scripted pointer */ }
     if (e.button === 1) { e.preventDefault(); this.drag = {k: 'rot', x: p.x, y: p.y, yaw: this.aim.yaw, pitch: this.aim.pitch}; return; }
-    if (e.button === 2) { this.drag = {k: 'r', x: p.x, y: p.y}; return; }
+    if (e.button === 2) { this.drag = {k: 'r', x: p.x, y: p.y, g: this.pick(p.x, p.y), alt: e.altKey}; return; }
     if (e.button !== 0) return;
-    if (this.place) { if (this.place.def?.wall) { const g = this.pick(p.x, p.y); if (g) this.drag = {k: 'wall', x: p.x, y: p.y, gx: g.x, gz: g.z}; return; } this.doPlace(e.shiftKey); return; }
+    if (this.place) { const g = this.pick(p.x, p.y); if (!g) return; this.updateGhost(); const pl = this.place, row = !pl.def?.wall; this.drag = {k: 'wall', row, x: p.x, y: p.y, gx: row && pl.ok ? pl.x : g.x, gz: row && pl.ok ? pl.z : g.z, yaw: pl.face}; return; } // a click places one, a drag a row
+    if (this.mode === 'ground') { this.drag = {k: 'fire', x: p.x, y: p.y, g: this.pick(p.x, p.y)}; return; }
     if (this.mode) { this.doMode(p, e.shiftKey); return; }
+    if (e.altKey && this.hint.guns().length) { this.drag = {k: 'fire', x: p.x, y: p.y, g: this.pick(p.x, p.y)}; return; }
     this.drag = {k: 'box', x: p.x, y: p.y};
   }
   move(e) {
-    const p = this.local(e); this.mouse.x = p.x; this.mouse.y = p.y; this.mouse.in = p.inside;
+    const p = this.local(e); this.alt = e.altKey; this.mouse.x = p.x; this.mouse.y = p.y; this.mouse.in = p.inside;
     Object.assign(this.edge, {x: p.x, y: p.y, in: p.inside && e.pointerType !== 'touch', ui: e.target !== this.dom && e.target !== this.overlay});
     if (!this.active) return;
     if (this.drag && e.buttons === 0 && e.isTrusted) this.dropDrag(); // the button was released outside the window
     const dpr = this.overlay.width / Math.max(1, this.overlay.clientWidth);
     if (this.drag?.k === 'rot') { this.aim.yaw = this.drag.yaw - (p.x - this.drag.x) * .008; this.aim.pitch = Math.max(.35, Math.min(1.45, this.drag.pitch + (p.y - this.drag.y) * .005)); return; }
     if (this.drag?.k === 'box' && Math.hypot(p.x - this.drag.x, p.y - this.drag.y) > 5) this.box = {x0: Math.min(this.drag.x, p.x) * dpr, y0: Math.min(this.drag.y, p.y) * dpr, x1: Math.max(this.drag.x, p.x) * dpr, y1: Math.max(this.drag.y, p.y) * dpr};
-    if (this.drag?.k === 'wall') { const g = this.pick(p.x, p.y); if (g) this.wall = this.wallLine(this.drag, g); return; }
+    if (this.drag?.k === 'wall') { const g = this.pick(p.x, p.y), d = this.drag; if (g) this.wall = d.row ? (Math.hypot(p.x - d.x, p.y - d.y) > 12 ? this.rowLine(d, g) : null) : this.wallLine(d, g); return; }
     if (p.inside && !this.drag) { const h = this.pickEntity(p.x, p.y); this.view.hover = h ? h.id : 0; }
   }
   up(e) {
     if (!this.active) { this.dropDrag(); return; }
     const p = this.local(e), d = this.drag; if (!d || e.button !== (d.k === 'rot' ? 1 : d.k === 'r' ? 2 : 0)) return; this.drag = null;
-    if (d.k === 'r' && e.button === 2) { if (this.place || this.mode) { this.cancel(); return; } if (Math.hypot(p.x - d.x, p.y - d.y) < 8) this.command(p, e.shiftKey); return; }
+    if (d.k === 'r' && e.button === 2) { if (this.place || this.mode) { this.cancel(); return; } const l = this.fireLine(p, d); if (l) this.fireAt(l, e.shiftKey); else if (d.alt && this.hint.guns().length) this.fireAt(null, e.shiftKey, p); else if (Math.hypot(p.x - d.x, p.y - d.y) < 24) this.command(p, e.shiftKey); return; }
+    if (d.k === 'fire') { this.fireAt(this.fireLine(p, d), e.shiftKey, p); if (this.mode && !e.shiftKey) this.setMode(null); return; }
+    if (d.k === 'wall' && d.row) { const l = this.wall; this.wall = null; if (l && l.length > 1) this.placeWall(l, e.shiftKey); else this.doPlace(e.shiftKey); return; }
     if (d.k === 'wall') { const l = this.wall || this.wallLine(d, {x: d.gx, z: d.gz}); this.wall = null; this.placeWall(l, e.shiftKey); return; }
     if (d.k !== 'box' || e.button !== 0) return;
     const own = x => x.team === this.team;
@@ -157,6 +162,18 @@ export class Input {
     } else if (e.shiftKey && own(en)) { const s = new Set(this.view.selected); s.has(en.id) ? s.delete(en.id) : s.add(en.id); this.setSelection([...s]); }
     else this.setSelection([en.id]);
     this.lastClick = {t: now, id: en.id};
+  }
+  // a drag of 40 px or more with armed units is a line of fire: [start, end] on the ground, or null
+  fireLine(p = this.mouse, d = this.drag) {
+    if (!d?.g || (d.k !== 'r' && d.k !== 'fire') || (d.k === 'r' && (this.mode || this.place)) || Math.hypot(p.x - d.x, p.y - d.y) < 40 || !this.hint.guns().length) return null; const g = this.pick(p.x, p.y); return g ? [d.g, g] : null;
+  }
+  // attack a place, a line of places, or whatever is under the pointer (own things too, when friendly fire is on)
+  fireAt(line, queue, p = null) {
+    const s = this.sim, ids = this.sel().filter(e => e.team === this.team && e.def.armed).map(e => e.id); if (!ids.length) return;
+    if (line) { s.orderGround(ids, line, queue); for (const q of line) this.cb.onFlash?.(q.x, q.z, '#ff5050'); return; }
+    const en = this.pickEntity(p.x, p.y), g = this.pick(p.x, p.y), mine = en?.team === this.team;
+    if (en && !(mine && ids.length === 1 && ids[0] === en.id)) { if (mine && !s.ff) { this.cb.onMsg?.('Friendly fire is off in this match', 'warn'); return; } s.order(ids, {type: 'attack', target: en.id, force: mine}, queue); this.cb.onFlash?.(en.x, en.z, '#ff5050'); return; }
+    if (g) { s.orderGround(ids, [g], queue); this.cb.onFlash?.(g.x, g.z, '#ff5050'); }
   }
   // right click: smart command
   command(p, queue) {
@@ -210,19 +227,28 @@ export class Input {
   // wall segments every 4 m along the longer axis, so neighbours always touch
   wallLine(d, g) {
     const sn = v => Math.round(v / 4) * 4, x0 = sn(d.gx), z0 = sn(d.gz), x1 = sn(g.x), z1 = sn(g.z), m = Math.max(Math.abs(x1 - x0), Math.abs(z1 - z0)) / 4, out = [];
-    for (let i = 0; i <= Math.min(40, m); i++) { const x = sn(x0 + (x1 - x0) * i / (m || 1)), z = sn(z0 + (z1 - z0) * i / (m || 1)); out.push({x, z, ok: this.sim.canPlace(this.team, this.place.id, x, z, 0).ok}); }
+    const add = (x, z) => { const r = this.sim.canPlace(this.team, this.place.id, x, z, 0); out.push({x, z, y: r.y ?? this.sim.wallY(x, z), ok: r.ok, reason: r.reason}); }; let px = x0, pz = z0;
+    for (let i = 0; i <= Math.min(40, m); i++) { const x = sn(x0 + (x1 - x0) * i / (m || 1)), z = sn(z0 + (z1 - z0) * i / (m || 1)); if (x !== px && z !== pz) add(x, pz); add(x, z); px = x; pz = z; } // a corner piece on diagonals: walls join edge to edge
     return out;
+  }
+  // a straight row of any building, side by side; deposits and vents: every free one along the line
+  rowLine(d, g) {
+    const s = this.sim, pl = this.place, def = pl.def, dx = g.x - d.gx, dz = g.z - d.gz, out = [], [w, dd] = s.fp({yaw: d.yaw}, def), add = (x, z) => { const r = s.canPlace(this.team, pl.id, x, z, d.yaw); if (out.some(q => Math.abs(q.x - r.x) * 2 < w && Math.abs(q.z - r.z) * 2 < dd)) return; out.push({x: r.x ?? x, z: r.z ?? z, y: r.y ?? s.padHeight(def, x, z, d.yaw), w, d: dd, yaw: r.yaw ?? d.yaw, ok: r.ok, reason: r.reason}); };
+    const spots = def.placement === 'vent' ? s.w.vents : def.placement === 'node' && s.w.metalKind !== 'everywhere' ? s.w.nodes : null;
+    if (spots) { const L = Math.hypot(dx, dz) || 1; spots.map(n => ({n, t: ((n.x - d.gx) * dx + (n.z - d.gz) * dz) / L, o: Math.abs((n.x - d.gx) * dz - (n.z - d.gz) * dx) / L})).filter(q => q.t > -14 && q.t < L + 14 && q.o < 16).sort((a, b) => a.t - b.t).slice(0, 20).forEach(q => add(q.n.x, q.n.z)); return out; }
+    const ax = Math.abs(dx) >= Math.abs(dz), front = def.factory && Math.abs(ax ? Math.sin(d.yaw) : Math.cos(d.yaw)) > .5, step = (ax ? w : dd) + (front ? 20 : def.factory ? 4 : 1), n = Math.min(19, Math.floor(Math.abs(ax ? dx : dz) / step + .35)), k = Math.sign(ax ? dx : dz) * step;
+    for (let i = 0; i <= n; i++) add(d.gx + (ax ? i * k : 0), d.gz + (ax ? 0 : i * k)); return out;
   }
   placeWall(l, shift) {
     const id = this.place?.id, b = this.sel().filter(x => x.team === this.team && x.def.builder && x.def.builds.includes(id)).map(x => x.id), ok = l.filter(q => q.ok), z = l[l.length - 1]; if (!b.length) { this.cancel(); return; }
-    if (!ok.length) { this.cb.onMsg?.("Can't build walls here", 'warn'); return; }
-    const yaw = Math.abs(l[0].x - z.x) >= Math.abs(l[0].z - z.z) ? 0 : Math.PI / 2; ok.forEach((q, i) => this.sim.order(b, {type: 'build', id, x: q.x, z: q.z, yaw}, shift || i > 0));
+    if (!ok.length) { this.cb.onMsg?.(`Can't build here: ${l[0]?.reason || 'blocked'}`, 'warn'); return; }
+    const yaw = Math.abs(l[0].x - z.x) >= Math.abs(l[0].z - z.z) ? 0 : Math.PI / 2; ok.forEach((q, i) => this.sim.order(b, {type: 'build', id, x: q.x, z: q.z, yaw: q.yaw ?? yaw}, shift || i > 0));
     if (!shift) this.cancel();
   }
   startPlace(id) {
     this.mode = null; this.clearGhost(); const f = this.sim.teams[this.team].faction;
     const c = {x: this.sim.w.x0 + this.sim.w.size / 2, z: this.sim.w.z0 + this.sim.w.size / 2}, st = this.sim.w.starts[this.team];
-    const def = this.bank.getDef(id, f), yaw = def.solar || def.wind || def.wall ? 0 : Math.round(Math.atan2(c.x - st.x, c.z - st.z) / (Math.PI / 2)) * Math.PI / 2;
+    const def = this.bank.getDef(id, f), yaw = def.solar || def.wind || def.wall ? 0 : Math.round((def.factory ? this.aim.yaw : Math.atan2(c.x - st.x, c.z - st.z)) / (Math.PI / 2)) * Math.PI / 2; // factory doors face the camera
     this.place = {id, def, yaw, ok: false}; this.ghost = this.bank.ghost(id, f); this.ghost.rotation.y = yaw; this.scene.add(this.ghost); this.frame = this.makeFrame(def); this.scene.add(this.frame.g); this.cb.onMode?.('place'); this.cb.onPlace?.(def);
     if (this.mouse.in) this.updateGhost(); else this.ghost.visible = this.frame.g.visible = false;
   }
@@ -247,7 +273,8 @@ export class Input {
     const pl = this.place, g = this.pick(this.mouse.x, this.mouse.y); if (!g || !this.ghost) return; this.ghost.visible = this.frame.g.visible = true;
     const now = performance.now(), sn = v => Math.round(v / 4) * 4;
     if (!dt || !pl.at || pl.atYaw !== pl.yaw || Math.abs(pl.at.x - g.x) + Math.abs(pl.at.z - g.z) > .6 || now - pl.atT > 250) {
-      const r = pl.def.wall ? this.sim.canPlace(this.team, pl.id, sn(g.x), sn(g.z), pl.yaw) : this.sim.snapSpot(this.team, pl.id, g.x, g.z, pl.yaw, pl.atYaw === pl.yaw ? pl.last : null);
+      let r = pl.def.wall ? this.sim.canPlace(this.team, pl.id, sn(g.x), sn(g.z), pl.yaw) : this.sim.snapSpot(this.team, pl.id, g.x, g.z, pl.yaw, pl.atYaw === pl.yaw ? pl.last : null);
+      if (pl.def.factory && !pl.turned) r = this.sim.doorYaw(this.team, pl.id, r, pl.yaw); // the camera side is blocked: the door takes a free side
       pl.at = {x: g.x, z: g.z}; pl.atYaw = pl.yaw; pl.atT = now; pl.last = r.ok ? {x: r.x, z: r.z} : null; Object.assign(pl, {x: r.x ?? g.x, z: r.z ?? g.z, face: r.yaw ?? pl.yaw, ok: r.ok, reason: r.reason, yieldF: r.yieldF}); pl.y = r.y ?? this.sim.padHeight(pl.def, pl.x, pl.z, pl.face); this.bank.setGhostOk(this.ghost, r.ok);
     }
     // glide to the spot instead of jumping
@@ -266,9 +293,9 @@ export class Input {
   // ---------- keys ----------
   key(e, down) {
     const k = e.key?.length === 1 ? e.key.toLowerCase() : e.key || '', cam = CAMKEY[e.code || (/^[a-z]$/.test(k) ? 'Key' + k.toUpperCase() : k)];
-    if (!down) { if (cam) this.keys.delete(cam); if (k === 'Meta' || k === 'OS') this.keys.clear(); return; } // a release always counts, whatever has the focus
+    if (!down) { if (k === 'Alt') this.alt = false; if (cam) this.keys.delete(cam); if (k === 'Meta' || k === 'OS') this.keys.clear(); return; } // a release always counts, whatever has the focus
     if (!this.active || e.target.closest?.('input:not([type=range],[type=checkbox],[type=radio],[type=button]),textarea,[contenteditable]')) return;
-    if (k === 'Alt') { e.preventDefault(); return; } // Alt alone would move the keyboard to the browser menu
+    if (k === 'Alt') { this.alt = true; e.preventDefault(); return; } // Alt alone would move the keyboard to the browser menu
     // W A S D and the arrows pan in every situation; Q / E rotate unless the build menu waits for a letter
     if (cam && !e.ctrlKey && !e.metaKey && !e.altKey && !(this.armed && (cam === 'q' || cam === 'e'))) { if (e.code?.startsWith('Arrow') || k.startsWith('Arrow')) e.preventDefault(); if (e.target.matches?.('select')) e.target.blur(); this.keys.add(cam); return; }
     if (e.target.closest?.('select') || (e.repeat && this.armed)) return;
@@ -285,13 +312,14 @@ export class Input {
       return;
     }
     // turn the building that is being placed: R or comma / dot on every keyboard, [ ] too (typed with AltGr on many layouts)
-    if (this.place && /^[r\],.[]$/.test(k)) { this.place.yaw += (k === '[' || k === ',' ? -1 : 1) * Math.PI / 2; return; }
+    if (this.place && /^[r\],.[]$/.test(k)) { this.place.turned = true; this.place.yaw = (this.place.face ?? this.place.yaw) + (k === '[' || k === ',' ? -1 : 1) * Math.PI / 2; return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (k === 'b') { if (this.sel().some(x => x.team === this.team && (x.def.builder || x.def.factory))) { this.armed = true; this.cb.onArmed?.(true); } return; }
     if (k === 'i' || k === '.') { this.nextIdle(); return; }
     if (k === 'l') { if (this.sel().some(x => x.team === this.team && this.sim.canLaunch(x.id))) this.setMode('launch'); return; }
     if (k === 't' && sel) { this.setMode('repair'); return; }
     if (k === 'f' && sel) { this.setMode('attack'); return; }
+    if (k === 'c' && this.hint.guns().length) { this.setMode('ground'); return; }
     if (k === 'x' && this.sel().some(x => x.team === this.team)) { this.sim.order([...this.view.selected], {type: 'stop'}); return; }
     if (k === 'm' && sel) { this.setMode('move'); return; }
     if (k === 'p' && sel) { this.setMode('patrol'); return; }

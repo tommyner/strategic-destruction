@@ -33,7 +33,7 @@ function fallbackUnit(id, f, def) {
   return M.tank();
 }
 
-const tmpM = new THREE.Matrix4();
+const tmpM = new THREE.Matrix4(), tmpB = new THREE.Box3();
 // rounded soft square, darkest in the middle
 let ctTex = null;
 function contactTex() {
@@ -59,6 +59,12 @@ function cleanGeo(src, m) {
 }
 function visibleChain(o) { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; }
 
+// barrel group of a gun mount other than the first one: the group right under the mount that carries all its muzzles. Only main guns and quick guns tilt.
+function sideBars(ud, turrets) {
+  const M = (ud.muzzles?.length ? ud.muzzles : ud.muzzle ? [ud.muzzle] : []).filter(m => m?.isObject3D), on = (m, t) => { let q = null; for (let p = m; p; q = p, p = p.parent) if (p === t) return q; return null; }, out = new Map(), T0 = turrets[0], k0 = M.filter(m => on(m, T0)).flatMap(m => m.userData.wt || ['main']);
+  for (const t of turrets) { if (t === T0) continue; const own = M.filter(m => on(m, t) && !turrets.some(q => q !== t && on(m, q) && on(q, t))), b = own.length ? on(own[0], t) : null; if (!b || b === own[0] || b.isMesh || turrets.includes(b) || own.some(m => on(m, t) !== b)) continue; if (own.some(m => (m.userData.wt || ['main']).some(k => /flak|^mg/.test(k) || k0.includes(k)))) out.set(t, b); }
+  return out;
+}
 // find the nodes of a model that move: named turrets/barrels plus everything its animation functions touch
 function findDynamic(root, def) {
   const ud = root.userData || {}, set = new Set(), turrets = [...new Set([ud.turret, ...(ud.turrets || [])].filter(o => o?.isObject3D))];
@@ -75,11 +81,11 @@ function findDynamic(root, def) {
   // restore the transforms the model was built with (the animation may have left it mid-stride)
   for (const [o, q] of snap) { q.m.decompose(o.position, o.quaternion, o.scale); }
   // drop tiny trinkets (blinking lamps, small antennas): they stay part of their parent
-  const size = new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3()).length(), box = new THREE.Box3(), keep = new Set([...turrets, ud.barrel].filter(Boolean));
+  const size = new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3()).length(), box = new THREE.Box3(), keep = new Set([...turrets, ud.barrel, ...sideBars(ud, turrets).values()].filter(Boolean)), fix = keep.size;
   const scored = []; root.updateMatrixWorld(true);
   for (const o of set) { if (keep.has(o)) continue; let has = false; o.traverse(m => { if (m.isMesh) has = true; }); if (!has) { let anc = false; continue; } const k = box.setFromObject(o).getSize(new THREE.Vector3()).length() / size; scored.push([o, k]); }
   scored.sort((a, b) => b[1] - a[1]); const max = legs ? 22 : 10, min = legs ? .035 : .07;
-  for (const [o, k] of scored) if (keep.size < max + turrets.length && k > min) keep.add(o);
+  for (const [o, k] of scored) if (keep.size < max + fix && k > min) keep.add(o);
   // parents first
   const order = []; root.traverse(o => { if (keep.has(o)) order.push(o); });
   return {dyn: order, turrets, legs};
@@ -93,9 +99,15 @@ export function bake(root, def) {
   const {dyn, turrets, legs} = findDynamic(root, def); root.updateMatrixWorld(true);
   const idx = new Map(dyn.map((o, i) => [o, i])), owner = o => { for (let p = o; p && p !== root; p = p.parent) if (idx.has(p)) return idx.get(p); return -1; };
   const inv = dyn.map(o => o.matrixWorld.clone().invert()), buckets = new Map(), box = new THREE.Box3();
+  // calm shapes: what is too small to see from the game camera is left out, small parts lose their ink line and small bright trims take the body paint
+  const unit = def?.kind !== 'building', all = new THREE.Box3().setFromObject(root), L = Math.max(...all.getSize(new THREE.Vector3()).toArray(), .1), q0 = new THREE.Vector3(), area = new Map();
+  root.traverse(o => { if (o.isMesh && o.material?.paintRow && visibleChain(o)) area.set(o.material, (area.get(o.material) || 0) + tmpB.setFromBufferAttribute(o.geometry.getAttribute('position')).getSize(q0).length()); });
+  const bodyMat = [...area].sort((a, b) => b[1] - a[1])[0]?.[0], CUT = unit ? [.045, .14] : [.018, .06];
+  const calm = (o, mat) => { tmpB.setFromBufferAttribute(o.geometry.getAttribute('position')).applyMatrix4(o.matrixWorld).getSize(q0); const k = Math.max(q0.x, q0.y, q0.z) / L, ink = mat.isShaderMaterial; if (k < CUT[0] && !(mat.isMeshBasicMaterial && k > .03) || ink && k < CUT[1]) return null;
+    return unit && bodyMat && k < CUT[1] && mat.isMeshToonMaterial && !mat.paintRow && !mat.transparent && !mat.vertexColors && mat.color.r * .3 + mat.color.g * .6 + mat.color.b * .1 > .22 ? bodyMat : mat; };
   root.traverse(o => {
     if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !visibleChain(o)) return;
-    const mat = Array.isArray(o.material) ? o.material[0] : o.material; if (!mat) return;
+    let mat = Array.isArray(o.material) ? o.material[0] : o.material; if (mat) mat = calm(o, mat); if (!mat) return;
     const node = owner(o), key = mat.uuid + '|' + node;
     let b = buckets.get(key); if (!b) buckets.set(key, b = {mat, node, geos: [], ol: mat.isShaderMaterial && !!mat.uniforms?.t});
     try {
@@ -115,11 +127,11 @@ export function bake(root, def) {
   // turrets: rest yaw, tilting barrel group, size class (main battery or secondary)
   const point = m => { const n = owner(m), w = m.getWorldPosition(new THREE.Vector3()); return {p: n >= 0 ? w.applyMatrix4(inv[n]) : w.clone(), node: n, w: m.getWorldPosition(new THREE.Vector3())}; };
   const mz = (ud.muzzles?.length ? ud.muzzles : ud.muzzle ? [ud.muzzle] : []).filter(m => m?.isObject3D).map(m => { const q = point(m); q.obj = m; q.wt = m.userData.wt || null; return q; });
-  const tb = new THREE.Box3(), tur = turrets.map(o => {
+  const sb = sideBars(ud, turrets), tb = new THREE.Box3(), tur = turrets.map(o => {
     o.rotation.reorder('YXZ'); // yaw first: a rear mount (yaw 180) is otherwise stored as x = z = 180, y = 0 and turns the wrong way
     const sz = tb.setFromObject(o).getSize(new THREE.Vector3()).length(), own = mz.filter(m => { for (let p = m.obj; p; p = p.parent) if (p === o) return true; return false; });
     let bar = o === ud.turret && ud.barrel?.isObject3D ? ud.barrel : null; const wq = new THREE.Quaternion(); o.getWorldQuaternion(wq); const e = new THREE.Euler().setFromQuaternion(wq, 'YXZ');
-    return {o, node: idx.get(o), size: sz, rest: o.rotation.y, bearing: e.y, bar, barRest: bar ? bar.rotation.x : 0, own, wpos: o.getWorldPosition(new THREE.Vector3())};
+    return {o, node: idx.get(o), size: sz, rest: o.rotation.y, bearing: e.y, bar, barRest: bar ? bar.rotation.x : 0, sb: sb.get(o) || null, own, wpos: o.getWorldPosition(new THREE.Vector3())};
   });
   // a mount that rides on another turret
   for (const t of tur) t.on = tur.find(q => { for (let p = t.o.parent; p; p = p.parent) if (p === q.o) return true; return false; }) || null;
@@ -139,8 +151,13 @@ export function bake(root, def) {
     if (best) stride = best.f * 4 * Math.sin(best.amp) * best.y;
     for (const [o, a, b, c] of keepM) { o.position.copy(a); o.quaternion.copy(b); o.scale.copy(c); }
   }
+  // parts of a gun that its idle animation would move (spinning barrels, searching dishes on the turret): they keep still, see pose()
+  const M0 = (ud.muzzles?.length ? ud.muzzles : ud.muzzle ? [ud.muzzle] : []).filter(m => m?.isObject3D), inside = (o, l) => l.some(q => { for (let p = q; p; p = p.parent) if (p === o) return true; return false; }), under = o => { for (let p = o.parent; p; p = p.parent) if (turrets.includes(p)) return true; return false; };
+  const gb = new THREE.Box3(), gs = box.getSize(new THREE.Vector3()).length(); for (const o of [...turrets, ud.barrel]) if (o?.isObject3D) o.userData.r0 = o.rotation.clone();
+  const gun = def?.weapons?.length ? dyn.filter(o => !turrets.includes(o) && o !== ud.barrel && (under(o) ? !legs || inside(o, M0) : inside(o, M0) && !inside(o, turrets) && gb.setFromObject(o).getSize(new THREE.Vector3()).length() < gs * .5)).map(o => ({o, p: o.position.clone(), r: o.rotation.clone(), s: o.scale.clone()})) : [];
   const pt = o => o?.isObject3D ? point(o) : null, u0 = ud.nanos?.[0] || ud.nano;
-  return {root, ud, parts, dyn, chain, wm, tur, legs, stride, muzzles: mz, nano: pt(u0), nanos: (ud.nanos || []).map(pt).filter(Boolean), bay: pt(ud.bombBay?.isObject3D ? ud.bombBay : null), box, footprint: ud.footprint || null,
+  return {root, ud, parts, dyn, chain, wm, tur, turO: [...tur].sort((a, b) => { const k = t => { let n = 0; for (let q = t.on; q; q = q.on) n++; return n; }; return k(a) - k(b); }), gun, legs, // turO: a mount that rides on another one is posed after it
+    stride, muzzles: mz, nano: pt(u0), nanos: (ud.nanos || []).map(pt).filter(Boolean), bay: pt(ud.bombBay?.isObject3D ? ud.bombBay : null), box, footprint: ud.footprint || null,
     animated: !!ud.anim && dyn.some(o => !turrets.includes(o) && o !== ud.barrel) || !!ud.sunTrack || !!ud.setWind, spin: typeof ud.spin === 'number' ? ud.spin : 0,
     mats: dyn.map(() => new THREE.Matrix4()), rest: null, hasPivot: tur.length > 0};
 }
@@ -158,7 +175,7 @@ export class ModelBank {
   proto(id, f) {
     const key = id + '|' + f; let p = this.protos.get(key); if (p) return p;
     const def = this.getDef(id, f); let model = null, src = 'catalog';
-    try { const b = this.cat.get(id)?.[f]?.build; if (b) model = b(); } catch (e) { console.warn('model build failed', id, f, e); model = null; }
+    try { const b = (this.cat.get(id) || this.cat.get(def?.look))?.[f]?.build; if (b) model = b(); } catch (e) { console.warn('model build failed', id, f, e); model = null; }
     const fallback = () => { src = 'fallback'; try { return def?.kind === 'building' ? fallbackBuilding(id, f, def) : fallbackUnit(id, f, def); } catch (e) { return fallbackBuilding(id, f, def); } };
     if (!model) model = fallback();
     try { p = bake(model, def); } catch (e) { console.warn('model bake failed', id, f, e); p = bake(fallback(), def); }
@@ -180,10 +197,12 @@ export class ModelBank {
     if (s) {
       if (s.sun && ud.sunTrack) ud.sunTrack(s.sun[0], s.sun[1]); if (s.wind && ud.setWind) ud.setWind(s.wind[0], s.wind[1]);
       if (ud.anim && s.t !== undefined) try { ud.anim(s.t, s.walk || 0); } catch (e) { ud.anim = null; }
-      if (s.aim) for (const t of p.tur) {
-        const a = t.main || s.sec == null ? s.tr : s.sec, ride = t.on ? t.on.o.rotation.y - t.on.rest : 0, rel = wrap(a - t.bearing - ride), lim = t === p.tur[0] || t.free ? 9 : 2.45;
+      if (s.hold) { for (const g of p.gun) { const z = g.o.rotation.z; g.o.position.copy(g.p); g.o.rotation.copy(g.r); g.o.scale.copy(g.s); if (s.fire) g.o.rotation.z = z; } for (const t of p.tur) for (const o of [t.o, t.bar]) if (o) { const r0 = o.userData.r0; o.rotation.x = r0.x; if (!s.fire) o.rotation.z = r0.z; if (o === t.bar) o.rotation.y = r0.y; } if (!s.aim) for (const t of p.tur) { t.o.rotation.y = t.rest; if (t.bar) t.bar.rotation.x = t.barRest; } } // guns never search on their own; barrels spin only while firing
+      if (s.aim) for (const t of p.turO) {
+        const A = t.main || s.sec == null ? s.mA : s.sA, a = A ? Math.atan2(A.x - t.wpos.x, A.z - t.wpos.z) : t.main || s.sec == null ? s.tr : s.sec, ride = t.on ? t.on.o.rotation.y - t.on.rest : 0, rel = wrap(a - t.bearing - ride), lim = t === p.tur[0] || t.free ? 9 : 2.45;
         t.o.rotation.y = t.rest + (Math.abs(rel) > lim ? 0 : rel);
         if (t.bar) t.bar.rotation.x = t.long ? t.barRest - (Math.max(-.2, s.idle ? t.elev : s.tp) - t.elev) : t.barRest;
+        else if (t.sb && s.mA) { const q = t.main ? s.tp : s.sp; if (q != null) t.sb.rotation.x = -Math.max(-.2, q); }
       }
       if (s.door !== undefined && ud.openDoors) ud.openDoors(s.door);
     }

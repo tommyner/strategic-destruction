@@ -77,12 +77,23 @@ export const DEFS = {
     weapons: [], buildsByTier: byTier([...ECO1, ...DEF1, ...FAC1, 'harbor_t1'])}),
   assault_bot: U({label: 'Assault robot', group: 'robot', domain: 'land', tier: 1, cost: {m: 55, e: 840}, buildTime: 15, hp: 420, speed: 6.5, turn: 3.0, sight: 120,
     weapons: [W('mg', 12, 95, .25, 'gs')]}),
+  // laser units: exact, instant beams for single targets, no splash; every shot costs stored energy. `look`: stand-in model until the catalog has one
+  laser_buggy: U({label: 'Laser buggy', group: 'vehicle', domain: 'land', tier: 1, size: 6.5, look: 'light_tank', cost: {m: 90, e: 1700}, buildTime: 22, hp: 370, speed: 13, turn: 2.4, sight: 160,
+    weapons: [W('laser', 40, 125, .7, 'gs', {energyPerShot: 8, focus: 3})], note: 'Fast and exact: the beam burns stronger the longer it stays on one target. Every shot uses energy.'}),
+  laser_bot: U({label: 'Laser robot', group: 'robot', domain: 'land', tier: 2, size: 6.5, look: 'sniper_bot', cost: {m: 300, e: 8200}, buildTime: 68, hp: 1400, speed: 5.5, turn: 2.2, sight: 210,
+    weapons: [W('laser', 200, 210, 1.5, 'gs', {energyPerShot: 70, focus: 4})], note: 'Long exact beam that burns stronger the longer it stays on one target. Weak against crowds.'}),
+  beam_tank: U({label: 'Beam tank', group: 'vehicle', domain: 'land', tier: 3, size: 15, look: 'super_tank', cost: {m: 2700, e: 52000}, buildTime: 540, hp: 18000, speed: 3.8, turn: .8, sight: 220, deathAoe: 50,
+    weapons: [W('beam', 3600, 230, 3.2, 'gs', {energyPerShot: 1800})], note: 'One huge beam: melts big targets one by one. Swarms get around it.'}),
+  laser_boat: U({label: 'Laser boat', group: 'ship', domain: 'sea', tier: 2, size: 24, look: 'destroyer', cost: {m: 480, e: 9000}, buildTime: 80, hp: 3400, speed: 9.5, turn: 1.0, sight: 220,
+    weapons: [W('laser', 110, 210, .8, 'gsa', {energyPerShot: 45, focus: 4})], note: 'Quick escort with an exact beam that also reaches aircraft.'}),
+  laser_gunship: U({label: 'Laser gunship', group: 'gunship', domain: 'air', tier: 3, size: 15, alt: 28, hover: true, look: 'heavy_gunship', cost: {m: 1900, e: 56000}, buildTime: 400, hp: 10500, speed: 16, turn: 1.4, sight: 220,
+    weapons: [W('beam', 900, 190, 2, 'gs', {energyPerShot: 450})], note: 'Hovers and cuts single targets apart. No defence against aircraft.'}),
   rocket_bot: U({label: 'Rocket robot (AA)', group: 'robot', domain: 'land', tier: 1, cost: {m: 85, e: 1200}, buildTime: 20, hp: 380, speed: 6, turn: 2.8, sight: 130,
     weapons: [W('missile', 90, 170, 2.2, 'a')]}),
   flak_bot: U({label: 'Flak robot (AA)', group: 'robot', domain: 'land', tier: 1, size: 4.5, cost: {m: 60, e: 900}, buildTime: 15, hp: 420, speed: 6, turn: 3.0, sight: 125,
     weapons: [W('flak', 16, 125, .5, 'a', {aoe: 7})], note: 'Short reach, but every burst hurts the whole group.'}),
   heavy_bot: U({label: 'Heavy robot', group: 'robot', domain: 'land', tier: 2, cost: {m: 290, e: 5400}, buildTime: 57, hp: 2200, speed: 4.5, turn: 2.0, sight: 140,
-    weapons: [W('cannon', 140, 130, 1.6, 'gs'), W('rocket', 70, 150, 3, 'gs', {salvo: 2})]}),
+    weapons: [W('cannon', 140, 130, 1.6, 'gs'), W('rocket', 70, 150, 3, 'gs', {salvo: 2, low: 1})]}),
   sniper_bot: U({label: 'Sniper robot', group: 'robot', domain: 'land', tier: 2, cost: {m: 280, e: 9600}, buildTime: 86, hp: 550, speed: 5, turn: 2.2, sight: 200,
     weapons: [W('rail', 1200, 280, 9, 'gs')]}),
   titan: U({label: 'Titan walker', group: 'robot', domain: 'land', tier: 3, cost: {m: 6200, e: 100000}, buildTime: 1100, hp: 48000, speed: 3.2, turn: 1.0, sight: 260, deathAoe: 120,
@@ -326,13 +337,13 @@ export const DEFS = {
 
 // factory products: what each tier adds; every tier keeps the lower tiers' products.
 const PRODUCTS = {
-  bot_lab: [['builder_bot', 'assault_bot', 'rocket_bot', 'flak_bot'], ['adv_builder_bot', 'heavy_bot', 'sniper_bot'], ['titan'], ['apex_walker']],
-  tank_factory: [['builder_vehicle', 'scout_car', 'light_tank', 'aa_buggy', 'aa_vehicle'], ['adv_builder_vehicle', 'main_tank', 'heavy_tank', 'hover_tank', 'amphibious_tank', 'artillery_vehicle', 'rocket_artillery', 'radar_vehicle', 'jammer_vehicle'],
-    ['heavy_hover_tank', 'heavy_amphibious_tank', 'super_tank', 'siege_artillery'], ['land_dreadnought']],
-  airfield: [['builder_plane', 'fighter', 'bomber', 'light_gunship'], ['adv_builder_plane', 'radar_plane', 'strike_fighter', 'medium_gunship'], ['stealth_bomber', 'heavy_bomber', 'heavy_gunship'], ['sky_fortress']],
-  harbor: [['builder_boat', 'patrol_boat', 'aa_boat'], ['destroyer'], ['cruiser', 'carrier'], ['battleship', 'flagship']],
+  bot_lab: [['builder_bot', 'assault_bot', 'rocket_bot', 'flak_bot'], ['adv_builder_bot', 'heavy_bot', 'sniper_bot', 'laser_bot'], ['titan'], ['apex_walker']],
+  tank_factory: [['builder_vehicle', 'scout_car', 'light_tank', 'laser_buggy', 'aa_buggy', 'aa_vehicle'], ['adv_builder_vehicle', 'main_tank', 'heavy_tank', 'hover_tank', 'amphibious_tank', 'artillery_vehicle', 'rocket_artillery', 'radar_vehicle', 'jammer_vehicle'],
+    ['heavy_hover_tank', 'heavy_amphibious_tank', 'super_tank', 'beam_tank', 'siege_artillery'], ['land_dreadnought']],
+  airfield: [['builder_plane', 'fighter', 'bomber', 'light_gunship'], ['adv_builder_plane', 'radar_plane', 'strike_fighter', 'medium_gunship'], ['stealth_bomber', 'heavy_bomber', 'heavy_gunship', 'laser_gunship'], ['sky_fortress']],
+  harbor: [['builder_boat', 'patrol_boat', 'aa_boat'], ['destroyer', 'laser_boat'], ['cruiser', 'carrier'], ['battleship', 'flagship']],
   sub_yard: [['builder_sub', 'attack_sub'], ['missile_sub'], ['heavy_sub'], ['apex_sub']],
-  naval_platform: [['builder_boat', 'patrol_boat', 'aa_boat'], ['destroyer', 'cruiser'], ['carrier', 'battleship'], ['flagship']]
+  naval_platform: [['builder_boat', 'patrol_boat', 'aa_boat'], ['destroyer', 'laser_boat', 'cruiser'], ['carrier', 'battleship'], ['flagship']]
 };
 for (const [fam, adds] of Object.entries(PRODUCTS)) { const all = []; adds.forEach((a, i) => { all.push(...a); DEFS[`${fam}_t${i + 1}`].produces = [...all]; }); }
 

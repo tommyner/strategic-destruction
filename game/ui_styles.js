@@ -332,7 +332,7 @@ const CONSOLE = `
 [data-style=console] :is(.ob,.bi,.mbtn,.tile,.bpg button):not(:disabled):active{background:#353e42;border-color:#1a2023 #7f8c92 #7f8c92 #1a2023}
 [data-style=console] :is(.ob.on:not([data-id=power]),.tabs button.on,.bpg button.on){background:var(--acc);color:#fff;border-color:#1a2023 #93a0a6 #93a0a6 #1a2023}
 [data-style=console] .tabs button:disabled{opacity:.4}
-[data-style=console] .tabs .tc{position:absolute;right:-.2em;top:-.55em;z-index:1;background:var(--plate);color:#1d2224}
+[data-style=console] .tabs .tc{position:absolute;right:-.3em;top:-.85em;z-index:1;background:var(--plate);color:#1d2224}
 [data-style=console] .bi.qd{border-color:var(--energy)}
 /* minimap: bolted to the foot of the panel */
 [data-style=console] .d-foot{right:var(--sw);bottom:0;pointer-events:auto;padding:.6em;background:var(--rv) 0 0/1em 1em no-repeat,var(--rv) 0 100%/1em 1em no-repeat,linear-gradient(#434d52,#2a3236);border:.2em solid var(--deep);border-width:.2em 0 0 .2em;border-radius:.6em 0 0 0;box-shadow:inset 1px 1px var(--edge),0 0 .7em rgba(0,0,0,.4)}
@@ -352,7 +352,8 @@ const CONSOLE = `
 .pl-root[data-hud=console]{--pb:#2b3337f2;--pl:#7f8c92;--pi:#eef0ea;--pa:#ffd257;--pt:#1d2224;--pr:4px}
 .pl-root[data-hud=console] .pl-side{right:auto;left:10px;top:60px;align-items:flex-start}
 .pl-root[data-hud=console] :is(.pl-speed,.pl-tag){align-self:flex-start}
-.pl-root[data-hud=console] .pl-tip{left:calc(50% - var(--hud-fs,13px)*11.4)}
+.pl-root[data-hud=console] .pl-tip{left:calc(50% - var(--hud-fs,13px)*11.4);top:104px}
+[data-style=console] .ob .ol{overflow-wrap:anywhere;letter-spacing:-.02em}
 `;
 
 // 1. Classic sidebar — bevelled gunmetal, amber readouts

@@ -44,8 +44,9 @@ export function aaMount(par, s, x, y, z, ry = 0) {
   const t = G(); t.position.set(x, y, z); t.rotation.y = ry; t.scale.setScalar(s); par.add(t);
   P(t, merged('aab', () => [at(cyl(.62, .72, .3, 18), 0, .1), at(loft([{z: -.55, w: .7, h: .5, n: 3.4}, {z: .4, w: .7, h: .56, n: 3.4}]), 0, .52)]), D());
   P(t, merged('aas', () => both(q => [at(loft([{z: -.45, w: .2, h: .8, n: 4}, {z: .5, w: .2, h: .6, n: 4}]), q * .52, .55)])), L());
-  P(t, merged('aag', () => both(q => [at(barrel(.075, 2, 10), q * .2, .6, .2, -.45), at(barrel(.12, .3, 10), q * .2, .6 + 1.68 * Math.sin(.45), .2 + 1.68 * Math.cos(.45), -.45)])), ME());
-  return {t, mz: muzzle(t, 0, .6 + 2.05 * Math.sin(.45), .2 + 2.05 * Math.cos(.45))};
+  const bar = G(); bar.position.set(0, .6, .2); bar.rotation.x = -.45; t.add(bar); // tilts to the target, see sideBars() in play_models.js
+  P(bar, merged('aag', () => both(q => [at(barrel(.075, 2, 10), q * .2), at(barrel(.12, .3, 10), q * .2, 0, 1.68)])), ME());
+  return {t, bar, mz: muzzle(bar, 0, 0, 2.05)};
 }
 // Rear ducted propeller: ring on a pylon, spinning blades. Returns the rotor
 function ductFan(par, r, x, y, z) {

@@ -1,8 +1,10 @@
 // Playtest game rules: plain-data simulation (no three.js). Units, buildings, economy, orders, combat, vision.
 // The renderer reads sim.ents / sim.features and drains sim.events each frame. Port target: Godot.
 import {getDef, getPerk, metalYield, solarOutput, windOutput, sunAt, windAt, trackSun, trackWind, tidalOutput, baseStorage, startRes} from './play_data.js';
-import {NavGrid} from './play_path.js';
+import {NavGrid, navCell} from './play_path.js';
+import {ROOF} from './play_roof.js';
 import {HULL} from './play_hull.js';
+import {baySpot} from './factory_bays.js';
 
 const TAU = Math.PI * 2;
 const wrapA = a => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
@@ -11,14 +13,17 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const UNIT_CAP = 150; // per team (≈300 total)
 export const STEP = 1 / 20;
 
+// points of a ship's hull that must stay clear of the ground: h half length, w half width, every 9 m or closer
+const keelPts = (h, w) => { const K = Math.round(h * 2) * 1000 + Math.round(w * 4); let p = KEELS.get(K); if (!p) { p = [[h, 0], [-h, 0]]; const n = Math.max(1, Math.ceil(h * .75 / 9)); for (let i = -n; i <= n; i++) p.push([h * .75 * i / n, w], [h * .75 * i / n, -w]); KEELS.set(K, p); } return p; }, KEELS = new Map();
 export class Sim {
   // world: {size, x0, z0, height(x,z) water at 0, metalAt(x,z), metalKind, nodes, vents, starts, wind:{dir,strength}, trees:[{x,z,r?}]}
   // teams: [{faction:'a'|'v', name, color}], opts: {mode:'commander'|'annihilation', bonus:[1,1]}
   constructor(world, teams, opts = {}) {
-    this.w = world; this.mode = opts.mode || 'commander'; this.t = 0; this.nextId = 1; this.over = null;
+    this.w = world; this.mode = opts.mode || 'commander'; this.ff = opts.friendlyFire !== false; this.careful = new Set(); // ff: own splash and stray shots hurt own things; careful: teams (AI) that hold fire when a blast would hurt mostly their own
+    this.t = 0; this.nextId = 1; this.over = null;
     this.ents = new Map(); this.list = []; this.features = new Map(); this.events = []; this.pending = []; this.pathQ = [];
-    this.nav = new NavGrid({height: world.height, x0: world.x0, z0: world.z0, size: world.size, starts: world.starts}, Math.max(6, world.size / 170));
-    this.fogN = 128; this.fogCell = world.size / this.fogN;
+    this.nav = new NavGrid({height: world.height, x0: world.x0, z0: world.z0, size: world.size, starts: world.starts}, navCell(world.size));
+    this.fogN = Math.max(128, Math.min(256, Math.round(world.size / 8))); this.fogCell = world.size / this.fogN;
     const sr = startRes(); this.teams = teams.map((t, i) => ({i, faction: t.faction, name: t.name || ('Team ' + (i + 1)), m: sr.m, e: sr.e, mMax: 1000, eMax: 1000, mIn: 0, eIn: 0, mOut: 0, eOut: 0,
       eSat: 1, scale: 1, bonus: opts.bonus?.[i] ?? 1, tech: 1, units: 0, alive: true, commander: null, kills: 0, losses: 0,
       vis: new Uint8Array(this.fogN * this.fogN), seen: new Uint8Array(this.fogN * this.fogN), radar: new Uint8Array(this.fogN * this.fogN), sonar: new Uint8Array(this.fogN * this.fogN), radarLo: new Uint8Array(this.fogN * this.fogN), sonarLo: new Uint8Array(this.fogN * this.fogN), fullRadar: false, jam: new Uint8Array(this.fogN * this.fogN), alertT: -99}));
@@ -103,7 +108,7 @@ export class Sim {
     };
     for (const o of this.list) if (o.alive && o !== self && o.def.kind === 'building' && !o.def.wall && !o.def.mine && Math.abs(o.x - x) < 70 && Math.abs(o.z - z) < 70) {
       const [ow, od] = this.fp(o); if (o.wet && !o.def.extractor) { if (r.mode === 'land' && this.sharesGround(x, w, o.x, ow, W.x0, st, .5) && this.sharesGround(z, d, o.z, od, W.z0, st, .5)) r.reason = 'Too close to a building on the water'; continue; }
-      if (o.wet === (r.mode === 'seabed')) see(o.x, o.z, ow, od, o.padY ?? o.y); }
+      if (o.wet === (r.mode === 'seabed')) see(o.x, o.z, ow, od, o.padY ?? o.y); else if (this.sharesGround(x, w, o.x, ow, W.x0, st) && this.sharesGround(z, d, o.z, od, W.z0, st)) r.reason = 'The ground next door is at another height'; }
     for (const L of [W.metalKind === 'everywhere' ? null : W.nodes, W.vents]) if (L) for (const n of L) if (Math.abs(n.x - x) < 40 && Math.abs(n.z - z) < 40) { const h = this.ground(n.x, n.z); if (r.mode === 'cut' ? h > r.y && h < 2.4 : h < -.3 === (r.mode === 'seabed')) see(n.x, n.z, 2, 2, h); else if (r.mode === 'cut' && h < r.y) continue; else if (this.sharesGround(x, w, n.x, 2, W.x0, st) && this.sharesGround(z, d, n.z, 2, W.z0, st)) r.reason = 'Keep the deposit free'; }
     if (b > -1e9) { r.y = r.mode === 'seabed' ? (a + b) / 2 : Math.max(.5, (a + b) / 2); if (b - a > .6 || (r.mode === 'cut' && b > 2.4)) r.reason = 'The ground next door is at another height'; } else if (soft != null) r.y = soft;
     if (!r.reason && r.mode !== 'cut' && (hi - r.y > cut || r.y - lo > fill)) r.reason = 'The ground is too steep';
@@ -150,8 +155,7 @@ export class Sim {
       const ax = Math.abs(o.x - x) * 2, az = Math.abs(o.z - z) * 2; if (ax > 200 || az > 200) continue;
       let [ow, od] = this.fp(o); const of = o.def.factory, wall = o.def.wall || def.wall;
       if (ax < ow + w + (wall ? -.2 : 1.9) && az < od + d + (wall ? -.2 : 1.9)) return no('Another building stands here');
-      if (plate && def.extractor && o.def.extractor && ax < 25 && az < 25) return no('Too close to another extractor');
-      if (o.def.mine || def.mine) continue;
+      if (o.def.mine || def.mine || (def.extractor && (!plate || o.def.extractor))) continue; // deposits lie where they lie: an extractor only needs its own ground
       if (!strict) { if (of && o.team === team && !wall && ax < ow + w + this.nav.cell * 5 && az < od + d + this.nav.cell * 5) exits.push(o); continue; }
       const og = !ignore && grows(o.def); if (og) [ow, od] = this.padOf(o.def, o.team);
       const sw = Math.max(pad[0], w), sd = Math.max(pad[1], d), gap = wall ? -.2 : ignore ? 0 : def.size > 12 || o.def.size > 12 ? 4 : 1;
@@ -205,13 +209,13 @@ export class Sim {
     }
     let [w, d] = this.fp({yaw}, def); const near = plan.map(p => ({...p}));
     for (const o of this.list) if (o.alive && o.def.kind === 'building' && !o.def.mine && Math.abs(o.x - cx) < 90 && Math.abs(o.z - cz) < 90 && this.knows(team, o)) { const [ow, od] = this.fp(o); near.push({x: o.x, z: o.z, w: ow, d: od, ex: o.def.extractor, wall: o.def.wall, own: o.team === team, up: o.def.upgradeTo === id}); }
-    const taken = (x, z) => near.some(o => !o.up && (Math.abs(o.x - x) * 2 < o.w + w + (o.wall ? -.2 : 1.9) && Math.abs(o.z - z) * 2 < o.d + d + (o.wall ? -.2 : 1.9) || plate && def.extractor && o.ex && Math.abs(o.x - x) < 12.5 && Math.abs(o.z - z) < 12.5));
+    const taken = (x, z) => near.some(o => !o.up && (Math.abs(o.x - x) * 2 < o.w + w + (o.wall ? -.2 : 1.9) && Math.abs(o.z - z) * 2 < o.d + d + (o.wall ? -.2 : 1.9)));
     const pick = (l, max) => { l.sort((a, b) => a.c - b.c); let n = 0; for (const p of l) { if (taken(p.x, p.z)) continue; const r = at(p.x, p.z); if (r.ok) return done(r); if (++n > max) break; } return null; };
     const calm = r => { if (prev && r && D(prev) <= r.far + 2.5 && !taken(prev.x, prev.z)) { const q = at(prev.x, prev.z); if (q.ok) return done(q); } return r; };
-    if (def.extractor && plate) { // tidy rows: 14 apart, in line with the extractors that are already there
+    if (def.extractor && plate) { // tidy rows: edge to edge, in line with the extractors that are already there
       for (const o of near) if (o.own && o.up && D(o) < 9) { const r = at(o.x, o.z); if (r.ok) return done(r); }
-      const o = near.filter(q => q.ex).sort((a, b) => D(a) - D(b))[0], gx = (o?.x ?? 0), gz = (o?.z ?? 0), l = [];
-      const i0 = Math.round((cx - gx) / 14), j0 = Math.round((cz - gz) / 14); for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) { const p = {x: gx + (i0 + i) * 14, z: gz + (j0 + j) * 14}; p.c = D(p); if (p.c < R + 4) l.push(p); }
+      const o = near.filter(q => q.ex).sort((a, b) => D(a) - D(b))[0], q = w + 1, gx = o ? o.x + (o.w - w) / 2 : 0, gz = o ? o.z + (o.d - w) / 2 : 0, l = [];
+      const i0 = Math.round((cx - gx) / q), j0 = Math.round((cz - gz) / q), m = Math.ceil(20 / q); for (let j = -m; j <= m; j++) for (let i = -m; i <= m; i++) { const p = {x: gx + (i0 + i) * q, z: gz + (j0 + j) * q}; p.c = D(p); if (p.c < R + 4) l.push(p); }
       const r = calm(pick(l, 60)); if (r) return r;
     }
     const x0 = Math.round(cx), z0 = Math.round(cz), edge = [], r0 = taken(x0, z0) ? null : at(x0, z0), lim = r0?.ok ? 3.5 : R;
@@ -223,7 +227,19 @@ export class Sim {
     }
     if (r0?.ok) return pick(edge, 12) || done(r0);
     for (let j = -R; j <= R; j += 2) for (let i = -R; i <= R; i += 2) { const q = Math.hypot(i, j); if (q > R || (q > 16 && ((i | j) & 3))) continue; const p = {x: x0 + i, z: z0 + j}; p.c = D(p); edge.push(p); }
-    return calm(pick(edge, 420)) || {ok: false, x: cx, z: cz, yaw, reason: (r0 || at(x0, z0)).reason};
+    const r1 = calm(pick(edge, 420)); if (r1) return r1;
+    // nothing close by: look further out before giving up
+    if (R >= 40) { const l = []; for (let j = -120; j <= 120; j += 8) for (let i = -120; i <= 120; i += 8) { const p = {x: x0 + i, z: z0 + j}; p.c = D(p); if (p.c > R && p.c <= 120) l.push(p); } for (const o of this.list) if (o.alive && o.def.kind === 'building' && !o.def.mine && Math.max(Math.abs(o.x - cx), Math.abs(o.z - cz)) >= 90 && Math.abs(o.x - cx) < 150 && Math.abs(o.z - cz) < 150 && this.knows(team, o)) { const [ow, od] = this.fp(o); near.push({x: o.x, z: o.z, w: ow, d: od, wall: o.def.wall}); } const r = pick(l, 420); if (r) return r; }
+    return {ok: false, x: cx, z: cz, yaw, reason: (r0 || at(x0, z0)).reason};
+  }
+  // is the ground before the door open, and which way should a door face here: the wanted way if that side is free, else the first free side
+  doorFree(def, x, z, yaw) {
+    const u = def.produces.map(p => getDef(p, def.f)).find(p => p && !p.air); if (!u) return true; const L = this.navLayer(u), sx = Math.sin(yaw), sz = Math.cos(yaw), f = def.footprint[1] / 2, w = def.footprint[0] * .25;
+    for (const q of [4, 11, 18]) for (const a of [-w, 0, w]) if (!this.nav.okAt(L, x + sx * (f + q) + sz * a, z + sz * (f + q) - sx * a)) return false; return true;
+  }
+  doorYaw(team, id, r, yaw) {
+    const def = getDef(id, this.teams[team].faction); if (!r.ok || !def.factory || def.produces.some(p => getDef(p, def.f)?.sea) || this.doorFree(def, r.x, r.z, r.yaw)) return r;
+    for (const k of [1, 3, 2]) { const y = yaw + k * Math.PI / 2; if (!this.doorFree(def, r.x, r.z, y)) continue; const q = this.canPlace(team, id, r.x, r.z, y); if (q.ok) return {...q, far: r.far}; } return r;
   }
   // free strip in front of a factory where finished units drive out
   laneOf(x, z, yaw, pad, ships = false) { const L = ships ? 60 : 18, k = Math.round(yaw / (Math.PI / 2)) & 1, q = pad[1] / 2 + L / 2, sx = Math.sin(yaw), sz = Math.cos(yaw); return {x: x + sx * q, z: z + sz * q, w: k ? L : pad[0] * .6, d: k ? pad[0] * .6 : L}; }
@@ -232,11 +248,11 @@ export class Sim {
     let d = def; for (let k = 0; k < 5 && d.upgradeTo; k++) { const n = getDef(d.upgradeTo, this.teams[team].faction); if (!n) break; d = n; }
     return d.footprint || def.footprint;
   }
-  findSpot(team, id, cx, cz, maxR = 300, yaw = 0, step = 10, good = null) {
+  findSpot(team, id, cx, cz, maxR = 300, yaw = 0, step = 10, good = null, zone = null) { // zone(x, z): cheap test before the placement rules
     const def = getDef(id, this.teams[team].faction), strict = this.teams[team].strict !== false; if (!def) return null;
     if (def.placement === 'node' && this.w.metalKind !== 'everywhere' && this.w.nodes?.length) {
       const ns = this.w.nodes.map(n => ({n, d: (n.x - cx) ** 2 + (n.z - cz) ** 2})).filter(o => o.d < maxR * maxR).sort((a, b) => a.d - b.d);
-      for (const {n} of ns) { if (this.reserved(team, n.x, n.z, 6)) continue; const r = this.canPlace(team, id, n.x, n.z, yaw, null, strict); if (r.ok) return r; }
+      for (const {n} of ns) { if (this.reserved(team, n.x, n.z, -3)) continue; const r = this.canPlace(team, id, n.x, n.z, yaw, null, strict); if (r.ok) return r; }
       return null;
     }
     if (def.placement === 'vent') {
@@ -251,7 +267,7 @@ export class Sim {
       for (let k = 0; k < n; k++) {
         const a = off + k / n * TAU, x = Math.round((cx + Math.cos(a) * r) / 2) * 2, z = Math.round((cz + Math.sin(a) * r) / 2) * 2;
         if (this.reserved(team, x, z, def.footprint[0])) continue;
-        const res = this.canPlace(team, id, x, z, yaw, null, strict); if (res.ok && (!good || good(res))) return res;
+        if (zone && !zone(x, z)) continue; const res = this.canPlace(team, id, x, z, yaw, null, strict); if (res.ok && (!good || good(res))) return res;
       }
     }
     return null;
@@ -273,26 +289,43 @@ export class Sim {
 
   // ---------- commands (used by input and AI) ----------
   order(ids, o, queue = false) {
-    let helpers = null;
+    let helpers = null; const spot = o.type === 'ground' ? this.spotAt(o.x, o.z) : null, say = {};
     for (const id of ids) {
       const e = this.get(id); if (!e || e.built < 1) continue; const d = e.def;
       if (d.kind === 'building') {
         if (d.factory && (o.type === 'move' || o.type === 'fight' || o.type === 'patrol')) { e.rally = {x: o.x, z: o.z}; }
-        else if (o.type === 'stop') { e.queue.length = 0; e.forceTarget = 0; if (e.upgrade) this.cancelUpgrade(e.id); }
-        else if (o.type === 'launch') this.launch(e.id, o.x, o.z);
-        else if (o.type === 'attack') { const t = this.get(o.target); if (t && d.silo) this.launch(e.id, t.x, t.z); else if (t && d.armed && t.team !== e.team) e.forceTarget = t.id; }
+        else if (o.type === 'stop') { e.queue.length = 0; e.forceTarget = 0; e.spot = null; if (e.upgrade) this.cancelUpgrade(e.id); }
+        else if (o.type === 'launch' || (spot && d.silo)) this.launch(e.id, o.x, o.z);
+        else if (spot) { if (!d.armed) continue; const q = this.aimState(e, spot); (say[q] ||= []).push(e); if (q === 'in') { e.spot = spot; e.forceTarget = 0; } }
+        else if (o.type === 'attack') { const t = this.get(o.target); if (t && d.silo) this.launch(e.id, t.x, t.z); else if (t && t !== e && d.armed && (t.team !== e.team || (o.force && this.ff))) { e.forceTarget = t.id; e.spot = null; (say[this.aimState(e, t)] ||= []).push(e); } }
         continue;
       }
       if (e.upgrade) { if (o.type === 'stop') this.cancelUpgrade(e.id); continue; }
       if (o.type === 'stop') { e.orders.length = 0; e.path = null; e.forceTarget = 0; continue; }
       if ((o.type === 'build' || o.type === 'reclaim' || o.type === 'repair') && !d.builder) { if (o.type !== 'repair') continue; }
-      if (o.type === 'attack') { const t = this.get(o.target); if (!t || !d.armed || t.team === e.team) continue; }
+      if (o.type === 'attack') { const t = this.get(o.target); if (!t || !d.armed || t === e || (t.team === e.team && !(o.force && this.ff))) continue; }
+      if (spot && (!d.armed || this.aimState(e, spot) === 'no')) { if (d.armed) (say.no ||= []).push(e); continue; }
       if (o.type === 'assist') { const t = this.get(o.target); if (!d.builder || !t || t === e || t.team !== e.team) continue; (helpers ||= []).push(e.id); }
-      const c = {...o}; if (c.type === 'patrol') c.a = {x: e.x, z: e.z};
+      const c = {...o}; if (c.type === 'patrol') c.a = {x: e.x, z: e.z}; if (c.type === 'attack') { const t = this.get(o.target); c.lx = t.x; c.lz = t.z; }
       if (!queue) { e.orders.length = 0; e.path = null; e.forceTarget = 0; }
       e.stallT = 0; e.help = 0; if (e.orders.length < 200) e.orders.push(c);
     }
     if (helpers) this.emit({k: 'assist', ids: helpers, team: this.get(helpers[0]).team});
+    // buildings cannot drive closer: say why they stay silent
+    for (const k of ['far', 'near', 'no']) if (say[k]?.length && !say.in && say[k][0].team === 0) { const e = say[k][0], n = say[k].length, who = n > 1 ? `${n} guns` : e.def.label, q = spot || this.get(o.target) || e; this.msg(0, k === 'no' ? `${who} cannot hit that` : `${who}: ${k === 'far' ? `out of range, ${Math.round(this.dist(e, q))} m away and reaches ${Math.round(e.def.maxRange * this.rangeMul(e, e.def.weapons[e.def.mainW]))} m` : 'too close to fire at'}`, 'warn'); }
+  }
+  // a place on the map as a target for guns: looks like an entity to the weapon code
+  spotAt(x, z) { const w = this.w; x = clamp(x, w.x0 + 4, w.x0 + w.size - 4); z = clamp(z, w.z0 + 4, w.z0 + w.size - 4); const wet = w.hasWater !== false && this.ground(x, z) < 0; return {id: 0, spot: true, type: 'spot', team: -1, x, z, y: this.surf(x, z), vx: 0, vz: 0, yaw: 0, speedNow: 0, alive: true, built: 1, hp: 1, layer: wet ? 'sea' : 'ground', def: {kind: 'spot', size: 2, air: false, domain: wet ? 'sea' : 'land', hp: 1e9}}; }
+  // can e shoot at t (entity or spot) from where it stands: 'in' range, too 'far', too 'near', or 'no' weapon for it
+  aimState(e, t) {
+    const L = e.def.weapons.filter(w => !w.stock && this.usable(e, w) && this.canHit(w, t.layer)); if (!L.length) return 'no';
+    if (L.some(w => this.inRange(e, t, w, 1))) return 'in'; return this.dist(e, t) < Math.min(...L.map(w => w.minRange || 0)) ? 'near' : 'far';
+  }
+  // fire at a place until told otherwise. pts: one place, or several (a line drawn by the player) that are shared out from side to side
+  orderGround(ids, pts, queue = false) {
+    if (pts.length < 2) { if (pts[0]) this.order(ids, {type: 'ground', x: pts[0].x, z: pts[0].z}, queue); return; }
+    const es = ids.map(i => this.get(i)).filter(e => e?.def.armed && !e.def.silo), a = pts[0], b = pts[pts.length - 1], dx = b.x - a.x, dz = b.z - a.z, n = es.length; es.sort((p, q) => (p.x - q.x) * dx + (p.z - q.z) * dz);
+    es.forEach((e, i) => { const u = n > 1 ? i / (n - 1) : .5; this.order([e.id], {type: 'ground', x: a.x + dx * u, z: a.z + dz * u}, queue); });
   }
   // Send a group to a point. Everybody gets an own place around it that can really be reached (large hulls in the middle, long range and
   // builders to the rear), the same way there, and a lane beside the others. Order extras: gx / gz middle of the group, R its radius, sd lane, grp shared pace.
@@ -353,7 +386,7 @@ export class Sim {
   }
   // where and how large the next tier can stand: it grows towards its free side, and always covers at least the ground it has now
   upgradeSite(e, to) {
-    const [ow, od] = this.fp(e, e.def).map(v => v * (e.fit || 1)), [w, d] = this.fp({yaw: e.yaw}, to), min = Math.min(1, Math.max(.65, ow / w, od / d)), tidy = k => k > .985 ? 1 : +Math.max(min, k).toFixed(3); let best = {fit: tidy(this.roomFor(e, to)), ox: 0, oz: 0};
+    const [ow, od] = this.fp(e, e.def).map(v => v * (e.fit || 1)), [w, d] = this.fp({yaw: e.yaw}, to), min = Math.min(1, Math.max(to.extractor ? .5 : .65, ow / w, od / d)), tidy = k => k > .985 ? 1 : +Math.max(min, k).toFixed(3); let best = {fit: tidy(this.roomFor(e, to)), ox: 0, oz: 0};
     if (best.fit === 1 || to.extractor || to.placement === 'vent' || to.placement === 'shore') return best;
     const lx = Math.floor((w - ow) / 2), lz = Math.floor((d - od) / 2), y = e.padY ?? e.y; let bs = best.fit * 100;
     for (let j = -lz; j <= lz; j++) for (let i = -lx; i <= lx; i++) {
@@ -539,7 +572,7 @@ export class Sim {
     const d = e.def, [w, dd] = this.fp(e), W = this.w;
     if (e.padY == null) { const p = this.padAt(d, e.x, e.z, w, dd, e); e.padK = p.mode; if (p.mode !== 'none') e.padY = p.y; }
     if (e.padY != null && W.flatten) {
-      const keep = []; for (const o of this.list) if (o.alive && o !== e && o.def.kind === 'building' && !o.def.wall && !o.def.mine && Math.abs(o.x - e.x) < 90 && Math.abs(o.z - e.z) < 90) { const [ow, od] = this.fp(o); keep.push({x: o.x, z: o.z, w: ow, d: od, m: o.wet && !o.def.extractor ? .5 : 1, y: o.padY}); }
+      const keep = []; for (const o of this.list) if (o.alive && o !== e && o.def.kind === 'building' && !o.def.wall && !o.def.mine && Math.abs(o.x - e.x) < 90 && Math.abs(o.z - e.z) < 90) { const [ow, od] = this.fp(o); keep.push({x: o.x, z: o.z, w: ow, d: od, m: o.wet && !o.def.extractor ? .5 : 1, y: o.padY ?? (e.padK === 'cut' ? 1e9 : undefined)}); } // a quay may take away the bank beside a building on the water
       for (const L of [W.metalKind === 'everywhere' ? null : W.nodes, W.vents]) if (L) for (const n of L) if ((Math.abs(n.x - e.x) > w / 2 || Math.abs(n.z - e.z) > dd / 2) && !keep.some(b => b.y != null && Math.abs(b.x - n.x) < 5 && Math.abs(b.z - n.z) < 5)) keep.push({x: n.x, z: n.z, w: 2, d: 2, m: e.upgrade || e.def.upgradeFrom ? .45 : 1});
       let r = W.flatten(e.x, e.z, w, dd, e.padY, keep, {cut: e.padK === 'cut'});
       if (d.factory && e.padK === 'land') { // the drive in front of the door is level too
@@ -565,7 +598,7 @@ export class Sim {
     e.work = null; e.nanoOn = working;
     if (e.upgrade) { e.goal = null; return; }
     const o = e.orders[0];
-    e.goal = null; e.engage = false; e.forceTarget = 0;
+    e.goal = null; e.engage = false; e.forceTarget = 0; e.spot = null;
     if (!o) { this.idle(e); return; }
     e.idleT = 0; const done = () => { e.orders.shift(); e.path = null; e.stallT = 0; e.blocked = false; };
     // no progress for a while: first try a new route, then accept 'close enough' or give up instead of pushing forever
@@ -576,7 +609,7 @@ export class Sim {
         e.engage = true; const tgt = o.leg ? o.a : o, w0 = d.weapons[d.mainW], t = this.t < (e.noChase || 0) ? null : d.air ? this.get(e.wt[d.mainW]) : this.foe(e);
         const R = (t ? this.reach(e, t) : d.fightRange) * .85;
         if (d.air) {
-          if (t && w0 && this.canHit(w0, t.layer)) e.goal = d.hover && this.dist(e, t) < R ? null : [t.x, t.z];
+          if (t && w0 && this.canHit(w0, t.layer)) e.goal = d.hover && this.dist(e, t) < R ? null : this.bombLead(e, t);
           else if (this.arrived(e, tgt.x, tgt.z)) { if (o.type === 'patrol') o.leg = !o.leg; else done(); } else e.goal = [tgt.x, tgt.z];
         } else if (t && R && !t.def.air) { if (this.dist(e, t) - t.def.size * .4 > R) e.goal = [t.x, t.z]; }
         else if (this.arrived(e, tgt.x, tgt.z)) { if (o.type === 'patrol') { o.leg = !o.leg; e.path = null; } else done(); }
@@ -589,10 +622,17 @@ export class Sim {
         // a target that slipped out of sight is followed to where it was last seen, not further
         if (this.detect(e.team, t) || o.lx === undefined || t.def.kind === 'building') { o.lx = t.x; o.lz = t.z; } else { if (this.arrived(e, o.lx, o.lz) || Math.hypot(e.x - o.lx, e.z - o.lz) < d.sight * .4) done(); else e.goal = [o.lx, o.lz]; break; }
         e.forceTarget = t.id; const hit = d.weapons.filter(w => this.canHit(w, t.layer) && this.usable(e, w)), r = Math.max(0, ...hit.map(w => w.range)) * .88, far = this.dist(e, t) - t.def.size * .35;
-        if (d.air ? !(d.hover && far < r) : far > r || this.t - (e.noLos ?? -9) < .6) e.goal = [t.x, t.z]; // also when a hill or a big building is in the way
+        if (d.air ? !(d.hover && far < r) : far > r || this.t - (e.noLos ?? -9) < .6) e.goal = d.air ? this.bombLead(e, t) : [t.x, t.z]; // also when a hill or a big building is in the way
         else if (!d.air && hit.length) { // too close for every gun that could do it: back off first
           const mn = Math.min(...hit.map(w => w.minRange || 0)), q = this.dist(e, t) || 1; if (q < mn + 2) { const k = (mn + 14) / q, W = this.w; e.goal = [clamp(t.x + (e.x - t.x) * k, W.x0 + 12, W.x0 + W.size - 12), clamp(t.z + (e.z - t.z) * k, W.z0 + 12, W.z0 + W.size - 12)]; }
         }
+        break; }
+      case 'ground': { // keep firing at a place
+        const t = o.spot ||= this.spotAt(o.x, o.z), L = d.weapons.filter(w => !w.stock && this.usable(e, w) && this.canHit(w, t.layer)); if (!L.length) { done(); break; }
+        const m = d.weapons[d.mainW], g = L.includes(m) ? m : L.reduce((a, b) => b.range > a.range ? b : a), far = this.dist(e, t), mn = g.minRange || 0; e.spot = t;
+        if (e.orders.length > 1 && far < g.range) { o.f = (o.f || 0) + dt; if (o.f > 12) { done(); e.spot = null; break; } } // something is queued behind it
+        if (d.air ? !(d.hover && far < g.range * .85) : far > g.range * (o.near ? .98 : .9) || this.t - (e.noLos ?? -9) < .6) { o.near = false; e.goal = [t.x, t.z]; }
+        else { o.near = true; if (!d.air && mn && far < mn + 2) { const q = far || 1, k = (mn + 14) / q, W = this.w; e.goal = [clamp(t.x + (e.x - t.x) * k, W.x0 + 12, W.x0 + W.size - 12), clamp(t.z + (e.z - t.z) * k, W.z0 + 12, W.z0 + W.size - 12)]; } }
         break; }
       case 'guard': {
         const t = this.get(o.target); if (!t || t.team !== e.team) { done(); break; }
@@ -782,11 +822,11 @@ export class Sim {
       if (!this.exitOf(f, d)) { f.exitT = this.t + 1; this.noExit(f); return; }
     }
     // units are assembled inside: they appear on the bay floor and only leave when they are finished
-    f.queue.shift(); const p = this.bayOf(f), u = this.spawn(f.team, id, p.x, p.z, 0); u.yaw = u.pyaw = f.yaw; u.y = u.py = d.sea ? (d.domain === 'sub' ? -1 : 0) : p.y; u.from = f.id; f.prod = u.id;
+    f.queue.shift(); const p = this.bayOf(f, d), u = this.spawn(f.team, id, p.x, p.z, 0); u.yaw = u.pyaw = f.yaw; u.y = u.py = d.sea ? (d.domain === 'sub' ? -1 : 0) : p.y; u.from = f.id; f.prod = u.id;
   }
   noExit(f) { if (f.team === 0 && this.t - (f.blockMsg ?? -99) > 25) { f.blockMsg = this.t; this.msg(0, `${f.def.label}: no way out for new units`, 'warn'); } }
-  // assembly spot inside a factory. def.bay: [x, floor height, z] in the building's own directions, default the middle
-  bayOf(f) { const b = f.def.bay || [0, 0, 0], k = f.fit || 1, s = Math.sin(f.yaw), c = Math.cos(f.yaw); return {x: f.x + (b[0] * c + b[2] * s) * k, y: f.y + b[1] * k, z: f.z + (b[2] * c - b[0] * s) * k}; }
+  // where a unit of this kind is assembled inside a factory: on the bay floor, clear of the rear wall (factory_bays.js)
+  bayOf(f, d) { const b = baySpot(f.type, d?.size || 0), k = f.fit || 1, s = Math.sin(f.yaw), c = Math.cos(f.yaw); return {x: f.x + (b[0] * c + b[2] * s) * k, y: f.y + b[1] * k, z: f.z + (b[2] * c - b[0] * s) * k}; }
   // a finished unit starts to leave its factory. e.leave: {f: factory, q: point outside the door}; f.out = this unit until the bay is empty (doors open)
   depart(f, e) { const d = e.def, w = this.depth(f) / 2 + d.size * .55; e.leave = {f: f.id, x: e.x, z: e.z, y: e.y, h: e.y - f.y, q: d.air ? {x: f.x + Math.sin(f.yaw) * w, z: f.z + Math.cos(f.yaw) * w, sx: Math.sin(f.yaw), sz: Math.cos(f.yaw), yaw: f.yaw} : this.exitOf(f, d), t: this.t}; f.out = e.id; }
   // drive, walk, sail or roll out through the door. Nothing can hold a leaving unit up: it may cross its own factory and pushes parked friends aside
@@ -807,7 +847,7 @@ export class Sim {
     e.x += Math.sin(e.yaw) * e.speedNow * dt; e.z += Math.cos(e.yaw) * e.speedNow * dt;
     const k = q ? clamp(Math.hypot(e.x - l.x, e.z - l.z) / (Math.hypot(q.x - l.x, q.z - l.z) || 1), 0, 1) : 0; // from the bay floor down to the ground or water outside
     if (d.air) { e.y = Math.max(l.y, this.surf(e.x, e.z) + 2 + d.size * .12 * k); e.vy = 0; e.layer = 'air'; }
-    else { this.settleOn(e, dt); if (d.sea) e.y = l.y + ((d.domain === 'sub' ? -3.5 : 0) - l.y) * k; else e.y = Math.max(e.y, e.y + l.h * (1 - k)); e.layer = this.layerOf(e); e.restK = null; }
+    else { this.settleOn(e, dt); if (d.sea) e.y = l.y + ((d.domain === 'sub' ? this.diveY(e) : 0) - l.y) * k; else e.y = Math.max(e.y, e.y + l.h * (1 - k)); e.layer = this.layerOf(e); e.restK = null; }
     e.vx = (e.x - e.px) / dt; e.vz = (e.z - e.pz) / dt; return true;
   }
   // close enough to the place it was sent to? In a crowd the circle grows while the unit cannot get any closer
@@ -862,8 +902,8 @@ export class Sim {
   settleOn(e, dt) {
     const d = e.def, s = d.size; if (e.pitch === undefined) e.pitch = e.roll = 0; e.ppitch = e.pitch; e.proll = e.roll; const f = Math.min(1, dt * 9);
     if (d.domain === 'sea' || d.domain === 'sub') { // subs rise over shallow ground instead of ploughing through it
-      e.pitch = e.roll = 0; if (d.domain === 'sea') { e.y = 0; return; } let top = -99; const sn = Math.sin(e.yaw), cs = Math.cos(e.yaw); for (let i = -3; i <= 3; i++) top = Math.max(top, this.ground(e.x + sn * i / 6 * s, e.z + cs * i / 6 * s));
-      const want = e.surfT > 0 ? -.6 : Math.min(-.6, Math.max(-3.5, top + .3 - this.hullOf(e.type, e.f, s)[4])); e.y += (want - e.y) * Math.min(1, dt * 2); return;
+      e.pitch = e.roll = 0; if (d.domain === 'sea') { e.y = 0; return; } let top = -99; const sn = Math.sin(e.yaw), cs = Math.cos(e.yaw); const wd = this.hullOf(e.type, e.f, s)[3] * .7, ah = e.speedNow * .6; for (let i = -3; i <= 4; i++) for (const u of [-wd, 0, wd]) { const v = i < 4 ? i / 6 * s : s * .5 + ah; top = Math.max(top, this.ground(e.x + sn * v + cs * u, e.z + cs * v - sn * u)); }
+      const want = e.surfT > 0 ? -.6 : Math.min(-.6, Math.max(this.diveY(e), top + .3 - this.hullOf(e.type, e.f, s)[4])); e.y += (want - e.y) * Math.min(1, dt * 2); return;
     }
     if (e.legs === undefined) e.legs = /bot|commander|titan|walker/.test(e.type); const key = e.x * 7919 + e.z * 104729 + e.yaw * 31; if (e.restK === key && Math.abs(e.restD || 0) < .002 && (Math.round(this.t / STEP) + e.id) % 10) return; e.restK = key; const p0 = e.pitch, r0 = e.roll;
     e.y = this.rest(e.x, e.z, e.yaw, this.hullOf(e.type, e.f, s), e, f, e.legs ? .55 : 1, d.domain === 'hover') + (d.domain === 'hover' ? .5 : 0); e.restD = Math.abs(e.pitch - p0) + Math.abs(e.roll - r0);
@@ -908,8 +948,11 @@ export class Sim {
       // never faster than the hull can follow the curve; slow turn on the spot only when the point lies behind or a wall is in front
       if (s > .06) v = Math.min(v, Math.max(top * (s > 2 ? .12 : s > 1.2 ? .22 : .4), d.turn * Math.max(h, d.size * .5) / (2 * Math.sin(Math.min(s, 1.5708)))));
       if (s > .6 && e.wallT > this.t) v = 0;
-    } else if (!d.turreted && !g) { const t = this.get(e.wt[d.mainW]); if (t) wy = clamp(wrapA(Math.atan2(t.x - e.x, t.z - e.z) - e.yaw) * 5, -d.turn, d.turn); } // hulls without a turret turn to face their target
-    e.w = (e.w || 0) + clamp(wy - (e.w || 0), -d.turn * 7 * dt, d.turn * 7 * dt); if (Math.abs(e.w) > 1e-4) e.yaw = wrapA(e.yaw + e.w * dt); else e.w = 0;
+    } else if (!d.turreted && !g) { const t = e.spot || this.get(e.wt[d.mainW]); if (t) wy = clamp(wrapA(Math.atan2(t.x - e.x, t.z - e.z) - e.yaw) * 5, -d.turn, d.turn); } // hulls without a turret turn to face their target
+    e.w = (e.w || 0) + clamp(wy - (e.w || 0), -d.turn * 7 * dt, d.turn * 7 * dt); if (Math.abs(e.w) > 1e-4) {
+      const y0 = e.yaw; let w = e.w; if (sea && e.shk > -.4) { const k0 = this.aground(e, e.x, e.z); e.yaw = y0 + w * dt; const k = this.aground(e, e.x, e.z); if (k > (e.stallT > 2 ? 1.5 : .3) && k > k0 + .0005) w *= .1; } // bow or stern would swing onto the ground: wait until the shore has pushed the hull clear
+      e.yaw = wrapA(y0 + w * dt);
+    } else e.w = 0;
     e.speedNow = Math.max(0, e.speedNow + clamp(v - e.speedNow, -dec * dt, acc * dt * (e.boostT > this.t ? 1.5 : 1)));
     this.applyMove(e, dt);
   }
@@ -919,13 +962,25 @@ export class Sim {
       const A = nav.area(L), i = nav.ci(e.x), j = nav.cj(e.z), c = nav.search(i, j, 7, k => A.id[k] > 0 && A.size[A.id[k]] >= 40) || nav.nearestOk(L, i, j, 12); e.path = null;
       if (c) { const [x, z] = nav.center(c[0], c[1]), h = Math.hypot(x - e.x, z - e.z) || 1, k = Math.min(h, Math.max(7, d.speed) * dt); e.x += (x - e.x) / h * k; e.z += (z - e.z) / h * k; }
     } else if (s > .01) {
-      const nx = e.x + Math.sin(e.yaw) * s * dt, nz = e.z + Math.cos(e.yaw) * s * dt;
+      let nx = e.x + Math.sin(e.yaw) * s * dt, nz = e.z + Math.cos(e.yaw) * s * dt;
+      if (d.sea && e.shk > -.4 && !e.esc) { const k = this.aground(e, nx, nz); if (k > (e.stallT > 2 ? 1.5 : .3) && k > this.aground(e, e.x, e.z) + .001) { e.speedNow = Math.max(d.speed * .12, s - d.speed * 1.6 * dt); nx = e.x + (nx - e.x) * .25; nz = e.z + (nz - e.z) * .25; } } // the bow is about to touch the ground: slow, while the hull turns away
       if (can(nx, nz)) { e.x = nx; e.z = nz; e.stuck = 0; }
       else { e.wallT = this.t + .3; if (can(nx, e.z) && Math.abs(nx - e.x) > .002) e.x = nx; else if (can(e.x, nz) && Math.abs(nz - e.z) > .002) e.z = nz; else e.speedNow *= .7; if ((e.stuck = (e.stuck || 0) + dt) > .8) { e.pathFor = null; e.stuck = 0; } }
     }
     this.settleOn(e, dt);
     e.layer = this.layerOf(e); e.vx = (e.x - e.px) / dt; e.vz = (e.z - e.pz) / dt;
   }
+  // aircraft climb over tall buildings: the highest roof under the way ahead (looked up every fourth step)
+  roofAhead(e) {
+    const d = e.def, sn = Math.sin(e.yaw), cs = Math.cos(e.yaw), L = Math.max(d.speed * 1.5, d.size); let top = -1e9;
+    this.near(e.x + sn * L / 2, e.z + cs * L / 2, L / 2 + d.size / 2 + 45, o => {
+      const h = o.def.kind === 'building' && o.built > .1 && ROOF[o.f]?.[o.type]; if (!h || o.y + h * (o.fit || 1) <= top) return;
+      const [w, dd] = this.fp(o), dx = o.x - e.x, dz = o.z - e.z, a = clamp(dx * sn + dz * cs, -d.size / 2, L), qx = Math.abs(dx - sn * a) - w / 2, qz = Math.abs(dz - cs * a) - dd / 2;
+      if (Math.max(qx, qz) < d.size * .5 + 1) top = o.y + h * (o.fit || 1);
+    }); return top;
+  }
+  // bombers fly to where a moving target will be when the bombs land, not to where it is now
+  bombLead(e, t) { const w = e.def.weapons[e.def.mainW]; if (w?.type !== 'bomb' || !(t.vx || t.vz)) return [t.x, t.z]; const T = Math.min(5, this.dist(e, t) / Math.max(10, e.speedNow)), W = this.w; return [clamp(t.x + t.vx * T, W.x0 + 5, W.x0 + W.size - 5), clamp(t.z + t.vz * T, W.z0 + 5, W.z0 + W.size - 5)]; }
   fly(e, dt) {
     const d = e.def, hover = d.hover || d.builder;
     let g = e.goal;
@@ -934,18 +989,21 @@ export class Sim {
       const W = this.w, m = 40; if (g[0] < W.x0 + m || g[0] > W.x0 + W.size - m || g[1] < W.z0 + m || g[1] > W.z0 + W.size - m) if (e.x < W.x0 + m || e.x > W.x0 + W.size - m || e.z < W.z0 + m || e.z > W.z0 + W.size - m) { e.runOut = 0; g = [W.x0 + W.size / 2, W.z0 + W.size / 2]; }
     } else if (!g) {
       if (!hover) { // circle around the hold point, always the same way round, on a circle the aircraft can really fly
-        if (!e.hold) e.hold = [e.x, e.z]; const R = Math.max(45, d.speed / d.turn * 1.4);
+        if (!e.hold) e.hold = [e.x, e.z]; const R = Math.max(45, d.speed / d.turn * 1.4), W = this.w, m = Math.min(R + d.size + 8, W.size * .4); e.hold[0] = clamp(e.hold[0], W.x0 + m, W.x0 + W.size - m); e.hold[1] = clamp(e.hold[1], W.z0 + m, W.z0 + W.size - m); // the whole circle stays on the map
+       
         e.orbit = Math.atan2(e.x - e.hold[0], e.z - e.hold[1]) + .7; g = [e.hold[0] + Math.sin(e.orbit) * R, e.hold[1] + Math.cos(e.orbit) * R];
       }
     } else {
       e.hold = [g[0], g[1]];
-      if (!hover && d.armed && Math.hypot(g[0] - e.x, g[1] - e.z) < 30 && e.orders[0]?.type !== 'move') e.runOut = d.weapons[d.mainW].type === 'bomb' ? (e.bomb ? 0 : 2.6) : 1.6;
+      if (!hover && d.armed && Math.hypot(g[0] - e.x, g[1] - e.z) < 30 && e.orders[0]?.type !== 'move') e.runOut = d.weapons[d.mainW].type === 'bomb' ? (e.bomb ? 0 : 1.3 + 2 / d.turn) : 1.6;
+      else if (!hover && d.armed && !e.bomb && e.engage) { // a target inside the turning circle can never be lined up: gain distance first
+        const R = d.speed / d.turn, dx = g[0] - e.x, dz = g[1] - e.z, h = Math.hypot(dx, dz), off = Math.abs(wrapA(Math.atan2(dx, dz) - e.yaw)); if (off > .6 && h < 2 * R * Math.sin(Math.min(off, 1.57)) + 6) e.runOut = clamp((2.4 * R - h) / d.speed, .4, 2.6); }
     }
     let wy = 0, sp = 0; const rate = d.turn * (hover ? 1.5 : 1);
     if (g) {
       const h = Math.hypot(g[0] - e.x, g[1] - e.z), dy = wrapA(Math.atan2(g[0] - e.x, g[1] - e.z) - e.yaw); wy = hover && h < 2 ? 0 : clamp(dy * 4, -rate, rate); sp = d.speed * this.boosted(e);
       if (hover) sp = Math.min(sp, Math.sqrt(1.5 * d.speed * h)) * (Math.abs(dy) > 1 ? .3 : 1); else if (Math.abs(dy) > 1.2 && !(e.runOut > 0)) sp *= .75; // tighter turns
-    } else { const t = this.get(e.wt[d.mainW]); if (t && !d.turreted) wy = clamp(wrapA(Math.atan2(t.x - e.x, t.z - e.z) - e.yaw) * 4, -rate, rate); }
+    } else { const t = e.spot || this.get(e.wt[d.mainW]); if (t && !d.turreted) wy = clamp(wrapA(Math.atan2(t.x - e.x, t.z - e.z) - e.yaw) * 4, -rate, rate); }
     if (e.bomb) wy = 0; e.w = (e.w || 0) + clamp(wy - (e.w || 0), -rate * 5 * dt, rate * 5 * dt); e.yaw = wrapA(e.yaw + e.w * dt); e.bank = clamp(e.w / d.turn * .9, -1, 1); // the bank follows the real turn
     e.speedNow = Math.max(0, e.speedNow + clamp(sp - e.speedNow, -d.speed * dt * (hover ? 1 : 1.5), d.speed * dt)); if (!hover) e.speedNow = Math.max(e.speedNow, d.speed * .55);
     // aircraft keep their distance: hovering ones drift apart, winged ones only shift a little
@@ -955,7 +1013,9 @@ export class Sim {
     // look ahead so aircraft climb before a ridge instead of clipping it; the climb rate itself eases
     { const sn = Math.sin(e.yaw), cs = Math.cos(e.yaw), r = d.size * .5, q = Math.max(d.speed * .9, r); let now = this.surf(e.x, e.z), top; for (const [v, u] of [[r, 0], [-r, 0], [0, r], [0, -r], [r * .5, r * .5], [r * .5, -r * .5]]) now = Math.max(now, this.surf(e.x + sn * v + cs * u, e.z + cs * v - sn * u));
       top = now; for (const k of [.5, 1, 1.5]) for (const u of [0, r * .6, -r * .6]) top = Math.max(top, this.surf(e.x + sn * q * k + cs * u, e.z + cs * q * k - sn * u));
-      e.vy = clamp((e.vy || 0) + ((top + d.alt - e.y) * 5 - (e.vy || 0) * 4.2) * dt, -26, 45); const low = now + d.size * .15 + 2; e.y += e.vy * dt; if (e.y < low && !(this.t - (e.airT ?? -9) < 3)) e.y += Math.min(low - e.y, 40 * dt); }
+      if ((Math.round(this.t / STEP) + e.id) % 4 === 0) e.roof = this.roofAhead(e);
+      const cruise = Math.max(top + d.alt + (hover ? 0 : (e.id * 3 % 5 - 2) * d.size * .25), (e.roof ?? -1e9) + d.size * .2 + 4); // winged aircraft spread over five heights
+      e.vy = clamp((e.vy || 0) + ((cruise - e.y) * 5 - (e.vy || 0) * 4.2) * dt, -26, 45); const low = now + d.size * .15 + 2; e.y += e.vy * dt; if (e.y < low && !(this.t - (e.airT ?? -9) < 3)) e.y += Math.min(low - e.y, 40 * dt); }
     e.layer = 'air'; e.vx = (e.x - e.px) / dt; e.vz = (e.z - e.pz) / dt;
   }
   // Traffic: look ahead (e.avo steers around others, e.front follows the one in front) and ease overlapping hulls apart with a limited speed.
@@ -966,10 +1026,11 @@ export class Sim {
       const d = e.def, r = d.size * .45, L = this.navLayer(d), going = !!e.goal && !e.upgrade, eSub = e.layer === 'sub', sn = Math.sin(e.yaw), cs = Math.cos(e.yaw), look = r + 5 + e.speedNow * .9, jam = going && e.stallT > 1.5; let px = 0, pz = 0, avo = 0, front = 1e9;
       this.near(e.x, e.z, Math.max(look, r) + 18, o => {
         if (o === e || o.def.kind !== 'unit' || o.def.air || (o.layer === 'sub') !== eSub || o.built < 1 || (o.leave && !o.leave.out)) return; // units in a factory bay do not count
-        let dx = e.x - o.x, dz = e.z - o.z; const ro = o.def.size * .45, rr = r + ro, R = Math.max(rr, look + ro), dd = dx * dx + dz * dz; if (dd > R * R) return;
+        let dx = e.x - o.x, dz = e.z - o.z; const ro = o.def.size * .45, rr = r + ro, R = Math.max(d.sea && o.def.sea ? (d.size + o.def.size) * .56 + 2 : rr, look + ro), dd = dx * dx + dz * dz; if (dd > R * R) return;
         let q = Math.sqrt(dd); if (q < .05) { dx = Math.sin(e.id * 2.4); dz = Math.cos(e.id * 2.4); q = 1; } const og = !!o.goal && !o.upgrade, mate = o.team === e.team, os = o.def.size;
-        if (q < rr) {
-          const pen = rr - q; if (pen > .35 || going || og) { // small ones give way to large ones, parked ones to those that drive; in a jam friends squeeze past each other
+        const rc = d.sea && o.def.sea ? this.shipR(e, dx / q, dz / q) + this.shipR(o, dx / q, dz / q) + .8 : rr; // long hulls: room by direction, so bows and sterns stay clear and ships may lie side by side
+        if (q < rc) {
+          const pen = rc - q; if (pen > .35 || going || og) { // small ones give way to large ones, parked ones to those that drive; in a jam friends squeeze past each other
             const k = os / (os + d.size) * 2 * (going && !og && mate ? .35 : !going && og && mate ? 1.4 : 1) * (jam && mate ? .3 : 1) * (e.nanoOn && mate ? .4 : 1), sp = Math.min(9, pen * 3.2) * k / q; px += dx * sp; pz += dz * sp; }
         }
         if (!going || jam) return; const fx = -(dx * sn + dz * cs), lat = dz * sn - dx * cs, w = rr * .95 + .4; if (fx <= 0 || Math.abs(lat) >= w) return; // not in front
@@ -985,14 +1046,23 @@ export class Sim {
         const st = Math.min(6, Math.min(ox, oz) * 3), wp = going && e.path?.[0], al = Math.min(2, d.speed * .25), along = (c, half, to) => !wp ? 0 : (Math.abs(to) > half + d.size * .5 ? Math.sign(to) : Math.sign(c || 1)) * al; // out, and along the wall towards the next waypoint
         if (ox < oz) { wx += Math.sign(bx || 1) * st; wz += along(bz, dd / 2, wp ? wp[1] - o.z : 0); } else { wz += Math.sign(bz || 1) * st; wx += along(bx, w / 2, wp ? wp[0] - o.x : 0); }
       }); e.wx = wx; e.wz = wz; } px += e.wx || 0; pz += e.wz || 0; } else e.wx = e.wz = 0;
-      if (e.hx && !d.sea) { px += e.hx; pz += e.hz; }
+      if (e.hx && !d.sea) { let hx = e.hx, hz = e.hz; if (going) { const m = Math.min(1, d.speed * (jam ? .2 : .9) / 3), b = Math.min(0, hx * sn + hz * cs) * .6; hx = (hx - sn * b) * m; hz = (hz - cs * b) * m; } px += hx; pz += hz; } // never stronger than the drive, or slow giants stand still in front of a cliff
       if (d.sea) { // bow, stern and sides keep to water deep enough for the keel
-        if ((tick + e.id) % 3 === 0) { const need = this.hullOf(e.type, e.f, d.size)[4] - (d.domain === 'sub' ? 1.6 : .5), h = d.size * .5, w = d.size * .16; let wx = 0, wz = 0; for (const [v, u] of [[h, 0], [h * .6, w], [h * .6, -w], [-h * .6, w], [-h * .6, -w], [-h, 0]]) { const ox = sn * v + cs * u, oz = cs * v - sn * u, k = Math.min(1, (this.ground(e.x + ox, e.z + oz) - need) * .4); if (k > 0) { const q = Math.hypot(ox, oz); wx -= ox / q * k * 5; wz -= oz / q * k * 5; } } e.shx = wx; e.shz = wz; } px += e.shx || 0; pz += e.shz || 0; }
+        if ((tick + e.id) % 3 === 0) { const need = this.hullOf(e.type, e.f, d.size)[4] - (d.domain === 'sub' ? 1.6 : .5), h = d.size * .5, w = Math.max(d.size * .16, this.hullOf(e.type, e.f, d.size)[3] * .8); let wx = 0, wz = 0, deep = -9; for (const [v, u] of keelPts(h, w)) { const ox = sn * v + cs * u, oz = cs * v - sn * u, k = Math.min(1, (this.ground(e.x + ox, e.z + oz) - need) * .4); deep = Math.max(deep, k); if (k > 0) { const q = Math.hypot(ox, oz); wx -= ox / q * k * 5; wz -= oz / q * k * 5; } } e.shx = wx; e.shz = wz; e.shk = deep; } px += e.shx || 0; pz += e.shz || 0; }
       const cap = Math.max(2.5, Math.min(7, d.speed * .7)), l = Math.hypot(px, pz), c = l > cap ? cap / l : 1, k = Math.min(1, dt * 8); e.sx = (e.sx || 0) + (px * c - (e.sx || 0)) * k; e.sz = (e.sz || 0) + (pz * c - (e.sz || 0)) * k;
       if (Math.abs(e.sx) + Math.abs(e.sz) < .06) { e.sx = e.sz = 0; continue; } const nx = e.x + e.sx * dt, nz = e.z + e.sz * dt;
+      if (d.sea && e.shk > -.4) { // a crowd never shoves a ship up the beach
+        const k0 = this.aground(e, e.x, e.z); if (this.aground(e, nx, nz) > Math.max(.1, k0 + .002)) { const l2 = Math.hypot(e.shx, e.shz), dot = l2 ? (e.sx * e.shx + e.sz * e.shz) / l2 : 0; if (l2 && dot < 0) { e.sx -= e.shx / l2 * dot; e.sz -= e.shz / l2 * dot; } if (this.aground(e, e.x + e.sx * dt, e.z + e.sz * dt) > Math.max(.1, k0 + .002)) { e.sx = e.shx * .4; e.sz = e.shz * .4; } if (nav.okAt(L, e.x + e.sx * dt, e.z + e.sz * dt)) { e.x += e.sx * dt; e.z += e.sz * dt; } continue; }
+      }
       if (nav.okAt(L, nx, nz)) { e.x = nx; e.z = nz; } else if (nav.okAt(L, nx, e.z)) { e.x = nx; e.sz = 0; } else if (nav.okAt(L, e.x, nz)) { e.z = nz; e.sx = 0; } else e.sx = e.sz = 0;
     }
   }
+  // cruising depth of a submarine: tower and guns just below the surface
+  diveY(e) { return -Math.max(3.5, (this.hullOf(e.type, e.f, e.def.size)[5] || 0) + .4); }
+  // half the length of a ship's hull seen along the direction (x, z)
+  shipR(e, x, z) { const s = Math.sin(e.yaw), c = Math.cos(e.yaw), h = this.hullOf(e.type, e.f, e.def.size), a = Math.abs(x * s + z * c), b = Math.abs(x * c - z * s); return a * e.def.size * .5 + b * Math.max(e.def.size * .12, h[3]); }
+  // how far the keel would be in the sea floor at (x, z), in metres (0.5 m of water under the keel are kept)
+  aground(e, x, z) { const d = e.def, need = this.hullOf(e.type, e.f, d.size)[4] - (d.domain === 'sub' ? 1.6 : .5), sn = Math.sin(e.yaw), cs = Math.cos(e.yaw), h = d.size * .5, w = Math.max(d.size * .16, this.hullOf(e.type, e.f, d.size)[3] * .8); let m = -99; for (const [v, u] of keelPts(h, w)) m = Math.max(m, this.ground(x + sn * v + cs * u, z + cs * v - sn * u) - need); return m; }
   insideBuilding(e) { if (e.leave || e.def.air || e.layer === 'sub') return false; let f = false; this.near(e.x, e.z, 24, o => { if (o.def.kind !== 'building' || o.def.mine || o.wet !== (e.layer === 'sea')) return; const [w, d] = this.fp(o); if (Math.abs(e.x - o.x) < w / 2 - .5 && Math.abs(e.z - o.z) < d / 2 - .5) f = true; }); return f; }
 
   // ---------- vision ----------
@@ -1048,7 +1118,11 @@ export class Sim {
   reach(e, t) { const L = e.def.weapons, m = L[e.def.mainW], can = w => w && !w.stock && this.canHit(w, t.layer) && this.usable(e, w); if (can(m) && m.type !== 'bomb') return m.range; let r = 0; for (const w of L) if (can(w)) r = Math.max(r, w.range); return r || e.def.fightRange; }
   // direct fire needs a free line: hills stop it, for vehicles large buildings too (turrets may shoot over their own base)
   clearShot(e, w, t) {
-    if (e.def.air || t.def.air || t.layer === 'air' || t.layer === 'sub' || e.layer === 'sub' || w.torp || w.range > 400) return true;
+    if (w.torp) { // torpedoes need water all the way: islands and sand bars stop them
+      const D = this.dist(e, t), dx = (t.x - e.x) / D, dz = (t.z - e.z) / D; for (let q = e.def.air ? D * .4 : e.def.size * .5 + 3, r1 = D - t.def.size * .5 - 3; q < r1; q += 5) if (this.ground(e.x + dx * q, e.z + dz * q) > -1.2) return false;
+      return true;
+    }
+    if (e.def.air || t.def.air || t.layer === 'air' || t.layer === 'sub' || e.layer === 'sub' || w.range > 400) return true;
     const b = this.ball(e, w, t); if (b.arc !== 'flat' && b.arc !== 'beam') return true;
     const y0 = e.y + e.def.size * .4, y1 = this.aimY(t), D = this.dist(e, t), dx = t.x - e.x, dz = t.z - e.z, r0 = e.def.size * .5 + 2, r1 = D - t.def.size * .5 - 3, H = b.arc === 'flat' ? b.g * b.T * b.T * .5 : 0;
     for (let q = r0; q < r1; q += 5) { const u = q / D; if (this.surf(e.x + dx * u, e.z + dz * u) > y0 + (y1 - y0) * u + H * u * (1 - u) + 1) return false; }
@@ -1073,7 +1147,8 @@ export class Sim {
       if (w.stock) continue;
       if (!this.usable(e, w)) { e.wt[i] = 0; continue; }
       let t = null;
-      if (e.forceTarget) { const f = this.get(e.forceTarget); if (f && this.canHit(w, f.layer)) t = f; }
+      if (e.spot && (main || !/mg|flak/.test(w.type)) && this.canHit(w, e.spot.layer) && this.inRange(e, e.spot, w, w.type === 'bomb' ? 99 : 1)) t = e.spot; // small side guns go on defending
+      else if (e.forceTarget) { const f = this.get(e.forceTarget); if (f && this.canHit(w, f.layer)) t = f; }
       if (t && d.kind === 'building' && !this.inRange(e, t, w, 1)) t = null;
       if (!t) {
         t = this.get(e.wt[i]);
@@ -1090,21 +1165,36 @@ export class Sim {
       let ok = true;
       if (t) {
         const brg = Math.atan2(t.x - e.x, t.z - e.z);
-        if (main) { e.aim = brg; aimed = true; }
+        if (main) { e.aim = brg; aimed = true; e.driveT = 0; }
         if (d.turreted) {
-          if (main) { const sol = this.solve(e, w, t), want = wrapA(sol.yaw - e.yaw), diff = wrapA(want - e.tr); e.tr = wrapA(e.tr + clamp(diff, -d.turretSpeed * dt, d.turretSpeed * dt)); e.tp += clamp(sol.pitch - e.tp, -1.4 * dt, 1.4 * dt); ok = Math.abs(wrapA(want - e.tr)) < (w.type === 'mg' ? .16 : .07) && Math.abs(sol.pitch - e.tp) < .12; }
+          if (main) { const sol = this.solve(e, w, t), want = wrapA(sol.yaw - e.yaw); e.aimed = true; e.aimW = sol.yaw; e.aimP = sol.pitch; const diff = wrapA(want - e.tr); e.tr = wrapA(e.tr + clamp(diff, -d.turretSpeed * dt, d.turretSpeed * dt)); e.tp += clamp(sol.pitch - e.tp, -1.4 * dt, 1.4 * dt); ok = Math.abs(wrapA(want - e.tr)) < (w.type === 'mg' ? .16 : .07) && Math.abs(sol.pitch - e.tp) < .12; }
         } else if (d.air || w.torp) ok = Math.abs(wrapA(brg - e.yaw)) < (w.type === 'mg' && !main ? 9 : d.hover ? .5 : w.torp ? 1.1 : .7);
       }
       if (!t || e.wcd[i] > 0 || !ok || !this.inRange(e, t, w, 1)) continue;
+      if (w.aoe > 3 && t !== e.spot && t.id !== e.forceTarget && this.ownBlast(e, w, t)) { e.wcd[i] = .4; e.wt[i] = 0; e.holdId = t.id; e.holdFT = this.t + 3; continue; }
       const tm = this.teams[e.team];
       if (w.energyPerShot || w.metalPerShot) { if (tm.e < (w.energyPerShot || 0) * 1.1 || tm.m < (w.metalPerShot || 0)) { e.wcd[i] = .5; if (e.team === 0 && (w.energyPerShot || 0) >= 300 && this.t > (this.dryT || 0)) { this.dryT = this.t + 25; this.msg(0, `${d.label} cannot fire: each shot needs ${Math.round(w.energyPerShot * 1.1)} stored energy`, 'warn'); } continue; } tm.e -= w.energyPerShot || 0; tm.m -= w.metalPerShot || 0; }
       if (d.domain === 'sub' && w.surfaceOnly) e.surfT = 5;
       e.wcd[i] = w.reload * (0.94 + Math.random() * .12);
+      if (w.focus) { // a focused beam starts at half strength on a new target and burns up to 1.5 times as strong after `focus` seconds on it
+        if (e.focId !== t.id || this.t - (e.focL ?? -9) > w.reload * 2.5) { e.focId = t.id; e.focT = this.t; } e.focL = this.t; this.fire(e, i, {...w, dmg: w.dmg * (t.id ? .5 + Math.min(1, (this.t - e.focT) / w.focus) : 1)}, t); continue;
+      }
       this.fire(e, i, w, t);
     }
     // hulls without a turret turn towards wt[mainW] (move, fly): let a side weapon point them when the main gun has no target
     if (!d.turreted && !e.wt[d.mainW]) e.wt[d.mainW] = e.wt.find(id => id) || 0;
-    if (!aimed && d.turreted) { e.tr = wrapA(e.tr + clamp(wrapA((d.kind === 'building' ? e.tr + dt * .12 : 0) - e.tr), -d.turretSpeed * .5 * dt, d.turretSpeed * .5 * dt)); e.tp += clamp(0 - e.tp, -.5 * dt, .5 * dt); }
+    // without a target the gun stays on the last one (a direction in the world, so a turning hull does not carry it away); only a vehicle that has driven for 20 s brings it to the front
+    if (!aimed && d.turreted) {
+      if (e.aimed && d.kind === 'unit' && e.speedNow > .5 && (e.driveT = (e.driveT || 0) + dt) > 20) e.aimed = false;
+      if (e.aimed) { const v = d.turretSpeed * dt; e.tr = wrapA(e.tr + clamp(wrapA(e.aimW - e.yaw - e.tr), -v, v)); e.tp += clamp(e.aimP - e.tp, -1.4 * dt, 1.4 * dt); }
+      else if (e.tr && d.kind === 'unit') { const v = d.turretSpeed * .35 * dt; e.tr = Math.abs(e.tr) <= v ? 0 : e.tr - Math.sign(e.tr) * v; }
+    }
+  }
+  // would this blast hurt more of its own than of the enemy? Only teams in `careful` ask (the AI); a player's guns can do harm by mistake
+  ownBlast(e, w, t) {
+    if (!this.ff || !this.careful.has(e.team)) return false; let own = 0, foe = 0; const r = w.aoe;
+    this.near(t.x, t.z, r + 24, o => { if (o === e || !this.canHit(w, o.layer)) return; const dd = Math.max(0, Math.hypot(o.x - t.x, o.z - t.z) - o.def.size * .4); if (dd > r) return; const v = (o.def.commander ? 3000 : o.def.cost.m) * (1 - dd / r * .75); if (o.team === e.team) own += v; else foe += v; });
+    return own > foe * .4;
   }
   // mines: each charge goes off once when an enemy hull passes over it
   mine(e, dt) {
@@ -1125,7 +1215,7 @@ export class Sim {
     if (/missile/.test(ty) || (/rocket/.test(ty) && t.layer === 'air')) return {T: clamp(dd / 110, .6, 5), g: 0, arc: 'home'};
     if (/torp/.test(ty)) return {T: Math.max(.6, dd / 60), g: 0, arc: 'home'};
     if (/depth/.test(ty)) return {T: 2.2 + dd / 60, g: 25, arc: 'lob'};
-    if (/rocket/.test(ty)) { const T = clamp(1 + dd / 130, 1.2, 4), H = dd * .22; return {T, g: 8 * H / (T * T), arc: 'lob'}; }
+    if (/rocket/.test(ty)) { const T = clamp(1 + dd / 130, 1.2, 4), H = dd * (w.low ? .055 : .22); return {T, g: 8 * H / (T * T), arc: 'lob'}; }
     if (/artillery|howitzer|mortar/.test(ty) || ((/shell|plasma/.test(ty)) && dd > 260)) { const H = clamp(dd * (/shell|plasma/.test(ty) ? .2 : .3), 10, 210), T = clamp(1.3 + dd / 160, 1.6, 7.5); return {T, g: 8 * H / (T * T), arc: 'lob'}; }
     if (/plasma/.test(ty)) return {T: dd / 95, g: 0, arc: 'flat'};
     return {T: dd / 125, g: 9, arc: 'flat'};
@@ -1151,7 +1241,7 @@ export class Sim {
       let s = dd + 20; if (o.def.armed) s *= .55; if (o.def.commander) s *= .8; if (o.def.wall) s *= e.blocked ? .25 : 8; if (o.def.mine) s *= 3;
       if (big && o.def.hp < w.dmg * .3 && o.def.kind === 'unit') s *= 2.5; // do not waste a siege round on a scout
       if (bomb) s *= o.def.kind === 'building' ? .6 : o.speedNow > 4 ? 2 : 1;
-      if (o.retal === e.id || e.retal === o.id) s *= .8;
+      if (o.retal === e.id || e.retal === o.id) s *= .8; if (o.id === e.holdId && this.t < e.holdFT) s *= 6;
       if (s < bs && this.clearShot(e, w, o)) { bs = s; best = o; }
     };
     if (R > 600) { for (const o of this.list) consider(o); } else this.near(e.x, e.z, R + 20, consider);
@@ -1159,6 +1249,7 @@ export class Sim {
   }
   // bombers: start the stick when the falling bombs will straddle the target
   bombRun(e, i, w, t) {
+    if (t !== e.spot && t.id !== e.forceTarget && this.ownBlast(e, w, t)) return;
     const n = w.salvo || 1, iv = .15, h = Math.max(4, e.y - 1 - this.surf(t.x, t.z)), T = Math.sqrt(2 * h / 30), sn = Math.sin(e.yaw), cs = Math.cos(e.yaw);
     const rx = t.x + (t.vx || 0) * T - e.x, rz = t.z + (t.vz || 0) * T - e.z, ahead = rx * sn + rz * cs, lat = Math.abs(rx * cs - rz * sn), sp = e.speedNow, lead = sp * T + (n - 1) / 2 * iv * sp;
     if (lat > Math.max(6, (w.aoe || 0) * .55 + t.def.size * .35)) return;
@@ -1172,7 +1263,7 @@ export class Sim {
     for (let k = 0; k < 3; k++) T = Math.sqrt(2 * Math.max(2, y0 - this.surf(e.x + vx * T, e.z + vz * T)) / 30);
     const ix = e.x + vx * T, iz = e.z + vz * T, from = {x: e.x, y: y0, z: e.z}, to = {x: ix, y: this.surf(ix, iz), z: iz};
     this.launchShot(e, b.wi, b.w, null, from, to, T, 0, {T, g: 30, arc: 'bomb'}, {x: vx, z: vz});
-    if (b.n <= 0) { e.bomb = null; e.runOut = 2.4; }
+    if (b.n <= 0) { e.bomb = null; e.runOut = 1.6 + 2 / e.def.turn; } // far enough to line up again, bombs are let go long before the target
   }
   fire(e, wi, w, t) {
     w = this.opening(e, w);
@@ -1261,7 +1352,7 @@ export class Sim {
   splash(p) {
     const r = Math.max(p.aoe, 3), solid = !(p.aoe > 0); let one = null, od = 1e9; // a solid shot hurts only the one it strikes
     this.near(p.x, p.z, r + 24, o => {
-      if (o.id === p.tgt || (o.team === p.team && !p.all)) return; // strategic warheads hurt everyone
+      if (o.id === p.tgt || (o.team === p.team && !p.all && (!this.ff || o.id === p.src))) return; // strategic warheads hurt everyone, other blasts everyone but the shooter unless friendly fire is off
       if (!this.canHit(p.w || {ground: true, sea: true}, o.layer)) return;
       const dd = Math.hypot(o.x - p.x, o.z - p.z) - o.def.size * .4;
       if (dd > r) return;
@@ -1282,17 +1373,24 @@ export class Sim {
       const P = team >= 0 && team !== e.team && this.perks[team]?.scavengers; if (P && e.built >= 1) { const T = this.teams[team], m = e.def.cost.m * P.killShare; T.m = Math.min(T.mMax, T.m + m); if (m >= 1) this.emit({k: 'gain', x: e.x, y: e.y + 3, z: e.z, m, team}); }
       this.kill(e); }
   }
+  // where and when a shot-down aircraft hits the ground
+  fallOf(e) {
+    const W = this.w, G = 18; let T = Math.sqrt(2 * Math.max(.5, e.y - this.surf(e.x, e.z)) / G), x = e.x, z = e.z;
+    for (let k = 0; k < 4; k++) { x = clamp(e.x + (e.vx || 0) * .7 * T, W.x0 + 6, W.x0 + W.size - 6); z = clamp(e.z + (e.vz || 0) * .7 * T, W.z0 + 6, W.z0 + W.size - 6); T = Math.sqrt(2 * Math.max(.5, e.y - this.surf(x, z)) / G); }
+    return {x, z, y: this.surf(x, z), T};
+  }
   kill(e, silent = false) {
     if (!e || !e.alive) return; e.alive = false; this.ents.delete(e.id);
     const d = e.def, t = this.teams[e.team]; if (!silent) t.losses++;
     if (d.kind === 'building') this.markBuilding(e, -1);
     if (e.bomb) e.bomb = null;
     if (e.prod) { const p = this.get(e.prod); if (p) this.kill(p, true); }
-    this.emit({k: 'die', at: this.t, id: e.id, team: e.team, type: e.type, x: e.x, y: e.y, z: e.z, size: d.size, domain: d.domain, silent, built: e.built});
+    const fall = !silent && d.air && e.built > .3 ? this.fallOf(e) : null, wx = fall ? fall.x : e.x, wz = fall ? fall.z : e.z; // a shot-down aircraft lies where it comes down
+    this.emit({k: 'die', at: this.t, id: e.id, team: e.team, type: e.type, x: e.x, y: e.y, z: e.z, size: d.size, domain: d.domain, silent, built: e.built, fall, yaw: e.yaw, f: e.f});
     if (silent) return;
     if (e.built > .3) {
       const wm = d.cost.m * (d.kind === 'building' ? .4 : .5) * e.built;
-      if (wm > 4 && !d.sea && !d.wall && e.layer !== 'sub' && !e.wet && this.ground(e.x, e.z) > -3) { const old = []; for (const f of this.features.values()) if (f.kind === 'wreck') old.push(f); if (old.length > 60) { this.features.delete(old[0].id); this.emit({k: 'unfeature', id: old[0].id}); } this.addFeature({kind: 'wreck', x: e.x, z: e.z, m: wm, e: 0, r: d.size * .5, src: e.type, f: e.f, team: e.team, yaw: e.yaw, size: d.size}); }
+      if (wm > 4 && !d.sea && !d.wall && e.layer !== 'sub' && !e.wet && this.ground(wx, wz) > -3) { const old = []; for (const f of this.features.values()) if (f.kind === 'wreck') old.push(f); if (old.length > 60) { this.features.delete(old[0].id); this.emit({k: 'unfeature', id: old[0].id}); } this.addFeature({kind: 'wreck', from: this.t + (fall ? fall.T : 0), x: wx, z: wz, m: wm, e: 0, r: d.size * .5, src: e.type, f: e.f, team: e.team, yaw: e.yaw, size: d.size}); }
     }
     const boom = d.deathAoe ? {aoe: d.deathAoe, dmg: d.deathAoe * (d.commander ? 16 : 14)} : d.commander ? {aoe: 110, dmg: 2600} : d.deathBoom ? {aoe: d.size * d.deathBoom, dmg: 1500 * d.deathBoom} : null;
     if (boom) { this.pending.push({t: this.t + .05, x: e.x, y: e.y, z: e.z, dmg: boom.dmg, aoe: boom.aoe, team: -1, tgt: 0, all: true, w: {ground: true, sea: true, sub: true}, src: 0}); this.emit({k: 'bigboom', at: this.t, x: e.x, y: e.y, z: e.z, aoe: boom.aoe}); }

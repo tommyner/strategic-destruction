@@ -36,7 +36,7 @@ if (part.includes('range')) for (const f of (env.F || 'av')) for (const id of Ob
       if (!shots) { fail('never fires', tag + ` layer me ${me.layer} t ${t.layer} yaw ${me.yaw.toFixed(2)} tp ${me.tp.toFixed(2)}`); continue; }
       fr; run(s, 8, () => { me.wcd[wi] = 9; }); const hit = dmg / (shots * w.dmg * (w.salvo || 1)), late = first; me.def = d;
       if (far) fail('fires beyond its range', tag); if (near) fail('fires inside minimum range', tag); if (shots < expect * .7 - 1) fail('fires too slowly', `${tag}: ${shots} shots, expected ${expect.toFixed(1)}`); if (late > 6) fail('slow to open fire', `${tag}: ${late.toFixed(1)} s`);
-      const lim = w.aoe > 6 ? .3 : k === 'building' || !mv ? .6 : .35; if (hit < lim) fail(mv ? 'misses a moving target' : 'misses a still target', `${tag}: ${(hit * 100).toFixed(0)}%`); if (hit > 1.01) fail('more damage than the data says', `${tag}: ${(hit * 100).toFixed(0)}%`);
+      const lim = w.aoe > 6 ? .3 : k === 'building' || !mv ? .6 : .35; if (hit < lim) fail(mv ? 'misses a moving target' : 'misses a still target', `${tag}: ${(hit * 100).toFixed(0)}%`); if (hit > (w.focus ? 1.5 : 1.01)) fail('more damage than the data says', `${tag}: ${(hit * 100).toFixed(0)}%`);
       if (env.V) console.log(tag, 'shots', shots, 'first', first.toFixed(1), 'hit', (hit * 100).toFixed(0) + '%');
     }
   });

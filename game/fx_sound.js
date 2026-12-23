@@ -6,7 +6,7 @@
 // delay: seconds}. All delays and durations are in GAME seconds: they follow setRate(gameSpeed), so sounds stay on the picture
 // at 2x/4x. source({f, id, type, dmg}) before a shot picks the faction voice and the calibre; source(null) after it.
 //
-//   setVolume(v)              master 0..1        setVolume(group, v)   group = 'effects' | 'interface' | 'ambience' | 'master'
+//   setVolume(v)              master 0..1        setVolume(group, v)   group = 'effects' | 'units' (engines, answers) | 'interface' | 'ambience' | 'master'
 //   setRate(speed)            0 when paused      setEar(p, right)      p.y rises with camera height (falloff widens with it)
 //   ui(name)                  interface sound    ack(f, cls, kind)     unit answer
 //   loop(id, key, gain, pan, rate)  keep a loop running (gain 0 lets it go); duck(depth, hold, release)
@@ -36,7 +36,7 @@ const STAND = {cannonS: 'mg', cannon: 'ex0', cannonL: 'ex1', arty: 'ex1', artyL:
 
 export class Snd {
   constructor() {
-    this.on = true; this.ctx = null; this.vol = .55; this.vols = {effects: 1, interface: 1, ambience: 1}; this.V = []; this.banks = {}; this.ear = null; this.earR = null; this.rate = 1;
+    this.on = true; this.ctx = null; this.vol = .55; this.vols = {effects: .9, units: .55, interface: .9, ambience: .8}; this.hab = {}; this.V = []; this.banks = {}; this.ear = null; this.earR = null; this.rate = 1;
     this.sos = false; this.last = {}; this.where = {}; this.src = null; this.loops = new Map(); this.pend = new Set(); this.queue = []; this.stats = {played: 0, dropped: 0, stolen: 0, peak: 0};
     // start rendering while the player is still in the menus (needs no audio permission); init() then only wraps the results
     this.raw = []; if (typeof window !== 'undefined' && typeof Worker !== 'undefined') setTimeout(() => { if (!this.sync && !this.ctx) this._warm(); }, 1200);
@@ -53,7 +53,8 @@ export class Snd {
       const post = G(1.05, pre), comp = this.comp = c.createDynamicsCompressor(); comp.threshold.value = -15; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = .004; comp.release.value = .22; comp.connect(post);
       this.master = G(this.vol, comp);
       const g = this.g = {effects: G(this.vols.effects, this.master), interface: G(this.vols.interface, G(1.75, this.master)), ambience: G(this.vols.ambience, G(1.6, this.master))};
-      this.duckG = G(1, g.effects); this.dry = this.duckG; this.big = G(1, g.effects); this.ambDuck = G(1, g.ambience); this.loopG = G(1.6, this.duckG);
+      this.duckG = G(1, g.effects); this.dry = this.duckG; this.big = G(1, g.effects); this.ambDuck = G(1, g.ambience); g.units = G(this.vols.units, this.master); // engines and unit answers: their own slider, treble taken off, so they lie under the battle
+      const soft = c.createBiquadFilter(); soft.type = 'highshelf'; soft.frequency.value = 1500; soft.gain.value = -7; this.loopG = G(1.6, soft); this.loopD = G(1, g.units); soft.connect(this.loopD); this.voxG = G(1.6, g.units);
       this.verb = c.createConvolver(); this.verb.buffer = impulse(c); this.verb.connect(G(.3, g.effects));
       const n = c.sampleRate * 2; this.noise = c.createBuffer(1, n, c.sampleRate);
       const d = this.noise.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
@@ -78,7 +79,7 @@ export class Snd {
   fall(d) { const h = this.ear ? clamp(this.ear.y, 14, 420) : 45, ref = Math.max(30, h * 1.15); return Math.pow(1 + Math.max(0, d - ref) / (90 + ref * .9), -1.35) * Math.min(1, Math.pow(60 / h, .3)); }
   duck(depth, hold = .15, rel = .6) { // depth: what is left of everything else, 0..1
     if (!this.live()) return; const c = this.ctx, t = c.currentTime; if (this.dk && t < this.dk.until && this.dk.depth <= depth) return; this.dk = {depth, until: t + hold + rel};
-    for (const [n, k] of [[this.duckG, depth], [this.ambDuck, Math.min(1, depth * .8)]]) { n.gain.cancelScheduledValues(t); n.gain.setTargetAtTime(k, t, .018); n.gain.setTargetAtTime(1, t + hold, rel); }
+    for (const [n, k] of [[this.duckG, depth], [this.ambDuck, Math.min(1, depth * .8)], [this.loopD, depth]]) { n.gain.cancelScheduledValues(t); n.gain.setTargetAtTime(k, t, .018); n.gain.setTargetAtTime(1, t + hold, rel); }
   }
   live() { return this.on && this.ctx && this.ctx.state !== 'closed'; }
   _sweep() { const t = this.ctx ? this.ctx.currentTime : 0, V = this.V; let w = 0; for (let i = 0; i < V.length; i++) if (V[i].t1 > t) V[w++] = V[i]; V.length = w; }
@@ -155,6 +156,8 @@ export class Snd {
     const b = this._buf(key); if (!b) return false;
     const rt = (o.rate ?? 1) * (1 + (Math.random() * 2 - 1) * (o.jit ?? .05)), lv = b.g * (o.gain ?? 1), cls = o.cls || CLS[base] || 'gun', v = this._room(cls, q.g * lv * 4, q.t, b.duration / rt); if (!v) return false;
     this.last[base] = q.t; if (o.p) { const w = this.where[base] ||= {x: 0, z: 0}; w.x = o.p.x; w.z = o.p.z; }
+    // the ear gets used to a sound that keeps repeating: the same gun over and over sinks into the background, a new one stands out
+    if (cls !== 'big' && cls !== 'long') { const h = this.hab[key] || (this.hab[key] = {n: 0, t: q.t}); h.n = h.n * Math.exp(-Math.max(0, q.t - h.t) / 1.6); h.t = q.t; q.g *= Math.max(.38, 1 / (1 + .13 * h.n)); h.n++; }
     q.g *= lv * (1 + (Math.random() * 2 - 1) * (o.vj ?? .1)); const c = this.ctx, s = c.createBufferSource(); s.buffer = b; s.playbackRate.value = rt;
     v.head = this._chain(q, o.send ?? .25, cls === 'big' || cls === 'long'); v.srcs.push(s); s.connect(v.head); s.start(q.t); this.stats.played++; return true;
   }
@@ -168,7 +171,7 @@ export class Snd {
       const b = this.banks[key]?.[0] || (this.sync ? this._buf(key) : null); if (!b) { this.want(key, true); return; }
       const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g); const p = c.createStereoPanner ? c.createStereoPanner() : null; (p ? g.connect(p) : g).connect(group === 'ambience' ? this.ambDuck : this.loopG); s.start(t, Math.random() * b.duration); L = {s, g, p, lv: b.g, group, off: 0}; this.loops.set(id, L);
     }
-    const tc = group === 'ambience' ? .8 : .12; L.g.gain.setTargetAtTime(gain * L.lv, t, tc); L.p?.pan.setTargetAtTime(clamp(pan, -1, 1), t, .1); L.s.playbackRate.setTargetAtTime(rate, t, .15);
+    const tc = group === 'ambience' ? .8 : .35; L.g.gain.setTargetAtTime(gain * L.lv, t, tc); L.p?.pan.setTargetAtTime(clamp(pan, -1, 1), t, .1); L.s.playbackRate.setTargetAtTime(rate, t, .15);
     if (gain >= .02) L.off = 0; else if (!L.off) L.off = t; else if (t - L.off > tc * 5) { L.s.stop(); this.loops.delete(id); }
   }
   stopLoops() { if (!this.ctx) return; const t = this.ctx.currentTime; for (const L of this.loops.values()) { L.g.gain.setTargetAtTime(0, t, .08); try { L.s.stop(t + .5); } catch (e) { /* over */ } } this.loops.clear(); }
@@ -176,13 +179,13 @@ export class Snd {
   flat(key, o = {}) { // centred, never ducked, never dropped by the battle; at most 5 at once
     if (!this.live()) return false; const c = this.ctx, t = c.currentTime + (o.delay || 0), gap = o.gap ?? .05; if (this.last[key] !== undefined && t - this.last[key] < gap) return false;
     this.uiEnd = (this.uiEnd || []).filter(x => x > t); if (this.uiEnd.length >= 5) return false; const b = this.banks[key]?.length ? this._bufOwn(key) : this.sync ? this._buf(key) : null; if (!b) { this.want(key, true); return false; }
-    this.last[key] = t; const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.playbackRate.value = o.rate ?? 1; g.gain.value = b.g * (o.v ?? 1); s.connect(g).connect(this.g.interface); s.start(t); this.uiEnd.push(t + b.duration); return true;
+    this.last[key] = t; const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.playbackRate.value = o.rate ?? 1; g.gain.value = b.g * (o.v ?? 1); s.connect(g).connect(o.units ? this.voxG : this.g.interface); s.start(t); this.uiEnd.push(t + b.duration); return true;
   }
   _bufOwn(k) { const b = this.banks[k]; return b[Math.floor(Math.random() * b.length)]; }
   ui(name, o) { return this.flat('ui_' + name, o); }
-  ack(f, cls, kind = 'sel', o) { return this.flat(`ack_${f === 'v' ? 'v' : 'a'}_${cls}_${kind}`, {gap: .12, rate: 1 + (Math.random() - .5) * .05, ...o}); }
+  ack(f, cls, kind = 'sel', o) { return this.flat(`ack_${f === 'v' ? 'v' : 'a'}_${cls}_${kind}`, {units: 1, gap: .12, rate: 1 + (Math.random() - .5) * .05, ...o}); }
   // unit answer by type ('light_tank', 'commander_t2'); until that sample is rendered the class answer stands in
-  voice(f, id, cls, kind = 'sel', o) { const F = f === 'v' ? 'v' : 'a', k = `vox_${F}_${id}_${kind}`; if (!BANK[k]) return this.ack(F, cls, kind, o); if (!this.banks[k]?.length && !this.sync) { this.want(k, true); return this.ack(F, cls, ACK4.has(kind) ? kind : 'sel', o); } return this.flat(k, {gap: .12, rate: 1 + (Math.random() - .5) * .06, ...o}); }
+  voice(f, id, cls, kind = 'sel', o) { const F = f === 'v' ? 'v' : 'a', k = `vox_${F}_${id}_${kind}`; if (!BANK[k]) return this.ack(F, cls, kind, o); if (!this.banks[k]?.length && !this.sync) { this.want(k, true); return this.ack(F, cls, ACK4.has(kind) ? kind : 'sel', o); } return this.flat(k, {units: 1, gap: .12, rate: 1 + (Math.random() - .5) * .06, ...o}); }
   // live noise / tone helpers (o routes them through bus())
   nz(dur, f0, f1, q, vol, type = 'lowpass', delay = 0, o) {
     if (!this.live()) return; const B = this.bus({...o, delay: (o?.delay || 0) + delay}, o?.send ?? .2, dur); if (!B) return; const c = this.ctx, {head, t} = B;
