@@ -13,7 +13,8 @@ const TAU = Math.PI * 2;
 const wrapA = a => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
 const turnTo = (a, b, max) => { const d = wrapA(b - a); return Math.abs(d) <= max ? b : a + Math.sign(d) * max; };
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-export const UNIT_CAP = 150; // per team (≈300 total)
+export const UNIT_CAP = 150, CAP_MIN = 50, CAP_MAX = 2000; // units per side: the default and the limits of the match option unitCap
+export const cleanCap = v => { v = Math.round(typeof v === 'number' || typeof v === 'string' && v.trim() ? +v : NaN); return Number.isFinite(v) ? Math.max(CAP_MIN, Math.min(CAP_MAX, v)) : UNIT_CAP; };
 export const STEP = 1 / 20;
 
 // points of a ship's hull that must stay clear of the ground: h half length, w half width, every 9 m or closer
@@ -21,9 +22,9 @@ const keelPts = (h, w) => { const K = Math.round(h * 2) * 1000 + Math.round(w * 
 const HF = new Float64Array(1), HI = new Uint32Array(HF.buffer); // the bits of a number, for stateHash()
 export class Sim {
   // world: {size, x0, z0, height(x,z) water at 0, metalAt(x,z), metalKind, nodes, vents, starts, wind:{dir,strength}, trees:[{x,z,r?}]}
-  // teams: [{faction:'a'|'v', name, color}], opts: {mode:'commander'|'annihilation', bonus:[1,1]}
+  // teams: [{faction:'a'|'v', name, color}], opts: {mode:'commander'|'annihilation', bonus:[1,1], unitCap: most units per side}
   constructor(world, teams, opts = {}) {
-    this.w = world; this.mode = opts.mode || 'commander'; this.ff = opts.friendlyFire !== false; this.careful = new Set(); // ff: own splash and stray shots hurt own things; careful: teams (AI) that hold fire when a blast would hurt mostly their own
+    this.w = world; this.unitCap = cleanCap(opts.unitCap); this.mode = opts.mode || 'commander'; this.ff = opts.friendlyFire !== false; this.careful = new Set(); // ff: own splash and stray shots hurt own things; careful: teams (AI) that hold fire when a blast would hurt mostly their own
     this.t = 0; this.nextId = 1; this.over = null;
     this.seed = (opts.seed ?? Math.random() * 4294967296) >>> 0; this.rs = this.seed; this.tick = 0; this.cmds = []; this.sums = []; // the only Math.random of the match: a seed when none is given. cmds: every player command with its tick, sums: [tick, stateHash()] of every second
     this.rnd = () => { const a = this.rs = (this.rs + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -55,6 +56,7 @@ export class Sim {
     const d = e.def.domain;
     if (d === 'amphib') return this.ground(e.x, e.z) < -Math.max(2.5, e.def.size * .32) ? 'sub' : 'ground'; // submerged on the sea floor
     if (d === 'sub' && e.surfT > 0) return 'sea';
+    if (e.def.under) return 'sub'; // submarine yards lie on the sea floor
     if (e.def.kind === 'building' && e.wet) return 'sea';
     if (d === 'air') return airLayer(this, e); if (d === 'sub') return 'sub'; if (d === 'sea' || d === 'water_building') return 'sea';
     if (d === 'hover') return this.ground(e.x, e.z) < 0 ? 'sea' : 'ground';
@@ -84,7 +86,7 @@ export class Sim {
   }
   buildingY(e) { return e.padY != null ? e.padY : e.def.wall && !e.wet ? this.wallY(e.x, e.z) : e.def.placement === 'water' ? 0 : e.def.extractor ? this.ground(e.x, e.z) : e.wet && !e.def.wall ? 1.1 : this.surf(e.x, e.z); }
   markBuilding(e, delta) {
-    const d = e.def, [w, dd] = this.fp(e); const water = e.wet; if (d.mine) return;
+    const d = e.def, [w, dd] = this.fp(e); const water = e.wet; if (d.mine || d.under) return; // ships pass over what lies on the sea floor
     const layers = water ? (d.placement === 'water' ? ['sea', 'hover'] : ['sea', 'hover', 'amphib', 'land']) : d.placement === 'shore' ? ['land', 'hover', 'sea', 'amphib'] : ['land', 'hover', 'amphib'];
     this.nav.mark(e.x, e.z, w, dd, layers, delta);
   }
@@ -185,7 +187,7 @@ export class Sim {
     let y = 0;
     if (!ignore) {
       const p = this.padAt(def, x, z, w, d); y = p.y;
-      if (pl === 'water') { if (p.land > 0) return no('Must be built on water'); if (/sub_yard|naval/.test(id) && !def.mine && p.deep < 18) return no('Needs deeper water'); }
+      if (pl === 'water') { if (p.land > 0) return no('Must be built on water'); if (/sub_yard|naval/.test(id) && !def.mine && p.deep < 18 || def.under && p.lo > -4.5) return no('Needs deeper water'); }
       else if (pl === 'shore') { if (p.water < 3 || p.land < 3) return no('Must be built on the shoreline'); }
       else if (p.wet && !def.extractor) { if (p.land > 0) return no('Half on land, half in the water'); if (strict && def.floats && !this.wantWet) return no('On land only'); }
       else if (!p.wet && pl !== 'node' && p.water > (strict ? 0 : 14)) return no('Needs dry land');
@@ -324,7 +326,7 @@ export class Sim {
   // ids this builder may start right now on this map (the build menu and the AI both use it)
   legalBuilds(e) {
     const T = this.teams[e.team], wet = this.hasWater;
-    return (e.def.builds || []).filter(id => { const d = getDef(id, e.f); if (!d || /_t[234]$/.test(id) || d.tier > T.tech) return false; if (d.placement === 'vent') return this.hasVents; return wet || !(d.placement === 'water' || d.placement === 'shore'); });
+    return (e.def.builds || []).filter(id => { const d = getDef(id, e.f); if (!d || /_t[234]$/.test(id) || d.tier > T.tech) return false; if (d.placement === 'vent') return this.hasVents; return wet || !(d.placement === 'water' || d.placement === 'shore' || this.seaOnly(d)); });
   }
   // does this side know about that building (own, in sight now, or seen before)
   knows(team, o) { return o.team === team || this.teams[team].vis[this.cell(o.x, o.z)] === 1 || !!(o.known & (1 << team)); }
@@ -333,7 +335,7 @@ export class Sim {
   // ---------- player commands ----------
   // The one door for everything a player does: c = {k: kind, ...plain data}, survives JSON. Whatever is not his, not there or not a number is dropped,
   // so a wrong, late or forged command can neither throw nor cheat. The same commands on the same ticks give the same match (tools/synctest.mjs).
-  //   order {ids, o, queue} · group {ids, type, x, z, queue} · ground {ids, pts, queue} · patrol {ids, x, z, first, queue} · launch {id, x, z}
+  //   order {ids, o, queue} · group {ids, type, x, z, queue} · ground {ids, pts, queue} · patrol {ids, x, z, first, queue} · launch / scan {id, x, z}
   //   make / unmake {id, unit, n} · upgrade {id} · power / stay / destroy {ids, on} · dismantle {ids, only} · unplan {x, z}
   cmd(team, c) {
     const q = this.checkCmd(team, c); if (!q) return false; this.cmds.push({t: this.tick, team, c: q});
@@ -343,6 +345,7 @@ export class Sim {
       case 'ground': this.orderGround(q.ids, q.pts, q.queue); return true;
       case 'patrol': this.addPatrol(q.ids, q.x, q.z, q.first, q.queue); return true;
       case 'launch': return this.launch(q.id, q.x, q.z);
+      case 'scan': return this.satScan(q.id, q.x, q.z);
       case 'make': return this.queueUnit(q.id, q.unit, q.n);
       case 'unmake': this.dequeueUnit(q.id, q.unit, q.n); return true;
       case 'upgrade': return this.startUpgrade(q.id);
@@ -356,8 +359,9 @@ export class Sim {
   // a clean copy of a command, or null
   checkCmd(team, c) {
     const T = Number.isInteger(team) ? this.teams[team] : null, W = this.w, num = v => typeof v === 'number' && Number.isFinite(v); if (!T || !T.alive || !c || typeof c !== 'object' || (this.over && !this.free)) return null;
-    const mine = id => { const e = typeof id === 'number' ? this.get(id) : null; return e && e.team === team ? e : null; }, own = l => Array.isArray(l) ? [...new Set(l.slice(0, 1000))].filter(mine) : [];
+    const mine = id => { const e = typeof id === 'number' ? this.get(id) : null; return e && e.team === team ? e : null; }, own = l => Array.isArray(l) ? [...new Set(l.slice(0, 6000))].filter(mine) : [];
     const px = v => clamp(v, W.x0, W.x0 + W.size) + 0, pz = v => clamp(v, W.z0, W.z0 + W.size) + 0, at = q => q && num(q.x) && num(q.z) ? {x: px(q.x), z: pz(q.z)} : null, k = c.k, queue = !!c.queue;
+    if (k === 'scan') { const e = mine(c.id), p = at(c); return e?.def.scan && p ? {k, id: c.id, ...p} : null; }
     if (k === 'unplan') { const p = at(c); return p && {k, ...p}; }
     if (k === 'launch' || k === 'make' || k === 'unmake' || k === 'upgrade') {
       const e = mine(c.id), p = k === 'launch' ? at(c) : null; if (!e || (k === 'launch' && !p)) return null; if (k === 'launch') return {k, id: c.id, ...p}; if (k === 'upgrade') return {k, id: c.id};
@@ -384,7 +388,7 @@ export class Sim {
   // a number for the whole state of the match: two sims that agree on it are in step
   stateHash() {
     let h = 0x811c9dc5 | 0; const F = HF, I = HI, n = v => { F[0] = v || 0; h = Math.imul(h ^ I[0], 0x01000193); h = Math.imul(h ^ (h >>> 13) ^ I[1], 0x5bd1e995); h ^= h >>> 15; }, s = v => { for (let i = 0; i < v.length; i++) h = Math.imul(h ^ v.charCodeAt(i), 0x01000193); };
-    n(this.tick); n(this.rs); n(this.nextId); n(this.pending.length); n(this.pathQ.length); n(this.nav.ver); n(this.over ? this.over.winner + 2 : 0);
+    n(this.unitCap); n(this.tick); n(this.rs); n(this.nextId); n(this.pending.length); n(this.pathQ.length); n(this.nav.ver); n(this.over ? this.over.winner + 2 : 0);
     for (const t of this.teams) { n(t.m); n(t.e); n(t.tech); n(t.kills); n(t.losses); }
     for (const e of this.list) {
       if (!e.alive) continue; n(e.id); n(e.team); s(e.type); n(e.x); n(e.y); n(e.z); n(e.yaw); n(e.vx); n(e.vz); n(e.hp); n(e.built); n(e.ammo); n(e.ammoP); n(e.tr); n(e.tp); n(e.sh); n(e.tgtT); n(e.off ? 1 : 0); n(e.upgrade ? e.upgrade.p + 1 : 0); n(e.path ? e.path.length + 1 : 0);
@@ -563,7 +567,9 @@ export class Sim {
   }
   isDeck(e) { return !!deckOf(e); }
   setStay(ids, on) { for (const id of ids) { const e = this.get(id); if (e?.def.air) { e.stay = on; e.idleT = on ? 0 : 9; } } } // on: keeps circling when idle
-  offers(f, id) { return !getDef(id, f.f)?.seaplane || seaNear(this, f); }
+  // sonar and submarine hunters are of no use on a map without water
+  seaOnly(d) { return d.sonar > 0 && !d.radar && d.sonar < 5000 && ['coastal_sonar', 'sonar_vehicle', 'depth_cannon', 'heavy_depth_cannon', 'torpedo_plane'].includes(d.id); }
+  offers(f, id) { if (!this.hasWater && this.seaOnly(getDef(id, f.f) || {})) return false; return !getDef(id, f.f)?.seaplane || seaNear(this, f); }
   queueUnit(fid, id, n = 1) {
     const f = this.get(fid); if (!f || !f.def.factory || !f.def.produces.includes(id) || !this.offers(f, id)) return false;
     for (let i = 0; i < n; i++) if (f.queue.length < 60) f.queue.push(id);
@@ -1112,7 +1118,7 @@ export class Sim {
     if (!f.queue.length) return;
     const t = this.teams[f.team], id = f.queue[0], d = getDef(id, f.f);
     if (!d) { f.queue.shift(); return; }
-    if (t.units >= UNIT_CAP) { f.capped = true; if (this.human(f.team) && this.t - (t.capT ?? -99) > 60) { t.capT = this.t; this.msg(f.team, `Unit limit reached (${UNIT_CAP}): factories wait until there is room`, 'warn'); } return; }
+    if (t.units >= this.unitCap) { f.capped = true; if (this.human(f.team) && this.t - (t.capT ?? -99) > 60) { t.capT = this.t; this.msg(f.team, `Unit limit reached (${t.units}/${this.unitCap}): factories wait until there is room`, 'warn'); } return; }
     f.capped = false;
     if (f.out) { const o = this.get(f.out); if (o?.leave && o.leave.f === f.id) return; f.out = 0; } // the assembly bay is still in use
     if (!d.air) {
@@ -1120,8 +1126,10 @@ export class Sim {
       if (!this.exitOf(f, d)) { f.exitT = this.t + 1; this.noExit(f); return; }
     }
     // units are assembled inside: they appear on the bay floor and only leave when they are finished
-    f.queue.shift(); const p = this.bayOf(f, d), u = this.spawn(f.team, id, p.x, p.z, 0); u.yaw = u.pyaw = f.yaw; u.y = u.py = d.sea ? (d.domain === 'sub' ? -1 : 0) : p.y; u.from = f.id; f.prod = u.id;
+    f.queue.shift(); const p = this.bayOf(f, d), u = this.spawn(f.team, id, p.x, p.z, 0); t.units++; u.yaw = u.pyaw = f.yaw; u.y = u.py = d.sea ? (d.domain === 'sub' ? this.penY(f, u, p) : 0) : p.y; u.from = f.id; f.prod = u.id;
   }
+  // a submarine is built on the floor of its yard, or on the ground where the sea is less deep
+  penY(f, u, p) { return Math.min(-.6, Math.max(p.y, this.ground(p.x, p.z) + .2) - this.hullOf(u.type, u.f, u.def.size)[4]); }
   noExit(f) { if (this.human(f.team) && this.t - (f.blockMsg ?? -99) > 25) { f.blockMsg = this.t; this.msg(f.team, `${f.def.label}: no way out for new units`, 'warn'); } }
   // where a unit of this kind is assembled inside a factory: on the bay floor, clear of the rear wall (factory_bays.js)
   bayOf(f, d) { const b = baySpot(f.type, d?.size || 0), k = f.fit || 1, s = Math.sin(f.yaw), c = Math.cos(f.yaw); return {x: f.x + (b[0] * c + b[2] * s) * k, y: f.y + b[1] * k, z: f.z + (b[2] * c - b[0] * s) * k}; }
@@ -1360,7 +1368,7 @@ export class Sim {
       e.front = front; avo = clamp(avo, -1, 1) * (nav.tight[L][nav.cj(e.z) * nav.n + nav.ci(e.x)] === 2 ? .4 : .95); e.avo = (e.avo || 0) + (avo - (e.avo || 0)) * Math.min(1, dt * 6); if (Math.abs(e.avo) < .01) e.avo = 0;
       // stay out of building walls (hull radius, not just the centre)
       const cell = nav.cj(e.z) * nav.n + nav.ci(e.x); if (!eSub && !e.esc && (nav.tight[L][cell] || d.size > 16)) { if ((tick + e.id) % 2 === 0) { let wx = 0, wz = 0; this.near(e.x, e.z, r + 26, o => {
-        if (o.def.kind !== 'building' || o.def.mine || o.wet !== (e.layer === 'sea') && o.def.placement !== 'shore') return;
+        if (o.def.kind !== 'building' || o.def.mine || o.def.under || o.wet !== (e.layer === 'sea') && o.def.placement !== 'shore') return;
         const [w, dd] = this.fp(o), bx = e.x - o.x, bz = e.z - o.z, ox = w / 2 + d.size * .3 - Math.abs(bx), oz = dd / 2 + d.size * .3 - Math.abs(bz); if (ox <= 0 || oz <= 0) return;
         const st = Math.min(6, Math.min(ox, oz) * 3), wp = going && e.path?.[0], al = Math.min(2, d.speed * .25), along = (c, half, to) => !wp ? 0 : (Math.abs(to) > half + d.size * .5 ? Math.sign(to) : Math.sign(c || 1)) * al; // out, and along the wall towards the next waypoint
         if (ox < oz) { wx += Math.sign(bx || 1) * st; wz += along(bz, dd / 2, wp ? wp[1] - o.z : 0); } else { wz += Math.sign(bz || 1) * st; wx += along(bx, w / 2, wp ? wp[0] - o.x : 0); }
@@ -1382,12 +1390,12 @@ export class Sim {
   shipR(e, x, z) { const s = Math.sin(e.yaw), c = Math.cos(e.yaw), h = this.hullOf(e.type, e.f, e.def.size), a = Math.abs(x * s + z * c), b = Math.abs(x * c - z * s); return a * e.def.size * .5 + b * Math.max(e.def.size * .12, h[3]); }
   // how far the keel would be in the sea floor at (x, z), in metres (0.5 m of water under the keel are kept)
   aground(e, x, z) { const d = e.def, need = this.hullOf(e.type, e.f, d.size)[4] - (d.domain === 'sub' ? 1.6 : .5), sn = Math.sin(e.yaw), cs = Math.cos(e.yaw), h = d.size * .5, w = Math.max(d.size * .16, this.hullOf(e.type, e.f, d.size)[3] * .8); let m = -99; for (const [v, u] of keelPts(h, w)) m = Math.max(m, this.ground(x + sn * v + cs * u, z + cs * v - sn * u) - need); return m; }
-  insideBuilding(e) { if (e.leave || e.def.air || e.layer === 'sub') return false; let f = false; this.near(e.x, e.z, 24, o => { if (o.def.kind !== 'building' || o.def.mine || o.wet !== (e.layer === 'sea')) return; const [w, d] = this.fp(o); if (Math.abs(e.x - o.x) < w / 2 - .5 && Math.abs(e.z - o.z) < d / 2 - .5) f = true; }); return f; }
+  insideBuilding(e) { if (e.leave || e.def.air || e.layer === 'sub') return false; let f = false; this.near(e.x, e.z, 24, o => { if (o.def.kind !== 'building' || o.def.mine || o.def.under || o.wet !== (e.layer === 'sea')) return; const [w, d] = this.fp(o); if (Math.abs(e.x - o.x) < w / 2 - .5 && Math.abs(e.z - o.z) < d / 2 - .5) f = true; }); return f; }
 
   // ---------- vision ----------
   updateVision() {
     const N = this.fogN, C = this.fogCell, x0 = this.w.x0, z0 = this.w.z0;
-    for (const t of this.teams) { t.vis.fill(0); t.radar.fill(0); t.sonar.fill(0); t.jam.fill(0); t.radarLo.fill(0); t.sonarLo.fill(0); t.fullRadar = false; t.fullSonar = false; }
+    for (const t of this.teams) { t.vis.fill(0); t.radar.fill(0); t.sonar.fill(0); t.jam.fill(0); (t.ping ??= new Uint8Array(t.sonar.length)).fill(0); t.radarLo.fill(0); t.sonarLo.fill(0); t.fullRadar = false; t.fullSonar = false; }
     const stamp = (arr, x, z, r) => {
       const ci = Math.floor((x - x0) / C), cj = Math.floor((z - z0) / C), R = Math.ceil(r / C), R2 = sq(r / C);
       for (let j = Math.max(0, cj - R); j <= Math.min(N - 1, cj + R); j++) {
@@ -1402,12 +1410,20 @@ export class Sim {
       if (!this.powered(e)) continue; // switched off
       if (t.eSat < .05 && d.upkeep.e && (d.radar || d.sonar || d.jam)) continue; // sensors go dark in a blackout
       if (d.jam) { let k = 1; for (const o of this.list) if (o.alive && o.team !== e.team && o.def.counterJam && o.built >= 1 && this.powered(o) && this.dist(e, o) < o.def.radar) k = 1 - o.def.counterJam; stamp(t.jam, e.x, e.z, d.jam * k); }
+      if (e.scanA && this.t < e.scanA.end) { stamp(t.vis, e.scanA.x, e.scanA.z, d.scan.radius); stamp(t.ping, e.scanA.x, e.scanA.z, d.scan.radius); }
       if (d.sweep) { const p = this.sweepPos(e); stamp(t.vis, p.x, p.z, d.sweep.radius); }
       if (d.radar) { if (d.radar > this.w.size * 1.5) t.fullRadar = true; else { stamp(t.radar, e.x, e.z, d.radar); if (low) stamp(t.radarLo, e.x, e.z, d.radar * low); } }
+      if (d.reveal) stamp(t.ping, e.x, e.z, d.reveal);
       if (d.sonar) { if (d.sonar > this.w.size * 1.5) t.fullSonar = true; else { stamp(t.sonar, e.x, e.z, d.sonar); if (low) stamp(t.sonarLo, e.x, e.z, d.sonar * low); } }
     }
     for (const e of this.list) if (e.def.kind === 'building') { const c = this.cell(e.x, e.z); for (const t of this.teams) if (t.vis[c]) e.known |= 1 << t.i; }
     for (const t of this.teams) { const s = t.seen, v = t.vis; for (let i = 0; i < s.length; i++) if (v[i]) s[i] = 1; }
+  }
+  // satellite scan of a chosen place: full sight there for a while, also under water and behind jammers
+  canScan(e) { return !!e?.alive && e.built >= 1 && !!e.def.scan && this.powered(e) && this.t >= (e.scanT || 0) && this.teams[e.team].e >= e.def.scan.e; }
+  satScan(id, x, z) {
+    const e = this.get(id); if (!this.canScan(e)) return false; const q = e.def.scan; this.teams[e.team].e -= q.e; e.scanA = {x, z, t0: this.t, end: this.t + q.time}; e.scanT = this.t + q.time + q.cool;
+    this.emit({k: 'scan', id: e.id, team: e.team, x, z, r: q.radius}); return true;
   }
   // satellite sight circle: runs along rows across the whole map once per period
   sweepPos(e) { const w = this.w, q = e.def.sweep, rows = Math.max(1, Math.round(w.size / (q.radius * 1.7))), u = ((this.t + e.id * 7) / q.period % 1) * rows, r = Math.floor(u), k = u - r; return {x: w.x0 + (r & 1 ? 1 - k : k) * w.size, z: w.z0 + (r + .5) / rows * w.size, r: q.radius}; }
@@ -1416,6 +1432,7 @@ export class Sim {
   detect(team, e) {
     if (e.team === team || e.launching && e.def.kind === 'unit') return 2; const t = this.teams[team], c = this.cell(e.x, e.z), quiet = e.def.kind === 'unit' && this.perks[e.team].work_signature, SO = quiet ? t.sonarLo : t.sonar, RA = quiet ? t.radarLo : t.radar;
     if (e.def.mine) return t.sonar[c] || t.fullSonar || this.nearOwn(team, e, 14) ? 2 : 0;
+    if (e.layer === 'sub' && t.ping?.[c]) return 2; // strong sonar close by: seen in full, also when it lies still
     if (e.layer === 'sub') { const k = 1 - (e.def.stealth || 0); if (SO[c] && !(e.def.lieStill && e.speedNow < .3) || t.fullSonar) return t.vis[c] && this.nearOwn(team, e, 80 * k) ? 2 : 1; return t.vis[c] && this.nearOwn(team, e, 60 * k) ? 2 : 0; }
     if (e.layer === 'sea' && e.def.air && !this.nearOwn(team, e, 130)) return SO[c] || t.fullSonar ? 1 : 0; // a seaplane lying low on the water is easy to overlook
     if (t.vis[c]) return 2;
@@ -1447,7 +1464,7 @@ export class Sim {
     const y0 = e.y + e.def.size * .4, y1 = this.aimY(t), D = this.dist(e, t), dx = t.x - e.x, dz = t.z - e.z, r0 = e.def.size * .5 + 2, r1 = D - t.def.size * .5 - 3, H = b.arc === 'flat' ? b.g * b.T * b.T * .5 : 0;
     for (let q = r0; q < r1; q += 5) { const u = q / D; if (this.surf(e.x + dx * u, e.z + dz * u) > y0 + (y1 - y0) * u + H * u * (1 - u) + 1) return false; }
     if (e.def.kind === 'building' || e.def.size >= 18) return true;
-    if (this.t - (this.bigT ?? -9) > .5) { this.bigT = this.t; this.bigs = this.list.filter(o => o.alive && o.def.kind === 'building' && o.built > .5 && Math.min(...this.fp(o)) >= 15 && !/airfield/.test(o.type)); }
+    if (this.t - (this.bigT ?? -9) > .5) { this.bigT = this.t; this.bigs = this.list.filter(o => o.alive && o.def.kind === 'building' && o.built > .5 && Math.min(...this.fp(o)) >= 15 && !/airfield|seaplane_base/.test(o.type)); }
     for (const o of this.bigs) {
       if (o === t || !o.alive) continue; const [w2, d2] = this.fp(o), a = w2 / 2 - 1.5, c = d2 / 2 - 1.5; if (Math.abs(e.x - o.x) < a && Math.abs(e.z - o.z) < c) continue;
       let lo = 0, hi = 1; for (const [p, v, h] of [[e.x - o.x, dx, a], [e.z - o.z, dz, c]]) { if (Math.abs(v) < 1e-6) { if (Math.abs(p) > h) hi = -1; continue; } const m = (-h - p) / v, n = (h - p) / v; lo = Math.max(lo, Math.min(m, n)); hi = Math.min(hi, Math.max(m, n)); }
@@ -1556,7 +1573,7 @@ export class Sim {
     if (/plasma/.test(ty)) return {T: dd / 95, g: 0, arc: 'flat'};
     return {T: dd / 125, g: 9, arc: 'flat'};
   }
-  aimY(t) { return t.y + (t.def.air && t.down !== 1 ? 0 : t.layer === 'sub' && t.def.domain === 'sub' ? 0 : t.def.kind === 'building' ? Math.min(4, t.def.size * .25) : Math.min(4, t.def.size * .3)); }
+  aimY(t) { return t.def.under ? Math.max(-3, this.ground(t.x, t.z) + 1) : t.y + (t.def.air && t.down !== 1 ? 0 : t.layer === 'sub' && t.def.domain === 'sub' ? 0 : t.def.kind === 'building' ? Math.min(4, t.def.size * .25) : Math.min(4, t.def.size * .3)); }
   solve(e, w, t) {
     const b = this.ball(e, w, t), lead = b.arc === 'beam' || b.arc === 'home' ? 0 : w.far ? Math.min(6, b.T) : b.T, x = t.x + (t.vx || 0) * lead, z = t.z + (t.vz || 0) * lead, dh = Math.max(1, Math.hypot(x - e.x, z - e.z));
     const dy = this.aimY(t) - (e.y + e.def.size * .4), pitch = b.arc === 'home' ? Math.atan2(dy, dh) + (w.torp ? 0 : .15) : b.arc === 'beam' ? Math.atan2(dy, dh) : Math.atan2(dy / b.T + .5 * b.g * b.T, dh / b.T);

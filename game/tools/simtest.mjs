@@ -13,7 +13,7 @@ D.setEconomy(E); D.clearDefCache();
 export function seedRandom(s) { let a = s >>> 0; Math.random = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const worlds = {};
 export function world(id) { if (!worlds[id]) { const l = W.loadWorld(id, M, {}); worlds[id] = l.world; } return worlds[id]; }
-export function make(map, seed = 1, o = {}) { seedRandom(seed); const w = world(map); return new S.Sim({...w, trees: (w.trees || []).map(t => ({...t}))}, [{faction: o.f0 || 'a', name: 'A'}, {faction: o.f1 || 'v', name: 'V'}], {mode: o.mode || 'commander', bonus: o.bonus}); }
+export function make(map, seed = 1, o = {}) { seedRandom(seed); const w = world(map); return new S.Sim({...w, trees: (w.trees || []).map(t => ({...t}))}, [{faction: o.f0 || 'a', name: 'A'}, {faction: o.f1 || 'v', name: 'V'}], {mode: o.mode || 'commander', bonus: o.bonus, unitCap: o.unitCap}); }
 export {S, A, D, W, E, M};
 globalThis.T = {S, A, D, W, E, M, make, world, seedRandom, tmp};
 if (arg('script')) { await import(pathToFileURL(path.resolve(arg('script'))).href); process.exit(process.exitCode || 0); }
@@ -24,7 +24,7 @@ for (const map of maps) for (let seed = 1; seed <= seeds; seed++) {
   const probs = new Map(), note = k => probs.set(k, (probs.get(k) || 0) + 1);
   const t0 = Date.now(); let sim, tiers = [[0], [0]], watch = new Map(), maxStep = 0, types = new Set();
   try {
-    const B = A.DIFFICULTY[diff].bonus; sim = make(map, seed, {mode: arg('mode', 'commander'), bonus: [B, B], f0: seed & 1 ? 'a' : 'v', f1: seed & 1 ? 'v' : 'a'});
+    const B = A.DIFFICULTY[diff].bonus; sim = make(map, seed, {mode: arg('mode', 'commander'), bonus: [B, B], unitCap: +arg('cap') || undefined, f0: seed & 1 ? 'a' : 'v', f1: seed & 1 ? 'v' : 'a'});
     const ais = [new A.AI(sim, 0, diff), new A.AI(sim, 1, diff)];
     const N = Math.round(mins * 60 / S.STEP);
     for (let i = 0; i < N && !sim.over; i++) {

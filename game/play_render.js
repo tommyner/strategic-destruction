@@ -2,6 +2,7 @@
 // and turns sim events into fx.js effects and sounds. Reads the sim, never changes game rules.
 import {deckOf} from './play_land.js';
 import {badge, icons} from './ui_glyphs.js';
+import {Sats} from './play_sat.js';
 import * as THREE from 'three';
 import {treeMeshes} from './play_world.js';
 import {U as FOW, patchFogOfWar} from './play_fow.js';
@@ -22,6 +23,8 @@ function padTex() {
   const t = new THREE.DataTexture(d, N, N); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 const deckV = new THREE.Vector3();
+// what the own satellites look at right now
+const watched = (s, team) => { const l = []; for (const e of s.list) if (e.team === team && e.alive && e.built >= 1 && (e.def.sweep || e.scanA)) { if (e.scanA && s.t < e.scanA.end) { const q = e.scanA; l.unshift({x: q.x, z: q.z, y: s.surf(q.x, q.z), r: e.def.scan.radius, k: Math.min(1, (s.t - q.t0) * 1.5, (q.end - s.t) * 1.5), scan: true}); } if (e.def.sweep && s.powered(e)) { const q = s.sweepPos(e); l.push({x: q.x, z: q.z, y: s.surf(q.x, q.z), r: q.r, k: 1}); } } return l; };
 export class View {
   constructor(o) {
     Object.assign(this, o); // renderer, scene, camera, sim, bank, fx, snd, team, overlay (canvas), worldLoad
@@ -29,12 +32,12 @@ export class View {
     this.rs = new Map(); this.screen = new Map(); this.selected = new Set(); this.hover = 0; this.reveal = false; this.time = 0;
     // team / selection rings
     const rg = new THREE.RingGeometry(.89, 1, 40).rotateX(-Math.PI / 2);
-    this.rings = new THREE.InstancedMesh(rg, new THREE.MeshBasicMaterial({transparent: true, opacity: .85, depthWrite: false, toneMapped: false}), 700);
+    this.rings = new THREE.InstancedMesh(rg, new THREE.MeshBasicMaterial({transparent: true, opacity: .85, depthWrite: false, toneMapped: false}), this.maxRing = Math.max(700, s.unitCap * 2 + 400));
     this.rings.frustumCulled = false; this.rings.count = 0; this.rings.renderOrder = 3; this.rings.setColorAt(0, WHITE); this.scene.add(this.rings);
     // soft pads in the team colour under every unit: they lift it off the ground and say whose it is
-    this.pads = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({alphaMap: padTex(), transparent: true, opacity: .46, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2}), 700);
+    this.pads = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({alphaMap: padTex(), transparent: true, opacity: .46, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2}), this.maxRing);
     this.pads.frustumCulled = false; this.pads.count = 0; this.pads.renderOrder = 1; this.pads.setColorAt(0, WHITE); this.scene.add(this.pads);
-    this.domes = new Map(); this.proj = new Map(); this.strikes = new Map(); this.pings = []; this.nanos = 0; this.maxNano = 44; this.rate = 1;
+    this.sats = new Sats(this.scene); this.domes = new Map(); this.proj = new Map(); this.strikes = new Map(); this.pings = []; this.nanos = 0; this.maxNano = 44; this.rate = 1;
     // trees (fallback map features)
     this.trees = treeMeshes((this.worldLoad.trees || []).map(t => ({...t, y: s.surf(t.x, t.z)}))); this.scene.add(this.trees.group);
     // fog of war plane following the terrain
@@ -53,7 +56,7 @@ export class View {
     this.lastSnd = {};
   }
   dispose() {
-    FOW.on.value = 0; this.ups.dispose(); this.blds.dispose(); this.found.dispose();
+    FOW.on.value = 0; this.ups.dispose(); this.blds.dispose(); this.found.dispose(); this.sats.dispose();
     for (const m of this.domes.values()) this.fx.removeDome?.(m); this.domes.clear();
     for (const o of [this.rings, this.pads, this.fogMesh, this.trees.group]) { this.scene.remove(o); o.geometry?.dispose?.(); if (o.isInstancedMesh) o.dispose(); }
     this.pads.material.alphaMap?.dispose(); this.fogTex.dispose();
@@ -179,7 +182,7 @@ export class View {
       else if (k < 1 && scr.on && cd < 420 && this.blds.show(e, tmpV2.set(Pv.x, Pv.y - base, Pv.z), Q.setFromEuler(E), this.time, look)) { /* drawn as blueprint + rising model */ }
       else if (inView) bank.add(p, Mb, mats, col, cd > 460, e.team);
       // team / selection rings
-      if (nr < 700 && np < 700 && (d.kind === 'unit' ? k >= 1 && !(e.leave && !e.leave.out) : this.selected.has(e.id)) && scr.on) {
+      if (nr < this.maxRing && np < this.maxRing && (d.kind === 'unit' ? k >= 1 && !(e.leave && !e.leave.out) : this.selected.has(e.id)) && scr.on) {
         const sel = this.selected.has(e.id), rr = Math.max(2.5, p.r * r.zm * (d.kind === 'building' ? 1.15 : .75)) * (sel ? 1.1 : 1);
         const gy = d.air ? s.surf(e.x, e.z) + .4 : d.domain === 'sub' || e.layer === 'sub' ? .3 : Math.max(e.y, d.domain === 'sea' ? 0 : -999) + .35;
         const half = d.kind === 'unit' && p.r > 6 ? Math.min(rr, Math.max(rr * .34, Math.max(Math.abs(p.box.min.x), p.box.max.x) * p.s * r.zm * 1.25 + .8)) : rr; // a long hull gets an oval ring
@@ -190,7 +193,7 @@ export class View {
       }
       this.support(e, r, d, cd < 700 && scr.front && Math.abs(scr.nx) < 1.7 && Math.abs(scr.ny) < 1.7);
     }
-    this.ups.end(s, this.time); this.blds.end(s); this.found.update(s, dt, e => this.reveal || e.team === this.team || this.vis(e) === 2 || this.mem.has(e.id));
+    this.sats.update(watched(s, this.team), this.time); this.ups.end(s, this.time); this.blds.end(s); this.found.update(s, dt, e => this.reveal || e.team === this.team || this.vis(e) === 2 || this.mem.has(e.id));
     // enemy buildings seen earlier stay on the map (dimmed) until their ground is seen again without them
     for (const [id, q] of this.mem) {
       if (this.reveal) break; const e = s.get(id); if (s.teams[this.team].vis[q.cell]) { if (!e) this.mem.delete(id); if (!e || this.vis(e) === 2) continue; }
@@ -359,9 +362,11 @@ export class View {
     if (ui?.nodes) for (const n of ui.nodes) this.ring(n.x, n.z, n.free ? 9 : 5, n.free ? '#5fe07a' : 'rgba(255,90,74,.5)', null, n.free ? 2 : 1.2);
     // strategic strikes: target circle and countdown
     for (const q of s.strikes) if (q.doom || q.team === this.team || this.reveal) { const left = Math.max(0, q.hit - s.t); this.ring(q.x, q.z, q.aoe, '#ff3b2a', [12, 8], 2.5); this.ring(q.x, q.z, q.aoe * (left % 1), '#ff3b2a99', null, 1.5); this.label(q.x, q.z, `${q.doom ? 'DOOMSDAY' : 'Missile'} ${Math.ceil(left)} s`, '#ff8a7a'); }
+    if (ui?.scan) { this.ring(ui.scan.x, ui.scan.z, ui.scan.r, '#8cdcff', [12, 8], 2.5); this.label(ui.scan.x, ui.scan.z, 'Click to scan', '#bfeeff'); }
     if (ui?.strike) { this.ring(ui.strike.x, ui.strike.z, ui.strike.aoe, '#ff3b2a', [12, 8], 2.5); this.label(ui.strike.x, ui.strike.z, ui.strike.why || 'Click to launch', '#ff8a7a'); }
     // satellite sight circle of the own side
     for (const e of s.list) if (e.team === this.team && e.alive && e.built >= 1 && e.def.sweep && s.powered(e)) { const q = s.sweepPos(e); this.ring(q.x, q.z, q.r, 'rgba(140,220,255,.35)', [6, 8], 1.2); }
+    for (const e of s.list) if (e.scanA && e.team === this.team && e.alive && s.t < e.scanA.end) { const q = e.scanA, r = e.def.scan.radius, u = (s.t - q.t0) * .4 % 1; this.ring(q.x, q.z, r, '#8cdcff', null, 2); this.ring(q.x, q.z, r * u, `rgba(140,220,255,${(.6 * (1 - u)).toFixed(2)})`, null, 1.5); this.label(q.x, q.z, `Scan ${Math.ceil(q.end - s.t)} s`, '#bfeeff', 14); }
     // ordered but not begun: outlines, while a builder is selected or something is being placed
     if (ui?.place || [...this.selected].some(i => s.get(i)?.def.builder)) { if (!(this.planT > this.time - .3 && this.planT <= this.time)) { this.planT = this.time; this.planL = s.plans(this.team); } for (const q of this.planL) this.outline(q, 'rgba(255,210,74,.07)', 'rgba(255,210,74,.75)', dpr); }
     // on its way out: a red cross and the seconds left, or how far the dismantling is
@@ -424,6 +429,7 @@ export class View {
         if (ev.k === 'land') { if (!fast && near(ev) && seen(ev.x, ev.z)) { const sz = Math.min(2.2, (s.get(ev.id)?.def.size || 12) / 16); if (s.ground(ev.x, ev.z) < -1 && ev.y < .6) fx.splash?.(new V3(ev.x, 0, ev.z), sz * .7); else if (ev.y - s.surf(ev.x, ev.z) < 1) fx.dust?.(new V3(ev.x, ev.y, ev.z), sz * .6); } continue; }
         if (ev.k === 'power') { const e = s.get(ev.id); if (e && ev.on && !fast && near(e) && seen(e.x, e.z)) { fx.setSide?.(e.f); fx.sparks?.(new V3(e.x, e.y + e.def.size * .4, e.z), 8); } continue; }
         if (ev.k === 'clear') { this.worldLoad.veg?.clear(ev.x, ev.z, ev.w, ev.d); continue; }
+        if (ev.k === 'scan') { if (ev.team === this.team) { this.pings.push({x: ev.x, z: ev.z, t: this.time}); this.snd?.ui?.('ping'); } continue; }
         if (ev.k === 'alert') { if (ev.team === this.team) this.pings.push({x: ev.x, z: ev.z, t: this.time}); continue; }
         if (ev.k === 'done') { const d = s.get(ev.id)?.def; if (ev.team === this.team && d && (d.tier >= 3 || d.builder)) this.onMsg?.(`${d.label} ready`, 'good'); continue; }
         if (ev.k === 'unfeature') { const f = this.featureIdx?.get(ev.id); if (f != null) (this.worldLoad.veg || this.trees).hide(f); continue; }

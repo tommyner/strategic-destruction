@@ -163,11 +163,11 @@ export function bake(root, def) {
 }
 
 export class ModelBank {
-  constructor(scene, catalogs, getDef) {
+  constructor(scene, catalogs, getDef, maxShade = 1200) { // maxShade: most contact shadows at once (units and buildings of both sides)
     this.scene = scene; this.getDef = getDef; this.cat = new Map(); this.protos = new Map(); this.ghosts = new Map();
     for (const c of catalogs) for (const e of c || []) if (e?.id) this.cat.set(e.id, e);
     // soft contact shadows: one dark patch under every building and ground unit, so nothing seems to float
-    this.shade = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color: 0x0a0e16, alphaMap: contactTex(), transparent: true, opacity: .42, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6}), 1200);
+    this.shade = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color: 0x0a0e16, alphaMap: contactTex(), transparent: true, opacity: .42, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6}), this.maxShade = maxShade);
     this.shade.frustumCulled = false; this.shade.count = 0; this.shade.renderOrder = 1; this.shade.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(this.shade); this.nShade = 0;
     this.ghostOk = new THREE.MeshBasicMaterial({color: 0x52ff8a, transparent: true, opacity: .42, depthWrite: false});
     this.ghostBad = new THREE.MeshBasicMaterial({color: 0xff4a3a, transparent: true, opacity: .42, depthWrite: false});
@@ -231,7 +231,7 @@ export class ModelBank {
   add(p, body, mats, col, far = false, team = -1) {
     const row = rowOf(team, p.f); // whose paint: a team of the match, or the colour of the faction
     this.ensure(p, p.n + 1); p.n++;
-    if (!far && p.contact && this.nShade < 1200) this.shade.setMatrixAt(this.nShade++, tmpA.multiplyMatrices(body, p.contact));
+    if (!far && p.contact && this.nShade < this.maxShade) this.shade.setMatrixAt(this.nShade++, tmpA.multiplyMatrices(body, p.contact));
     const dim = col.g < .8 && col.g < col.b * 1.4;
     for (const m of p.meshes) {
       const u = m.userData; if (far && u.ol) continue; const i = u.n++;

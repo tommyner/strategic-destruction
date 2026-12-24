@@ -15,7 +15,7 @@ export function yard(f, id, fn) {
     u.openDoors = o => { boom.position.y = -o * (3.2 + t); }; u.openDoors(0);
   }
   u.footprint = [F, F]; u.exit = {x: 0, y, z: h2 - 2}; u.bay = {x: 0, y, z: Math.max(0, b.back + 2)};
-  u.nanos = [-1, 1].flatMap(s => [-1, 1].map(q => ({x: s * W * .36, y: H + y + .5, z: q * F * .16})));
+  u.nanos = [-1, 1].flatMap(s => [-1, 1].map(q => ({x: s * W * .36, y: y < -2 ? -.9 : H + y + .5, z: q * F * .16})));
   const L = c.anim; u.anim = s => { for (const a of L) a(s); }; return g;
 }
 // floor plate with a notch for the ramp

@@ -15,14 +15,14 @@ const waterIn = (s, d, r) => { const w = s.w; let best = null, bh = 0; for (let 
     ok(r?.ok, 'place ' + id); if (!r?.ok) continue; const b = s.spawn(0, id, r.x, r.z, 0); b.yaw = r.yaw || 0; s.level(b); b.built = .999; s.finishBuild(b); ok(b.built === 1 && Number.isFinite(b.y), 'finish ' + id); run(s, .3); s.kill(b, true); run(s, .05);
   }
 }
-for (const f of ['a', 'v']) for (const fam of ['bot_lab', 'tank_factory', 'airfield', 'sub_yard', 'naval_platform']) {
-  const s = open('mirror_lake', {f0: f, f1: f === 'a' ? 'v' : 'a'}), sea = waterAt(s, -6, 70), home = s.w.starts[0], wet = /sub|naval/.test(fam), r = s.findSpot(0, fam + '_t1', wet ? sea.x : home.x + 40, wet ? sea.z : home.z + 40, 460); ok(r, 'site ' + fam); if (!r) continue;
+for (const f of ['a', 'v']) for (const fam of ['bot_lab', 'tank_factory', 'airfield', 'sub_yard', 'naval_platform', 'seaplane_base']) {
+  const s = open('mirror_lake', {f0: f, f1: f === 'a' ? 'v' : 'a'}), sea = waterAt(s, -6, 70), home = s.w.starts[0], wet = /sub|naval|sea/.test(fam), r = s.findSpot(0, fam + '_t1', wet ? sea.x : home.x + 40, wet ? sea.z : home.z + 40, 460); ok(r, 'site ' + fam); if (!r) continue;
   const b = s.spawn(0, fam + '_t1', r.x, r.z, 1); s.markBuilding(b, -1); b.yaw = r.yaw; s.markBuilding(b, 1); s.level(b); run(s, .2);
   const line = tag => { const fw = s.fwd(b); b.rally = {x: b.x + fw[0] * 110, z: b.z + fw[1] * 110};
     for (const u of b.def.produces) { b.queue = [u]; let n = null; run(s, .2); n = s.get(b.prod); ok(n, `${f} ${tag} starts ${u} (queue ${b.queue}, blocked ${b.blockedT})`); if (!n) continue; n.built = .9999; run(s, 26); const dd = Math.hypot(n.x - b.x, n.z - b.z); ok(n.alive && (n.def.air || (dd > 28 && !s.insideBuilding(n))), `${f} ${u} leaves ${tag} (dist ${dd | 0}, stall ${n.stallT.toFixed(1)})`); s.kill(n, true); run(s, .1); } };
   line(fam + '_t1');
-  for (const t of [2, 3, 4]) { const done = s.startUpgrade(b.id); ok(done, `upgrade ${fam} T${t} ${f}`); if (done) { b.upgrade.p = .9999; run(s, .5); line(b.type); } }
-  ok(b.type === fam + '_t4', fam + ' reached T4');
+  for (const t of fam === 'seaplane_base' ? [2, 3] : [2, 3, 4]) { const done = s.startUpgrade(b.id); ok(done, `upgrade ${fam} T${t} ${f}`); if (done) { b.upgrade.p = .9999; run(s, .5); line(b.type); } }
+  ok(b.type === fam + (fam === 'seaplane_base' ? '_t3' : '_t4'), fam + ' reached the top');
 }
 // 2. every armed unit and turret hits something it should hit; every projectile event is finite
 {

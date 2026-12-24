@@ -1,5 +1,34 @@
 # What changed
 
+## v0.8.4 (December 24, 2026)
+**New at sea**
+- Seaplane base (tier 1 to 3): a factory that floats on open water and builds planes. Tier 1 makes a builder plane, the new seaplane fighter, the patrol seaplane and the torpedo plane; tier 2 adds the advanced builder plane, sonar plane and torpedo seaplane; tier 3 adds the flying boat.
+- Seaplane fighter: a fighter against aircraft that lands on the water between flights.
+- Submarine yards now lie under water, with new models for all four tiers. Buoys and a mast show where yours is. Ships sail over them. Only sonar finds them, and only torpedoes and depth charges hit them. They need water at least 4.5 m deep.
+- More sonar: coastal sonar (stands on land or water), sonar truck, sonar boat and sonar plane.
+- Strong sonar now reveals: enemy submarines close by are shown in full, also when they lie still. Further out they stay dots.
+
+**New elsewhere**
+- Cataclysm cannon (tier 4): the most powerful cannon in the game. It reaches across every map, one shell does 32,000 damage in a 120 m circle, and every shot takes 180,000 energy. Shields and anti-missile batteries can stop the shell.
+- Satellite scan: select a satellite uplink or orbital network, press L and click a place on the map or minimap. Everything there is shown for 16 to 22 seconds, even under water and behind jammers. Costs energy and needs a pause afterwards.
+- The satellites are now visible in the sky with a pale beam, and they see a wider circle and cross the map faster.
+- Unit limit per side: choose 100 to 2000 before each match (150 is the usual). The number of units and the limit are shown beside the clock.
+
+**Changed**
+- The upgrade button of a factory now says which units the next tier adds. The tier 4 submarines (Apex and Nuclear) are found this way: they need the tier 4 submarine yard.
+- Big guns show how far their energy charge is.
+- Sonar and submarine hunters are no longer offered on maps without water.
+- Computer players build the seaplane base, the sonars and the Cataclysm cannon, and use the satellite scan.
+
+**Known faults**
+- Very high unit limits need a fast computer: with 1000 units per side in battle there is almost no room left at normal speed, 1500 and 2000 are not timed yet.
+- Computer players rarely fill a high limit; their number of factories holds them back.
+- Matches between two computer players often have no winner after 22 minutes.
+- Heavy and nuclear submarines still reach further than the heavy depth cannon.
+- Radar and jammer vehicles sometimes get stuck behind an army.
+- The ground can change a little around buildings on slopes, mostly on Coral Atolls.
+- Computer players do not use the new economy upgrades yet.
+
 ## v0.8.3 (December 24, 2026)
 **New**
 - Depth charge cannon (tier 1): a turret on land that throws depth charges on submarines up to 250 m out. It has its own sonar.

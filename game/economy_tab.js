@@ -14,7 +14,7 @@ const GROUPS = {
   factory: ['Factories', '#e0c38a'], defence: ['Defences', '#ff7f7f'], sensor: ['Sensors', '#9fe8ff'], eco: ['Economy', '#f2d16b']
 };
 const GK = Object.keys(GROUPS);
-const FAMILIES = [['commander', 'Commander'], ['bot_lab', 'Bot lab'], ['tank_factory', 'Tank factory'], ['airfield', 'Airfield'], ['sub_yard', 'Sub yard (water)'], ['naval_platform', 'Naval platform (water)']];
+const FAMILIES = [['commander', 'Commander'], ['bot_lab', 'Bot lab'], ['tank_factory', 'Tank factory'], ['airfield', 'Airfield'], ['seaplane_base', 'Seaplane base (water)'], ['sub_yard', 'Sub yard (water)'], ['naval_platform', 'Naval platform (water)']];
 const TGT = {ground: 'G', sea: 'S', air: 'A', sub: 'U'};
 const TGTN = {ground: 'ground', sea: 'sea', air: 'air', sub: 'submarine'};
 
@@ -195,7 +195,7 @@ export default async function create(ctx) {
   });
 
   // ---------- long guns ladder ----------
-  const LONG = ['long_cannon', 'rapid_howitzer', 'lone_howitzer', 'rail_artillery', 'plasma_artillery', 'farreach_cannon', 'continental_cannon', 'highspan_cannon', 'worldspan_cannon'];
+  const LONG = ['long_cannon', 'rapid_howitzer', 'lone_howitzer', 'rail_artillery', 'plasma_artillery', 'farreach_cannon', 'continental_cannon', 'highspan_cannon', 'worldspan_cannon', 'cataclysm_cannon'];
   function renderGuns() {
     const f = S.fac === 'v' ? 'v' : 'a', all = LONG.map(i => E.stat(i, f)), mx = E.maxRange(all[all.length - 1]);
     gunEl.innerHTML = '<div class="guns">' + all.map(d => { const w = d.weapons[0], n = w.salvo || 1;

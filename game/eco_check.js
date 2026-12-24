@@ -52,9 +52,9 @@ for (const f of ['a', 'v']) {
 // every builder's items must fit where it can go
 const WET = ['water', 'any', 'node', 'shore'], DRY = ['land', 'any', 'node', 'vent', 'shore'];
 for (const [id, d] of Object.entries(D)) if (d.group === 'builder') for (const k of d.builds)
-  if (d.domain !== 'air' && !(['sea', 'sub'].includes(d.domain) ? WET : DRY).includes(D[k].placement) && k !== 'naval_platform_t1' /* built from the shore */) err(`${id}: cannot reach a site for ${k}`);
+  if (d.domain !== 'air' && !(['sea', 'sub'].includes(d.domain) ? WET : DRY).includes(D[k].placement) && !/^(naval_platform|seaplane_base)_t1$/.test(k) /* built from the shore */) err(`${id}: cannot reach a site for ${k}`);
 // long guns ordered by range for both factions, even Vex versus Aegis one step below
-const LONG = ['long_cannon', 'rapid_howitzer', 'lone_howitzer', 'rail_artillery', 'plasma_artillery', 'farreach_cannon', 'continental_cannon', 'highspan_cannon', 'worldspan_cannon'];
+const LONG = ['long_cannon', 'rapid_howitzer', 'lone_howitzer', 'rail_artillery', 'plasma_artillery', 'farreach_cannon', 'continental_cannon', 'highspan_cannon', 'worldspan_cannon', 'cataclysm_cannon'];
 for (const f of ['a', 'v']) for (let i = 1; i < LONG.length; i++) if (!(E.maxRange(E.stat(LONG[i], f)) > E.maxRange(E.stat(LONG[i - 1], f)))) err(`long guns out of order: ${LONG[i]} ${f}`);
 
 // tier 1 anti-air: hits aircraft only, cheap, and every tier 1 builder (and factory) that should offer it does

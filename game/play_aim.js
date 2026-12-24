@@ -24,7 +24,7 @@ export class Hint {
     const md = i.mode, ctx = md === 'attack' || md === 'launch' ? 'foe' : md === 'ground' || (!md && i.alt) ? 'force' : md && md !== 'move' && md !== 'patrol' ? 'own' : 'smart', en = md === 'move' || md === 'patrol' ? null : i.target(m.x, m.y, ctx), foe = en && en.team !== i.team, mode = i.mode, l = this.guns(), g = foe && !mode ? null : i.pick(m.x, m.y), dragging = i.fireLine(), fl = i.formLine(), force = !mode && i.alt && l.length;
     const aimed = (t, ground) => { const n = this.count(l, t), k = n.in + n.far + n.near; if (!k) return {act: 'no', t, n, text: ground ? 'These guns cannot fire at the ground' : `Cannot hit ${t.def.air ? 'aircraft' : t.layer === 'sub' ? 'something under water' : 'that'}`};
       const some = k > 1 && n.in < k ? ` (${n.in} of ${k})` : '', b = ground ? 'ground' : 'attack', all = n.in > 0; return {act: all ? b : n.drive ? b + 'Far' : 'no', t, n, text: all ? `In range${some}` : n.near === k ? 'Too close' : n.drive ? 'Out of range: moves closer' : `Out of range: ${Math.round(Math.min(...l.map(e => s.dist(e, t))))} m`}; };
-    if (mode === 'launch') return g ? {act: 'ground', t: null, text: ''} : null;
+    if (mode === 'launch' || mode === 'scan') return g ? {act: 'ground', t: null, text: ''} : null;
     if (fl) return {act: 'move', t: null, text: `${i.formName(fl.k)} · ${Math.round(fl.w)} m`, form: fl};
     if (dragging) return {...aimed(s.spotAt(dragging[1].x, dragging[1].z), true), line: dragging};
     if (mode === 'ground' || force) { if (foe) return aimed(en); if (en && l.some(e => e !== en)) return s.ff ? {...aimed(en), own: true} : {act: 'no', t: en, text: 'Friendly fire is off'}; return g && l.length ? aimed(s.spotAt(g.x, g.z), true) : null; }

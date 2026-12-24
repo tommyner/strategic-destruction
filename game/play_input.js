@@ -255,6 +255,7 @@ export class Input {
     const sel = this.sel().filter(x => x.team === this.team); if (!sel.length) return;
     const g = d?.g || this.pick(p.x, p.y), s = this.sim, ids = sel.map(x => x.id), en = d?.en ? s.get(d.en) : this.target(p.x, p.y, 'smart'); if (d?.en && !en) return; // it died during the click: no march to the place where it stood
     const builders = sel.filter(x => x.def.builder);
+    if (sel.length === 1 && sel[0].def.scan) { this.cb.onMsg?.(s.canScan(sel[0]) ? 'Press L, then left-click the place to scan' : 'The satellite is not ready yet', 'info'); return; }
     const silo = sel.length === 1 && sel[0].def.silo && sel[0].def.kind === 'building'; if (silo) { this.cb.onMsg?.(s.canLaunch(sel[0].id) ? 'Press L, then left-click the target to launch' : 'The missile is not ready yet', 'info'); return; }
     if (en && en.team !== this.team) { s.cmd(this.team, {k: 'order', ids, o: {type: 'attack', target: en.id}, queue, ...this.form()}); this.hint.light(en); return; }
     if (en && en.built >= 1 && s.isDeck(en) && sel.some(x => x.def.air)) { // aircraft on a repair pad or carrier: land there
@@ -289,6 +290,7 @@ export class Input {
     if (!queue) this.setMode(null);
     if (!ids.length) return;
     if (m === 'attack' && en) { s.cmd(this.team, {k: 'order', ids, o: {type: 'attack', target: en.id}, queue, ...this.form()}); this.hint.light(en); return; }
+    if (m === 'scan') { if (g) this.scanAt(ids, g.x, g.z); return; }
     if (m === 'launch') { if (g) { const t = en && en.team !== this.team ? en : g; for (const id of ids) if (s.canLaunch(id) && s.cmd(this.team, {k: 'launch', id, x: t.x, z: t.z})) break; } } // one that cannot reach it leaves the shot to the next
     else if (m === 'attack') { if (g) s.cmd(this.team, {k: 'group', ids, type: 'fight', x: g.x, z: g.z, queue, ...this.form()}); }
     else if (m === 'move' && g) s.cmd(this.team, {k: 'group', ids, type: 'move', x: g.x, z: g.z, queue, ...this.form()});
@@ -302,6 +304,7 @@ export class Input {
     } else if (m === 'reclaim' && g) { const f = this.pickFeature(g); if (f) s.cmd(this.team, {k: 'order', ids, o: {type: 'reclaim', fid: f.id}, queue}); else this.areaReclaim(ids, g, queue); }
     if (g) this.cb.onFlash?.(g.x, g.z, m === 'attack' ? '#ff5050' : '#7dff8a');
   }
+  scanAt(ids, x, z) { const s = this.sim; for (const id of ids) if (s.canScan(s.get(id)) && s.cmd(this.team, {k: 'scan', id, x, z})) return true; this.cb.onMsg?.('The satellite is not ready yet', 'warn'); return false; }
   // why no selected silo or submarine reaches this place, for the cursor ('' = one does); same limits as launch() in play_sim.js
   strikeWhy(x, z) {
     let r = ''; for (const e of this.sel()) { if (e.team !== this.team || !this.sim.canLaunch(e.id)) continue; const w = this.sim.strikeWeapon(e), d = Math.hypot(x - e.x, z - e.z); r = d > w.range ? 'Out of range' : d < Math.max((w.minRange || 0) * .5, (w.aoe || 80) + 5) ? 'Too close' : ''; if (!r) return ''; } return r;
@@ -339,7 +342,7 @@ export class Input {
       const m = e.button === 2 ? null : this.mode, sel = this.sel().filter(q => q.team === this.team), ids = sel.map(q => q.id), q = e.shiftKey, s = this.sim; if (!ids.length) return;
       const guns = this.hint.guns(), foe = guns.length && (!m || m === 'attack') ? this.foeAt(x, z, 8 / px * w.size) : null;
       if (foe && guns.some(a => s.aimState(a, foe) !== 'no')) { s.cmd(this.team, {k: 'order', ids, o: {type: 'attack', target: foe.id}, queue: q, ...this.form()}); this.hint.light(foe); }
-      else if (m === 'land') s.cmd(this.team, {k: 'order', ids, o: {type: 'land', x, z}, queue: q}); else if (m === 'ground') s.cmd(this.team, {k: 'ground', ids, pts: [g], queue: q}); else if (m === 'launch') { for (const id of ids) if (s.canLaunch(id) && s.cmd(this.team, {k: 'launch', id, x, z})) break; }
+      else if (m === 'scan') this.scanAt(ids, x, z); else if (m === 'land') s.cmd(this.team, {k: 'order', ids, o: {type: 'land', x, z}, queue: q}); else if (m === 'ground') s.cmd(this.team, {k: 'ground', ids, pts: [g], queue: q}); else if (m === 'launch') { for (const id of ids) if (s.canLaunch(id) && s.cmd(this.team, {k: 'launch', id, x, z})) break; }
       else if (m === 'reclaim') this.areaReclaim(ids, g, q); else if (!m || m === 'move' || m === 'attack') s.cmd(this.team, {k: 'group', ids, type: m === 'attack' ? 'fight' : 'move', x, z, queue: q, ...this.form()});
       else { this.cb.onMsg?.('Pick the target in the main view', 'info'); return; }
       this.cb.onFlash?.(x, z, m === 'attack' || m === 'ground' || foe ? '#ff5050' : '#7dff8a'); if (m && !q) this.setMode(null); return;

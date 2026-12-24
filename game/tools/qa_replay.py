@@ -23,5 +23,5 @@ with game('/tmp/qa_replay',(1100,680)) as g:
         sel("e.def.kind==='unit'&&!e.def.commander"); w,h=ev("[innerWidth,innerHeight]"); p.mouse.move(w*.4+n*17%200,h*.4); g.w(150); p.mouse.click(w*.4+n*17%200,h*.4,button='right')
         for _ in range(6): p.keyboard.press('-')
         if n%5==0: place('wind_turbine',-30-n,20)
-    r=ev("({map:'%s',diff:'%s',seed:S.seed,mode:S.mode,ff:S.ff,teams:S.teams.map(t=>({faction:t.faction,bonus:t.bonus})),tick:S.tick,cmds:S.cmds,sums:S.sums,last:S.stateHash(),stats:S.stats().teams.map(t=>[t.tech,t.units,t.buildings])})"%(M,D)); json.dump(r,open(out,'w')); print('browser',r['tick'],'steps',len(r['cmds']),'commands',{k:sum(c['c']['k']==k for c in r['cmds']) for k in {c['c']['k'] for c in r['cmds']}},r['stats'],flush=True)
+    r=ev("({map:'%s',diff:'%s',seed:S.seed,mode:S.mode,unitCap:S.unitCap,ff:S.ff,teams:S.teams.map(t=>({faction:t.faction,bonus:t.bonus})),tick:S.tick,cmds:S.cmds,sums:S.sums,last:S.stateHash(),stats:S.stats().teams.map(t=>[t.tech,t.units,t.buildings])})"%(M,D)); json.dump(r,open(out,'w')); print('browser',r['tick'],'steps',len(r['cmds']),'commands',{k:sum(c['c']['k']==k for c in r['cmds']) for k in {c['c']['k'] for c in r['cmds']}},r['stats'],flush=True)
 sys.exit(subprocess.run(['node',T+'/simtest.mjs','--script',T+'/replay.mjs','--file',out]).returncode)

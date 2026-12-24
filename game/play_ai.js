@@ -23,13 +23,16 @@ export const DIFFICULTY = {
 const pick = a => a[Math.floor(rnd() * a.length)];
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const ring = (h, r) => { const a = rnd() * 6.28; return {x: h.x + Math.cos(a) * r, z: h.z + Math.sin(a) * r}; };
-const FAMS = ['bot_lab', 'tank_factory', 'airfield', 'naval_platform', 'sub_yard'];
+const FAMS = ['bot_lab', 'tank_factory', 'airfield', 'naval_platform', 'seaplane_base', 'sub_yard'];
 const famOf = id => FAMS.find(f => id.startsWith(f));
+
+// the player picks the unit limit (sim.unitCap): with a high one the full AIs keep growing, with a low one room stays for engineers. maxB: most engineers wanted
+const scaled = (D, cap = 150) => cap >= 150 ? {...D, maxB: 1e9, army: D.flanks ? D.army + Math.floor((cap - 150) * .85) : D.army} : {...D, maxB: Math.max(5, Math.floor(cap * .2)), army: Math.min(D.army, Math.floor(cap * .75))};
 
 export class AI {
   constructor(sim, team, diff = 'normal') {
     rnd = sim.rnd;
-    this.sim = sim; sim.careful?.add(team); sim.teams[team].cpu = true; this.team = team; this.D = DIFFICULTY[diff] || DIFFICULTY.normal; this.t = rnd(); this.waves = 0; this.squads = []; this.noSpot = new Map();
+    this.sim = sim; sim.careful?.add(team); sim.teams[team].cpu = true; this.team = team; this.D = scaled(DIFFICULTY[diff] || DIFFICULTY.normal, sim.unitCap); this.t = rnd(); this.waves = 0; this.squads = []; this.noSpot = new Map();
     const s = sim.w.starts[team]; this.home = {x: s.x, z: s.z}; this.sites = [this.home];
     const e = sim.w.starts.find((_, i) => i !== team && i < sim.teams.length) || {x: -s.x, z: -s.z}; this.enemyHome = {x: e.x, z: e.z};
     const dx = this.enemyHome.x - s.x, dz = this.enemyHome.z - s.z, L = Math.hypot(dx, dz) || 1; this.fwd = [dx / L, dz / L]; this.far = L;
@@ -158,7 +161,7 @@ export class AI {
     for (const o of [...this.c.blds, ...this.c.plans || []]) {
       if (!o.def || o.def.wall || o.def.mine) continue; const [ow, oh] = this.size(o.def), dx = Math.abs(o.x - p.x) - (w + ow) / 2, dz = Math.abs(o.z - p.z) - (h + oh) / 2, gap = d.extractor && o.def.extractor ? 0 : d.factory && o.def.factory ? 32 : d.factory || o.def.factory ? 22 : tight ? 7 : Math.max(w, ow) > 12 ? 16 : 11;
       if (dx < gap && dz < gap) return false;
-      for (const [f, q, qw] of [[o, p, w], [{def: d, x: p.x, z: p.z, yaw: p.yaw ?? 0}, o, ow]]) if (f.def.factory && !/airfield/.test(f.def.id)) { const fx = Math.sin(f.yaw || 0), fz = Math.cos(f.yaw || 0), rx = q.x - f.x, rz = q.z - f.z, along = rx * fx + rz * fz, side = Math.abs(rx * fz - rz * fx), R = this.size(f.def)[0] / 2; if (along > 0 && along < R + 46 + qw / 2 && side < R * .7 + qw / 2) return false; }
+      for (const [f, q, qw] of [[o, p, w], [{def: d, x: p.x, z: p.z, yaw: p.yaw ?? 0}, o, ow]]) if (f.def.factory && !/airfield|seaplane_base/.test(f.def.id)) { const fx = Math.sin(f.yaw || 0), fz = Math.cos(f.yaw || 0), rx = q.x - f.x, rz = q.z - f.z, along = rx * fx + rz * fz, side = Math.abs(rx * fz - rz * fx), R = this.size(f.def)[0] / 2; if (along > 0 && along < R + 46 + qw / 2 && side < R * .7 + qw / 2) return false; }
     }
     return true;
   }
@@ -284,13 +287,13 @@ export class AI {
     if ((total >= max && !(this.stale && fam('airfield') < 1)) || (total > 1 && T.mIn < 25 && c.facs.some(f => f.upgrade)) || (this.landMap && total > 1 && T.tech < 2 && D.maxTier > 1 && c.s.t < 480 * D.tech && !c.facs.some(f => f.upgrade) && !c.bare && T.m < T.mMax * .8)) return false; // the step to tier 2 comes before a third factory
     const land = this.landMap, wet = this.navalMap && this.water, order = [];
     if (this.stale && fam('airfield') < 2) order.push('airfield');
-    if (land) order.push(rnd() < .5 ? 'bot_lab' : 'tank_factory', 'tank_factory', 'bot_lab', wet ? 'naval_platform' : 'airfield', 'airfield', wet ? 'sub_yard' : 'tank_factory');
-    else if (wet) order.push('naval_platform', this.reach.hover ? 'tank_factory' : 'airfield', 'airfield', 'sub_yard', 'tank_factory', 'bot_lab', 'naval_platform');
+    if (land) order.push(rnd() < .5 ? 'bot_lab' : 'tank_factory', 'tank_factory', 'bot_lab', wet ? 'naval_platform' : 'airfield', 'airfield', wet ? 'sub_yard' : 'tank_factory', ...(wet ? ['seaplane_base'] : []));
+    else if (wet) order.push('naval_platform', this.reach.hover ? 'tank_factory' : 'airfield', 'airfield', 'sub_yard', 'seaplane_base', 'tank_factory', 'bot_lab', 'naval_platform');
     else order.push(this.reach.hover || this.reach.amphib ? 'tank_factory' : 'airfield', 'airfield', 'tank_factory', 'bot_lab');
     const first = order.filter(k => fam(k) < 1); order.splice(0, order.length, ...first, ...order.filter(k => fam(k) > 0)); // a family it does not have yet before a second one of the same
     for (const k of order) {
       if (!land && fam(k) > 0 && (k === 'bot_lab' || (k === 'tank_factory' && !this.reach.hover && !this.reach.amphib))) continue; // walkers that cannot leave the island: one factory is enough
-      if (fam(k) > 0 && !(k === 'airfield' && this.stale && fam(k) < 2) && !((k === 'tank_factory' || (!land && (k === 'airfield' || k === 'naval_platform'))) && total >= 3 && fam(k) < 1 + Math.floor(total / 3)) && !(c.short && T.m > T.mMax * .4 && fam(k) < 3)) continue; const sea = /sub_yard|naval/.test(k);
+      if (fam(k) > 0 && !(k === 'airfield' && this.stale && fam(k) < 2) && !((k === 'tank_factory' || (!land && (k === 'airfield' || k === 'naval_platform'))) && total >= 3 && fam(k) < 1 + Math.floor(total / 3)) && !(c.short && T.m > T.mMax * .4 && fam(k) < 3)) continue; const sea = /sub_yard|naval|seaplane/.test(k);
       if (this.tryBuild(b, k + '_t1', sea ? this.water : this.factorySlot(c), sea ? 170 : 190)) return true;
     }
     return false;
@@ -395,7 +398,7 @@ export class AI {
       const out = this.enemyWater ? {x: W.x + (this.enemyWater.x - W.x) * Math.min(.2, 110 / Math.max(1, dist(W, this.enemyWater))), z: W.z + (this.enemyWater.z - W.z) * Math.min(.2, 110 / Math.max(1, dist(W, this.enemyWater)))} : W;
       if (add('torpedo_launcher', Math.min(4, 1 + t / 600 + (this.navalSeen > 2 ? 1 : 0) | 0), W, 130)) return true; if (late(520) && add('sonar_buoy', 2, out, 90)) return true; if (late(620) && m > 18 && add('naval_mine_field', Math.min(5, t / 400 | 0), out, 110)) return true;
       { const q = this.foeMix?.sub > 60 ? 2 : 0; if (add('depth_cannon', Math.min(4, q + (t > 700 ? 1 : 0)), W, 190)) return true; if (tier > 1 && add('heavy_depth_cannon', q || (t > 1300 ? 1 : 0), W, 210, 30)) return true; }
-      if (tier > 1 && add('advanced_sonar', 1, W, 170, 20)) return true; if (tier > 1 && add('coastal_gun', t > 1200 ? 2 : 1, W, 200, 45)) return true; if (tier > 2 && add('deep_sonar_array', 1, W, 200, 30)) return true;
+      if (late(420) && add('coastal_sonar', 1, W, 130)) return true; if (tier > 1 && add('advanced_sonar', 1, W, 170, 20)) return true; if (tier > 1 && add('coastal_gun', t > 1200 ? 2 : 1, W, 200, 45)) return true; if (tier > 2 && add('deep_sonar_array', 1, W, 200, 30)) return true;
     }
     if (tier > 1) {
       if (add('advanced_radar', 1, this.side(20, -40), 130, 25)) return true; if (add('radar_jammer', Math.min(3, B), count('radar_jammer') ? this.sites[count('radar_jammer') % B] : this.side(-15, 25), 110, 22)) return true;
@@ -452,7 +455,8 @@ export class AI {
     if (tier >= 4 && rich > 120) {
       if (count('apex_turret') < 1 && this.tryBuild(b, 'apex_turret', this.front(70), 150)) return true;
       if (count('orbital_network') < 1 && this.tryBuild(b, 'orbital_network', this.back(50), 170)) return true;
-      { const L = this.far > 1500 ? 'worldspan_cannon' : this.far > 850 ? 'highspan_cannon' : 'continental_cannon'; if (count('continental_cannon', 'highspan_cannon', 'worldspan_cannon') < 1 && rich > (L === 'worldspan_cannon' ? 330 : L === 'highspan_cannon' ? 230 : 180) && this.tryBuild(b, L, this.home, 190)) return true; } // the shortest gun that still reaches the enemy base
+      if (rich > 900 && T.eIn > 9000 && count('cataclysm_cannon') < 1 && count('continental_cannon', 'highspan_cannon', 'worldspan_cannon') > 0 && this.tryBuild(b, 'cataclysm_cannon', this.home, 220)) return true;
+      { const L = this.far > 1500 ? 'worldspan_cannon' : this.far > 850 ? 'highspan_cannon' : 'continental_cannon'; if (count('continental_cannon', 'highspan_cannon', 'worldspan_cannon', 'cataclysm_cannon') < 1 && rich > (L === 'worldspan_cannon' ? 330 : L === 'highspan_cannon' ? 230 : 180) && this.tryBuild(b, L, this.home, 190)) return true; } // the shortest gun that still reaches the enemy base
       if (count('doomsday_silo') < 1 && rich > 200 && this.tryBuild(b, 'doomsday_silo', this.back(60), 180)) return true;
     }
     return false;
@@ -488,7 +492,7 @@ export class AI {
     // the commander stops at a tier an army can still bring down, so that matches end
     const u = c.cmd; if (u && c.armyV > Math.min(c.armyWant * .4, 6000) && u.def.tier < (this.D.tech < 1 ? 3 : 2) && u.def.upgradeTo && !u.fleeing && !c.threat && u.hp > u.def.hp * .6) { const to = getDef(u.def.upgradeTo, u.f); if (to && to.tier <= tier && m > to.cost.m / 170) s.startUpgrade(u.id); }
   }
-  value(type) { const f = famOf(type); return f === 'airfield' ? (this.landMap ? (this.c?.T.tech > 2 && !this.c.facs.some(q => /^airfield/.test(q.type) && q.def.tier > 2) ? 4 : 1) : 3) : f === 'tank_factory' ? (this.cut ? 5 : 3) : f === 'bot_lab' ? (this.landMap ? 2 : 0) : this.landMap ? 1 : 4; }
+  value(type) { const f = famOf(type); return f === 'airfield' ? (this.landMap ? (this.c?.T.tech > 2 && !this.c.facs.some(q => /^airfield/.test(q.type) && q.def.tier > 2) ? 4 : 1) : 3) : f === 'tank_factory' ? (this.cut ? 5 : 3) : f === 'bot_lab' ? (this.landMap ? 2 : 0) : f === 'seaplane_base' ? (this.landMap ? 0 : 2) : this.landMap ? 1 : 4; }
 
   // ---------- units ----------
   // what the enemy was seen to own, as shares of its known fighting value; fades slowly, so that one glimpse is remembered for a few minutes
@@ -500,7 +504,7 @@ export class AI {
   production(c) {
     const {s, T, facs, units} = c, f0 = this.f, D = this.D, builders = units.filter(b => b.def.builder && !b.def.commander); let queued = facs.reduce((a, f) => a + (f.prod && s.get(f.prod)?.def.builder ? 1 : 0) + f.queue.filter(q => getDef(q, f0)?.builder).length, 0);
     // engineers unlock everything above tier 1: they get resources first while there are too few
-    const wantB = (D.pace >= .9 && T.m > T.mMax * .7 ? 3 : 0) + Math.min(D.build + T.tech * 3, D.pace >= .9 ? 5 + Math.floor(s.t * D.pace / 40) : 2 + Math.floor(s.t * D.pace / 50)), opening = D.pace >= .9 && s.t < 420 && !c.threat && builders.length + queued < 5, adv = builders.filter(b => b.def.tier >= 2).length + facs.filter(f => /^adv_/.test(s.get(f.prod)?.type || f.queue[0] || '')).length, enough = adv >= 2; T.wantBuilders = builders.length < Math.min(5, D.build) || (T.tech >= 2 && adv < 3); void enough; const own = k => units.filter(u => u.type === k).length + facs.reduce((a, f) => a + f.queue.filter(q => q === k).length + (f.prod && s.get(f.prod)?.type === k ? 1 : 0), 0);
+    const wantB = Math.min(D.maxB, (D.pace >= .9 && T.m > T.mMax * .7 ? 3 : 0) + Math.min(D.build + T.tech * 3, D.pace >= .9 ? 5 + Math.floor(s.t * D.pace / 40) : 2 + Math.floor(s.t * D.pace / 50))), opening = D.pace >= .9 && s.t < 420 && !c.threat && builders.length + queued < 5, adv = builders.filter(b => b.def.tier >= 2).length + facs.filter(f => /^adv_/.test(s.get(f.prod)?.type || f.queue[0] || '')).length, enough = adv >= 2; T.wantBuilders = builders.length < Math.min(5, D.build) || (T.tech >= 2 && adv < 3); void enough; const own = k => units.filter(u => u.type === k).length + facs.reduce((a, f) => a + f.queue.filter(q => q === k).length + (f.prod && s.get(f.prod)?.type === k ? 1 : 0), 0);
     const aaOnly = units.filter(u => u.def.armed && !u.def.weapons.some(x => x.ground || x.sea || x.sub)).length;
     const climbing = facs.some(f => f.upgrade), aaDef = d => d?.armed && !d.weapons.some(x => x.ground || x.sea || x.sub); let queuedAA = facs.reduce((a, f) => a + f.queue.filter(q => aaDef(getDef(q, f0))).length + (f.prod && aaDef(s.get(f.prod)?.def) ? 1 : 0), 0);
     const I = this.foeShare(c); for (const f of facs) {
@@ -521,12 +525,12 @@ export class AI {
       if (T.stall && T.m < 60 && rnd() < .4) continue;
       if (f.def.tier === 1 && T.mIn > 60 && !c.threat && f.def.upgradeTo && T.m < T.mMax * .5 && rnd() < .8) continue; // a rich side no longer needs field-tier units
       // specialists: one or two are enough
-      const made = this.made ??= {}, sp = pick(list.filter(d => !d.armed && !d.builder && own(d.id) < 1 && T.mIn > 18)); if (sp && !c.bare && rnd() < .5) { s.queueUnit(f.id, sp.id); continue; }
-      const few = {nuclear_sub: 1, artillery_ship: 2}, useful = d => d.armed && !(few[d.id] && own(d.id) >= few[d.id]) && !(d.air && d.weapons[d.mainW ?? 0].torp && !this.reach.sea) && (d.air || (d.sea ? this.reach[d.domain] : this.reach[d.domain]));
+      const made = this.made ??= {}, sp = pick(list.filter(d => !d.armed && !d.builder && own(d.id) < 1 && T.mIn > 18 && (d.id !== 'sonar_vehicle' || this.water && I.sub > .03))); if (sp && !c.bare && rnd() < .5) { s.queueUnit(f.id, sp.id); continue; }
+      const few = {nuclear_sub: 1, artillery_ship: 2, sonar_boat: I.sub > .08 ? 3 : 1}, useful = d => d.armed && !(few[d.id] && own(d.id) >= few[d.id]) && !(d.air && d.weapons[d.mainW ?? 0].torp && !this.reach.sea) && (d.air || (d.sea ? this.reach[d.domain] : this.reach[d.domain]));
       let army = list.filter(useful); if (!army.length) { if (units.filter(u => u.def.armed && !u.def.commander && !this.reach[u.def.domain]).length >= 2) continue; army = list.filter(d => d.armed && own(d.id) < 1); if (!army.length) continue; } // a few guards that cannot leave the island are enough
       // on island maps the ships carry the war: only one landing group of light hover and amphibious units at a time
       if (!this.landMap && !seaFac && f.def.tier < 3 && !army.some(d => d.air) && units.filter(u => u.def.armed && !u.def.air && !u.def.sea && u.def.cost.m < 260).length >= 14 && !c.threat) continue;
-      if (c.units.length - builders.length >= D.army) continue;
+      if (c.units.length - builders.length + (s.unitCap < 150 ? facs.reduce((a, q) => a + q.queue.length + (q.prod ? 1 : 0), 0) - queued : 0) >= D.army) continue;
       // aircraft in sight: mobile anti-air first, one gun for every two planes
       if (this.airSeen > .3 && aaOnly + queuedAA < 1 + this.airSeen * .5) { const aa = army.filter(d => !d.weapons.some(x => x.ground || x.sea) && (!d.air || army.length === army.filter(q => q.air).length)); if (aa.length) { s.queueUnit(f.id, pick(aa).id); queuedAA++; continue; } }
       const top = Math.max(...army.map(d => d.tier)), w = army.map(d => {
@@ -611,7 +615,7 @@ export class AI {
       if (l.length < (g === 'air' ? 5 : 3) && !(l.length && this.power(l) > 2500)) continue; if (g === 'land' && l.length > 7) l = l.sort((a, b) => b.def.cost.m - a.def.cost.m || a.id - b.id).slice(0, Math.ceil(l.length * .87)); // a small guard stays
       el[g] = l;
     }
-    const P = Object.fromEntries(Object.entries(el).map(([g, l]) => [g, this.power(l)])), sum = Object.values(P).reduce((a, b) => a + b, 0), cap = c.T.units >= 120 || free.length >= D.army * .8, go = cap || sum >= need * (el.land ? 1 : .7) || el.land && !this.landMap && el.land.length >= 10 && sum > need * .5; if (!sum || !go) return;
+    const P = Object.fromEntries(Object.entries(el).map(([g, l]) => [g, this.power(l)])), sum = Object.values(P).reduce((a, b) => a + b, 0), cap = c.T.units >= s.unitCap * .8 || free.length >= D.army * .8, go = cap || sum >= need * (el.land ? 1 : .7) || el.land && !this.landMap && el.land.length >= 10 && sum > need * .5; if (!sum || !go) return;
     const op = {id: (this.opN = (this.opN || 0) + 1), t: s.t, go: 0, used: []}, main = P.land >= (P.sea || 0) ? 'land' : P.sea ? 'sea' : 'air';
     for (const g of ['land', 'sea', 'air']) {
       const l = el[g]; if (!l || g !== main && P[g] < need * .12) continue; const F = Math.max(D.fronts, D.flanks && this.waves > 0 ? 2 : 1), big = g !== 'air' && P[g] > Math.max(need * .9, this.foeV * 1.3) && (this.waves > 0 || D.think < .6 && this.foeV > 0), k = g === 'air' || !big ? 1 : l.length >= 24 && F > 2 ? 3 : l.length >= 14 && F > 1 ? 2 : 1; let parts = [l];
@@ -772,7 +776,10 @@ export class AI {
   }
   // ---------- strategic missiles ----------
   strategic(c) {
-    const s = this.sim; for (const e of [...c.done, ...c.units]) if (e.def.silo && s.canLaunch(e.id)) {
+    const s = this.sim;
+    // the satellite looks at the enemy base or at known enemy buildings: what it sees, the guns can hit
+    for (const e of c.done) if (e.def.scan && c.T.e > e.def.scan.e * 2.5 && s.canScan(e)) { const l = this.known().filter(q => q.def.kind === 'building'), q = l.length && rnd() < .6 ? pick(l) : this.enemyHome; s.satScan(e.id, q.x, q.z); }
+    for (const e of [...c.done, ...c.units]) if (e.def.silo && s.canLaunch(e.id)) {
       const boat = e.def.kind === 'unit', sw = s.strikeWeapon(e), reach = boat ? sw.range : 1e9; if (boat && e.orders.length && e.orders[0].type !== 'move') continue;
       e.readyT = e.readyT || s.t; if (s.t - e.readyT < this.D.strikes) continue; const aoe = sw.aoe, k = this.known(); let best = null, bv = 0;
       for (const o of k) { if (dist(o, this.home) < aoe * 1.2 + 60) continue; let v = 0; for (const x of k) if (dist(x, o) < aoe * .8) v += x.def.cost.m + (x.def.commander ? 6000 : 0); if (v > bv) { bv = v; best = o; } }

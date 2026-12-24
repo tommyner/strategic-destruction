@@ -5,7 +5,7 @@
 const {S, A, W, M} = T, STEP = S.STEP, arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; };
 const maps = arg('maps', 'greenvale').split(','), mins = +arg('min', 5), seed = +arg('seed', 5), diff = arg('diff', 'hard'), nAI = +arg('ai', 2), mode = arg('mode', 'annihilation'); let bad = 0;
 const prng = a => () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-const setup = map => { const w = W.loadWorld(map, M, {}).world, s = new S.Sim(w, [{faction: 'a'}, {faction: 'v'}], {mode, seed, bonus: [1.2, 1.2]}); if (!process.argv.includes('--win')) s.checkWin = () => {}; return {s, ais: [1, 0].slice(0, nAI).map(t => new A.AI(s, t, diff))}; };
+const setup = map => { const w = W.loadWorld(map, M, {}).world, s = new S.Sim(w, [{faction: 'a'}, {faction: 'v'}], {mode, seed, bonus: [1.2, 1.2], unitCap: +arg('cap', 0) || undefined}); if (!process.argv.includes('--win')) s.checkWin = () => {}; return {s, ais: [1, 0].slice(0, nAI).map(t => new A.AI(s, t, diff))}; };
 // inside the match nobody may ask the clock or Math.random
 const R0 = Math.random, P0 = performance.now, D0 = Date.now, trap = n => () => { throw new Error(n + ' used inside the simulation'); };
 const tick = g => { Math.random = trap('Math.random'); performance.now = trap('performance.now'); Date.now = trap('Date.now'); try { for (const a of g.ais) a.update(STEP); g.s.step(STEP); } finally { Math.random = R0; performance.now = P0; Date.now = D0; } g.s.events = []; };
