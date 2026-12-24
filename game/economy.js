@@ -50,7 +50,7 @@ const FAC1W = ['sub_yard_t1', 'naval_platform_t1'];
 const WDEF1 = ['torpedo_launcher', 'naval_mine_field', 'sonar_station', 'sonar_buoy'];
 const WDEF2 = ['advanced_sonar'], WDEF3 = ['deep_sonar_array'];
 const byTier = (t1, t2 = [], t3 = [], t4 = []) => ({1: t1, 2: t2, 3: t3, 4: t4});
-// engineers (adv_* builders) start tier 2-4 structures; tier 1 is left to the cheap builders and the commander
+// engineers (adv_* builders) start tier 2-4 structures and new factories (below); the other tier 1 buildings are left to the cheap builders and the commander
 const ENG = byTier([], [...ECO2, ...DEF2], [...ECO3, ...DEF3], [...ECO4, ...DEF4]);
 
 // ---------- DEFS ----------
@@ -335,34 +335,34 @@ export const DEFS = {
     income: {m: 2.5, e: 0}, upkeep: {e: 12}, upgradeTo: 'adv_metal_extractor', rule: 'metal'}),
   adv_metal_extractor: B({label: 'Advanced metal extractor', group: 'eco', tier: 2, placement: 'node', cost: {m: 440, e: 7500}, buildTime: 100, hp: 1800, sight: 100, footprint: [8, 8],
     income: {m: 10, e: 0}, upkeep: {e: 50}, upgradeTo: 'apex_extractor', upgradeFrom: 'metal_extractor', rule: 'metal'}),
-  metal_maker: B({label: 'Metal maker', group: 'eco', tier: 1, placement: 'any', cost: {m: 60, e: 2200}, buildTime: 40, hp: 400, sight: 60, footprint: [8, 8],
+  metal_maker: B({label: 'Metal maker', upgradeTo: 'adv_metal_maker', group: 'eco', tier: 1, placement: 'any', cost: {m: 60, e: 2200}, buildTime: 40, hp: 400, sight: 60, footprint: [8, 8],
     income: {m: 2, e: 0}, upkeep: {e: 100}, convert: {e: 100, m: 2}, rule: 'convert', note: 'Turns 100 energy/s into 2 metal/s; switches itself off below 20% stored energy.'}),
-  solar_tracker: B({label: 'Solar tracker', group: 'eco', tier: 1, cost: {m: 90, e: 300}, buildTime: 28, hp: 500, sight: 70, footprint: [8, 8],
+  solar_tracker: B({label: 'Solar tracker', upgradeTo: 'adv_solar', group: 'eco', tier: 1, cost: {m: 90, e: 300}, buildTime: 28, hp: 500, sight: 70, footprint: [8, 8],
     income: {m: 0, e: 40}, trackSpeed: .1, rule: 'solar'}),
-  wind_turbine: B({label: 'Wind turbine', group: 'eco', tier: 1, cost: {m: 50, e: 450}, buildTime: 16, hp: 250, sight: 90, footprint: [6, 6],
+  wind_turbine: B({label: 'Wind turbine', upgradeTo: 'adv_wind_turbine', group: 'eco', tier: 1, cost: {m: 50, e: 450}, buildTime: 16, hp: 250, sight: 90, footprint: [6, 6],
     income: {m: 0, e: 36}, yawSpeed: .25, hubHeight: 14, rule: 'wind'}),
   tidal_generator: B({label: 'Tidal generator', group: 'eco', tier: 1, domain: 'water_building', placement: 'water', cost: {m: 80, e: 600}, buildTime: 24, hp: 600, sight: 70, footprint: [8, 8],
     income: {m: 0, e: 26}, rule: 'tidal'}),
   geothermal_plant: B({label: 'Geothermal plant', group: 'eco', tier: 2, placement: 'vent', cost: {m: 550, e: 9000}, buildTime: 150, hp: 2200, sight: 90, footprint: [10, 10],
     income: {m: 0, e: 300}, deathAoe: 60, rule: 'vent'}),
-  fusion_reactor: B({label: 'Fusion reactor', group: 'eco', tier: 2, placement: 'any', cost: {m: 2600, e: 32000}, buildTime: 380, hp: 4000, sight: 100, footprint: [14, 14],
+  fusion_reactor: B({label: 'Fusion reactor', upgradeTo: 'adv_fusion', group: 'eco', tier: 2, placement: 'any', cost: {m: 2600, e: 32000}, buildTime: 380, hp: 4000, sight: 100, footprint: [14, 14],
     income: {m: 0, e: 1000}, storage: {m: 0, e: 2500}, deathAoe: 80, rule: 'flat'}),
-  adv_fusion: B({label: 'Advanced fusion reactor', group: 'eco', tier: 3, placement: 'any', cost: {m: 7600, e: 95000}, buildTime: 1050, hp: 9000, sight: 120, footprint: [20, 20],
+  adv_fusion: B({label: 'Advanced fusion reactor', upgradeTo: 'apex_reactor', upgradeFrom: 'fusion_reactor', group: 'eco', tier: 3, placement: 'any', cost: {m: 7600, e: 95000}, buildTime: 1050, hp: 9000, sight: 120, footprint: [20, 20],
     income: {m: 0, e: 2800}, storage: {m: 0, e: 8000}, deathAoe: 130, rule: 'flat'}),
   apex_extractor: B({label: 'Apex extractor', group: 'eco', tier: 3, placement: 'node', cost: {m: 2200, e: 34000}, buildTime: 400, hp: 7000, sight: 120, footprint: [12, 12],
     income: {m: 28, e: 0}, upkeep: {e: 180}, upgradeFrom: 'adv_metal_extractor', rule: 'metal'}),
-  adv_metal_maker: B({label: 'Advanced metal maker', group: 'eco', tier: 2, placement: 'any', cost: {m: 360, e: 14000}, buildTime: 120, hp: 1800, sight: 80, footprint: [10, 10],
+  adv_metal_maker: B({label: 'Advanced metal maker', upgradeFrom: 'metal_maker', group: 'eco', tier: 2, placement: 'any', cost: {m: 360, e: 14000}, buildTime: 120, hp: 1800, sight: 80, footprint: [10, 10],
     income: {m: 12, e: 0}, upkeep: {e: 500}, convert: {e: 500, m: 12}, rule: 'convert', note: 'Turns 500 energy/s into 12 metal/s (a fifth better than the basic maker); switches itself off below 20% stored energy.'}),
-  adv_solar: B({label: 'Advanced solar array', group: 'eco', tier: 2, cost: {m: 640, e: 5500}, buildTime: 130, hp: 2200, sight: 80, footprint: [14, 14],
+  adv_solar: B({label: 'Advanced solar array', upgradeFrom: 'solar_tracker', group: 'eco', tier: 2, cost: {m: 640, e: 5500}, buildTime: 130, hp: 2200, sight: 80, footprint: [14, 14],
     income: {m: 0, e: 300}, trackSpeed: .12, rule: 'solar'}),
-  adv_wind_turbine: B({label: 'Advanced wind turbine', group: 'eco', tier: 2, cost: {m: 350, e: 4000}, buildTime: 100, hp: 1100, sight: 120, footprint: [10, 10],
+  adv_wind_turbine: B({label: 'Advanced wind turbine', upgradeFrom: 'wind_turbine', group: 'eco', tier: 2, cost: {m: 350, e: 4000}, buildTime: 100, hp: 1100, sight: 120, footprint: [10, 10],
     income: {m: 0, e: 260}, yawSpeed: .2, hubHeight: 26, rule: 'wind'}),
-  apex_reactor: B({label: 'Apex reactor', group: 'eco', tier: 4, placement: 'any', cost: {m: 36000, e: 360000}, buildTime: 4200, hp: 32000, sight: 150, footprint: [28, 28],
+  apex_reactor: B({label: 'Apex reactor', upgradeFrom: 'adv_fusion', group: 'eco', tier: 4, placement: 'any', cost: {m: 36000, e: 360000}, buildTime: 4200, hp: 32000, sight: 150, footprint: [28, 28],
     income: {m: 0, e: 13000}, storage: {m: 0, e: 40000}, deathAoe: 180, rule: 'flat'}),
-  adv_energy_storage: B({label: 'Advanced energy storage', group: 'eco', tier: 2, placement: 'any', cost: {m: 900, e: 9000}, buildTime: 130, hp: 4000, sight: 80, footprint: [12, 12], storage: {m: 0, e: 40000}}),
-  adv_metal_storage: B({label: 'Advanced metal storage', group: 'eco', tier: 2, placement: 'any', cost: {m: 1200, e: 4000}, buildTime: 130, hp: 6000, sight: 80, footprint: [12, 12], storage: {m: 20000, e: 0}}),
-  energy_storage: B({label: 'Energy storage', group: 'eco', tier: 1, placement: 'any', cost: {m: 130, e: 1800}, buildTime: 30, hp: 900, sight: 60, footprint: [8, 8], storage: {m: 0, e: 6000}}),
-  metal_storage: B({label: 'Metal storage', group: 'eco', tier: 1, placement: 'any', cost: {m: 180, e: 1200}, buildTime: 30, hp: 1500, sight: 60, footprint: [8, 8], storage: {m: 3000, e: 0}})
+  adv_energy_storage: B({label: 'Advanced energy storage', upgradeFrom: 'energy_storage', group: 'eco', tier: 2, placement: 'any', cost: {m: 900, e: 9000}, buildTime: 130, hp: 4000, sight: 80, footprint: [12, 12], storage: {m: 0, e: 40000}}),
+  adv_metal_storage: B({label: 'Advanced metal storage', upgradeFrom: 'metal_storage', group: 'eco', tier: 2, placement: 'any', cost: {m: 1200, e: 4000}, buildTime: 130, hp: 6000, sight: 80, footprint: [12, 12], storage: {m: 20000, e: 0}}),
+  energy_storage: B({label: 'Energy storage', upgradeTo: 'adv_energy_storage', group: 'eco', tier: 1, placement: 'any', cost: {m: 130, e: 1800}, buildTime: 30, hp: 900, sight: 60, footprint: [8, 8], storage: {m: 0, e: 6000}}),
+  metal_storage: B({label: 'Metal storage', upgradeTo: 'adv_metal_storage', group: 'eco', tier: 1, placement: 'any', cost: {m: 180, e: 1200}, buildTime: 30, hp: 1500, sight: 60, footprint: [8, 8], storage: {m: 3000, e: 0}})
 };
 
 // factory products: what each tier adds; every tier keeps the lower tiers' products.
@@ -386,6 +386,8 @@ for (const id of FLOATING) {
 
 // SEA_ENG: the naval engineers build whatever land engineers build that can stand in water, on it or at its edge, plus the sonars
 for (const b of ['adv_builder_boat', 'adv_builder_sub']) for (const t of TIERS) DEFS[b].buildsByTier[t] = [...ENG[t], ...({2: WDEF2, 3: WDEF3}[t] || [])].filter(id => ['water', 'shore', 'any', 'node'].includes(DEFS[id].placement));
+// every engineer can found a new factory, the same ones its cheaper colleague can
+for (const [b, list] of Object.entries({adv_builder_bot: [...FAC1, 'naval_platform_t1'], adv_builder_vehicle: [...FAC1, 'naval_platform_t1'], adv_builder_plane: [...FAC1, ...FAC1W], adv_builder_boat: [...FAC1W, 'airfield_t1'], adv_builder_sub: [...FAC1W, 'airfield_t1']})) DEFS[b].buildsByTier = {...DEFS[b].buildsByTier, 1: [...(DEFS[b].buildsByTier[1] || []), ...list]};
 
 // flat `builds` lists (spec) from buildsByTier; commanders inherit the lower tiers' lists.
 for (const [id, d] of Object.entries(DEFS)) {
@@ -553,10 +555,11 @@ export function trackStep(cur, sAz, sElev, dt, speed = .1) {
 }
 // Fraction of peak solar output (0..1). elev = sun elevation (rad), align = panelAlign() 0..1, clouds 0..1.
 // Uses an air-mass model: low sun passes through more atmosphere, so dawn/dusk light is weak even when aligned.
-// Heat cells in the base keep SOLAR_NIGHT of the peak running after dark, so a solar base slows at night but never stalls.
+// The moon feeds the panels too: SOLAR_NIGHT of the peak at dusk and dawn, a tenth more when it stands high. A solar base slows at night but never stalls.
 export const SOLAR_NIGHT = .25;
 export function solarOutput(elev, align = 1, clouds = 0) {
-  if (elev <= 0) return SOLAR_NIGHT;
+  const moon = SOLAR_NIGHT + .1 * Math.max(0, Math.sin(-elev)); // moonlight: a small steady flow, a little more while the moon stands high
+  if (elev <= 0) return moon;
   const am = 1 / Math.max(.05, Math.sin(elev));
   const beam = Math.pow(.7, Math.pow(am, .678)) / .7;
   const diffuse = .1 * Math.sin(elev);

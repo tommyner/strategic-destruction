@@ -70,8 +70,8 @@ export class UpgradeShow {
   emitter(id, i, out) { const u = this.live.get(id); if (!u) return out; const g = u.drones[i % u.drones.length]; return out.copy(g.position).setY(g.position.y - .3 * g.scale.x); }
   // hide what was not shown this frame, drop what no longer upgrades; a finished one leaves a short flash of light behind
   end(sim, time = 0) {
-    for (const [id, u] of this.live) { const e = sim.get(id); if (!e?.upgrade) { if (e && e.type === u.id && u.g.visible && u.pos) { const fr = new WorkFrame(u.col, .5); this.scene.add(fr.g); this.fin.push({fr, t: time, w: u.w, d: u.d, x: u.pos.x, y: u.pos.y, z: u.pos.z, h: u.b.h}); } this.drop(id); } else if (!u.seen) u.g.visible = false; u.seen = false; }
-    this.fin = this.fin.filter(q => { const k = (time - q.t) / .9; if (k >= 1 || k < 0) { this.scene.remove(q.fr.g); q.fr.dispose(); return false; } const s = 1 + .35 * k * (2 - k), h = q.h * (1 + .5 * k); q.fr.g.position.set(q.x, q.y + h, q.z); q.fr.set(q.w * s, q.d * s, .5 * (1 - k) + .1, h, (1 - k) * (1 - k)); return true; });
+    for (const [id, u] of this.live) { const e = sim.get(id); if (!e?.upgrade) { if (e && e.type === u.id && u.g.visible && u.pos) { const fr = new WorkFrame(u.col, .5); this.scene.add(fr.g); this.fin.push({fr, t: time, w: u.w, d: u.d, x: u.pos.x, y: u.pos.y, z: u.pos.z, h: u.b.h * (e.fit || 1), k: e.def.factory || e.def.kind === 'unit' ? 1 : .3}); } this.drop(id); } else if (!u.seen) u.g.visible = false; u.seen = false; }
+    this.fin = this.fin.filter(q => { const k = (time - q.t) / .9; if (k >= 1 || k < 0) { this.scene.remove(q.fr.g); q.fr.dispose(); return false; } const s = 1 + .35 * k * (2 - k), h = q.h * (1 + .5 * k); q.fr.g.position.set(q.x, q.y + h, q.z); q.fr.set(q.w * s, q.d * s, .5 * (1 - k) + .1, h, (1 - k) * (1 - k) * q.k); return true; });
   }
   drop(id) { const u = this.live.get(id); if (!u) return; this.scene.remove(u.g); for (const m of [...u.neu.userData.mats, ...u.old.userData.mats, u.fr]) m.dispose(); this.live.delete(id); }
   dispose() { for (const id of [...this.live.keys()]) this.drop(id); for (const q of this.fin) { this.scene.remove(q.fr.g); q.fr.dispose(); } this.fin = []; }

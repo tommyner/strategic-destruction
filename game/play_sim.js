@@ -35,7 +35,7 @@ export class Sim {
       vis: new Uint8Array(this.fogN * this.fogN), seen: new Uint8Array(this.fogN * this.fogN), radar: new Uint8Array(this.fogN * this.fogN), sonar: new Uint8Array(this.fogN * this.fogN), radarLo: new Uint8Array(this.fogN * this.fogN), sonarLo: new Uint8Array(this.fogN * this.fogN), fullRadar: false, jam: new Uint8Array(this.fogN * this.fogN), alertT: -99}));
     this.env = {day: 0.28, dayLen: opts.dayLen || 360, sunAz: 0, sunElev: .5, windDir: world.wind?.dir ?? .6, windStrength: world.wind?.strength ?? .6, windBase: world.wind?.strength ?? .6};
     this.strikes = []; this.shields = []; this.shotId = 0; this.hasVents = !!world.vents?.length; this.hasWater = world.hasWater !== false && this.scanWater();
-    this.visT = 0; this.hashT = 0; this.perks = this.teams.map(t => { const o = {}; for (const id of ['dug_in', 'steady_aim', 'deep_veins', 'masonry', 'slipstream', 'first_blood', 'scavengers', 'quick_rise', 'low_signature', 'skimmers']) o[id] = getPerk(t.faction, id); return o; }); this.hash = new Map(); this.HC = 64;
+    this.visT = 0; this.hashT = 0; this.perks = this.teams.map(t => { const o = {}; for (const id of ['dug_in', 'steady_aim', 'deep_veins', 'masonry', 'slipstream', 'first_blood', 'scavengers', 'quick_rise', 'work_signature', 'skimmers']) o[id] = getPerk(t.faction, id); return o; }); this.hash = new Map(); this.HC = 64;
     (world.trees || []).forEach((tr, i) => this.addFeature({kind: 'tree', ti: i, x: tr.x, z: tr.z, e: tr.e ?? 30, m: tr.m || 0, r: Math.min(5, tr.r ?? 3), s: tr.s ?? 1, v: tr.v ?? 0}));
     world.starts.slice(0, teams.length).forEach((s, i) => {
       const c = this.spawn(i, 'commander_t1', s.x, s.z);
@@ -168,7 +168,7 @@ export class Sim {
       if (!def.extractor && !plate) for (const n of W.nodes || []) if (Math.abs(n.x - x) < w / 2 + q && Math.abs(n.z - z) < d / 2 + q) return no('Keep the metal deposit free');
       if (pl !== 'vent') for (const n of W.vents || []) if (Math.abs(n.x - x) < w / 2 + q && Math.abs(n.z - z) < d / 2 + q) return no('Keep the vent free');
     }
-    const grows = q => q.factory || !!q.upgradeTo, pad = strict && !ignore && grows(def) ? this.padOf(def, team) : [w, d], lane = strict && def.factory && !def.produces.every(p => getDef(p, def.f)?.air) ? this.laneOf(x, z, yaw, pad, ships) : null, exits = [];
+    const grows = q => q.factory || (q.extractor && !!q.upgradeTo), pad = strict && !ignore && grows(def) ? this.padOf(def, team) : [w, d], lane = strict && def.factory && !def.produces.every(p => getDef(p, def.f)?.air) ? this.laneOf(x, z, yaw, pad, ships) : null, exits = [];
     for (const o of blds) {
       if (!o.alive || o.def.kind !== 'building' || o === ignore || (!scan && (!this.knows(team, o) || this.goingAway(o, team)))) continue;
       const ax = Math.abs(o.x - x) * 2, az = Math.abs(o.z - z) * 2; if (ax > 200 || az > 200) continue;
@@ -227,7 +227,7 @@ export class Sim {
       return {ok: false, x: cx, z: cz, yaw, reason: why ? why.reason : def.placement === 'vent' ? 'No free vent near here' : 'No free metal deposit near here'};
     }
     let [w, d] = this.fp({yaw}, def); const near = plan.map(p => ({...p}));
-    for (const o of this.list) if (o.alive && o.def.kind === 'building' && !o.def.mine && Math.abs(o.x - cx) < 90 && Math.abs(o.z - cz) < 90 && this.knows(team, o) && !this.goingAway(o, team)) { const [ow, od] = this.fp(o); near.push({x: o.x, z: o.z, w: ow, d: od, ex: o.def.extractor, wall: o.def.wall, own: o.team === team, up: o.def.upgradeTo === id, def: o.def, yaw: o.yaw || 0}); }
+    for (const o of this.list) if (o.alive && o.def.kind === 'building' && !o.def.mine && Math.abs(o.x - cx) < 90 && Math.abs(o.z - cz) < 90 && this.knows(team, o) && !this.goingAway(o, team)) { const [ow, od] = this.fp(o); near.push({x: o.x, z: o.z, w: ow, d: od, ex: o.def.extractor, wall: o.def.wall, own: o.team === team, up: o.def.extractor && o.def.upgradeTo === id, def: o.def, yaw: o.yaw || 0}); }
     const taken = (x, z) => near.some(o => !o.up && (Math.abs(o.x - x) * 2 < o.w + w + (o.wall ? -.2 : 1.9) && Math.abs(o.z - z) * 2 < o.d + d + (o.wall ? -.2 : 1.9)));
     const pick = (l, max) => { l.sort((a, b) => a.c - b.c); let n = 0; for (const p of l) { if (taken(p.x, p.z)) continue; const r = at(p.x, p.z); if (r.ok) return done(r); if (++n > max) break; } return null; };
     const calm = r => { if (prev && r && D(prev) <= r.far + 2.5 && !taken(prev.x, prev.z)) { const q = at(prev.x, prev.z); if (q.ok) return done(q); } return r; };
@@ -597,8 +597,17 @@ export class Sim {
     for (const a of G) { k = Math.min(k, this.roomFor(a, to, a.x, a.z, G)); for (const b of G) if (b.id > a.id) k = Math.min(k, Math.max((Math.abs(a.x - b.x) + g) / w, (Math.abs(a.z - b.z) + g) / d)); } return k;
   }
   setFit(e, k) { this.markBuilding(e, -1); e.fit = k; this.markBuilding(e, 1); }
+  // Energy, converters and stores often stand wall to wall in blocks. The next tier takes its full size only if the whole line could do so here;
+  // otherwise it stays on exactly the ground it has, so a block stays even whatever is upgraded first.
+  ecoSite(e, to, own = e.def) {
+    const line = o => { for (let q = o.def; q; q = q.upgradeTo && getDef(q.upgradeTo, o.f)) if (q.id === to.id) return true; return o.def.id === to.id; };
+    const [w, d] = this.fp({yaw: e.yaw}, to), [ow, od] = this.fp({yaw: e.yaw}, own).map(v => v * (e.fit || 1)), L = this.list.filter(o => o !== e && o.alive && o.team === e.team && o.def.kind === 'building' && Math.abs(o.x - e.x) < 60 && Math.abs(o.z - e.z) < 60 && line(o));
+    let k = this.roomFor(e, to, e.x, e.z, L); for (const o of L) { const [a, b] = this.fp(o); k = Math.min(k, Math.max((Math.abs(o.x - e.x) * 2 - Math.max(a, w) + .8) / w, (Math.abs(o.z - e.z) * 2 - Math.max(b, d) + .8) / d)); }
+    return {fit: k > .985 ? 1 : +Math.min(1, Math.min(ow / w, od / d)).toFixed(4), ox: 0, oz: 0};
+  }
   // where and how large the next tier can stand: it grows towards its free side, and always covers at least the ground it has now
   upgradeSite(e, to) {
+    if (!to.factory && !to.extractor && !to.weapons.length) return this.ecoSite(e, to);
     const [ow, od] = this.fp(e, e.def).map(v => v * (e.fit || 1)), [w, d] = this.fp({yaw: e.yaw}, to), min = Math.min(1, Math.max(ow / w, od / d)), G = this.rowOf(e, to), tidy = k => k > .985 ? 1 : +Math.max(min, k).toFixed(3); let best = {fit: tidy(G.length > 1 ? this.rowFit(e, to, G) : this.roomFor(e, to)), ox: 0, oz: 0};
     if (G.length > 1) return {...best, row: G}; // no stepping aside: the row stays straight
     if (best.fit === 1 || to.extractor || to.placement === 'vent' || to.placement === 'shore') return best;
@@ -613,6 +622,7 @@ export class Sim {
   // buildings that had to stay small grow as soon as there is room
   refit() {
     const seen = new Set(); for (const e of this.list) if (e.alive && e.fit < 1 && !e.upgrade && !seen.has(e)) {
+      if (!e.def.factory && !e.def.extractor) { if (e.def.upgradeFrom && this.ecoSite(e, e.def).fit === 1) { this.setFit(e, 1); this.level(e); } continue; }
       const G = this.rowOf(e, e.def), same = G.filter(o => o.type === e.type && !o.upgrade); for (const o of same) seen.add(o); const k = Math.min(1, G.length > 1 ? this.rowFit(e, e.def, G) : this.roomFor(e, e.def));
       for (const o of same) if (k > (o.fit || 1) + .02) { this.setFit(o, k > .985 ? 1 : k); this.level(o); }
     }
@@ -1041,7 +1051,8 @@ export class Sim {
     const r = e.def.buildRange + t.def.size * .6; if (this.dist(e, t) <= r) e.stallT = 0;
     if (this.dist(e, t) > r) { e.goal = [t.x, t.z]; return; }
     // a builder aircraft starts at once but flies in close while it works, so that its spray is short and steady
-    if (e.def.air) { const R = t.def.size * .55 + e.def.size * .5 + 14, q = this.dist(e, t); if (q > R + 5) e.goal = [t.x + (e.x - t.x) * R / q, t.z + (e.z - t.z) * R / q]; }
+    // beside the job, low down; for something on a factory's line: beside the factory
+    if (e.def.air) { e.lowT = this.t; const h = t.built < 1 && t.def.kind === 'unit' ? this.list.find(f => f.alive && f.prod === t.id) : null, R = (h || t).def.size * .55 + e.def.size * .5 + 6, q = this.dist(e, t); if (q > R + 4) e.goal = [t.x + (e.x - t.x) * R / q, t.z + (e.z - t.z) * R / q]; }
     e.work = t.id; e.nanoT = t.id; e.nanoF = null;
     if (t.built >= 1 && !t.upgrade && !t.prod && t.hp < t.def.hp) { t.hp = Math.min(t.def.hp, t.hp + Math.min(t.def.hp * .04, t.def.hp * e.def.buildPower / t.def.buildTime * 1.5) * STEP); e.nanoOn = true; }
   }
@@ -1311,7 +1322,7 @@ export class Sim {
       const h = Math.hypot(g[0] - e.x, g[1] - e.z), dy = wrapA(Math.atan2(g[0] - e.x, g[1] - e.z) - e.yaw); wy = hover && h < 2 ? 0 : clamp(dy * 4, -rate, rate); sp = d.speed * this.boosted(e);
       if (hover) sp = Math.min(sp, Math.sqrt(1.5 * d.speed * h)) * (Math.abs(dy) > 1 ? .3 : 1); else if (Math.abs(dy) > 1.2 && !(e.runOut > 0)) sp *= .75; // tighter turns
       if (slot) { const F = e.orders[0].F, along = (slot[0] - e.x) * Math.sin(F.yaw) + (slot[1] - e.z) * Math.cos(F.yaw); sp = Math.min(sp, Math.max(hover ? d.speed * .15 : d.speed * .55, F.sp + along * .6)); } else if (e.hang > 8) sp *= .7;
-    } else { const t = e.spot || this.get(e.wt[d.mainW]); if (t && !d.turreted) wy = clamp(wrapA(Math.atan2(t.x - e.x, t.z - e.z) - e.yaw) * 4, -rate, rate); }
+    } else { const t = e.spot || this.get(e.wt[d.mainW]) || (e.work ? this.get(e.work) : null); if (t && !d.turreted) wy = clamp(wrapA(Math.atan2(t.x - e.x, t.z - e.z) - e.yaw) * 4, -rate, rate); }
     if (e.bomb) wy = 0; e.w = (e.w || 0) + clamp(wy - (e.w || 0), -rate * 5 * dt, rate * 5 * dt); e.yaw = wrapA(e.yaw + e.w * dt); e.bank = clamp(e.w / d.turn * .9, -1, 1); // the bank follows the real turn
     e.speedNow = Math.max(0, e.speedNow + clamp(sp - e.speedNow, -d.speed * dt * (hover ? 1 : 1.5), d.speed * dt)); if (!hover) e.speedNow = Math.max(e.speedNow, d.speed * .55);
     // aircraft keep their distance: hovering ones drift apart, winged ones only shift a little
@@ -1322,7 +1333,7 @@ export class Sim {
     { const sn = Math.sin(e.yaw), cs = Math.cos(e.yaw), r = d.size * .5, q = Math.max(d.speed * .9, r); let now = this.surf(e.x, e.z), top; for (const [v, u] of [[r, 0], [-r, 0], [0, r], [0, -r], [r * .5, r * .5], [r * .5, -r * .5]]) now = Math.max(now, this.surf(e.x + sn * v + cs * u, e.z + cs * v - sn * u));
       top = now; for (const k of [.5, 1, 1.5]) for (const u of [0, r * .6, -r * .6]) top = Math.max(top, this.surf(e.x + sn * q * k + cs * u, e.z + cs * q * k - sn * u));
       if ((Math.round(this.t / STEP) + e.id) % 4 === 0) e.roof = this.roofAhead(e);
-      const cruise = Math.max(top + d.alt + (hover || slot ? 0 : (e.id * 3 % 5 - 2) * d.size * .25), (e.roof ?? -1e9) + d.size * .2 + 4); // winged aircraft spread over five heights
+      const work_ = d.builder && this.t - (e.lowT ?? -9) < 4 && e.speedNow < d.speed * .6, cruise = Math.max(top + (work_ ? Math.min(d.alt, 9 + d.size * .25) : d.alt) + (hover || slot ? 0 : (e.id * 3 % 5 - 2) * d.size * .25), (e.roof ?? -1e9) + d.size * .2 + 4); // winged aircraft spread over five heights
       e.vy = clamp((e.vy || 0) + ((cruise - e.y) * 5 - (e.vy || 0) * 4.2) * dt, -26, 45); const low = now + d.size * .15 + 2; e.y += e.vy * dt; if (e.y < low && !(this.t - (e.airT ?? -9) < 3)) e.y += Math.min(low - e.y, 40 * dt); }
     e.layer = 'air'; e.vx = (e.x - e.px) / dt; e.vz = (e.z - e.pz) / dt;
   }
@@ -1384,7 +1395,7 @@ export class Sim {
         const a = Math.max(0, ci - w), b = Math.min(N - 1, ci + w); if (a <= b) arr.fill(1, j * N + a, j * N + b + 1);
       }
     };
-    const lows = this.teams.map(t => { let k = 0; for (const o of this.teams) if (o !== t) k = Math.max(k, this.perks[o.i].low_signature?.detectMult || 0); return k; }); // reach against units with a low signature
+    const lows = this.teams.map(t => { let k = 0; for (const o of this.teams) if (o !== t) k = Math.max(k, this.perks[o.i].work_signature?.detectMult || 0); return k; }); // reach against units with a low signature
     for (const e of this.list) {
       if (!e.alive || e.built < 1) continue; const t = this.teams[e.team], d = e.def, low = lows[e.team];
       stamp(t.vis, e.x, e.z, d.sight);
@@ -1403,7 +1414,7 @@ export class Sim {
   cell(x, z) { const N = this.fogN; const i = clamp(Math.floor((x - this.w.x0) / this.fogCell), 0, N - 1), j = clamp(Math.floor((z - this.w.z0) / this.fogCell), 0, N - 1); return j * N + i; }
   // 2 = seen, 1 = radar blip, 0 = hidden
   detect(team, e) {
-    if (e.team === team || e.launching && e.def.kind === 'unit') return 2; const t = this.teams[team], c = this.cell(e.x, e.z), quiet = e.def.kind === 'unit' && this.perks[e.team].low_signature, SO = quiet ? t.sonarLo : t.sonar, RA = quiet ? t.radarLo : t.radar;
+    if (e.team === team || e.launching && e.def.kind === 'unit') return 2; const t = this.teams[team], c = this.cell(e.x, e.z), quiet = e.def.kind === 'unit' && this.perks[e.team].work_signature, SO = quiet ? t.sonarLo : t.sonar, RA = quiet ? t.radarLo : t.radar;
     if (e.def.mine) return t.sonar[c] || t.fullSonar || this.nearOwn(team, e, 14) ? 2 : 0;
     if (e.layer === 'sub') { const k = 1 - (e.def.stealth || 0); if (SO[c] && !(e.def.lieStill && e.speedNow < .3) || t.fullSonar) return t.vis[c] && this.nearOwn(team, e, 80 * k) ? 2 : 1; return t.vis[c] && this.nearOwn(team, e, 60 * k) ? 2 : 0; }
     if (e.layer === 'sea' && e.def.air && !this.nearOwn(team, e, 130)) return SO[c] || t.fullSonar ? 1 : 0; // a seaplane lying low on the water is easy to overlook

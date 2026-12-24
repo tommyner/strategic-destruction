@@ -211,10 +211,10 @@ export function createHUD(root, styleId = 'console', opts = {}) {
     const sx = 32 - 27 * Math.cos(th), sy = 29 - 27 * Math.sin(th);
     R.env.querySelector('.sb').setAttribute('transform', `translate(${sx.toFixed(2)} ${sy.toFixed(2)})`);
     R.env.querySelector('.mb').setAttribute('transform', `translate(${(64 - sx).toFixed(2)} ${(58 - sy).toFixed(2)})`);
-    const solar = Math.max(0, Math.sin(elev)) * 100, hh = Math.floor(df * 24), mm = Math.floor((df * 24 - hh) * 60);
+    const solar = (t.solar ?? Math.max(0, Math.sin(elev))) * 100, hh = Math.floor(df * 24), mm = Math.floor((df * 24 - hh) * 60);
     const phase = elev > .25 ? 'Day' : elev > -.02 ? (df < .5 ? 'Dawn' : 'Dusk') : 'Night';
     R.env.querySelector('.tday').textContent = `${phase} ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
-    R.env.querySelector('.tsol').textContent = `Solar ${solar.toFixed(0)}%`;
+    R.env.querySelector('.tsol').textContent = `${elev > 0 ? 'Solar' : 'Moon'} ${solar.toFixed(0)}%`;
     R.env.dataset.night = elev <= -.02 ? '1' : '';
     const wd = t.windDir || 0, ws = Math.max(0, Math.min(1, t.windStrength ?? 0)), deg = wd * 180 / Math.PI;
     R.env.querySelector('.wa').setAttribute('transform', `rotate(${deg.toFixed(1)})`);
@@ -389,8 +389,9 @@ export function createHUD(root, styleId = 'console', opts = {}) {
   }
   function message(text, kind = 'info', at = null) { // at: game time in seconds for the stamp (default: time since the HUD opened)
     kind = ICK[kind] ? ({bad: 'alert', error: 'alert', success: 'good'}[kind] || kind) : 'info';
-    const s = Math.floor((performance.now() - t0) / 1000), key = Math.random().toString(36).slice(2);
-    S.feed.push({text, kind, key, stamp: `${Math.floor((at ?? s) / 60)}:${String(Math.floor((at ?? s) % 60)).padStart(2, '0')}`});
+    const s = Math.floor((performance.now() - t0) / 1000), key = Math.random().toString(36).slice(2), old = S.feed.find(m => m.base === text && performance.now() - m.at < 6000);
+    if (old) { old.n++; old.at = performance.now(); old.text = `${text} ×${old.n}`; renderFeed(); return; } // the same line again: count it
+    S.feed.push({text, base: text, n: 1, at: performance.now(), kind, key, stamp: `${Math.floor((at ?? s) / 60)}:${String(Math.floor((at ?? s) % 60)).padStart(2, '0')}`});
     if (S.feed.length > 5) S.feed.shift();
     renderFeed();
     setTimeout(() => { const n = R.feed?.querySelector(`[data-k="${key}"]`); n?.classList.add('out'); setTimeout(() => { S.feed = S.feed.filter(m => m.key !== key); n?.remove(); }, 600); }, 9000);

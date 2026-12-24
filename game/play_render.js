@@ -243,7 +243,7 @@ export class View {
         const area = A => { const q = s.get(tid); if (!q) return; const id2 = q.upgrade ? q.upgrade.to : q.type, bp = this.bank.proto(id2, q.f), h = Math.max(1.5, bp.h || size * .6), kk = q.built < 1 ? q.built : q.upgrade ? q.upgrade.p : .55 + .3 * Math.sin(this.time * .8), pr = this.rs.get(tid), y0 = q.def.air && q.built < 1 && pr?.ay != null ? pr.ay - h * .5 : q.y ?? 0; A.x = q.x; A.y = (q.upgrade ? this.ups.live.get(tid)?.cut : q.built < 1 ? this.blds.live.get(tid)?.cut : null) ?? Math.max(y0 + .4, y0 + h * Math.min(1, q.scrapT > s.t - .3 ? 1 - (q.scrap || 0) : kk)); A.z = q.z; A.r = size * .5; A.yaw = q.yaw || 0; A.h = h; };
         const one = () => { const q = s.get(id); return q ? this.marker(q, 'nano', src) : src; };
         const gate = (i, n, out) => { const em = this.emitterOf(id, i, out); if (em) return em; const q = s.get(id) || e, t = s.get(tid) || o, w = Math.min((d.size || 16) * .42, size * .5 + 4), sd = i % 2 ? 1 : -1, l = ((i >> 1) - (n / 2 - 1) / 2) * size * .7, cs = Math.cos(q.yaw), sn = Math.sin(q.yaw), pp = this.bank.proto(q.type, q.f); return out.set(t.x + sd * w * cs + l * sn, (q.y ?? 0) + Math.max(4, Math.min(12, (pp.h || 10) * .6)), t.z - sd * w * sn + l * cs); };
-        const n = Math.min(few, fac ? 6 : d.commander ? 8 : (d.tier || 1) > 1 ? 7 : 5);
+        const n = Math.min(few, fac ? 6 : d.commander ? 8 : d.air ? 4 : (d.tier || 1) > 1 ? 7 : 5);
         r.nano = fx.construct(fac ? gate : one, area, e.f === 'v' ? 0xff7426 : 0x8ff0ff, {n, multi: fac}); r.nanoK = tgt; if (r.nano) this.nanos++;
       } else if (o && o !== e) {
         const a = new V3(e.x, e.y + 3, e.z), b = new V3(o.x, o.y || 0, o.z);
@@ -291,7 +291,7 @@ export class View {
       if (show) bars.push([e, p, sel, (sel || id === this.hover ? 1e6 : 0) + (e.built < 1 || e.upgrade ? 1e5 : 0) + (e.def.commander ? 5e4 : 0) + p.gy]);
     }
     // the important ones first; a bar that would cover another one moves up, or is left out when there is no room
-    bars.sort((a, b) => b[3] - a[3]); const used = [];
+    bars.sort((a, b) => b[3] - a[3]); const used = [], ups = bars.filter(b => b[0].upgrade && b[0].def.kind === 'building' && !b[0].def.factory), many = ups.length > 4, lead = ups[0]?.[0]; // a whole block upgrading: one text for all, the others on pointing at them
     for (const [e, p, sel] of bars) {
       const id = e.id, bld = e.def.kind === 'building', hot = sel || id === this.hover, f = Math.max(0, e.hp / e.def.hp);
       // whole device pixels keep the bars crisp. Units: at most 28 px wide and 2.5 px high; they float clear above the model
@@ -306,7 +306,7 @@ export class View {
         if (prog != null) { c.fillStyle = '#6fd8ff'; c.fillRect(x, y + bh + 1, Math.round(bw * prog), bh); }
         if (hot) this.perkMark(e, x - 8 * dpr, y + bh / 2, dpr);
       }
-      if (e.upgrade) this.upLabel(e, p.x, y - 4 * dpr, dpr, used, p.cd > 900);
+      if (e.upgrade && (!many || e.def.factory || e.def.kind === 'unit' || id === this.hover || e === lead)) this.upLabel(e, p.x, y - 4 * dpr, dpr, used, p.cd > 900);
       if (sel && e.orders[0]?.type === 'assist' && e.team === this.team) { const t = e.orders[0].target; this.assistLink(e, p, w, h, dpr, !told.has(t)); told.add(t); }
       if (sel && e.def.mine) this.label(e.x, e.z, `${e.charges} mines left`, '#9fe6ff', 16);
       if (sel && e.sh !== undefined) this.label(e.x, e.z, e.shDown > 0 ? `Shield restarts in ${Math.ceil(e.shDown)} s` : `Shield ${Math.round(e.sh / e.def.shield.hp * 100)}%`, '#9fe6ff', 18);
@@ -353,9 +353,10 @@ export class View {
     // ranges of what is selected or being placed
     if (ui?.place?.def) this.rangesOf(ui.place.def, ui.place.x, ui.place.z, true);
     this.incoming();
-    { const sel = [...this.selected].map(id => s.get(id)).filter(Boolean); if (sel.length && sel.length <= 6) { const seenT = new Set(); for (const e of sel) if (e.built >= 1 && (sel.length <= 2 || !seenT.has(e.type))) { seenT.add(e.type); this.rangesOf(e.def, e.x, e.z, sel.length === 1, e.def.weapons.length ? s.rangeMul(e, e.def.weapons[0]) : 1); if (sel.length === 1 && e.def.builder && e.team === this.team) this.ring(e.x, e.z, e.def.buildRange + 4, '#7dff8a77', [3, 6]); } } }
+    // selected things: thin, pale circles without text, for one or two at a time; clear ones with text while a target is being chosen
+    { const aim = ['attack', 'ground', 'launch'].includes(ui?.mode), sel = [...this.selected].map(id => s.get(id)).filter(e => e && e.built >= 1); if (sel.length && sel.length <= (aim ? 6 : 2)) { const seenT = new Set(); for (const e of sel) if (!seenT.has(e.type)) { seenT.add(e.type); this.rangesOf(e.def, e.x, e.z, aim && sel.length === 1, e.def.weapons.length ? s.rangeMul(e, e.def.weapons[0]) : 1, !aim); if (sel.length === 1 && e.def.builder && e.team === this.team) this.ring(e.x, e.z, e.def.buildRange + 4, '#7dff8a38', [3, 6], 1); } } }
     // free metal nodes (or vents) while an extractor (or geothermal plant) is being placed
-    if (ui?.nodes) { const k = .5 + .5 * Math.sin(this.time * 5); for (const n of ui.nodes) { if (!n.free) { this.ring(n.x, n.z, 5, 'rgba(255,90,74,.55)', null, 1.5); continue; } this.ring(n.x, n.z, 7 + k * 2.5, ui.nodeCol || '#7fe6ff', null, 3); } }
+    if (ui?.nodes) for (const n of ui.nodes) this.ring(n.x, n.z, n.free ? 9 : 5, n.free ? '#5fe07a' : 'rgba(255,90,74,.5)', null, n.free ? 2 : 1.2);
     // strategic strikes: target circle and countdown
     for (const q of s.strikes) if (q.doom || q.team === this.team || this.reveal) { const left = Math.max(0, q.hit - s.t); this.ring(q.x, q.z, q.aoe, '#ff3b2a', [12, 8], 2.5); this.ring(q.x, q.z, q.aoe * (left % 1), '#ff3b2a99', null, 1.5); this.label(q.x, q.z, `${q.doom ? 'DOOMSDAY' : 'Missile'} ${Math.ceil(left)} s`, '#ff8a7a'); }
     if (ui?.strike) { this.ring(ui.strike.x, ui.strike.z, ui.strike.aoe, '#ff3b2a', [12, 8], 2.5); this.label(ui.strike.x, ui.strike.z, ui.strike.why || 'Click to launch', '#ff8a7a'); }
@@ -530,10 +531,10 @@ export class View {
   }
   outline(q, fill, line, dpr) { const c = this.ctx, w = this.overlay.width, h = this.overlay.height; c.beginPath(); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const x = q.x + a * q.w / 2, z = q.z + b * q.d / 2; tmpV.set(x, this.sim.surf(x, z) + .4, z).project(this.camera); if (tmpV.z >= 1) return; c.lineTo((tmpV.x * .5 + .5) * w, (-tmpV.y * .5 + .5) * h); } c.closePath(); c.fillStyle = fill; c.strokeStyle = line; c.lineWidth = 1.5 * dpr; c.fill(); c.stroke(); }
   label(x, z, text, colr = '#fff', dy = 0) { const c = this.ctx, w = this.overlay.width, h = this.overlay.height, dpr = w / Math.max(1, this.overlay.clientWidth); tmpV.set(x, this.sim.surf(x, z) + 1, z).project(this.camera); if (tmpV.z > 1) return; const X = (tmpV.x * .5 + .5) * w, Y = (-tmpV.y * .5 + .5) * h + dy * dpr; c.font = `600 ${12 * dpr}px system-ui,sans-serif`; c.textAlign = 'center'; c.lineWidth = 3 * dpr; c.strokeStyle = 'rgba(0,0,0,.75)'; c.strokeText(text, X, Y); c.fillStyle = colr; c.fillText(text, X, Y); c.textAlign = 'left'; }
-  rangesOf(d, x, z, names, mul = 1) {
+  rangesOf(d, x, z, names, mul = 1, faint = false) {
     const L0 = d.weapons.filter(w => !w.strategic && w.trigger !== 'proximity'), mx = l => l.reduce((a, w) => Math.max(a, w.range), 0), g = mx(L0.filter(w => w.ground)), a = mx(L0.filter(w => w.air)), t = mx(L0.filter(w => !w.ground && !w.air && (w.sea || w.sub))), mn = L0.reduce((q, w) => Math.max(q, w.minRange || 0), 0), ic = d.weapons.find(w => w.interceptor);
     const L = [[g * mul, '#ff6a5a', mul > 1 ? 'steady range' : 'range'], [a * mul, '#ffd24a', 'anti-air'], [t * mul, '#5aa8ff', 'torpedo'], [mn, '#ff6a5a88', 'minimum', [4, 5]], [d.radar, '#6fe08a', 'radar', [10, 6]], [d.sonar, '#5ad0ff', 'sonar', [10, 6]], [d.jam, '#c58cff', 'jamming', [3, 4]], [d.shield?.radius || 0, '#8fe6ff', 'shield'], [ic ? ic.range : 0, '#9fe6ff', 'missile defence']];
     const cy = this.camYaw ?? 0; let k = 0;
-    for (const [R, c, nme, dash] of L) if (R > 0 && R < 50000) { this.ring(x, z, R, c, dash); if (names) { const q = cy + (k++ % 3 - 1) * .5; this.label(x + Math.sin(q) * R, z + Math.cos(q) * R, `${nme} ${Math.round(R)}`, c); } }
+    for (const [R, c, nme, dash] of L) if (R > 0 && R < 50000) { this.ring(x, z, R, faint ? c.slice(0, 7) + '42' : c, dash, faint ? 1 : 1.6); if (names) { const q = cy + (k++ % 3 - 1) * .5; this.label(x + Math.sin(q) * R, z + Math.cos(q) * R, `${nme} ${Math.round(R)}`, c); } }
   }
 }

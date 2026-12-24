@@ -197,7 +197,7 @@ export class AI {
   // metal income a side of this level aims for at this time of the match
   goal() { const m = this.sim.t / 60, D = this.D; return (m < 10 ? 4 * m : 40 + (m - 10) * 9) * D.pace * D.bonus; }
   // average energy over a day: solar gives nothing at night, so the present income alone is misleading
-  nightProof(c) { const T = c.T, el = c.s.env.sunElev; let sun = 0; for (const e of c.done) if (e.def.solar) sun += e.def.income.e; const now = sun * Math.max(0, Math.sin(el)) * .95; let air = 0, mean = 0; for (const e of c.done) if (e.def.wind) { air += e.fe || 0; mean += e.def.income.e * this.windMean * T.bonus; } return Math.max(0, T.eIn - now - air + mean * .85) + sun * (T.eMax > sun * 18 ? .38 : .25); }
+  nightProof(c) { const T = c.T, el = c.s.env.sunElev; let sun = 0; for (const e of c.done) if (e.def.solar) sun += e.def.income.e; const now = sun * Math.max(0, Math.sin(el)) * .72; let air = 0, mean = 0; for (const e of c.done) if (e.def.wind) { air += e.fe || 0; mean += e.def.income.e * this.windMean * T.bonus; } return Math.max(0, T.eIn - now - air + mean * .85) + sun * (T.eMax > sun * 18 ? .38 : .25); }
   job(b, c) {
     const {s, T, count, fam, facs, blds} = c, t = s.t, h = this.home, tier = T.tech, cmd = b.def.commander; this.legal = new Set(s.legalBuilds(b));
     const here = {x: b.x, z: b.z}, mex = count('metal_extractor', 'adv_metal_extractor', 'apex_extractor'), solar = count('solar_tracker', 'wind_turbine', 'tidal_generator');

@@ -12,6 +12,8 @@ An original real-time strategy game: Arganium against Cavexlion, on land, at sea
 ## Go back to an older version
 Every version is kept on its own branch, `version/v0.1.0` and so on. Do not change those branches. Run the same workflow with an older version to get its installer, or pick the branch at the top of the **Code** page to see its files.
 
+What changed in each version, in full: [CHANGELOG.md](CHANGELOG.md)
+
 | Version | What it is |
 |---|---|
 | v0.1.0 | First playable test |
@@ -25,6 +27,7 @@ Every version is kept on its own branch, `version/v0.1.0` and so on. Do not chan
 | v0.7.1 | Switching selection never interrupts work, F2/F3, refunds, smoother group routes |
 | v0.8.0 | Formations, new boats and submarines, faster AI, text for every gun and unit, pixel build spray, even factories and blocks |
 | v0.8.1 | Easy patrol, also from factories; waypoints on the minimap; energy buildings side by side make more; new build spray |
+| v0.8.2 | Upgrades for solar, wind, reactors, metal makers and storage; engineers build factories; moonlight; plain deposit and range circles |
 
 ## Play without installing
 In the `game` folder run `python3 -m http.server`, then open http://localhost:8000/#play (needs internet for three.js).

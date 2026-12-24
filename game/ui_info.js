@@ -75,6 +75,7 @@ export function infoOf(id, f = 'a') {
   if (d.air && d.kind === 'unit' && !d.builder) use.push(d.seaplane ? `${key('land')}: land on water` : `${key('land')}: land${d.hover ? '' : ', also on a repair pad or carrier'}`);
   if (/^(air_pad|carrier)$/.test(id)) use.push(`Select aircraft, ${key('land')}, click it: they land here`);
   if (d.kind === 'building' && (d.solar || d.wind || d.tidal || d.extractor || d.converter || d.shield || d.income.e > 0 || (d.radar || d.sonar || d.jam || d.sweep || d.armed) && d.upkeep.e > 0)) use.push(`${key('power')}: switch on or off`);
+  if (d.solar) use.push('Moonlight: at night it still makes 25 to 35%');
   if (isPlant(d)) use.push(`Side by side with other energy buildings: +${Math.round(GRID.per * 100)}% each, up to +${Math.round(GRID.per * GRID.max * 100)}%`);
   if (d.upgradeTo && getDef(d.upgradeTo, f)) use.push(`${key('upgrade')}: upgrade to tier ${getDef(d.upgradeTo, f).tier}`);
   const r = {d, what, use, hits: canHit, rows, good: good.join(', '), bad: bad.join(', ')}; cache.set(id + f, r); return r;
