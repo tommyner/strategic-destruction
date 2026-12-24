@@ -28,8 +28,8 @@ What changed in each version, in full: [CHANGELOG.md](CHANGELOG.md)
 | v0.8.0 | Formations, new boats and submarines, faster AI, text for every gun and unit, pixel build spray, even factories and blocks |
 | v0.8.1 | Easy patrol, also from factories; waypoints on the minimap; energy buildings side by side make more; new build spray |
 | v0.8.2 | Upgrades for solar, wind, reactors, metal makers and storage; engineers build factories; moonlight; plain deposit and range circles |
-| v0.8.4 | Seaplane base, submarine yards under water, more sonar, the Cataclysm cannon, satellite scan and a unit limit you choose |
 | v0.8.3 | Against submarines: two depth charge turrets for the shore and a torpedo plane |
+| v0.8.4 | Seaplane base, submarine yards under water, more sonar, the Cataclysm cannon, satellite scan and a unit limit you choose |
 
 ## Play without installing
 In the `game` folder run `python3 -m http.server`, then open http://localhost:8000/#play (needs internet for three.js).
