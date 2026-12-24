@@ -293,6 +293,7 @@ const CONSOLE = `
 [data-style=console] .ob{min-height:3.1em;padding:.2em .1em;gap:.08em}
 [data-style=console] .ob .ic{width:1.25em;height:1.25em}
 [data-style=console] .ob .ol{display:block;font-size:max(11px,.8em);line-height:1.02;font-weight:600;padding:0}
+[data-style=console] .ob:is([data-id=dismantle],[data-id=form]) .ol{font-size:10px;letter-spacing:-.03em;overflow-wrap:normal;word-break:normal;hyphens:none}
 [data-style=console] .ob[data-id=destroy] svg{margin-left:1.3em}[data-style=console] .ob kbd{left:.2em;right:auto;top:.1em;font-size:max(11px,.78em);font-weight:700;color:var(--energy);opacity:1}
 [data-style=console] .ob:disabled{opacity:.45}
 [data-style=console] .ob[data-id=upgrade]:not(:disabled){background:linear-gradient(#6d5a2b,#4a3c1c);border-color:#d8b860 #2a2210 #2a2210 #d8b860;color:#ffeab0}

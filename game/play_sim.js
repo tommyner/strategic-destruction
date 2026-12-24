@@ -1,7 +1,7 @@
 // Playtest game rules: plain-data simulation (no three.js). Units, buildings, economy, orders, combat, vision.
 // The renderer reads sim.ents / sim.features and drains sim.events each frame. Port target: Godot.
 import {DMath as Math, sq} from './dmath.js'; // same bits in every browser
-import {getDef, getPerk, metalYield, solarOutput, windOutput, sunAt, windAt, trackSun, trackWind, tidalOutput, baseStorage, startRes} from './play_data.js';
+import {getDef, getPerk, metalYield, solarOutput, windOutput, sunAt, windAt, trackSun, trackWind, tidalOutput, GRID, isPlant, baseStorage, startRes} from './play_data.js';
 import {NavGrid, navCell} from './play_path.js';
 import {ROOF} from './play_roof.js';
 import {HULL} from './play_hull.js';
@@ -400,7 +400,7 @@ export class Sim {
       const e = this.get(id); if (!e || e.built < 1) continue; const d = e.def; if (o.type === 'stop' && e.doom) { this.destroy([id], false); continue; }
       if (o.type === 'launch' && d.silo) { this.launch(e.id, o.x, o.z); continue; } // silos and missile submarines alike
       if (d.kind === 'building') {
-        if (d.factory && (o.type === 'move' || o.type === 'fight' || o.type === 'patrol')) { e.rally = {x: o.x, z: o.z}; }
+        if (d.factory && (o.type === 'move' || o.type === 'fight' || o.type === 'patrol')) { const r = e.rally, via = queue && r && !r.pts && !r.auto ? [...(r.via || []), {x: r.x, z: r.z}].slice(-12) : null; e.rally = {x: o.x, z: o.z, ...(via && {via})}; } // queued: one more waypoint
         else if (o.type === 'stop') { e.queue.length = 0; e.forceTarget = 0; e.spot = null; if (e.upgrade) this.cancelUpgrade(e.id); }
         else if (o.type === 'launch' || (spot && d.silo && !d.armed)) this.launch(e.id, o.x, o.z);
         else if (spot) { if (!d.armed) continue; const q = this.aimState(e, spot); (say[q] ||= []).push(e); if (q === 'in') { e.spot = spot; e.forceTarget = 0; } }
@@ -417,7 +417,7 @@ export class Sim {
       if (spot && (!d.armed || this.aimState(e, spot) === 'no')) { if (d.armed) (say.no ||= []).push(e); continue; }
       if (o.type === 'assist') { const t = this.get(o.target); if (!d.builder || !t || t === e || t.team !== e.team) continue; (helpers ||= []).push(e.id); }
       if (o.type === 'reclaim' && o.target) { const t = this.get(o.target); if (t && t.team === e.team && t.def.kind === 'building') { t.tear = true; t.tearT = this.t; } }
-      const c = {...o}; if (c.type === 'patrol') { const {x, z, gx, gz, R, sd, grp} = c, b = queue && e.orders.length ? e.orders[e.orders.length - 1] : e; c.pts = o.pts?.length > 1 ? o.pts.map(p => ({x: p.x, z: p.z, mx: p.x, mz: p.z})) : [{x, z, gx, gz, R, sd, grp, mx: gx ?? x, mz: gz ?? z}]; c.a = {x: b.x ?? e.x, z: b.z ?? e.z}; c.leg = 0; } if (c.type === 'attack') { const t = this.get(o.target); c.lx = t.x; c.lz = t.z; }
+      const c = {...o}; if (c.type === 'patrol') { const {x, z, gx, gz, R, sd, grp} = c, b = queue && e.orders.length ? e.orders[e.orders.length - 1] : e; c.pts = o.pts?.length ? o.pts.map(p => ({x: p.x, z: p.z, mx: p.mx ?? p.x, mz: p.mz ?? p.z})) : [{x, z, gx, gz, R, sd, grp, mx: gx ?? x, mz: gz ?? z}]; c.a = {x: b.x ?? e.x, z: b.z ?? e.z}; c.leg = 0; } if (c.type === 'attack') { const t = this.get(o.target); c.lx = t.x; c.lz = t.z; }
       if (e.orders[0]?.auto && this.teams[e.team].cpu) { e.saved = [c]; continue; }
       if (!queue) { e.orders.length = 0; e.path = null; e.forceTarget = 0; }
       e.stallT = 0; e.help = 0; if (e.orders.length < 300) e.orders.push(c);
@@ -429,6 +429,7 @@ export class Sim {
   // ---------- patrol: a route of one point (there and back to where the unit stood) or more (round and round) ----------
   // add a point to the patrol these units got last; first: start a new route
   addPatrol(ids, x, z, first = true, queue = false) {
+    for (const i of ids) { const f = this.get(i); if (!f?.def.factory || f.built < 1) continue; const p = f.rally?.pts; if (first || !p) f.rally = {x, z, pts: [{x, z}]}; else if (p.length < 24) p.push({x, z}); } // a factory hands the route to every new unit
     const us = ids.map(i => this.get(i)).filter(e => e && e.built >= 1 && !e.upgrade && e.def.kind === 'unit'), had = new Map(); if (!first) for (const e of us) { const o = e.orders[e.orders.length - 1]; if (o?.type === 'patrol') had.set(e, o); }
     this.orderGroup(us.filter(e => !had.has(e)).map(e => e.id), 'patrol', x, z, queue); if (!had.size) return;
     this.orderGroup([...had.keys()].map(e => e.id), 'patrol', x, z, true);
@@ -637,6 +638,13 @@ export class Sim {
   ambushReady(e) { const p = this.perks[e.team].first_blood; return !!p && e.def.kind === 'unit' && e.def.armed && e.built >= 1 && this.t - Math.max(e.lastFire ?? e.born, e.lastHit, e.born) >= p.quietTime; }
   slipping(e) { const p = this.perks[e.team].slipstream; return !!p && e.def.kind === 'unit' && e.speedNow >= p.minSpeedFrac * e.def.speed && e.speedNow > .5; }
   boosted(e) { return e.boostT > this.t ? this.perks[e.team].skimmers?.boostMult || 1 : 1; }
+  // energy producers side by side with a place (or building e): 0 .. GRID.max. all: also those still being built, for the preview while placing
+  plants(team, x, z, [w, dd], e = null, all = false) {
+    let n = 0; this.near(x, z, Math.max(w, dd) / 2 + 24, o => {
+      if (o === e || o.team !== team || !isPlant(o.def) || (!all && (o.built < 1 || !this.powered(o)))) return; const [ow, od] = this.fp(o), dx = Math.abs(o.x - x), dz = Math.abs(o.z - z), gx = dx - (w + ow) / 2, gz = dz - (dd + od) / 2;
+      if ((gx <= GRID.gap && dz < (dd + od) * .3) || (gz <= GRID.gap && dx < (w + ow) * .3)) n++; // wall to wall, not only corner to corner
+    }); return Math.min(GRID.max, n);
+  }
   veins(e) { const p = this.perks[e.team].deep_veins; return p && e.def.extractor ? 1 + p.maxBonus * Math.min(1, (e.age || 0) / p.rampTime) : 1; }
   perkStep(e, dt) {
     if (e.def.kind === 'unit') { e.still = e.speedNow < .4 && !e.upgrade ? (e.still || 0) + dt : 0; return; }
@@ -706,6 +714,7 @@ export class Sim {
         en *= windOutput(v.windStrength, r.align, this.ground(e.x, e.z));
       }
       if (d.tidal) en *= tidalOutput(this.t);
+      if (en > 0 && d.kind === 'building') { if (e.gridN === undefined || (this.tick + e.id) % 20 === 0) e.gridN = this.plants(e.team, e.x, e.z, this.fp(e), e); en *= 1 + GRID.per * e.gridN; }
       if (e.sh !== undefined) { if (e.shDown > 0) { e.shDown -= dt; if (e.shDown <= 0) { e.sh = d.shield.hp * .35; this.emit({k: 'shieldup', id: e.id}); } } else if (t.eSat > .4) e.sh = Math.min(d.shield.hp, e.sh + d.shield.regen * t.eSat * dt); }
       if (d.converter) { e.on = e.on ?? true; if (t.e < t.eMax * .08) e.on = false; else if (t.e > t.eMax * .25) e.on = true; if (!e.on) { m = 0; e.idle = true; } else { m *= t.eSat; e.idle = false; use = d.upkeep.e; } }
       else use = d.upkeep.e;
@@ -769,13 +778,14 @@ export class Sim {
         if (fac.prod === e.id) fac.prod = null; const r = fac.rally, fw = this.fwd(fac), n = (fac.outN = (fac.outN || 0) + 1);
         this.depart(fac, e); const lq = e.leave.q || {x: fac.x, z: fac.z, sx: fw[0], sz: fw[1]}; if (!d.air) this.order([e.id], {type: 'move', x: lq.x + lq.sx * (d.size * .5 + 6), z: lq.z + lq.sz * (d.size * .5 + 6), exit: true}); // clear the exit first
         // park in widening rings around the rally point so finished units never pile up on one spot
-        if (r) { const a = n * 2.4, q = (4 + Math.sqrt(n % 30) * 7) * Math.max(1, d.size / 9); this.order([e.id], {type: d.armed ? 'fight' : 'move', x: clamp(r.x + Math.cos(a) * q, this.w.x0 + 12, this.w.x0 + this.w.size - 12), z: clamp(r.z + Math.sin(a) * q, this.w.z0 + 12, this.w.z0 + this.w.size - 12)}, !d.air); }
+        if (r) { const a = n * 2.4, q = (4 + Math.sqrt(n % 30) * 7) * Math.max(1, d.size / 9), at = p => ({x: clamp(p.x + Math.cos(a) * q, this.w.x0 + 12, this.w.x0 + this.w.size - 12), z: clamp(p.z + Math.sin(a) * q, this.w.z0 + 12, this.w.z0 + this.w.size - 12)});
+          if (r.pts && d.armed) this.order([e.id], {type: 'patrol', ...at(r.pts[0]), pts: r.pts.map(p => ({...at(p), mx: p.x, mz: p.z}))}, !d.air); else [...(r.via || []), r].forEach((p, k) => this.order([e.id], {type: d.armed ? 'fight' : 'move', ...at(p)}, k > 0 || !d.air)); }
       }
       if (fac && this.perks[e.team].skimmers) e.boostT = this.t + this.perks[e.team].skimmers.boostTime;
       this.emit({k: 'done', id: e.id, team: e.team, type: e.type});
     } else {
       this.emit({k: 'built', id: e.id, team: e.team, type: e.type});
-      if (d.factory && !e.rally) { const fw = this.fwd(e); const q = this.padOf(d, e.team)[1] / 2 + 34; e.rally = {x: e.x + fw[0] * q, z: e.z + fw[1] * q}; }
+      if (d.factory && !e.rally) { const fw = this.fwd(e); const q = this.padOf(d, e.team)[1] / 2 + 34; e.rally = {x: e.x + fw[0] * q, z: e.z + fw[1] * q, auto: true}; }
       if (d.doomsday) this.msg(null, `Doomsday silo of ${this.side(e.team)} is ready and arming its missile`, 'alert');
     }
   }

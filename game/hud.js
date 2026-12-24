@@ -76,7 +76,7 @@ export function createHUD(root, styleId = 'console', opts = {}) {
   const id = ++uid, t0 = performance.now();
   const S = {style: LAYOUT[styleId] ? styleId : 'console', faction: opts.faction || 'a', res: null, sel: [], selPick: null, selSig: null, selNote: '', alerts: [], buildHtml: null, ordHtml: null, qHtml: null, scroll: {}, page: {}, accent: null,
     build: [], buildPick: null, tab: 'eco', orders: DEFAULT_ORDERS.map(o => ({...o})), orderPick: null, time: null, feed: [],
-    about: (() => { try { return localStorage.getItem('sh-about') !== 'off'; } catch (e) { return true; } })(), draw: null, mmFns: opts.onMinimap ? [opts.onMinimap] : [], menuOpen: false};
+    about: (() => { try { return localStorage.getItem('sh-about2') === 'on'; } catch (e) { return false; } })(), peek: false, draw: null, mmFns: opts.onMinimap ? [opts.onMinimap] : [], menuOpen: false};
   const el = document.createElement('div'); el.className = 'shh';
   root.appendChild(el);
   // ---------- pictures ----------
@@ -124,7 +124,7 @@ export function createHUD(root, styleId = 'console', opts = {}) {
       const d = document.createElement('div'); d.className = 'pn b-mini';
       const L = 'ABCDEFGH'.split('').map(c => `<span>${c}</span>`).join(''), N = [1, 2, 3, 4, 5, 6, 7, 8].map(c => `<span>${c}</span>`).join('');
       d.innerHTML = `<div class="mf"><canvas></canvas><div class="gx">${L}</div><div class="gy">${N}</div><i class="sweep"></i><i class="cb c1"></i><i class="cb c2"></i><i class="cb c3"></i><i class="cb c4"></i></div>`;
-      const cv = d.querySelector('canvas'), mf = d.querySelector('.mf');
+      const cv = d.querySelector('canvas'), mf = d.querySelector('.mf'); mf.title = 'Click: look there. Right-click: send the selection, or set where a factory sends its units. Shift + right-click: more waypoints. Ctrl + right-click: patrol';
       let drag = false;
       const pick = e => { const r = cv.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height; if (x < 0 || y < 0 || x > 1 || y > 1) { if (e.type !== 'pointerup') return; } S.mmFns.forEach(f => f(x, y, e)); };
       mf.addEventListener('pointerdown', e => { drag = true; mf.setPointerCapture?.(e.pointerId); pick(e); });
@@ -132,7 +132,7 @@ export function createHUD(root, styleId = 'console', opts = {}) {
       mf.addEventListener('pointerup', e => { if (drag) pick(e); drag = false; }); mf.addEventListener('contextmenu', e => e.preventDefault()); mf.addEventListener('pointercancel', () => drag = false);
       return d;
     },
-    sel() { const d = document.createElement('div'); d.className = 'pn b-sel'; d.innerHTML = '<div class="sc"></div>'; d.querySelector('.sc').onclick = e => { const b = e.target.closest('[data-id]'); if (b) S.selPick?.(b.dataset.id, e); else if (e.target.closest('.ib')) { S.about = !S.about; try { localStorage.setItem('sh-about', S.about ? 'on' : 'off'); } catch (x) { /* private mode */ } renderAbout(); } }; return d; },
+    sel() { const d = document.createElement('div'); d.className = 'pn b-sel'; d.innerHTML = '<div class="sc"></div>'; d.querySelector('.sc').onclick = e => { const b = e.target.closest('[data-id]'); if (b) S.selPick?.(b.dataset.id, e); else if (e.target.closest('.ib')) { S.about = !S.about; if (!S.about) S.peek = false; try { localStorage.setItem('sh-about2', S.about ? 'on' : 'off'); } catch (x) { /* private mode */ } renderAbout(); } }; const over = e => { const p = e.type === 'pointerover' && e.pointerType !== 'touch' && !!e.target.closest?.('.cp'); if (p !== S.peek) { S.peek = p; renderAbout(); } }; d.addEventListener('pointerover', over); d.addEventListener('pointerleave', over); return d; }, // the text shows while the pointer is on the picture; the i keeps it open
     ord() {
       const d = document.createElement('div'); d.className = 'pn b-ord'; d.innerHTML = '<div class="og"></div>';
       d.querySelector('.og').onclick = e => { const b = e.target.closest('button'); if (b) pickOrder(b.dataset.id); };
@@ -235,7 +235,7 @@ export function createHUD(root, styleId = 'console', opts = {}) {
       if (!list.length) box.innerHTML = `<div class="none">${svg('move')}<b>Nothing selected</b><span>Click a unit or draw a box</span></div>`;
       else if (list.length === 1) {
         const u = list[0], v = Math.max(0, Math.min(3, u.vet || 0));
-        box.innerHTML = `<div class="card"><div class="cp">${pic(u.id, facOf(u), u.icon)}${tierB(u.tier)}${badge(u.state)}<button class="ib" title="What it does: show or hide" aria-label="What it does">i</button></div>
+        box.innerHTML = `<div class="card"><div class="cp">${pic(u.id, facOf(u), u.icon)}${tierB(u.tier)}${badge(u.state)}<button class="ib" title="Keep the description open" aria-label="What it does">i</button></div>
           <div class="cd"><b class="cn">${esc(u.label || u.id)}</b><span class="cs">${esc(u.sub || (FACTIONS[u.faction || S.faction]?.name || ''))}</span>
           ${u.noVet ? '' : `<div class="vet" title="Veterancy ${v} of 3">${[0, 1, 2].map(i => `<i class="${i < v ? 'on' : ''}">${svg(S.style === 'cartoon' ? 'star' : 'chevron')}</i>`).join('')}<em>${['Recruit', 'Veteran', 'Elite', 'Ace'][v]}</em></div>`}
           <div class="hp"><i></i></div><span class="hpn"></span><span class="cx"></span>${u.progress != null ? '<div class="pg"><i></i><b></b></div>' : ''}</div></div>`;
@@ -260,7 +260,7 @@ export function createHUD(root, styleId = 'console', opts = {}) {
       ${I.rows.length ? `<dl>${I.rows.map(([k, x]) => `<div><dt>${esc(k)}</dt><dd>${esc(x)}</dd></div>`).join('')}</dl>` : ''}
       ${I.hits ? `<div class="th2"><em>Can hit</em>${esc(I.hits)}</div>` : ''}${I.good ? `<div class="tg2"><em>Good against</em>${esc(I.good)}</div>` : ''}${I.bad ? `<div class="tb2"><em>Weak against</em>${esc(I.bad)}</div>` : ''}`;
   function renderAbout() {
-    const n = R.about; if (!n) return; const u = S.sel[0], one = u && S.sel.every(x => x.id === u.id && x.faction === u.faction), I = one && S.about ? infoOf(u.id, facOf(u)) : null, own = !String(u?.sub || '').startsWith('Enemy');
+    const n = R.about; if (!n) return; const u = S.sel[0], one = u && S.sel.every(x => x.id === u.id && x.faction === u.faction), I = one && (S.about || S.peek) ? infoOf(u.id, facOf(u)) : null, own = !String(u?.sub || '').startsWith('Enemy');
     R.sel?.querySelector('.ib')?.classList.toggle('on', S.about); if (!I || R.tip && !R.tip.hidden) { n.hidden = true; return; }
     const sig = [u.id, facOf(u), own, S.style, el.clientWidth, el.clientHeight, R.sel.offsetTop, R.sel.offsetHeight, R.sel.closest('.dock')?.offsetTop, R.build?.offsetHeight, S.feed.length > 0, S.alerts.length].join('|'); if (sig === S.abSig) { n.hidden = +n.dataset.over > 40; return; } S.abSig = sig;
     n.innerHTML = `<div class="th"><b>${esc(u.label || I.d.label)}</b>${tierB(u.tier)}</div><p>${esc(I.what)}</p>${facts(own ? I : {...I, use: []})}`; n.hidden = false; placeAbout(n);

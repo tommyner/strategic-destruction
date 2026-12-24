@@ -42,17 +42,18 @@ class Cloud {
   }
 }
 
-// Hard square points in whole steps of a coarse screen grid: the look of a pixel spray at every distance. One draw call for all builders.
+// Soft round motes of light with a bright core, true to size but never smaller than about two pixels. One draw call for all builders.
 class Pixels {
   constructor(scene, max = 9000) {
-    this.max = max; this.n = 0; const g = new THREE.BufferGeometry(); this.p = new THREE.BufferAttribute(new Float32Array(max * 4), 4).setUsage(THREE.DynamicDrawUsage); this.c = new THREE.BufferAttribute(new Float32Array(max * 3), 3).setUsage(THREE.DynamicDrawUsage); g.setAttribute('aP', this.p); g.setAttribute('aC', this.c); g.setAttribute('position', this.p); g.setDrawRange(0, 0);
-    this.mat = new THREE.ShaderMaterial({uniforms: {res: {value: new THREE.Vector2(1, 1)}, g: {value: 2}}, vertexShader: `attribute vec4 aP; attribute vec3 aC; uniform vec2 res; uniform float g; varying vec3 vC;
-void main(){ vC = aC; vec4 m = viewMatrix * vec4(aP.xyz, 1.); vec4 q = projectionMatrix * m; float s = clamp(floor(aP.w * 95. / max(30., -m.z) + .5), 1., 4.) * g;
-  vec2 w = (q.xy / q.w * .5 + .5) * res; w = (floor(w / g) + .5) * g; q.xy = (w / res * 2. - 1.) * q.w; q.z -= .0006 * q.w; gl_Position = q; gl_PointSize = s; }`, fragmentShader: 'varying vec3 vC; void main(){ gl_FragColor = vec4(vC, 1.);\n#include <colorspace_fragment>\n}'});
-    this.mesh = new THREE.Points(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 6; const sz = new THREE.Vector2(); this.mesh.onBeforeRender = r => { r.getDrawingBufferSize(sz); this.mat.uniforms.res.value.copy(sz); this.mat.uniforms.g.value = Math.max(2, Math.round(sz.y / 420)); }; scene.add(this.mesh);
+    this.max = max; this.n = 0; const g = new THREE.BufferGeometry(); this.p = new THREE.BufferAttribute(new Float32Array(max * 4), 4).setUsage(THREE.DynamicDrawUsage); this.c = new THREE.BufferAttribute(new Float32Array(max * 4), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute('aP', this.p); g.setAttribute('aC', this.c); g.setAttribute('position', this.p); g.setDrawRange(0, 0);
+    this.mat = new THREE.ShaderMaterial({uniforms: {res: {value: new THREE.Vector2(1, 1)}}, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: `attribute vec4 aP; attribute vec4 aC; uniform vec2 res; varying vec4 vC;
+void main(){ vC = aC; vec4 m = viewMatrix * vec4(aP.xyz, 1.); gl_Position = projectionMatrix * m; gl_Position.z -= .0006 * gl_Position.w; float s = aP.w * projectionMatrix[1][1] * res.y * .5 / max(1., -m.z), lo = res.y / 340.; vC.a *= clamp(s / lo, .35, 1.); gl_PointSize = clamp(s, lo, lo * 14.); }`,
+    fragmentShader: `varying vec4 vC; void main(){ float d = length(gl_PointCoord - .5) * 2.; if (d > 1.) discard; float halo = (1. - d) * (1. - d), core = 1. - smoothstep(.12, .42, d); vec3 c = mix(vC.rgb, vec3(1.), core * .85);
+  gl_FragColor = linearToOutputTexel(vec4(c, 1.)); float a = clamp(halo * .55 + core, 0., 1.) * vC.a; gl_FragColor = vec4(gl_FragColor.rgb * a, a * .8); }`}); // light on top of the picture, but still visible on snow
+    this.mesh = new THREE.Points(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 6; const sz = new THREE.Vector2(); this.mesh.onBeforeRender = r => { r.getDrawingBufferSize(sz); this.mat.uniforms.res.value.copy(sz); }; scene.add(this.mesh);
   }
-  put(x, y, z, s, c) { if (this.n >= this.max) return; const i = this.n++, a = this.p.array, b = this.c.array; a[i * 4] = x; a[i * 4 + 1] = y; a[i * 4 + 2] = z; a[i * 4 + 3] = s; b[i * 3] = c[0]; b[i * 3 + 1] = c[1]; b[i * 3 + 2] = c[2]; }
-  end() { const g = this.mesh.geometry; g.setDrawRange(0, this.n); this.mesh.visible = this.n > 0; if (this.n) for (const [b, k] of [[this.p, 4], [this.c, 3]]) { b.clearUpdateRanges?.(); b.addUpdateRange?.(0, this.n * k); b.needsUpdate = true; } this.n = 0; }
+  put(x, y, z, s, c, al) { if (this.n >= this.max) return; const i = this.n++ * 4, a = this.p.array, b = this.c.array; a[i] = x; a[i + 1] = y; a[i + 2] = z; a[i + 3] = s; b[i] = c[0]; b[i + 1] = c[1]; b[i + 2] = c[2]; b[i + 3] = al; }
+  end() { const g = this.mesh.geometry; g.setDrawRange(0, this.n); this.mesh.visible = this.n > 0; if (this.n) for (const b of [this.p, this.c]) { b.clearUpdateRanges?.(); b.addUpdateRange?.(0, this.n * 4); b.needsUpdate = true; } this.n = 0; }
   dispose() { this.mesh.parent?.remove(this.mesh); this.mesh.geometry.dispose(); this.mat.dispose(); }
 }
 
@@ -194,23 +195,29 @@ export function installBig(FX, {R, rdir, qFrom, at3, rgb}) {
       if ((sp += dt) > .16) { sp = 0; T1.set(b.x + R(-.6, .6) * w, b.y + R(-.4, .6) * w, b.z + R(-.6, .6) * w); this.sparks(T1, 2, Y, {speed: 8, col: [0xffffff, color], life: [.2, .45]}); }
     });
   };
-  // construction: a spray of chunky square pixels from the builder's emitter, fanning out over the rising edge of the thing being built, where they
-  // flash, hop and go out. Drawn as hard squares on a coarse screen grid (Pixels below), nothing is stored per particle.
+  // construction: glowing motes wind around a faint thread of light from the builder's emitter to the rising edge of the thing being built, where
+  // they settle and glide apart. Nothing is stored per mote (Pixels above draws them).
   // from: position or function, or (i, n, out) => out when each jet has its own emitter. area(out) fills {x, y, z, r, yaw, h}: the work plane. o: {n, dur}
   M.construct = function (from, area, color = 0x7fe6ff, o = {}) {
     const J = o.n ?? 6, c = rgb(color), multi = o.multi, a = new V(), b = new V(), sd = Math.random() * 60, A = {x: 0, y: 0, z: 0, r: 3, yaw: 0, h: 1}, px = this.pixels ||= new Pixels(this.scene);
-    const tone = [[1, 1, 1], [c[0] * .45 + .55, c[1] * .45 + .55, c[2] * .45 + .55], c, [c[0] * .55, c[1] * .55, c[2] * .55]], h = (i, k) => { const q = Math.sin(i * 12.9898 + k * 78.233 + sd) * 43758.5453; return q - Math.floor(q); };
+    const pale = [c[0] * .5 + .5, c[1] * .5 + .5, c[2] * .5 + .5], h = (i, k) => { const q = Math.sin(i * 12.9898 + k * 78.233 + sd) * 43758.5453; return q - Math.floor(q); };
     return this.emit(o.dur ?? Infinity, (k, dt, e) => {
-      area(A); const t = Math.floor(e.t * 30) / 30, cs = Math.cos(A.yaw), sn = Math.sin(A.yaw), per = Math.round((multi ? 13 : 20) * (.55 + .45 * this.quality)); if (!multi) at3(from, a);
-      if (!multi) this.glow(a.x, a.y, a.z, 1 + .3 * Math.sin(t * 23), color, .6);
+      area(A); const t = e.t, cs = Math.cos(A.yaw), sn = Math.sin(A.yaw), per = Math.round((multi ? 14 : 21) * (.5 + .5 * this.quality)); if (!multi) { at3(from, a); this.glow(a.x, a.y, a.z, 1.1 + .15 * Math.sin(t * 9), color, .6); }
       for (let i = 0; i < J; i++) {
         if (multi) { from(i, J, a); this.glow(a.x, a.y, a.z, .7, color, .5); }
-        const u = J > 1 ? i / (J - 1) * 2 - 1 : 0, sw = Math.sin(t * (1.1 + i * .13) + sd + i * 2.1), lx = u * A.r * .8, lz = sw * A.r * .75; b.set(A.x + lx * cs + lz * sn, A.y, A.z - lx * sn + lz * cs);
-        const L = a.distanceTo(b), rate = Math.min(2.6, Math.max(.8, 34 / Math.max(8, L))), cnt = Math.round(per * Math.min(2.6, Math.max(1, L / 22))), arc = Math.min(2.6, L * .07), wide = .35 + Math.min(1.6, A.r * .22);
+        const u = J > 1 ? i / (J - 1) * 2 - 1 : 0, sw = Math.sin(t * (.9 + i * .11) + sd + i * 2.1), lx = u * A.r * .8, lz = sw * A.r * .75; b.set(A.x + lx * cs + lz * sn, A.y, A.z - lx * sn + lz * cs);
+        const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, L = Math.hypot(dx, dy, dz) || 1, H = Math.hypot(dx, dz) || 1, sx = dz / H, sz = -dx / H, rate = Math.min(2.2, Math.max(.7, 28 / Math.max(8, L))), cnt = Math.round(per * Math.min(2.4, Math.max(1, L / 24))), arc = Math.min(2.2, L * .06), wide = .22 + Math.min(.75, A.r * .1);
+        // a faint thread of light in the middle, in four pieces along the arc
+        let ox = a.x, oy = a.y, oz = a.z; for (let n = 1; n <= 4; n++) { const w = n / 4, x = a.x + dx * w, y = a.y + dy * w + 4 * arc * w * (1 - w), z = a.z + dz * w; this.lines.put(ox, oy, oz, x, y, z, .5, .5, c[0], c[1], c[2], .16, 2.4, 0, 1.6, 1); this.lines.put(ox, oy, oz, x, y, z, .07, .07, c[0], c[1], c[2], .3, .7, .1, 1.2, 1); ox = x; oy = y; oz = z; }
+        this.glow(b.x, b.y + .1, b.z, .9 + .25 * Math.sin(t * 13 + i * 1.7), color, .42);
         for (let n = 0; n < cnt; n++) {
-          const ph = t * rate + n / cnt + i * .137, id = Math.floor(ph) * 31 + n * 7 + i * 101, v = ph - Math.floor(ph), ox = (h(id, 1) - .5) * 2 * wide, oy = (h(id, 2) - .5) * wide, oz = (h(id, 3) - .5) * 2 * wide;
-          if (v < .82) { const w = v / .82, f = w * (.35 + .65 * w); px.put(a.x + (b.x - a.x) * w + ox * f, a.y + (b.y - a.y) * w + 4 * arc * w * (1 - w) + oy * f, a.z + (b.z - a.z) * w + oz * f, h(id, 4) < .3 ? 3 : 2, tone[h(id, 5) < .22 ? 0 : h(id, 5) < .6 ? 1 : 2]); }
-          else { const w = (v - .82) / .18, up = 1.5 * w * (1 - w) * 4 * h(id, 6); px.put(b.x + ox * (1 + w * .8), b.y + up + .15, b.z + oz * (1 + w * .8), w < .35 ? 3 : 1, tone[w < .3 ? 0 : w < .65 ? 2 : 3]); }
+          const ph = t * rate + n / cnt + i * .137, id = Math.floor(ph) * 31 + n * 7 + i * 101, v = ph - Math.floor(ph), big = h(id, 4) < .16, col = h(id, 5) < .45 ? pale : c;
+          if (v < .84) { // the stream: motes wind around the thread, tight at the nozzle, open in the middle, tight again at the work
+            const w = v / .84, R0 = wide * (.25 + .75 * h(id, 1)) * Math.sin(Math.PI * (.12 + .8 * w)), an = h(id, 2) * TAU + (w * 5 + t * .8) * (h(id, 3) < .5 ? 1 : .6), s1 = Math.cos(an) * R0, up = Math.sin(an) * R0;
+            px.put(a.x + dx * w + sx * s1, a.y + dy * w + 4 * arc * w * (1 - w) + up, a.z + dz * w + sz * s1, big ? 1.35 : .5 + .4 * h(id, 6), col, Math.min(1, w * 9) * (big ? .95 : .8));
+          } else { // it settles on the work line: motes glide outwards along the surface and fade
+            const w = (v - .84) / .16, an = h(id, 2) * TAU, d = (.2 + 1.5 * h(id, 1)) * w * (2 - w); px.put(b.x + Math.cos(an) * d, b.y + .1 + .5 * h(id, 6) * Math.sin(w * Math.PI), b.z + Math.sin(an) * d, (big ? 1.4 : .75) * (1 - w * .6), col, (1 - w) * .95);
+          }
         }
       }
     });

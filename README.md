@@ -22,8 +22,9 @@ Every version is kept on its own branch, `version/v0.1.0` and so on. Do not chan
 | v0.6.0 | Bigger maps, lasers, attack a place, six difficulty levels |
 | v0.6.1 | Better island AI, faster largest submarine |
 | v0.7.0 | Attacks by land and sea on every map, build keys, patrol, seaplanes, carriers, floating guns, long-range cannons, sea maps |
-| v0.8.0 | Formations, new boats and submarines, faster AI, text for every gun and unit, pixel build spray, even factories and blocks |
 | v0.7.1 | Switching selection never interrupts work, F2/F3, refunds, smoother group routes |
+| v0.8.0 | Formations, new boats and submarines, faster AI, text for every gun and unit, pixel build spray, even factories and blocks |
+| v0.8.1 | Easy patrol, also from factories; waypoints on the minimap; energy buildings side by side make more; new build spray |
 
 ## Play without installing
 In the `game` folder run `python3 -m http.server`, then open http://localhost:8000/#play (needs internet for three.js).

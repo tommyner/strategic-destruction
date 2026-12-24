@@ -230,7 +230,7 @@ export class View {
     const tgt = on ? (e.nanoF ? 'f' + e.nanoF : 'e' + e.nanoT) : '';
     if (r.nano && r.nanoK !== tgt) { r.nano.stop?.(); r.nano = null; this.nanos--; }
     if (tgt && !r.nano && this.nanos < this.maxNano && fx.nano) {
-      const id = e.id, fid = e.nanoF, tid = e.nanoT, o = fid ? s.features.get(fid) : s.get(tid), hue = e.f === 'v' ? 0xff9a4a : 0x8ff0ff, few = this.nanos > 26 ? 3 : this.nanos > 12 ? 4 : 9;
+      const id = e.id, fid = e.nanoF, tid = e.nanoT, o = fid ? s.features.get(fid) : s.get(tid), hue = e.f === 'v' ? 0xff7426 : 0x8ff0ff, few = this.nanos > 26 ? 3 : this.nanos > 12 ? 4 : 9;
       if (o === e && e.upgrade && fx.construct) { // upgrading itself: the drones do the work
         const n = e.def.commander || this.bank.proto(e.upgrade.to, e.f).r > 9 ? 4 : 3;
         r.nano = fx.construct((i, m, out) => this.ups.emitter(id, i, out), A => { const u = this.ups.live.get(id), q = s.get(id) || e; A.x = q.x; A.z = q.z; A.y = u?.cut ?? q.y + 2; A.r = u ? Math.min(u.w, u.d) * .42 : 4; A.yaw = q.def.kind === 'building' ? 0 : q.yaw; A.h = 1; }, hue, {n, multi: true}); r.nanoK = tgt; if (r.nano) this.nanos++;
@@ -244,10 +244,10 @@ export class View {
         const one = () => { const q = s.get(id); return q ? this.marker(q, 'nano', src) : src; };
         const gate = (i, n, out) => { const em = this.emitterOf(id, i, out); if (em) return em; const q = s.get(id) || e, t = s.get(tid) || o, w = Math.min((d.size || 16) * .42, size * .5 + 4), sd = i % 2 ? 1 : -1, l = ((i >> 1) - (n / 2 - 1) / 2) * size * .7, cs = Math.cos(q.yaw), sn = Math.sin(q.yaw), pp = this.bank.proto(q.type, q.f); return out.set(t.x + sd * w * cs + l * sn, (q.y ?? 0) + Math.max(4, Math.min(12, (pp.h || 10) * .6)), t.z - sd * w * sn + l * cs); };
         const n = Math.min(few, fac ? 6 : d.commander ? 8 : (d.tier || 1) > 1 ? 7 : 5);
-        r.nano = fx.construct(fac ? gate : one, area, e.f === 'v' ? 0xff9a4a : 0x8ff0ff, {n, multi: fac}); r.nanoK = tgt; if (r.nano) this.nanos++;
+        r.nano = fx.construct(fac ? gate : one, area, e.f === 'v' ? 0xff7426 : 0x8ff0ff, {n, multi: fac}); r.nanoK = tgt; if (r.nano) this.nanos++;
       } else if (o && o !== e) {
         const a = new V3(e.x, e.y + 3, e.z), b = new V3(o.x, o.y || 0, o.z);
-        r.nano = fx.nano(() => { const q = s.get(id); return q ? this.marker(q, 'nano', a) : a; }, () => { const q = fid ? s.features.get(fid) : s.get(tid); return q ? b.set(q.x, (q.y ?? 0) + (q.def ? Math.max(1.5, (q.def.size || 6) * .3 * Math.max(.2, q.built ?? 1)) : 1.5), q.z) : b; }, e.f === 'v' ? 0xff9a4a : 0x8ff0ff, {dur: Infinity, w: Math.min(6, (o.def?.size || o.r || 5) * .3), sound: false});
+        r.nano = fx.nano(() => { const q = s.get(id); return q ? this.marker(q, 'nano', a) : a; }, () => { const q = fid ? s.features.get(fid) : s.get(tid); return q ? b.set(q.x, (q.y ?? 0) + (q.def ? Math.max(1.5, (q.def.size || 6) * .3 * Math.max(.2, q.built ?? 1)) : 1.5), q.z) : b; }, e.f === 'v' ? 0xff7426 : 0x8ff0ff, {dur: Infinity, w: Math.min(6, (o.def?.size || o.r || 5) * .3), sound: false});
         r.nanoK = tgt; if (r.nano) this.nanos++;
       }
     }
@@ -316,12 +316,13 @@ export class View {
         c.stroke(); c.setLineDash([]);
         for (const [lx, ly, ty] of marks) { c.fillStyle = ORDC[ty] || '#7dff8a'; if (ty === 'build') c.fillRect(lx - 3.5 * dpr, ly - 3.5 * dpr, 7 * dpr, 7 * dpr); else { c.beginPath(); c.arc(lx, ly, 3 * dpr, 0, 7); c.fill(); } }
       }
-      if (sel && e.def.factory && e.rally) {
-        tmpV.set(e.rally.x, Math.max(0, s.ground(e.rally.x, e.rally.z)), e.rally.z).project(this.camera);
-        const rx = (tmpV.x * .5 + .5) * w, ry = (-tmpV.y * .5 + .5) * h;
-        c.strokeStyle = 'rgba(255,210,74,.7)'; c.lineWidth = 1.5 * dpr; c.beginPath(); c.moveTo(p.gx, p.gy); c.lineTo(rx, ry); c.stroke();
-        c.fillStyle = '#ffd24a'; c.beginPath(); c.arc(rx, ry, 4 * dpr, 0, 7); c.fill();
-      }
+    }
+    // rally points of the selected factories, at every zoom and also when the factory itself is out of the picture
+    for (const id of this.selected) {
+      const e = s.ents.get(id); if (!e?.rally || e.rally.pts || !e.def.factory || e.team !== this.team) continue; const at = (x, z) => tmpV.set(x, Math.max(0, s.ground(x, z)), z).project(this.camera).z < 1 ? [(tmpV.x * .5 + .5) * w, (-tmpV.y * .5 + .5) * h] : null;
+      const way = [e, ...(e.rally.via || []), e.rally]; for (let i = 1; i < way.length; i++) { const e = way[i - 1], q = way[i], a = at(e.x, e.z), b = at(q.x, q.z); let A = a, B = b; if (!a && !b) continue; if (!a || !b) { let lo = 0, hi = 1, m = null; for (let n = 0; n < 9; n++) { const u = (lo + hi) / 2, p = a ? at(e.x + (q.x - e.x) * u, e.z + (q.z - e.z) * u) : at(q.x + (e.x - q.x) * u, q.z + (e.z - q.z) * u); if (p) { m = p; lo = u; } else hi = u; } if (a) B = m || a; else A = m || b; } // one end behind the camera
+      for (const [lw, col] of [[3.6, 'rgba(8,10,14,.5)'], [1.8, 'rgba(255,210,74,.85)']]) { c.strokeStyle = col; c.lineWidth = lw * dpr; c.beginPath(); c.moveTo(...A); c.lineTo(...B); c.stroke(); }
+      if (b && i < way.length - 1) { c.fillStyle = '#ffd24a'; c.beginPath(); c.arc(...b, 4 * dpr, 0, 7); c.fill(); } else if (b) { const [x, y] = b, u = dpr; c.lineWidth = 1.5 * u; c.strokeStyle = '#141008'; c.fillStyle = '#ffd24a'; c.beginPath(); c.arc(x, y, 3.5 * u, 0, 7); c.fill(); c.stroke(); c.beginPath(); c.moveTo(x, y - 3 * u); c.lineTo(x, y - 20 * u); c.lineTo(x + 12 * u, y - 15.5 * u); c.lineTo(x, y - 11 * u); c.fill(); c.stroke(); } } // a small flag of constant size
     }
     // class badges: above the health bar. Units of one kind that stand or fly close together share one badge with a number, so an
     // icon never drifts away from its units; another kind may step up once. Every unit keeps its own state (leader, place, fade)

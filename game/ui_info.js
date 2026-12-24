@@ -1,5 +1,5 @@
 // Steel Horizon tooltip texts. Owned by the UI agent. infoOf(id, faction) -> {what, use: [special use with its key], hits, rows: [[name, value]], good, bad} from the live definitions. The build tooltip and the plate of a selected unit both show it.
-import {getDef} from './play_data.js';
+import {getDef, GRID, isPlant} from './play_data.js';
 import {ORDERS as OK} from './keys.js';
 
 // button names: short enough for one line under a picture
@@ -70,11 +70,12 @@ export function infoOf(id, f = 'a') {
   const key = k => OK[k][1], own = f => Math.max(0, ...ws.filter(w => w.ground).map(w => w.range)) >= f;
   if (d.silo) use.push(`${key('launch')}: launch, then click the target`);
   if (d.builder) use.push(`${key('assist')}: help a builder or factory`, `${key('repair')}: repair`, `${key('reclaim')}: take wrecks for metal`);
-  if (d.commander) use.push('Its short beam melts what comes close'); if (d.factory) use.push('Right-click: where new units go');
+  if (d.commander) use.push('Its short beam melts what comes close'); if (d.factory) use.push('Right-click: where new units go', `${key('patrol')} or Ctrl+right-click: new units patrol there`);
   if (own(200) && !d.air && !d.commander) use.push(`${key('ground')}: fire at a place`);
   if (d.air && d.kind === 'unit' && !d.builder) use.push(d.seaplane ? `${key('land')}: land on water` : `${key('land')}: land${d.hover ? '' : ', also on a repair pad or carrier'}`);
   if (/^(air_pad|carrier)$/.test(id)) use.push(`Select aircraft, ${key('land')}, click it: they land here`);
   if (d.kind === 'building' && (d.solar || d.wind || d.tidal || d.extractor || d.converter || d.shield || d.income.e > 0 || (d.radar || d.sonar || d.jam || d.sweep || d.armed) && d.upkeep.e > 0)) use.push(`${key('power')}: switch on or off`);
+  if (isPlant(d)) use.push(`Side by side with other energy buildings: +${Math.round(GRID.per * 100)}% each, up to +${Math.round(GRID.per * GRID.max * 100)}%`);
   if (d.upgradeTo && getDef(d.upgradeTo, f)) use.push(`${key('upgrade')}: upgrade to tier ${getDef(d.upgradeTo, f).tier}`);
   const r = {d, what, use, hits: canHit, rows, good: good.join(', '), bad: bad.join(', ')}; cache.set(id + f, r); return r;
 }

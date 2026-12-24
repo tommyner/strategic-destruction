@@ -277,6 +277,10 @@ export function trackWind(yaw, dir, dt, speed = .25) {
   const want = dir + Math.PI, d = ((want - yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI, y = yaw + Math.max(-speed * dt, Math.min(speed * dt, d));
   return {yaw: y, align: safe(ECO?.turbineAlign, [y, dir], () => Math.max(0, Math.cos(y - want)))};
 }
+// Energy buildings that stand side by side help each other: `per` more output for every neighbour (any energy producer of the same team,
+// finished and switched on), at most `max` neighbours. gap: free metres between their walls that still count as side by side.
+export const GRID = {per: .05, max: 4, gap: 7};
+export const isPlant = d => d.kind === 'building' && d.income?.e > 0;
 export function tidalOutput(t) { return safe(ECO?.tidalOutput, [t], () => .9 + .1 * Math.sin(t * Math.PI * 2 / 240)); }
 // solar: elev in radians, align 0..1 (how well the panel faces the sun) → multiplier 0..1
 export function solarOutput(elev, align) {

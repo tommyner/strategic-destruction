@@ -165,7 +165,7 @@ export class Input {
     if (this.drag && (this.drag.k === 'box' || this.drag.k === 'wall') && e.button !== 0) { if (e.button === 2) { this.cancel(); this.dropDrag(); } return; } // right click drops a started box or wall
     try { this.dom.setPointerCapture(e.pointerId); } catch { /* scripted pointer */ }
     if (e.button === 1) { e.preventDefault(); this.drag = {k: 'rot', x: p.x, y: p.y, yaw: this.aim.yaw, pitch: this.aim.pitch}; return; }
-    if (e.button === 2) { this.drag = {k: 'r', x: p.x, y: p.y, g: this.pick(p.x, p.y), alt: e.altKey, en: this.target(p.x, p.y, 'smart')?.id}; return; } // what was under the pointer when the button went down counts
+    if (e.button === 2) { this.drag = {k: 'r', x: p.x, y: p.y, g: this.pick(p.x, p.y), alt: e.altKey, pat: e.ctrlKey || e.metaKey, en: this.target(p.x, p.y, 'smart')?.id}; return; } // what was under the pointer when the button went down counts
     if (e.button !== 0) return;
     // a click right on another own building or factory while a ghost hangs on the cursor means: go there. The builder keeps the work it has.
     if (this.place && !e.shiftKey && this.overOwn(p)) { this.cancel(); this.drag = {k: 'box', x: p.x, y: p.y, t: performance.now(), en: this.target(p.x, p.y, 'sel')?.id}; return; }
@@ -190,7 +190,7 @@ export class Input {
   up(e) {
     if (!this.active) { this.dropDrag(); return; }
     const p = this.local(e), d = this.drag; if (!d || e.button !== (d.k === 'rot' ? 1 : d.k === 'r' ? 2 : 0)) return; this.drag = null;
-    if (d.k === 'r' && e.button === 2) { if (this.place && this.unplanAt(p)) return; if (this.place || this.mode) { this.cancel(); return; } const l = this.fireLine(p, d), fl = this.formLine(p, d); if (fl) { const {x, z, ...form} = fl; this.sim.cmd(this.team, {k: 'group', ids: this.marchers().map(q => q.id), type: 'move', x, z, queue: e.shiftKey, form}); this.cb.onFlash?.(x, z, '#7dff8a'); } else if (l) this.fireAt(l, e.shiftKey); else if (d.alt && this.hint.guns().length) this.fireAt(null, e.shiftKey, p); else this.command(d, e.shiftKey, d); return; }
+    if (d.k === 'r' && e.button === 2) { if (this.place && this.unplanAt(p)) return; if (this.place || this.mode) { this.cancel(); return; } if (d.pat) { if (d.g) { this.addRoute([d.g], !e.shiftKey); this.route = null; } return; } const l = this.fireLine(p, d), fl = this.formLine(p, d); if (fl) { const {x, z, ...form} = fl; this.sim.cmd(this.team, {k: 'group', ids: this.marchers().map(q => q.id), type: 'move', x, z, queue: e.shiftKey, form}); this.cb.onFlash?.(x, z, '#7dff8a'); } else if (l) this.fireAt(l, e.shiftKey); else if (d.alt && this.hint.guns().length) this.fireAt(null, e.shiftKey, p); else this.command(d, e.shiftKey, d); return; }
     if (d.k === 'pat') { this.strokeEnd(e.shiftKey); return; }
     if (d.k === 'fire') { this.fireAt(this.fireLine(p, d), e.shiftKey, p); if (this.mode && !e.shiftKey) this.setMode(null); return; }
     if (d.k === 'wall' && d.row) { if (d.block && !d.moved) this.blockHold(d, e.timeStamp || performance.now()); const l = this.wall; this.wall = null; if (l && l.length > 1) (d.block ? this.placeBlock(l, e.shiftKey) : this.placeWall(l, e.shiftKey)); else this.doPlace(e.shiftKey); return; }
@@ -253,7 +253,7 @@ export class Input {
   // right click: smart command
   command(p, queue, d = null) {
     const sel = this.sel().filter(x => x.team === this.team); if (!sel.length) return;
-    const g = this.pick(p.x, p.y), s = this.sim, ids = sel.map(x => x.id), en = d?.en ? s.get(d.en) : this.target(p.x, p.y, 'smart'); if (d?.en && !en) return; // it died during the click: no march to the place where it stood
+    const g = d?.g || this.pick(p.x, p.y), s = this.sim, ids = sel.map(x => x.id), en = d?.en ? s.get(d.en) : this.target(p.x, p.y, 'smart'); if (d?.en && !en) return; // it died during the click: no march to the place where it stood
     const builders = sel.filter(x => x.def.builder);
     const silo = sel.length === 1 && sel[0].def.silo && sel[0].def.kind === 'building'; if (silo) { this.cb.onMsg?.(s.canLaunch(sel[0].id) ? 'Press L, then left-click the target to launch' : 'The missile is not ready yet', 'info'); return; }
     if (en && en.team !== this.team) { s.cmd(this.team, {k: 'order', ids, o: {type: 'attack', target: en.id}, queue, ...this.form()}); this.hint.light(en); return; }
@@ -269,7 +269,10 @@ export class Input {
     if (!g) return;
     const f = builders.length ? this.pickFeature(g) : null;
     if (f) { s.cmd(this.team, {k: 'order', ids: builders.map(b => b.id), o: {type: 'reclaim', fid: f.id}, queue}); return; }
-    if (en && en.team === this.team && !this.view.selected.has(en.id) && en.def.kind === 'unit') { s.cmd(this.team, {k: 'order', ids, o: {type: 'guard', target: en.id}, queue}); return; }
+    if (en && en.team === this.team && !this.view.selected.has(en.id) && en.def.kind === 'unit') { // units guard it; a factory cannot, it takes the place as its rally point
+      const go = sel.filter(x => x.def.kind === 'unit').map(x => x.id), fac = sel.filter(x => x.def.factory).map(x => x.id); if (go.length) s.cmd(this.team, {k: 'order', ids: go, o: {type: 'guard', target: en.id}, queue});
+      if (fac.length) { s.cmd(this.team, {k: 'group', ids: fac, type: 'move', x: g.x, z: g.z, queue}); this.cb.onFlash?.(g.x, g.z, '#ffd24a'); } return;
+    }
     s.cmd(this.team, {k: 'group', ids, type: 'move', x: g.x, z: g.z, queue, ...this.form()}); this.cb.onFlash?.(g.x, g.z, '#7dff8a');
   }
   // all idle builders, for the button and the I key; each press goes to the next one
@@ -306,19 +309,23 @@ export class Input {
   // ---------- patrol: every click adds a point, a drag adds the drawn way; the units start at once ----------
   strokeStart(x, y, g, eps) { this.stroke = {eps, l: g ? [{x, y, g}] : []}; }
   strokeAdd(x, y, g) { const l = this.stroke?.l, q = l?.[l.length - 1]; if (g && l && (!q || Math.hypot(x - q.x, y - q.y) > this.stroke.eps * .5) && l.length < 400) l.push({x, y, g}); }
-  strokeEnd(queue) {
-    const S = this.stroke; this.stroke = null; if (!S?.l.length || this.mode !== 'patrol') return; const l = S.l, a = l[0], z = l[l.length - 1];
-    if (!l.some(q => Math.hypot(q.x - a.x, q.y - a.y) > S.eps * 1.6)) { const now = performance.now(), R = this.route; if (R && now - R.t < 400 && Math.hypot(R.x - a.x, R.y - a.y) < S.eps) { this.setMode(null); return; } this.addRoute([a.g], queue); if (this.route) Object.assign(this.route, {t: now, x: a.x, y: a.y}); return; } // a double click ends the route too
+  // One click or one drawn way is a whole patrol and ends the order. With Shift held more points follow; letting go of Shift ends it.
+  strokeEnd(more) {
+    const S = this.stroke; this.stroke = null; if (!S?.l.length || this.mode !== 'patrol') return; const l = S.l, a = l[0], z = l[l.length - 1], done = () => { if (!more && this.mode === 'patrol') this.setMode(null); };
+    if (!l.some(q => Math.hypot(q.x - a.x, q.y - a.y) > S.eps * 1.6)) { this.addRoute([a.g]); done(); return; }
     let e = S.eps, out; const cut = (i, j) => { let b = 0, w = 0; const A = l[i], B = l[j], D = Math.hypot(B.x - A.x, B.y - A.y) || 1; for (let k = i + 1; k < j; k++) { const d = D < 2 ? Math.hypot(l[k].x - A.x, l[k].y - A.y) : Math.abs((l[k].x - A.x) * (B.y - A.y) - (l[k].y - A.y) * (B.x - A.x)) / D; if (d > w) { w = d; b = k; } } return w > e ? [...cut(i, b), ...cut(b, j)] : [l[i]]; }; // only the corners of the drawn line
-    do { out = [...cut(0, l.length - 1), z]; e *= 1.5; } while (out.length > 12); this.addRoute(out.map(q => q.g), queue);
+    do { out = [...cut(0, l.length - 1), z]; e *= 1.5; } while (out.length > 12); this.addRoute(out.map(q => q.g)); done();
   }
-  addRoute(pts, queue) {
-    const ids = this.sel().filter(x => x.team === this.team && x.def.kind === 'unit').map(x => x.id); if (!ids.length) { this.setMode(null); return; }
-    for (const g of pts) { this.sim.cmd(this.team, {k: 'patrol', ids, x: g.x, z: g.z, first: !this.route, queue}); this.route ||= {n: 0}; this.route.n++; this.cb.onFlash?.(g.x, g.z, '#6fd8ff'); }
+  // units start at once; a factory keeps the route and sends every new unit on it
+  addRoute(pts, first = !this.route) {
+    const l = this.sel().filter(x => x.team === this.team && (x.def.kind === 'unit' || (x.def.factory && x.built >= 1))), ids = l.map(x => x.id); if (!ids.length) { this.setMode(null); return; }
+    pts.forEach((g, k) => { this.sim.cmd(this.team, {k: 'patrol', ids, x: g.x, z: g.z, first: first && !k}); this.cb.onFlash?.(g.x, g.z, '#6fd8ff'); }); this.route = {n: (this.route?.n || 0) + pts.length};
+    if (first && l.every(x => x.def.factory)) this.cb.onMsg?.('New units will patrol here', 'info');
   }
-  // routes of the selected units, each once: {pts: [{x, z}], loop}
+  // routes of the selected units and factories, each once: {pts: [{x, z}], loop}
   routes() {
-    const m = new Map(); for (const e of this.sel()) { if (e.team !== this.team) continue; const o = e.orders.find(q => q.type === 'patrol'); if (!o?.pts) continue; const k = o.pts.map(q => `${q.mx | 0},${q.mz | 0}`).join(); if (m.has(k)) continue; const l = o.pts.map(q => ({x: q.mx, z: q.mz})); m.set(k, {pts: l.length < 2 ? [{x: o.a.x, z: o.a.z}, l[0]] : l, loop: l.length > 2}); if (m.size > 11) break; }
+    const m = new Map(), put = (l, a) => { const k = l.map(q => `${q.mx | 0},${q.mz | 0}`).join(); if (!m.has(k)) m.set(k, {pts: l.length < 2 ? [a, {x: l[0].mx, z: l[0].mz}] : l.map(q => ({x: q.mx, z: q.mz})), loop: l.length > 2}); };
+    for (const e of this.sel()) { if (e.team !== this.team) continue; const o = e.orders.find(q => q.type === 'patrol'), r = e.def.factory && e.rally?.pts; if (o?.pts) put(o.pts, {x: o.a.x, z: o.a.z}); else if (r) put(r.map(q => ({mx: q.x, mz: q.z})), {x: e.x, z: e.z}); if (m.size > 11) break; }
     return [...m.values()];
   }
   // ---------- minimap: left click looks there; with an order chosen, or with the right button, it gives the order there ----------
@@ -327,6 +334,7 @@ export class Input {
     if (t === 'pointerdown') {
       this.miniK = !e || (e.button === 0 && (!this.mode || this.place)) ? 'look' : e.button === 2 || this.mode ? 'order' : ''; if (this.miniK === 'look') { this.jump(x, z); return; } if (!this.miniK) return;
       if (e.button === 2 && (this.mode || this.place)) { this.cancel(); this.miniK = ''; return; }
+      if (e.button === 2 && (e.ctrlKey || e.metaKey)) { this.addRoute([g], !e.shiftKey); this.route = null; this.miniK = ''; return; }
       if (this.mode === 'patrol') { this.miniK = 'pat'; this.strokeStart(u * px, v * px, g, 4); return; }
       const m = e.button === 2 ? null : this.mode, sel = this.sel().filter(q => q.team === this.team), ids = sel.map(q => q.id), q = e.shiftKey, s = this.sim; if (!ids.length) return;
       const guns = this.hint.guns(), foe = guns.length && (!m || m === 'attack') ? this.foeAt(x, z, 8 / px * w.size) : null;
@@ -472,7 +480,7 @@ export class Input {
   // ---------- keys (all from the table in keys.js) ----------
   key(e, down) {
     const k = e.key?.length === 1 ? e.key.toLowerCase() : e.key || '', cam = CAMKEY[e.code || (/^[a-z]$/.test(k) ? 'Key' + k.toUpperCase() : k)];
-    if (!down) { if (k === 'Alt') this.alt = false; if (cam) this.keys.delete(cam); if (k === 'Meta' || k === 'OS') this.keys.clear(); return; } // a release always counts, whatever has the focus
+    if (!down) { if (k === 'Shift' && this.mode === 'patrol' && this.route && !this.drag) this.setMode(null); if (k === 'Alt') this.alt = false; if (cam) this.keys.delete(cam); if (k === 'Meta' || k === 'OS') this.keys.clear(); return; } // a release always counts, whatever has the focus
     if (!this.active || e.target.closest?.('input:not([type=range],[type=checkbox],[type=radio],[type=button]),textarea,[contenteditable]')) return;
     if (k === 'Alt') { this.alt = true; e.preventDefault(); return; } // Alt alone would move the keyboard to the browser menu
     const list = e.target.closest?.('select'); if (list && this.paused?.()) return; if (list) list.blur(); // a list used before must not swallow the keys of the game
