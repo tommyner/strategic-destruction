@@ -41,8 +41,8 @@ const ECO2 = ['adv_metal_extractor', 'adv_metal_maker', 'adv_solar', 'adv_wind_t
 const ECO2W = ['adv_metal_extractor', 'adv_metal_maker', 'fusion_reactor', 'adv_energy_storage', 'adv_metal_storage'];
 const ECO3 = ['apex_extractor', 'adv_fusion'];
 const ECO4 = ['apex_reactor'];
-const DEF1 = ['mg_turret', 'gatling_tower', 'cannon_turret', 'missile_turret', 'aa_turret', 'wall_segment', 'radar_tower', 'air_pad'];
-const DEF2 = ['heavy_cannon_turret', 'laser_turret', 'mortar_battery', 'flak_battery', 'coastal_gun', 'long_cannon', 'lone_howitzer', 'advanced_radar', 'radar_jammer'];
+const DEF1 = ['mg_turret', 'gatling_tower', 'cannon_turret', 'missile_turret', 'aa_turret', 'depth_cannon', 'wall_segment', 'radar_tower', 'air_pad'];
+const DEF2 = ['heavy_cannon_turret', 'laser_turret', 'mortar_battery', 'flak_battery', 'coastal_gun', 'heavy_depth_cannon', 'long_cannon', 'lone_howitzer', 'advanced_radar', 'radar_jammer'];
 const DEF3 = ['rapid_howitzer', 'rail_artillery', 'plasma_artillery', 'farreach_cannon', 'missile_silo', 'anti_missile', 'shield_generator', 'long_range_radar', 'satellite_uplink'];
 const DEF4 = ['apex_turret', 'continental_cannon', 'highspan_cannon', 'worldspan_cannon', 'doomsday_silo', 'orbital_network'];
 const FAC1 = ['bot_lab_t1', 'tank_factory_t1', 'airfield_t1'];
@@ -178,6 +178,8 @@ export const DEFS = {
   // ===== Seaplanes (any floating airfield; land airfields with water near) =====
   patrol_seaplane: U({label: 'Patrol seaplane', group: 'aircraft', domain: 'air', seaplane: true, tier: 1, size: 13, alt: 34, cost: {m: 105, e: 3400}, buildTime: 36, hp: 480, speed: 42, turn: 1.7, sight: 250, sonar: 220,
     weapons: [W('mg', 11, 115, .16, 'gsa')], note: 'Lands on water when idle: hard to notice there, but ships can hit it.'}),
+  torpedo_plane: U({label: 'Torpedo plane', group: 'aircraft', domain: 'air', tier: 1, size: 14, alt: 32, cost: {m: 165, e: 5200}, buildTime: 45, hp: 700, speed: 44, turn: 1.4, sight: 190, sonar: 200,
+    weapons: [W('torpedo', 330, 175, 6, 'su')], note: 'One heavy torpedo per pass against ships and submarines, nothing on land. Listens for submarines as it flies.'}),
   torpedo_seaplane: U({label: 'Torpedo seaplane', group: 'aircraft', domain: 'air', seaplane: true, tier: 2, size: 18, alt: 32, cost: {m: 330, e: 11500}, buildTime: 82, hp: 1500, speed: 40, turn: 1.4, sight: 210, sonar: 190,
     weapons: [W('torpedo', 420, 190, 5, 'su', {salvo: 2}), W('mg', 12, 115, .18, 'a')], note: 'Torpedoes hit ships and submarines, nothing on land. Lands on water when idle.'}),
   flying_boat: U({label: 'Flying boat', group: 'aircraft', domain: 'air', seaplane: true, tier: 3, size: 29, alt: 44, cost: {m: 1750, e: 49000}, buildTime: 330, hp: 9000, speed: 32, turn: .85, sight: 260, sonar: 200,
@@ -260,6 +262,10 @@ export const DEFS = {
     weapons: [W('flak', 15, 155, .4, 'a', {aoe: 5})], note: 'Cheap close cover. The missile turret reaches much further and hits single planes harder.'}),
   torpedo_launcher: B({label: 'Torpedo launcher', group: 'defence', tier: 1, range_class: 'short', domain: 'water_building', placement: 'water', cost: {m: 200, e: 2150}, buildTime: 30, hp: 1500, sight: 140, sonar: 240, footprint: [7, 9],
     weapons: [W('torpedo', 300, 200, 3, 'su')]}),
+  depth_cannon: B({label: 'Depth charge cannon', group: 'defence', tier: 1, range_class: 'short', cost: {m: 230, e: 2600}, buildTime: 36, hp: 2200, sight: 170, sonar: 300, footprint: [7, 7],
+    weapons: [W('depth_charge', 260, 250, 3.4, 'u', {aoe: 14, thrown: true})], note: 'Stands on land and throws depth charges far out to sea. Hears submarines with its own sonar. Cannot hit ships or land units.'}),
+  heavy_depth_cannon: B({label: 'Heavy depth cannon', group: 'defence', tier: 2, range_class: 'long', cost: {m: 980, e: 13000}, buildTime: 130, hp: 5200, sight: 190, sonar: 520, footprint: [10, 10],
+    weapons: [W('depth_charge', 540, 480, 4.2, 'u', {aoe: 18, salvo: 2, thrown: true, minRange: 40})], note: 'Reaches further than a missile submarine and hears it coming. Cannot hit ships or land units.'}),
   heavy_cannon_turret: B({label: 'Heavy cannon turret', group: 'defence', tier: 2, range_class: 'mid', cost: {m: 830, e: 11000}, buildTime: 114, hp: 7000, sight: 220, footprint: [10, 10],
     weapons: [W('cannon', 420, 215, 3, 'gs', {aoe: 6})]}),
   mortar_battery: B({label: 'Mortar battery', group: 'defence', tier: 2, range_class: 'mid', cost: {m: 550, e: 8400}, buildTime: 95, hp: 3500, sight: 180, footprint: [10, 10],
@@ -370,14 +376,14 @@ const PRODUCTS = {
   bot_lab: [['builder_bot', 'assault_bot', 'rocket_bot', 'flak_bot'], ['adv_builder_bot', 'heavy_bot', 'sniper_bot', 'laser_bot'], ['titan'], ['apex_walker']],
   tank_factory: [['builder_vehicle', 'scout_car', 'light_tank', 'laser_buggy', 'aa_buggy', 'aa_vehicle'], ['adv_builder_vehicle', 'main_tank', 'heavy_tank', 'hover_tank', 'amphibious_tank', 'artillery_vehicle', 'rocket_artillery', 'radar_vehicle', 'jammer_vehicle'],
     ['heavy_hover_tank', 'heavy_amphibious_tank', 'super_tank', 'beam_tank', 'siege_artillery', 'march_artillery'], ['land_dreadnought']],
-  airfield: [['builder_plane', 'fighter', 'bomber', 'light_gunship', 'patrol_seaplane'], ['adv_builder_plane', 'radar_plane', 'strike_fighter', 'medium_gunship', 'torpedo_seaplane'], ['stealth_bomber', 'heavy_bomber', 'heavy_gunship', 'laser_gunship', 'flying_boat'], ['sky_fortress']],
+  airfield: [['builder_plane', 'fighter', 'bomber', 'light_gunship', 'torpedo_plane', 'patrol_seaplane'], ['adv_builder_plane', 'radar_plane', 'strike_fighter', 'medium_gunship', 'torpedo_seaplane'], ['stealth_bomber', 'heavy_bomber', 'heavy_gunship', 'laser_gunship', 'flying_boat'], ['sky_fortress']],
   sub_yard: [['builder_sub', 'attack_sub'], ['adv_builder_sub', 'hunter_sub', 'missile_sub'], ['heavy_sub'], ['apex_sub', 'nuclear_sub']],
   naval_platform: [['builder_boat', 'patrol_boat', 'aa_boat'], ['adv_builder_boat', 'destroyer', 'laser_boat', 'cruiser'], ['carrier', 'battleship', 'artillery_ship'], ['flagship']]
 };
 for (const [fam, adds] of Object.entries(PRODUCTS)) { const all = []; adds.forEach((a, i) => { all.push(...a); DEFS[`${fam}_t${i + 1}`].produces = [...all]; }); }
 
 // The guns of the land also stand at sea: on a pontoon (see play_found.js), same price, range and strength.
-export const FLOATING = ['air_pad', 'cannon_turret', 'gatling_tower', 'heavy_cannon_turret', 'mortar_battery', 'long_cannon', 'laser_turret', 'plasma_artillery', 'rapid_howitzer', 'rail_artillery', 'anti_missile', 'shield_generator', 'continental_cannon', 'lone_howitzer', 'farreach_cannon', 'highspan_cannon', 'worldspan_cannon', 'apex_turret', 'radar_tower', 'advanced_radar',
+export const FLOATING = ['air_pad', 'cannon_turret', 'depth_cannon', 'heavy_depth_cannon', 'gatling_tower', 'heavy_cannon_turret', 'mortar_battery', 'long_cannon', 'laser_turret', 'plasma_artillery', 'rapid_howitzer', 'rail_artillery', 'anti_missile', 'shield_generator', 'continental_cannon', 'lone_howitzer', 'farreach_cannon', 'highspan_cannon', 'worldspan_cannon', 'apex_turret', 'radar_tower', 'advanced_radar',
   'airfield_t1', 'airfield_t2', 'airfield_t3', 'airfield_t4'];
 for (const id of FLOATING) {
   const d = DEFS[id]; d.placement = 'any'; d.floats = true; if (d.upgradeFrom) continue; // higher tiers grow out of the first

@@ -6,5 +6,6 @@ import {CATALOG as AIRSEA2} from './cat_airsea2.js';
 import {CATALOG as LASER} from './art_laser.js';
 import {CATALOG as SEABUILD} from './art_seabuild.js';
 import {UNITS as GUNS} from './art_longguns.js';
+import {PLANES} from './art_asw.js';
 import {wrap} from './land5_tags.js';
-export const CATALOG = [...LASER, ...LAND, ...LAND2, ...GUNS.map(e => ({...e, a: wrap(e.id, e.a, 'a'), v: wrap(e.id, e.v, 'v')})), ...AIRSEA, ...AIRSEA2, ...SEABUILD];
+export const CATALOG = [...LASER, ...LAND, ...LAND2, ...GUNS.map(e => ({...e, a: wrap(e.id, e.a, 'a'), v: wrap(e.id, e.v, 'v')})), ...AIRSEA, ...AIRSEA2, ...PLANES, ...SEABUILD];

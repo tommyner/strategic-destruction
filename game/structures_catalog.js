@@ -5,4 +5,5 @@ import {CATALOG as DEF2} from './cat_defense2.js';
 import {CATALOG as GUNS} from './art_longguns.js';
 import {CATALOG as ECO} from './cat_eco.js';
 import {CATALOG as ECO2} from './cat_eco2.js';
-export const CATALOG = [...FAC, ...DEF, ...DEF2, ...GUNS, ...ECO, ...ECO2];
+import {GUNS as ASW} from './art_asw.js';
+export const CATALOG = [...ASW, ...FAC, ...DEF, ...DEF2, ...GUNS, ...ECO, ...ECO2];

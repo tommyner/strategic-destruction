@@ -7,7 +7,7 @@
 // Orders and upgrades are heard by listening on sim.order / sim.startUpgrade of this match (undone in dispose()).
 const CLS = d => d.commander ? 'commander' : d.kind === 'building' ? 'building' : d.builder ? 'builder' : d.air || d.domain === 'air' ? 'air' : d.domain === 'sea' ? 'sea' : d.domain === 'sub' ? 'sub' : d.domain === 'hover' ? 'hover'
   : d.tier >= 3 ? 'heavy' : d.legs || /bot|titan|walker/.test(d.id || '') ? 'bot' : 'vehicle';
-const ENG = (d, id, e) => d.domain === 'air' || d.air ? (/gunship|fortress|builder/.test(id) ? 'rotor' : /bomber|radar|seaplane|flying_boat/.test(id) ? 'bomber' : 'jet') : d.domain === 'sea' ? (d.tier >= 2 ? 'ship' : 'boat') : d.domain === 'sub' || e.layer === 'sub' ? 'sub' : d.domain === 'hover' ? 'hover'
+const ENG = (d, id, e) => d.domain === 'air' || d.air ? (/gunship|fortress|builder/.test(id) ? 'rotor' : /bomber|radar|torpedo|seaplane|flying_boat/.test(id) ? 'bomber' : 'jet') : d.domain === 'sea' ? (d.tier >= 2 ? 'ship' : 'boat') : d.domain === 'sub' || e.layer === 'sub' ? 'sub' : d.domain === 'hover' ? 'hover'
   : /bot|titan|walker|commander/.test(id) ? (d.tier >= 3 ? 'giant' : 'walk') : /scout|radar|jammer|builder|aa_|rocket/.test(id) ? 'wheel' : d.tier >= 3 || /heavy|siege/.test(id) ? 'heavy' : 'track';
 const KIND = {move: 'move', patrol: 'move', guard: 'move', stop: 'move', attack: 'atk', fight: 'atk', launch: 'atk', build: 'build', assist: 'build', repair: 'build', reclaim: 'build'};
 // biome text -> ambience layers {layer: strength}; water adds waves near the shore

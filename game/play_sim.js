@@ -1548,6 +1548,7 @@ export class Sim {
     if (ty === 'mg') return {T: dd / 170, g: 0, arc: 'flat'};
     if (/missile/.test(ty) || (/rocket/.test(ty) && t.layer === 'air')) return {T: clamp(dd / 110, .6, 5), g: 0, arc: 'home'};
     if (/torp/.test(ty)) return {T: Math.max(.6, dd / 60), g: 0, arc: 'home'};
+    if (w.thrown) { const H = clamp(dd * .24, 14, 130), T = 2.3 + dd / 130; return {T, g: 8 * H / (T * T), arc: 'lob'}; } // depth charges from the shore: a high throw, then 1.3 s of sinking
     if (/depth/.test(ty)) return {T: 2.2 + dd / 60, g: 25, arc: 'lob'};
     if (/rocket/.test(ty)) { const T = clamp(1 + dd / 130, 1.2, 4), H = dd * (w.low ? .055 : .22); return {T, g: 8 * H / (T * T), arc: 'lob'}; }
     if (w.far) { const H = clamp(dd * .24, 10, 360), T = 1.5 + dd / 130; return {T, g: 8 * H / (T * T), arc: 'lob'}; } // guns that shoot across the map: slow shells, a high arc

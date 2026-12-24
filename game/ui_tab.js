@@ -8,13 +8,13 @@ export const kind = 'html';
 const BUILD_IDS = {
   eco: ['metal_extractor', 'metal_maker', 'solar_tracker', 'wind_turbine', 'tidal_generator', 'energy_storage', 'metal_storage', 'adv_metal_extractor', 'adv_metal_maker', 'adv_solar', 'adv_wind_turbine', 'geothermal_plant', 'fusion_reactor', 'adv_energy_storage', 'adv_metal_storage', 'apex_extractor', 'adv_fusion', 'apex_reactor'],
   fac: ['bot_lab', 'tank_factory', 'airfield', 'sub_yard', 'naval_platform'].flatMap(f => [1, 2, 3, 4].map(t => `${f}_t${t}`)).sort((a, b) => a.slice(-1) - b.slice(-1)),
-  def: ['mg_turret', 'gatling_tower', 'cannon_turret', 'missile_turret', 'wall_segment', 'torpedo_launcher', 'naval_mine_field', 'heavy_cannon_turret', 'laser_turret', 'mortar_battery', 'flak_battery', 'coastal_gun', 'long_cannon', 'lone_howitzer', 'shield_generator', 'anti_missile', 'rail_artillery', 'rapid_howitzer', 'plasma_artillery', 'farreach_cannon', 'missile_silo', 'apex_turret', 'continental_cannon', 'highspan_cannon', 'worldspan_cannon', 'doomsday_silo'],
+  def: ['mg_turret', 'gatling_tower', 'cannon_turret', 'missile_turret', 'wall_segment', 'torpedo_launcher', 'depth_cannon', 'naval_mine_field', 'heavy_cannon_turret', 'laser_turret', 'mortar_battery', 'flak_battery', 'coastal_gun', 'heavy_depth_cannon', 'long_cannon', 'lone_howitzer', 'shield_generator', 'anti_missile', 'rail_artillery', 'rapid_howitzer', 'plasma_artillery', 'farreach_cannon', 'missile_silo', 'apex_turret', 'continental_cannon', 'highspan_cannon', 'worldspan_cannon', 'doomsday_silo'],
   sen: ['air_pad', 'radar_tower', 'sonar_station', 'sonar_buoy', 'advanced_radar', 'advanced_sonar', 'radar_jammer', 'long_range_radar', 'deep_sonar_array', 'satellite_uplink', 'orbital_network']
 };
 // fallback numbers if economy.js is missing an id
 const FALL = {T: {1: [80, 900, 20], 2: [600, 9000, 90], 3: [4000, 60000, 400], 4: [24000, 400000, 1500]}};
 const nice = id => id.replace(/_t([1234])$/, ' T$1').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
-const tierOf = id => /_t4$|apex_(turret|reactor)|continental|highspan|worldspan|doomsday|orbital/.test(id) ? 4 : /_t3$|adv_fusion|plasma|missile_silo|satellite|apex_ext|shield|anti_missile|rail_art|rapid_how|farreach|march|deep_sonar|long_range/.test(id) ? 3 : /_t2$|adv_|geothermal|fusion|heavy_cannon|mortar|flak|long_cannon|lone_how|advanced_|laser|coastal|jammer/.test(id) ? 2 : 1;
+const tierOf = id => /_t4$|apex_(turret|reactor)|continental|highspan|worldspan|doomsday|orbital/.test(id) ? 4 : /_t3$|adv_fusion|plasma|missile_silo|satellite|apex_ext|shield|anti_missile|rail_art|rapid_how|farreach|march|deep_sonar|long_range/.test(id) ? 3 : /_t2$|adv_|geothermal|fusion|heavy_cannon|heavy_depth|mortar|flak|long_cannon|lone_how|advanced_|laser|coastal|jammer/.test(id) ? 2 : 1;
 
 const NOTES = [
   ['Radar contact: aircraft approaching from the north-east', 'warn'], ['Metal extractor complete', 'good'], ['Commander under attack!', 'alert'],

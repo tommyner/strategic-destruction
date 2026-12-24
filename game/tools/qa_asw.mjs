@@ -1,0 +1,12 @@
+// anti-submarine test: every submarine hunter against submarines that sail past or stand still
+const {S,W,M,make,D,E}=T,STEP=S.STEP;let bad=0;const ok=(c,m)=>{if(!c)bad++;console.log(c?'ok  ':'FAIL',m)};
+const deep=(s)=>{const w=s.w;let b=null;for(let x=w.x0+60;x<w.x0+w.size-60;x+=20)for(let z=w.z0+60;z<w.z0+w.size-60;z+=20){let m=99;for(const [a,c] of [[0,0],[90,0],[-90,0],[0,90],[0,-90]])m=Math.min(m,-s.ground(x+a,z+c));if(!b||m>b.m)b={x,z,m}}return b};
+const shore=(s,id,p,f)=>{let b=null;for(let a=0;a<6.28;a+=.1)for(let r=40;r<420;r+=10){const x=p.x+Math.sin(a)*r,z=p.z+Math.cos(a)*r;if(s.ground(x,z)<1)continue;const q=s.snapSpot(0,id,x,z,0);if(q?.ok!==false&&q&&s.ground(q.x,q.z)>0&&(!b||r<b.r))b={x:q.x,z:q.z,r}}return b};
+const run=(f,hunter,n,prey,moving,min=2.5)=>{const s=make('coral_atolls',3,{f0:f,f1:'v',mode:'annihilation'});s.checkWin=()=>{};const p=deep(s),d=D.getDef(hunter,f),H=[];let info='';
+ const P=s.spawn(1,prey,p.x,p.z,1);if(d.kind==='building'){const q=shore(s,hunter,p,f);if(!q)return console.log('no shore for',hunter);info=`on land, ${q.r|0} m away`;for(let i=0;i<n;i++){const v=i?s.findSpot(0,hunter,q.x+i*9,q.z,120):q;const e=s.spawn(0,hunter,v.x,v.z,1);s.markBuilding(e,1);H.push(e)}}else for(let i=0;i<n;i++)H.push(s.spawn(0,hunter,p.x-260+i*22,p.z-120,1));
+ for(let i=0;i<8;i++)s.step();const see=s.detect(0,P);if(d.kind!=='building')s.cmd(0,{k:'order',ids:H.map(e=>e.id),o:{type:'fight',x:p.x,z:p.z}});const hp0=P.hp;let shots=0,t0=s.t,seen=see?0:-1;
+ for(let i=0;i<min*60/STEP&&P.alive;i++){for(const t of s.teams){t.m=t.mMax=1e6;t.e=t.eMax=1e7}if(moving&&i%200===0)s.cmd(1,{k:'order',ids:[P.id],o:{type:'move',x:p.x+(i%400?70:-70),z:p.z+(i%800<400?50:-50)}});s.step();if(seen<0&&s.detect(0,P))seen=s.t-t0;for(const e of s.events)if(e.k==='shot'&&H.some(h=>h.id===e.src))shots++;s.events=[]}
+ ok(!P.alive,`${f} ${n} × ${hunter} against ${moving?'sailing':'waiting'} ${prey}: ${P.alive?`NOT sunk, ${(P.hp/hp0*100).toFixed(0)}% left`:`sunk in ${(s.t-t0).toFixed(0)} s`}, first seen ${seen<0?'never':seen.toFixed(0)+' s'}, shots ${shots}, own losses ${H.filter(e=>!e.alive).length} ${info}`)};
+const L=(process.env.H||'torpedo_seaplane,torpedo_plane,depth_cannon,heavy_depth_cannon').split(',').filter(h=>E.DEFS[h]);
+for(const h of L)for(const f of ['a','v'])for(const [prey,mv] of [['attack_sub',false],['attack_sub',true],['missile_sub',true],...(E.DEFS[h].tier>1?[['heavy_sub',false]]:[])])run(f,h,E.DEFS[h].kind==='unit'?4:prey==='heavy_sub'||prey==='missile_sub'?4:2,prey,mv);
+console.log(bad?bad+' FAILED':'ASW OK');

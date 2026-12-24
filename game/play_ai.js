@@ -394,6 +394,7 @@ export class AI {
     if (sea && late(380)) {
       const out = this.enemyWater ? {x: W.x + (this.enemyWater.x - W.x) * Math.min(.2, 110 / Math.max(1, dist(W, this.enemyWater))), z: W.z + (this.enemyWater.z - W.z) * Math.min(.2, 110 / Math.max(1, dist(W, this.enemyWater)))} : W;
       if (add('torpedo_launcher', Math.min(4, 1 + t / 600 + (this.navalSeen > 2 ? 1 : 0) | 0), W, 130)) return true; if (late(520) && add('sonar_buoy', 2, out, 90)) return true; if (late(620) && m > 18 && add('naval_mine_field', Math.min(5, t / 400 | 0), out, 110)) return true;
+      { const q = this.foeMix?.sub > 60 ? 2 : 0; if (add('depth_cannon', Math.min(4, q + (t > 700 ? 1 : 0)), W, 190)) return true; if (tier > 1 && add('heavy_depth_cannon', q || (t > 1300 ? 1 : 0), W, 210, 30)) return true; }
       if (tier > 1 && add('advanced_sonar', 1, W, 170, 20)) return true; if (tier > 1 && add('coastal_gun', t > 1200 ? 2 : 1, W, 200, 45)) return true; if (tier > 2 && add('deep_sonar_array', 1, W, 200, 30)) return true;
     }
     if (tier > 1) {
@@ -521,7 +522,7 @@ export class AI {
       if (f.def.tier === 1 && T.mIn > 60 && !c.threat && f.def.upgradeTo && T.m < T.mMax * .5 && rnd() < .8) continue; // a rich side no longer needs field-tier units
       // specialists: one or two are enough
       const made = this.made ??= {}, sp = pick(list.filter(d => !d.armed && !d.builder && own(d.id) < 1 && T.mIn > 18)); if (sp && !c.bare && rnd() < .5) { s.queueUnit(f.id, sp.id); continue; }
-      const few = {nuclear_sub: 1, artillery_ship: 2}, useful = d => d.armed && !(few[d.id] && own(d.id) >= few[d.id]) && (d.air || (d.sea ? this.reach[d.domain] : this.reach[d.domain]));
+      const few = {nuclear_sub: 1, artillery_ship: 2}, useful = d => d.armed && !(few[d.id] && own(d.id) >= few[d.id]) && !(d.air && d.weapons[d.mainW ?? 0].torp && !this.reach.sea) && (d.air || (d.sea ? this.reach[d.domain] : this.reach[d.domain]));
       let army = list.filter(useful); if (!army.length) { if (units.filter(u => u.def.armed && !u.def.commander && !this.reach[u.def.domain]).length >= 2) continue; army = list.filter(d => d.armed && own(d.id) < 1); if (!army.length) continue; } // a few guards that cannot leave the island are enough
       // on island maps the ships carry the war: only one landing group of light hover and amphibious units at a time
       if (!this.landMap && !seaFac && f.def.tier < 3 && !army.some(d => d.air) && units.filter(u => u.def.armed && !u.def.air && !u.def.sea && u.def.cost.m < 260).length >= 14 && !c.threat) continue;
