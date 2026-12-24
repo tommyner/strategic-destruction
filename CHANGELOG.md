@@ -1,5 +1,13 @@
 # What changed
 
+## v0.8.5 (December 24, 2026)
+**Fixed**
+- The satellite uplink and the orbital network bring their own energy storage (12,000 and 30,000). Before, a base without extra storage could never hold enough energy for a scan.
+- Computer players really use the satellite scan now.
+
+**Correction to v0.8.4**
+- Computer players can build the Cataclysm cannon, but only in long matches with a very large income. In a 22 minute test they did not get that far.
+
 ## v0.8.4 (December 24, 2026)
 **New at sea**
 - Seaplane base (tier 1 to 3): a factory that floats on open water and builds planes. Tier 1 makes a builder plane, the new seaplane fighter, the patrol seaplane and the torpedo plane; tier 2 adds the advanced builder plane, sonar plane and torpedo seaplane; tier 3 adds the flying boat.

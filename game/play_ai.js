@@ -455,7 +455,7 @@ export class AI {
     if (tier >= 4 && rich > 120) {
       if (count('apex_turret') < 1 && this.tryBuild(b, 'apex_turret', this.front(70), 150)) return true;
       if (count('orbital_network') < 1 && this.tryBuild(b, 'orbital_network', this.back(50), 170)) return true;
-      if (rich > 900 && T.eIn > 9000 && count('cataclysm_cannon') < 1 && count('continental_cannon', 'highspan_cannon', 'worldspan_cannon') > 0 && this.tryBuild(b, 'cataclysm_cannon', this.home, 220)) return true;
+      if (rich > 500 && T.eIn > 5000 && count('cataclysm_cannon') < 1 && count('continental_cannon', 'highspan_cannon', 'worldspan_cannon') > 0 && this.tryBuild(b, 'cataclysm_cannon', this.home, 220)) return true;
       { const L = this.far > 1500 ? 'worldspan_cannon' : this.far > 850 ? 'highspan_cannon' : 'continental_cannon'; if (count('continental_cannon', 'highspan_cannon', 'worldspan_cannon', 'cataclysm_cannon') < 1 && rich > (L === 'worldspan_cannon' ? 330 : L === 'highspan_cannon' ? 230 : 180) && this.tryBuild(b, L, this.home, 190)) return true; } // the shortest gun that still reaches the enemy base
       if (count('doomsday_silo') < 1 && rich > 200 && this.tryBuild(b, 'doomsday_silo', this.back(60), 180)) return true;
     }
@@ -778,7 +778,7 @@ export class AI {
   strategic(c) {
     const s = this.sim;
     // the satellite looks at the enemy base or at known enemy buildings: what it sees, the guns can hit
-    for (const e of c.done) if (e.def.scan && c.T.e > e.def.scan.e * 2.5 && s.canScan(e)) { const l = this.known().filter(q => q.def.kind === 'building'), q = l.length && rnd() < .6 ? pick(l) : this.enemyHome; s.satScan(e.id, q.x, q.z); }
+    for (const e of c.done) if (e.def.scan && c.T.e > Math.min(e.def.scan.e * 2, c.T.eMax * .8) && s.canScan(e)) { const l = this.known().filter(q => q.def.kind === 'building'), q = l.length && rnd() < .6 ? pick(l) : this.enemyHome; s.satScan(e.id, q.x, q.z); }
     for (const e of [...c.done, ...c.units]) if (e.def.silo && s.canLaunch(e.id)) {
       const boat = e.def.kind === 'unit', sw = s.strikeWeapon(e), reach = boat ? sw.range : 1e9; if (boat && e.orders.length && e.orders[0].type !== 'move') continue;
       e.readyT = e.readyT || s.t; if (s.t - e.readyT < this.D.strikes) continue; const aoe = sw.aoe, k = this.known(); let best = null, bv = 0;

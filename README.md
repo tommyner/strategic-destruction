@@ -30,6 +30,7 @@ What changed in each version, in full: [CHANGELOG.md](CHANGELOG.md)
 | v0.8.2 | Upgrades for solar, wind, reactors, metal makers and storage; engineers build factories; moonlight; plain deposit and range circles |
 | v0.8.3 | Against submarines: two depth charge turrets for the shore and a torpedo plane |
 | v0.8.4 | Seaplane base, submarine yards under water, more sonar, the Cataclysm cannon, satellite scan and a unit limit you choose |
+| v0.8.5 | The satellite scan works without extra energy storage, the computer uses it too |
 
 ## Play without installing
 In the `game` folder run `python3 -m http.server`, then open http://localhost:8000/#play (needs internet for three.js).
