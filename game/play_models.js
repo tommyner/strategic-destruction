@@ -3,7 +3,7 @@
 // kept as a hidden puppet: posing it gives the matrices of the moving parts for one entity.
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {P, G, toon, glow, lathe, cyl, sph, loft} from './lib.js';
+import {P, G, toon, glow, lathe, cyl, sph, loft, isFixed} from './lib.js';
 import * as MA from './models_a.js';
 import * as MV from './models_v.js';
 import {PACK, rowOf} from './play_paint.js';
@@ -57,6 +57,14 @@ function cleanGeo(src, m) {
   if (!g.getAttribute('normal')) g.computeVertexNormals();
   g.applyMatrix4(m); return g;
 }
+// plain toon colours with the same finish (and plain lamps) share one material; the colour goes into the vertices
+const shared = new Map();
+function shareOf(mat) {
+  const toon = mat.isMeshToonMaterial; if (!isFixed(mat) || !(toon || mat.isMeshBasicMaterial) || mat.paintRow || mat.transparent || mat.vertexColors || mat.map || mat.alphaMap || mat.emissiveMap || (toon && mat.emissive.getHex()) || mat.userData.own || (!toon && !/^(MeshBasicMaterial)$/.test(mat.type))) return null;
+  if (!toon && (mat.name === 'live' || mat.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile)) return null;
+  const k = [mat.type, mat.userData.finish || '', mat.gradientMap?.uuid || '', mat.side, mat.toneMapped, mat.fog, mat.polygonOffset, mat.flatShading || ''].join('|'); let m = shared.get(k); if (!m) { m = mat.clone(); m.color.set(0xffffff); m.vertexColors = true; m.userData = {...m.userData, finish: mat.userData.finish}; shared.set(k, m); } return m;
+}
+function tint(g, c) { const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; }
 function visibleChain(o) { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; }
 
 // barrel group of a gun mount other than the first one: the group right under the mount that carries all its muzzles. Only main guns and quick guns tilt.
@@ -108,18 +116,21 @@ export function bake(root, def) {
   root.traverse(o => {
     if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !visibleChain(o)) return;
     let mat = Array.isArray(o.material) ? o.material[0] : o.material; if (mat) mat = calm(o, mat); if (!mat) return;
+    const sm = shareOf(mat), tone = sm && mat.color; if (sm) mat = sm;
     const node = owner(o), key = mat.uuid + '|' + node;
     let b = buckets.get(key); if (!b) buckets.set(key, b = {mat, node, geos: [], ol: mat.isShaderMaterial && !!mat.uniforms?.t});
     try {
       const gw = cleanGeo(o.geometry, o.matrixWorld); gw.computeBoundingBox(); box.union(gw.boundingBox);
-      b.geos.push(node >= 0 ? cleanGeo(o.geometry, tmpM.multiplyMatrices(inv[node], o.matrixWorld)) : gw);
+      const pg = node >= 0 ? cleanGeo(o.geometry, tmpM.multiplyMatrices(inv[node], o.matrixWorld)) : gw; b.geos.push(tone ? tint(pg, tone) : pg);
     } catch (e) { /* odd geometry: skip */ }
   });
   const parts = [];
   for (const b of buckets.values()) {
     if (!b.geos.length) continue;
+    // big pieces first: the shadow is drawn from those alone (see ensure)
+    const lim = L * .045; for (const q of b.geos) q.computeBoundingSphere(); b.geos.sort((x, y) => y.boundingSphere.radius - x.boundingSphere.radius); let nb = 0; for (const q of b.geos) if (q.boundingSphere.radius > lim) nb += q.index.count;
     let geo; try { geo = b.geos.length === 1 ? b.geos[0] : mergeGeometries(b.geos, false); } catch (e) { geo = null; }
-    if (!geo) continue; geo.computeBoundingSphere(); parts.push({geo, mat: b.mat, node: b.node, ol: b.ol});
+    if (!geo) continue; geo.computeBoundingSphere(); parts.push({geo, mat: b.mat, node: b.node, ol: b.ol, nb});
   }
   // chain of objects whose matrices must be refreshed to pose the moving nodes (parents first)
   const chain = [], seen = new Set(); for (const o of dyn) { const up = []; for (let p = o; p && p !== root; p = p.parent) if (!seen.has(p)) { seen.add(p); up.unshift(p); } chain.push(...up); }
@@ -243,8 +254,9 @@ export class ModelBank {
     const cap = Math.max(4, 1 << Math.ceil(Math.log2(n)));
     const old = p.meshes, small = p.box.getSize(new THREE.Vector3()).length() * .075;
     p.meshes = p.parts.map((pt, k) => {
-      const m = new THREE.InstancedMesh(pt.geo, pt.mat, cap); m.frustumCulled = false; m.count = 0;
+      const m = new THREE.InstancedMesh(pt.geo, pt.mat, cap); m.matrixAutoUpdate = false; m.frustumCulled = false; m.count = 0;
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.castShadow = !pt.ol && !pt.mat.transparent && !pt.mat.isMeshBasicMaterial && pt.geo.boundingSphere.radius > small; m.receiveShadow = !pt.ol; // lamps and tiny parts: nobody sees their shadow
+      if (m.castShadow && pt.nb < pt.geo.index.count) { if (!pt.nb) m.castShadow = false; else { m.onBeforeShadow = (r, o, c, sc, g) => g.setDrawRange(0, pt.nb); m.onAfterShadow = (r, o, c, sc, g) => g.setDrawRange(0, Infinity); } }
       if (!pt.ol) { m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); m.instanceColor.setUsage(THREE.DynamicDrawUsage); }
       if (old[k]) { m.instanceMatrix.array.set(old[k].instanceMatrix.array); if (m.instanceColor && old[k].instanceColor) m.instanceColor.array.set(old[k].instanceColor.array); m.userData.n = old[k].userData.n; } else m.userData.n = 0;
       m.userData.node = pt.node; m.userData.glow = pt.mat.isMeshBasicMaterial; m.userData.team = !!pt.mat.paintRow; m.userData.ol = pt.ol; this.scene.add(m); return m;

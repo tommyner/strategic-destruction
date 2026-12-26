@@ -35,27 +35,17 @@ const KIND = {
   // dry cracked earth, a: crack colour, b: dust. p.x: size of the plates in m, p.y: amount
   crack: [`col = mix(col, gB, smoothstep(.5, .75, mn(p * .017 - 5.)) * .35 * gnd);`,
     `{ float k = smoothstep(.42, .56, mn(p * .02 + 33.) * gK.y + n2 * .12) * gnd * (1. - smoothstep(.5, 1.1, fw)); if (k > .01) { vec2 c = gCell(p / gK.x + n2 * .25); col *= mix(1., .93 + .13 * c.y, k); col = mix(col, gA, gLine(c.x, .022, fw / gK.x) * k * .8); } }`],
-  // dunes: long ripples across the wind. a: lit crest, b: hollow. p.x: wave length in m, p.y strength
-  dune: [`float dw = dot(p, gW) + (n1 - .5) * 26. + (mn(p * .012) - .5) * 60.; float bg = sin(dw * .16) ; float dp = smoothstep(.36, .62, mn(p * .014 + 60.)) * gnd * gK.y; col = mix(col, bg > 0. ? gA : gB, smoothstep(.25, .8, abs(bg)) * .13 * dp);`,
-    `{ float r = sin((dw + n2 * 3.) * 6.283 / gK.x), aa = smoothstep(.16, .42, fw / gK.x); col = mix(col, r > 0. ? gA : gB, smoothstep(.3, .75, abs(r)) * .19 * dp * (1. - aa)); col = mix(col, gC, gSpot(p, 6.5, .25, .05, fw) * gnd * .7); }`],
-  // frost: rime in feathers over the grass, wind-carved snow, frozen puddles with cracks. a: rime, b: ice, c: shade of the snow. p: rime, ice, aurora
-  frost: [`{ float nk = 1. - S(fR) * .55, dr = mn(vec2(dot(p, gW) * .022 + n2 * .5, dot(p, vec2(-gW.y, gW.x)) * .1)); col = mix(col, gA, smoothstep(.36, .62, n1 * .45 + n2 * .4 + dr * .2) * gK.x * nk * step(0., wet0)); col = mix(col, gC, smoothstep(.55, .72, dr) * .3 * gnd); }
-  float ic = smoothstep(.65, .68, mn(p * .026 + 17. + (n2 - .5) * .4) * .72 + n2 * .28) * (1. - smoothstep(.006, .02, slope)) * gnd * gK.y; col = mix(col, gB, ic * .8); if (gK.z > .5) { ${aurora} }`,
-    `if (ic > .01) { vec2 c = gCell(p * .16 + n2 * .3), c2 = gCell(p * .45 + 5.); float ck = max(gLine(c.x, .012, fw * .16), gLine(c2.x, .012, fw * .45) * .5); col = mix(col, gA * 1.05, ck * ic * .8); col = mix(col, gA, smoothstep(.0, .5, ic) * (1. - smoothstep(.5, 1., ic)) * .7); }
-  { float ri = smoothstep(.62, .8, mn(p * vec2(1.6, .5) + n2 * 3.)) * (1. - smoothstep(.25, .7, fw)); col = mix(col, gA, ri * .5 * gK.x * gnd); }
-  { vec2 q = p / 1.9, i = floor(q); float s = gSpot(p, 1.9, .16, .06, fw * .5) * pow(max(sin(tQ.w * (.8 + mh(i)) + mh(i + 3.) * 40.), 0.), 5.); col += s * .5 * gnd; }`],
-  // jungle floor: moss, wet mud, fallen leaves. a: moss, b: mud, c: flowers
-  jungle: [`col = mix(col, gA, smoothstep(.42, .6, mn(p * .03 + 5.) * .7 + n2 * .3) * .6 * gnd); float mu = smoothstep(.63, .67, mn(p * .024 + 41.) * .8 + n2 * .2) * gnd * (1. - smoothstep(.02, .08, slope)); col = mix(col, gB, mu * .75);`,
-    `col = mix(col, gB * 1.7, gSpot(p, 1.7, .4, .15, fw) * .45 * gnd); col *= 1. - gSpot(p + 9., 2.3, .6, .2, fw) * .16 * gnd; col = mix(col, gC, gSpot(p + 77., 2.4, .45, .1, fw) * step(.62, mn(p * .04 + 60.)) * gnd); col += gA * mu * smoothstep(.6, .75, mn(p * .5 + tQ.w * .05)) * .3 * nearK;`],
-  // autumn: fallen leaves in three colours, thick in drifts
-  leaves: [`float lf = smoothstep(.38, .62, mn(p * .028 + 7.) * .75 + n2 * .25) * gnd; col = mix(col, mix(gA, gB, smoothstep(.35, .65, mn(p * .05 + 2.))), lf * .42);`,
-    `{ float d = .25 + lf * .6; col = mix(col, gA, gSpot(p, 1.15, d, .2, fw) * .8 * gnd); col = mix(col, gB, gSpot(p + 33., 1.4, d, .17, fw) * .85 * gnd); col = mix(col, gC, gSpot(p + 65., 1.7, d, .15, fw) * .85 * gnd); } ${clouds}`],
-  // ash: grey drifts, soot, embers that glow and die. a: ash, b: soot, c: ember
-  ash: [`col = mix(col, gA, smoothstep(.45, .68, mn(vec2(dot(p, gW) * .02, dot(p, vec2(-gW.y, gW.x)) * .05) + n1 * .4)) * .75 * gnd); col = mix(col, gB, smoothstep(.62, .75, mn(p * .035 + 50.)) * .5 * gnd);`,
-    `{ vec2 i = floor((p + 5.) / 4.2); float e = gSpot(p + 5., 4.2, .2, .05, fw * .6) * pow(.5 + .5 * sin(tQ.w * .9 + mh(i) * 30.), 3.) * gnd; gEm += gC * e * 1.4; } { vec2 c = gCell(p * .085 + n2 * .25); float k = smoothstep(.5, .62, mn(p * .016 + 9.)) * gK.x, l = gLine(c.x, .015, fw * .085) * k * (1. - S(fR) * .6); col = mix(col, gB * .5, l); gEm += gC * l * (.35 + .25 * sin(tQ.w * .7 + p.x * .04)) * gK.y; }`],
-  // alien skin: big soft cells with glowing seams. a: glow, b: cell tint, c: dots
-  alien: [`{ vec2 c = gCell(p * .045 + n1 * .5); col = mix(col, gB, step(.55, c.y) * .35 * gnd); float l = gLine(c.x, .03, fw * .045 + .01) * gnd, pu = .5 + .5 * sin(tQ.w * .8 - length(p) * .03 + c.y * 6.); col = mix(col, gA, l * .45); gEm += gA * l * (.12 + .3 * pu) * (1.25 - .8 * uDay.a); }`,
-    `{ float s = gSpot(p, 2.6, .35, .13, fw) * gnd * step(.5, mn(p * .03 + 8.)); col = mix(col, gC, s * .8); gEm += gC * s * .35 * (1.2 - uDay.a); }`],
+  // dunes: broad drifts with one sharp crest each, lit on the side to the wind and shaded behind it; they bend, fork and run out. Up close fine wind
+  // ripples in patches. a: lit sand, b: tint in the hollows, c: small bits. p.x: spacing of the drifts / 5 in m, p.y strength, p.z: share of a steel floor that lies under sand
+  dune: [`float dS = gK.x * 5.; vec2 dq = vec2(dot(p, gW), dot(p, vec2(-gW.y, gW.x))); float cov = 1.;
+  { float dw = (mn(p * .0075 + 3.) - .5) * 5.2 + (mn(p * .019 + 17.) - .5) * 1.5 + (n1 - .5) * .32, u1 = dq.x / dS + dw, u2 = dq.x / (dS * 1.55) + dq.y / (dS * 4.2) - dw * .8 + 4.7;
+    float f1 = fract(u1), f2 = fract(u2), e1 = max(fwidth(dq.x / dS) * 1.5, .035), e2 = e1 * .7;
+    float r1 = smoothstep(0., .74, f1) * (1. - smoothstep(.76, .76 + e1, f1)), l1 = smoothstep(.76, .76 + e1, f1) * (1. - smoothstep(.8, 1., f1)), r2 = smoothstep(0., .74, f2) * (1. - smoothstep(.76, .76 + e2, f2)), l2 = smoothstep(.76, .76 + e2, f2) * (1. - smoothstep(.8, 1., f2));
+    float m1 = smoothstep(.34, .66, mn(p * .013 + 60.)), m2 = smoothstep(.4, .7, mn(p * .009 + 23.)) * (1. - m1 * .8), lit = r1 * r1 * m1 + r2 * r2 * m2, sh = l1 * m1 + l2 * m2, dk = gnd * gK.y, far = 1. - smoothstep(2.5, 6., fw);
+    if (gK.z > 0.) { cov = smoothstep(.3, .42, mn(p * .011 + 41.) * .72 + n2 * .16 + n1 * .12 + sh * .1 + lit * .06) * gK.z * gnd; vec3 sand = mix(tMetal * 1.04, gA, .3) * (.95 + .1 * n1); col = mix(col, sand, cov); line *= 1. - cov; }
+    col = mix(col, gA, lit * .3 * dk * cov * far); col *= 1. - sh * .24 * dk * cov * far; col = mix(col, gB, smoothstep(.58, .8, mn(p * .017 + 80.) * .7 + n2 * .3) * .3 * dk * (1. - lit) * cov); }`,
+    `{ float k = (1. - smoothstep(.16, .5, fw)) * gnd * cov * smoothstep(.42, .62, mn(p * .03 + 5.)); if (k > .01) { float w = dq.x / 1.9 + (n2 - .5) * 2.6 + (n1 - .5) * 5. + (mn(vec2(dq.x * .1, dq.y * .3)) - .5) * 1.6, r = sin(w * 6.2832) * .5 + .5; col *= 1. + (r * r - .4) * .11 * k; } }
+    { float s = gSpot(p, 3.4, .16, .09, fw) * gnd * step(.55, mn(p * .03 + 8.)); col = mix(col, gC, s * .6); }`],
   // swamp: black pools between moss, scum and duckweed. a: weed, b: pool, c: moss
   swamp: [`col = mix(col, gC, smoothstep(.45, .6, n1 * .6 + n2 * .4) * .5 * gnd); float pl = smoothstep(.62, .65, mn(p * .034 + 3. + (n2 - .5) * .4) * .68 + n2 * .32) * (1. - smoothstep(.01, .035, slope)) * gnd; col = mix(col, gB, pl * .75);`,
     `col = mix(col, gA, max(smoothstep(.3, .5, pl) * (1. - smoothstep(.6, .95, pl)), gSpot(p, 1.5, .5, .2, fw) * smoothstep(.45, .6, n2)) * .7 * gnd); col *= 1. - gSpot(p + 9., 2.3, .55, .2, fw) * .14 * gnd;`],

@@ -426,9 +426,9 @@ export class AI {
     if (count('radar_tower', 'advanced_radar', 'long_range_radar') < 1 && this.tryBuild(b, 'radar_tower', this.front(45), 130)) return true;
     { const af = c.facs.filter(f => /^airfield/.test(f.type)), n = c.units.filter(u => u.def.air && u.def.armed).length; if (af.length && n >= 3 && count('air_pad') < Math.min(3, 1 + n / 14 | 0) && this.tryBuild(b, 'air_pad', pick(af), 120)) return true; } // damaged aircraft get mended there
     if (this.water && t > 260 && (this.navalSeen > .5 || t > 700) && count('sonar_station', 'advanced_sonar') < 1 && this.tryBuild(b, 'sonar_station', this.water, 120)) return true;
-    const guns = count('mg_turret', 'gatling_tower', 'cannon_turret', 'laser_turret', 'heavy_cannon_turret', 'mortar_battery'), aa = count('missile_turret', 'aa_turret', 'flak_battery'), hurt = s.t - (T.alertT || -99) < 60;
+    const guns = count('mg_turret', 'gatling_tower', 'cannon_turret', 'laser_turret', 'heavy_cannon_turret', 'mortar_battery'), aa = count('missile_turret', 'aa_turret', 'flak_battery', 'long_aa'), hurt = s.t - (T.alertT || -99) < 60;
     const want = Math.min(14, 1 + t / 170 + (hurt ? 2 : 0)), wantAA = (this.airSeen > .3 ? 2 + this.airSeen * .6 : 0) + (t > 210 ? 1 : 0) + (t > 480 ? 1 : 0) + tier - 1;
-    if (aa < Math.min(9, wantAA) && rnd() < .7) { const p = rnd() < .5 ? ring(this.home, 45) : fr; if ((tier >= 2 && rich > 14 && this.tryBuild(b, 'flak_battery', p, 110)) || (rnd() < .5 && this.tryBuild(b, 'aa_turret', p, 110)) || this.tryBuild(b, 'missile_turret', p, 110) || this.tryBuild(b, 'aa_turret', p, 110)) return true; }
+    if (aa < Math.min(9, wantAA) && rnd() < .7) { const p = rnd() < .5 ? ring(this.home, 45) : fr; if ((tier >= 3 && rich > 40 && aa >= 2 && count('long_aa') < 2 && this.tryBuild(b, 'long_aa', this.home, 120)) || (tier >= 2 && rich > 14 && this.tryBuild(b, 'flak_battery', p, 110)) || (rnd() < .5 && this.tryBuild(b, 'aa_turret', p, 110)) || this.tryBuild(b, 'missile_turret', p, 110) || this.tryBuild(b, 'aa_turret', p, 110)) return true; }
     if (guns < want && rnd() < .75) {
       const o = tier >= 2 && rich > 14 && this.legal.has('laser_turret') ? ['heavy_cannon_turret', 'laser_turret', 'mortar_battery'] : ['cannon_turret', 'mg_turret', rich > 9 ? 'gatling_tower' : 'mg_turret'];
       if (this.tryBuild(b, pick(o), fr, 110)) return true;

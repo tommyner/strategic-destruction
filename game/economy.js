@@ -44,12 +44,12 @@ const ECO3 = ['apex_extractor', 'adv_fusion'];
 const ECO4 = ['apex_reactor'];
 const DEF1 = ['mg_turret', 'gatling_tower', 'cannon_turret', 'missile_turret', 'aa_turret', 'depth_cannon', 'wall_segment', 'radar_tower', 'coastal_sonar', 'air_pad'];
 const DEF2 = ['heavy_cannon_turret', 'laser_turret', 'mortar_battery', 'flak_battery', 'coastal_gun', 'heavy_depth_cannon', 'long_cannon', 'lone_howitzer', 'advanced_radar', 'radar_jammer'];
-const DEF3 = ['rapid_howitzer', 'rail_artillery', 'plasma_artillery', 'farreach_cannon', 'missile_silo', 'anti_missile', 'shield_generator', 'long_range_radar', 'satellite_uplink'];
+const DEF3 = ['rapid_howitzer', 'rail_artillery', 'plasma_artillery', 'farreach_cannon', 'missile_silo', 'long_aa', 'anti_missile', 'shield_generator', 'long_range_radar', 'satellite_uplink'];
 const DEF4 = ['apex_turret', 'continental_cannon', 'highspan_cannon', 'worldspan_cannon', 'cataclysm_cannon', 'doomsday_silo', 'orbital_network'];
 const FAC1 = ['bot_lab_t1', 'tank_factory_t1', 'airfield_t1'];
 const FAC1W = ['sub_yard_t1', 'naval_platform_t1', 'seaplane_base_t1'];
 const WDEF1 = ['torpedo_launcher', 'naval_mine_field', 'sonar_station', 'sonar_buoy'];
-const WDEF2 = ['advanced_sonar'], WDEF3 = ['deep_sonar_array'];
+const WDEF2 = ['advanced_sonar'], WDEF3 = ['deep_sonar_array', 'long_aa'];
 const byTier = (t1, t2 = [], t3 = [], t4 = []) => ({1: t1, 2: t2, 3: t3, 4: t4});
 // engineers (adv_* builders) start tier 2-4 structures and new factories (below); the other tier 1 buildings are left to the cheap builders and the commander
 const ENG = byTier([], [...ECO2, ...DEF2], [...ECO3, ...DEF3], [...ECO4, ...DEF4]);
@@ -57,32 +57,32 @@ const ENG = byTier([], [...ECO2, ...DEF2], [...ECO3, ...DEF3], [...ECO4, ...DEF4
 // ---------- DEFS ----------
 export const DEFS = {
   // ===== Commanders (upgrade in place, cannot be built) =====
-  commander_t1: U({label: 'Commander', group: 'commander', domain: 'land', tier: 1, cost: {m: 0, e: 0}, buildTime: 0, hp: 3500, speed: 4.5, turn: 1.6, sight: 180, radar: 0,
+  commander_t1: U({label: 'Commander', group: 'commander', domain: 'land', tier: 1, cost: {m: 0, e: 0}, buildTime: 0, hp: 3500, speed: 5.4, turn: 1.6, sight: 180, radar: 0,
     buildPower: 300, income: {m: 3, e: 30}, storage: {m: 1000, e: 2000}, upgradeTo: 'commander_t2', unique: true, deathAoe: 110,
     weapons: [W('cannon', 60, 140, 1.0, 'gs'), W('beam', 2000, 80, 12, 'gs', {energyPerShot: 600, note: 'signature disintegrator'})],
     buildsByTier: byTier([...ECO1, ...ECO1W.filter(x => !ECO1.includes(x)), ...DEF1, ...WDEF1, ...FAC1, ...FAC1W])}),
-  commander_t2: U({label: 'Commander Mk II', group: 'commander', domain: 'land', tier: 2, cost: {m: 2000, e: 25000}, buildTime: 380, hp: 7000, speed: 4.2, turn: 1.5, sight: 200, radar: 200,
+  commander_t2: U({label: 'Commander Mk II', group: 'commander', domain: 'land', tier: 2, cost: {m: 2000, e: 25000}, buildTime: 380, hp: 7000, speed: 5, turn: 1.5, sight: 200, radar: 200,
     buildPower: 450, income: {m: 6, e: 60}, storage: {m: 1500, e: 4000}, upgradeTo: 'commander_t3', upgradeFrom: 'commander_t1', unique: true, deathAoe: 140,
     weapons: [W('cannon', 120, 160, 1.0, 'gs'), W('missile', 90, 200, 2, 'a'), W('beam', 3000, 90, 10, 'gs', {energyPerShot: 800})],
     buildsByTier: byTier([], [...ECO2, ...DEF2, ...WDEF2])}),
-  commander_t3: U({label: 'Commander Mk III', group: 'commander', domain: 'land', tier: 3, cost: {m: 6000, e: 85500}, buildTime: 1150, hp: 20000, speed: 4.0, turn: 1.4, sight: 220, radar: 300,
+  commander_t3: U({label: 'Commander Mk III', group: 'commander', domain: 'land', tier: 3, cost: {m: 6000, e: 85500}, buildTime: 1150, hp: 20000, speed: 4.8, turn: 1.4, sight: 220, radar: 300,
     buildPower: 700, income: {m: 12, e: 120}, storage: {m: 2500, e: 8000}, upgradeTo: 'commander_t4', upgradeFrom: 'commander_t2', unique: true, deathAoe: 180,
     weapons: [W('plasma', 450, 220, 2.2, 'gs', {aoe: 12}), W('missile', 150, 240, 1.6, 'a'), W('beam', 5000, 110, 8, 'gs', {energyPerShot: 1000})],
     buildsByTier: byTier([], [], [...ECO3, ...DEF3, ...WDEF3])}),
-  commander_t4: U({label: 'Commander Mk IV', group: 'commander', domain: 'land', tier: 4, size: 20, cost: {m: 24000, e: 330000}, buildTime: 3150, hp: 90000, speed: 3.8, turn: 1.2, sight: 260, radar: 450,
+  commander_t4: U({label: 'Commander Mk IV', group: 'commander', domain: 'land', tier: 4, size: 20, cost: {m: 24000, e: 330000}, buildTime: 3150, hp: 90000, speed: 4.6, turn: 1.2, sight: 260, radar: 450,
     buildPower: 1000, income: {m: 24, e: 240}, storage: {m: 6000, e: 16000}, upgradeFrom: 'commander_t3', unique: true, deathAoe: 220,
     weapons: [W('plasma', 1100, 260, 2.2, 'gs', {aoe: 18}), W('missile', 220, 280, 1.4, 'a', {salvo: 2}), W('laser', 90, 180, .4, 'gsa'), W('beam', 9000, 130, 7, 'gs', {energyPerShot: 2000, note: 'signature disintegrator'})],
     buildsByTier: byTier([], [], [], [...ECO4, ...DEF4])}),
 
   // ===== Robots (bot lab) =====
-  builder_bot: U({label: 'Builder robot', group: 'builder', domain: 'land', tier: 1, cost: {m: 110, e: 1440}, buildTime: 40, hp: 600, speed: 5.5, turn: 2.6, sight: 110, buildPower: 100,
+  builder_bot: U({label: 'Builder robot', group: 'builder', domain: 'land', tier: 1, cost: {m: 110, e: 1440}, buildTime: 40, hp: 600, speed: 6.9, turn: 2.6, sight: 110, buildPower: 100,
     weapons: [], buildsByTier: byTier([...ECO1, ...DEF1, ...FAC1, 'naval_platform_t1', 'seaplane_base_t1'])}),
-  assault_bot: U({label: 'Assault robot', group: 'robot', domain: 'land', tier: 1, cost: {m: 55, e: 840}, buildTime: 15, hp: 420, speed: 6.5, turn: 3.0, sight: 120,
+  assault_bot: U({label: 'Assault robot', group: 'robot', domain: 'land', tier: 1, cost: {m: 55, e: 840}, buildTime: 15, hp: 420, speed: 8.1, turn: 3.0, sight: 120,
     weapons: [W('mg', 12, 95, .25, 'gs')]}),
   // laser units: exact, instant beams for single targets, no splash; every shot costs stored energy. `look`: stand-in model until the catalog has one
   laser_buggy: U({label: 'Laser buggy', group: 'vehicle', domain: 'land', tier: 1, size: 6.5, look: 'light_tank', cost: {m: 90, e: 1700}, buildTime: 22, hp: 370, speed: 13, turn: 2.4, sight: 160,
     weapons: [W('laser', 40, 125, .7, 'gs', {energyPerShot: 8, focus: 3})], note: 'Fast and exact: the beam burns stronger the longer it stays on one target. Every shot uses energy.'}),
-  laser_bot: U({label: 'Laser robot', group: 'robot', domain: 'land', tier: 2, size: 6.5, look: 'sniper_bot', cost: {m: 300, e: 8200}, buildTime: 68, hp: 1400, speed: 5.5, turn: 2.2, sight: 210,
+  laser_bot: U({label: 'Laser robot', group: 'robot', domain: 'land', tier: 2, size: 6.5, look: 'sniper_bot', cost: {m: 300, e: 8200}, buildTime: 68, hp: 1400, speed: 6.9, turn: 2.2, sight: 210,
     weapons: [W('laser', 200, 210, 1.5, 'gs', {energyPerShot: 70, focus: 4})], note: 'Long exact beam that burns stronger the longer it stays on one target. Weak against crowds.'}),
   beam_tank: U({label: 'Beam tank', group: 'vehicle', domain: 'land', tier: 3, size: 15, look: 'super_tank', cost: {m: 2700, e: 52000}, buildTime: 540, hp: 18000, speed: 3.8, turn: .8, sight: 220, deathAoe: 50,
     weapons: [W('beam', 3600, 230, 3.2, 'gs', {energyPerShot: 1800})], note: 'One huge beam: melts big targets one by one. Swarms get around it.'}),
@@ -90,20 +90,20 @@ export const DEFS = {
     weapons: [W('laser', 92, 210, .8, 'gsa', {energyPerShot: 45, focus: 4})], note: 'Quick escort with an exact beam that also reaches aircraft.'}),
   laser_gunship: U({label: 'Laser gunship', group: 'gunship', domain: 'air', tier: 3, size: 15, alt: 28, hover: true, look: 'heavy_gunship', cost: {m: 1900, e: 56000}, buildTime: 400, hp: 10500, speed: 16, turn: 1.4, sight: 220,
     weapons: [W('beam', 1300, 190, 2, 'gs', {energyPerShot: 600})], note: 'Hovers and cuts single targets apart. No defence against aircraft.'}),
-  rocket_bot: U({label: 'Rocket robot (AA)', group: 'robot', domain: 'land', tier: 1, cost: {m: 85, e: 1200}, buildTime: 20, hp: 380, speed: 6, turn: 2.8, sight: 130,
+  rocket_bot: U({label: 'Rocket robot (AA)', group: 'robot', domain: 'land', tier: 1, cost: {m: 85, e: 1200}, buildTime: 20, hp: 380, speed: 7.5, turn: 2.8, sight: 130,
     weapons: [W('missile', 90, 170, 2.2, 'a')]}),
-  flak_bot: U({label: 'Flak robot (AA)', group: 'robot', domain: 'land', tier: 1, size: 4.5, cost: {m: 60, e: 900}, buildTime: 15, hp: 420, speed: 6, turn: 3.0, sight: 125,
+  flak_bot: U({label: 'Flak robot (AA)', group: 'robot', domain: 'land', tier: 1, size: 4.5, cost: {m: 60, e: 900}, buildTime: 15, hp: 420, speed: 7.5, turn: 3.0, sight: 125,
     weapons: [W('flak', 16, 125, .5, 'a', {aoe: 7})], note: 'Short reach, but every burst hurts the whole group.'}),
-  heavy_bot: U({label: 'Heavy robot', group: 'robot', domain: 'land', tier: 2, cost: {m: 290, e: 5400}, buildTime: 57, hp: 2200, speed: 4.5, turn: 2.0, sight: 140,
+  heavy_bot: U({label: 'Heavy robot', group: 'robot', domain: 'land', tier: 2, cost: {m: 290, e: 5400}, buildTime: 57, hp: 2200, speed: 5.6, turn: 2.0, sight: 140,
     weapons: [W('cannon', 140, 130, 1.6, 'gs'), W('rocket', 70, 150, 3, 'gs', {salvo: 2, low: 1})]}),
-  sniper_bot: U({label: 'Sniper robot', group: 'robot', domain: 'land', tier: 2, cost: {m: 280, e: 9600}, buildTime: 86, hp: 550, speed: 5, turn: 2.2, sight: 200,
+  sniper_bot: U({label: 'Sniper robot', group: 'robot', domain: 'land', tier: 2, cost: {m: 280, e: 9600}, buildTime: 86, hp: 550, speed: 6.2, turn: 2.2, sight: 200,
     weapons: [W('rail', 1200, 280, 9, 'gs')]}),
-  titan: U({label: 'Titan walker', group: 'robot', domain: 'land', tier: 3, cost: {m: 6200, e: 100000}, buildTime: 1100, hp: 48000, speed: 3.2, turn: 1.0, sight: 260, deathAoe: 120,
+  titan: U({label: 'Titan walker', group: 'robot', domain: 'land', tier: 3, cost: {m: 6200, e: 100000}, buildTime: 1100, hp: 48000, speed: 4, turn: 1.0, sight: 260, deathAoe: 120,
     weapons: [W('plasma', 1500, 220, 2.5, 'gs', {aoe: 20}), W('beam', 700, 160, 1, 'gs'), W('missile', 240, 240, .8, 'a')]}),
 
-  adv_builder_bot: U({label: 'Engineer robot', group: 'builder', domain: 'land', tier: 2, size: 6, cost: {m: 400, e: 6800}, buildTime: 80, hp: 1500, speed: 5, turn: 2.2, sight: 140, buildPower: 250,
+  adv_builder_bot: U({label: 'Engineer robot', group: 'builder', domain: 'land', tier: 2, size: 6, cost: {m: 400, e: 6800}, buildTime: 80, hp: 1500, speed: 6.2, turn: 2.2, sight: 140, buildPower: 250,
     weapons: [], buildsByTier: ENG}),
-  apex_walker: U({label: 'Apex walker', group: 'robot', domain: 'land', tier: 4, size: 28, cost: {m: 30000, e: 475000}, buildTime: 4500, hp: 260000, speed: 2.8, turn: .6, sight: 300, radar: 250, deathAoe: 180,
+  apex_walker: U({label: 'Apex walker', group: 'robot', domain: 'land', tier: 4, size: 28, cost: {m: 30000, e: 475000}, buildTime: 4500, hp: 260000, speed: 3.5, turn: .6, sight: 300, radar: 250, deathAoe: 180,
     weapons: [W('plasma', 4000, 280, 2.6, 'gs', {aoe: 30, salvo: 2}), W('beam', 2600, 200, 1, 'gs'), W('missile', 260, 300, 1.5, 'a', {salvo: 4}), W('flak', 90, 220, .5, 'a', {aoe: 12})]}),
 
   // ===== Vehicles (tank factory) =====
@@ -156,7 +156,7 @@ export const DEFS = {
   builder_plane: U({label: 'Builder aircraft', group: 'builder', domain: 'air', tier: 1, cost: {m: 145, e: 4800}, buildTime: 60, hp: 300, speed: 30, turn: 2.0, sight: 160, buildPower: 70,
     weapons: [], buildsByTier: byTier([...ECO1, 'tidal_generator', ...DEF1, ...WDEF1, ...FAC1, ...FAC1W])}),
   fighter: U({label: 'Fighter jet', group: 'aircraft', domain: 'air', tier: 1, cost: {m: 90, e: 2900}, buildTime: 30, hp: 300, speed: 70, turn: 2.2, sight: 200,
-    weapons: [W('missile', 70, 160, 1.2, 'a')]}),
+    weapons: [W('missile', 70, 160, 1.2, 'a'), W('missile', 110, 140, 6, 'gs', {structures: true})], note: 'Shoots down aircraft. Carries one light missile at a time against buildings; the strike fighter hits those much harder.'}),
   bomber: U({label: 'Bomber', group: 'aircraft', domain: 'air', tier: 1, cost: {m: 185, e: 6000}, buildTime: 50, hp: 800, speed: 45, turn: 1.2, sight: 180,
     weapons: [W('bomb', 220, 20, 6, 'gs', {aoe: 18, salvo: 4})]}),
   radar_plane: U({label: 'Radar aircraft', group: 'aircraft', domain: 'air', tier: 2, cost: {m: 165, e: 9600}, buildTime: 66, hp: 600, speed: 40, turn: 1.4, sight: 300, radar: 380, sonar: 160,
@@ -284,6 +284,8 @@ export const DEFS = {
     weapons: [W('artillery', 220, 250, 4, 'gs', {aoe: 16, salvo: 3, minRange: 60})]}),
   flak_battery: B({label: 'Flak battery', group: 'defence', tier: 2, range_class: 'mid', cost: {m: 640, e: 11000}, buildTime: 104, hp: 3600, sight: 260, footprint: [8, 8], placement: 'any',
     weapons: [W('flak', 70, 270, .6, 'a', {aoe: 12})]}),
+  long_aa: B({label: 'Long-range AA battery', group: 'defence', tier: 3, range_class: 'long', cost: {m: 2600, e: 52000}, buildTime: 440, hp: 7500, sight: 260, radar: 420, upkeep: {e: 120}, footprint: [12, 12], placement: 'any',
+    weapons: [W('missile', 950, 620, 5, 'a', {aoe: 18, salvo: 2, swift: true, energyPerShot: 600})], note: 'Heavy guided missiles that catch bombers long before they reach the base. Has its own radar. Slow to reload: keep flak close by against swarms.'}),
   long_cannon: B({label: 'Long-range cannon', group: 'defence', tier: 2, range_class: 'long', cost: {m: 2950, e: 36000}, buildTime: 360, hp: 6000, sight: 160, footprint: [12, 12],
     weapons: [W('shell', 1100, 340, 7, 'gs', {aoe: 22, energyPerShot: 600, minRange: 90})], note: 'All-round siege gun: heavy shells that crack defences just outside turret range.'}),
   plasma_artillery: B({label: 'Plasma artillery', group: 'defence', tier: 3, range_class: 'long', cost: {m: 9600, e: 115000}, buildTime: 1190, hp: 12000, sight: 180, footprint: [15, 15],

@@ -196,6 +196,8 @@ export class Sim {
       let [ow, od] = this.fp(o); const of = o.def.factory, wall = o.def.wall || def.wall;
       if (ax < ow + w + (wall ? -.2 : 1.9) && az < od + d + (wall ? -.2 : 1.9)) return no('Another building stands here');
       if (o.def.mine || def.mine || (def.extractor && (!plate || o.def.extractor))) continue; // deposits lie where they lie: an extractor only needs its own ground
+      if (!strict && !wall && !ignore && o.team === team && (of || def.factory)) { // by hand too: a factory keeps the ground of its last tier, so it never has to stay smaller than the others
+        const a = of ? Math.max(this.grownW(o.def, team), ow) : 0, b = def.factory ? Math.max(this.grownW(def, team), w) : 0; if (ax < Math.max(ow, a) + Math.max(w, b) - .6 && az < Math.max(od, a) + Math.max(d, b) - .6) return no(of ? 'Too close: that factory needs the room for its upgrades' : 'Too close: no room for the upgrades of this factory'); }
       if (!strict) { if (of && this.ally(o.team, team) && !wall && ax < ow + w + this.nav.cell * 5 && az < od + d + this.nav.cell * 5) exits.push(o); continue; }
       const og = !ignore && grows(o.def); if (og) [ow, od] = this.padOf(o.def, o.team);
       const sw = Math.max(pad[0], w), sd = Math.max(pad[1], d), gap = wall ? -.2 : ignore ? 0 : def.size > 12 || o.def.size > 12 ? 4 : 1;
@@ -298,6 +300,9 @@ export class Sim {
   // free strip in front of a factory where finished units drive out
   laneOf(x, z, yaw, pad, ships = false) { const L = ships ? 60 : 18, k = Math.round(yaw / (Math.PI / 2)) & 1, q = pad[1] / 2 + L / 2, sx = Math.sin(yaw), sz = Math.cos(yaw); return {x: x + sx * q, z: z + sz * q, w: k ? L : pad[0] * .6, d: k ? pad[0] * .6 : L}; }
   // room a factory keeps free around itself: the size of its final tier, so every upgrade fits
+  // the scale of a factory tier is one fixed number, so all factories of a tier look alike; T3 and T4 stand a little smaller than drawn, which leaves room for rows
+  tierFit(def) { return def.factory ? def.tier >= 4 ? .85 : def.tier === 3 ? .9 : 1 : 1; }
+  grownW(def, team) { let d = def; for (let k = 0; k < 5 && d.upgradeTo; k++) { const n = getDef(d.upgradeTo, this.teams[team].faction); if (!n) break; d = n; } return Math.max(...(d.footprint || [8, 8])) * this.tierFit(d); }
   padOf(def, team) {
     let d = def; for (let k = 0; k < 5 && d.upgradeTo; k++) { const n = getDef(d.upgradeTo, this.teams[team].faction); if (!n) break; d = n; }
     return d.footprint || def.footprint;
@@ -634,9 +639,9 @@ export class Sim {
   // where and how large the next tier can stand: it grows towards its free side, and always covers at least the ground it has now
   upgradeSite(e, to) {
     if (!to.factory && !to.extractor && !to.weapons.length) return this.ecoSite(e, to);
-    const [ow, od] = this.fp(e, e.def).map(v => v * (e.fit || 1)), [w, d] = this.fp({yaw: e.yaw}, to), min = Math.min(1, Math.max(ow / w, od / d)), G = this.rowOf(e, to), tidy = k => k > .985 ? 1 : +Math.max(min, k).toFixed(3); let best = {fit: tidy(G.length > 1 ? this.rowFit(e, to, G) : this.roomFor(e, to)), ox: 0, oz: 0};
+    const [ow, od] = this.fp(e, e.def).map(v => v * (e.fit || 1)), [w, d] = this.fp({yaw: e.yaw}, to), min = Math.min(1, Math.max(ow / w, od / d)), G = this.rowOf(e, to), top = this.tierFit(to), tidy = k => { k = k > top * .985 ? top : +Math.min(top, Math.max(min, k)).toFixed(3); return k > .985 ? 1 : k; }; let best = {fit: tidy(G.length > 1 ? this.rowFit(e, to, G) : this.roomFor(e, to)), ox: 0, oz: 0};
     if (G.length > 1) return {...best, row: G}; // no stepping aside: the row stays straight
-    if (best.fit === 1 || to.extractor || to.placement === 'vent' || to.placement === 'shore') return best;
+    if (best.fit >= top || to.extractor || to.placement === 'vent' || to.placement === 'shore') return best;
     const lx = Math.floor((w - ow) / 2), lz = Math.floor((d - od) / 2), y = e.padY ?? e.y; let bs = best.fit * 100;
     for (let j = -lz; j <= lz; j++) for (let i = -lx; i <= lx; i++) {
       if (!i && !j) continue; const fit = tidy(this.roomFor(e, to, e.x + i, e.z + j)), s = fit * 100 - Math.hypot(i, j) * .4; if (s <= bs || Math.abs(i) > (w * fit - ow) / 2 + .01 || Math.abs(j) > (d * fit - od) / 2 + .01) continue;
@@ -647,9 +652,9 @@ export class Sim {
   }
   // buildings that had to stay small grow as soon as there is room
   refit() {
-    const seen = new Set(); for (const e of this.list) if (e.alive && e.fit < 1 && !e.upgrade && !seen.has(e)) {
+    const seen = new Set(); for (const e of this.list) if (e.alive && e.fit < 1 && !e.upgrade && !seen.has(e) && !(e.def.factory && e.fit >= this.tierFit(e.def) - .002)) {
       if (!e.def.factory && !e.def.extractor) { if (e.def.upgradeFrom && this.ecoSite(e, e.def).fit === 1) { this.setFit(e, 1); this.level(e); } continue; }
-      const G = this.rowOf(e, e.def), same = G.filter(o => o.type === e.type && !o.upgrade); for (const o of same) seen.add(o); const k = Math.min(1, G.length > 1 ? this.rowFit(e, e.def, G) : this.roomFor(e, e.def));
+      const G = this.rowOf(e, e.def), same = G.filter(o => o.type === e.type && !o.upgrade); for (const o of same) seen.add(o); const k = Math.min(this.tierFit(e.def), G.length > 1 ? this.rowFit(e, e.def, G) : this.roomFor(e, e.def)) * 1; if (k <= (e.fit || 1)) continue;
       for (const o of same) if (k > (o.fit || 1) + .02) { this.setFit(o, k > .985 ? 1 : k); this.level(o); }
     }
   }
@@ -885,7 +890,7 @@ export class Sim {
         if (d.air) {
           if (t && w0 && this.canHit(w0, t.layer)) e.goal = d.hover && this.dist(e, t) < R ? null : this.bombLead(e, t);
           else if (this.arrived(e, tgt.x, tgt.z) || (pat && this.flownBy(e, o))) { if (pat) { this.nextLeg(e, o); e.goal = [o.x, o.z]; } else done(); } else e.goal = [tgt.x, tgt.z];
-        } else if (t && R && !t.def.air) { if (this.dist(e, t) - t.def.size * .4 > R) e.goal = [t.x, t.z]; }
+        } else if (t && R && !t.def.air) { if (this.dist(e, t) - t.def.size * .4 > R * (e.nearT ? 1.12 : 1)) { e.nearT = 0; e.goal = [t.x, t.z]; } else e.nearT = t.id; } // once in place it stays until the target is clearly out of reach: no stop and go
         else if (this.arrived(e, tgt.x, tgt.z)) { if (pat) { this.nextLeg(e, o); e.goal = [o.x, o.z]; } else done(); }
         else e.goal = [tgt.x, tgt.z];
         if (d.builder) { this.autoHelp(e, pat ? 90 : 180); if (e.work) e.goal = null; } // stands still while it works
@@ -895,7 +900,7 @@ export class Sim {
         if (t.layer !== 'air' && !d.weapons.some(w => this.usable(e, w) && this.canHit(w, t.layer)) && !d.weapons.some(w => this.canHit(w, t.layer))) { if (this.human(e.team)) this.msg(e.team, `${d.label} cannot hit that target`, 'warn'); done(); break; }
         // a target that slipped out of sight is followed to where it was last seen, not further
         if (this.detect(e.team, t) || o.lx === undefined || t.def.kind === 'building') { o.lx = t.x; o.lz = t.z; } else { if (this.arrived(e, o.lx, o.lz) || Math.hypot(e.x - o.lx, e.z - o.lz) < d.sight * .4) done(); else e.goal = [o.lx, o.lz]; break; }
-        e.forceTarget = t.id; const hit = d.weapons.filter(w => this.canHit(w, t.layer) && this.usable(e, w)), r = Math.max(0, ...hit.map(w => w.range)) * .88, far = this.dist(e, t) - t.def.size * .35;
+        e.forceTarget = t.id; const hit = d.weapons.filter(w => this.canHit(w, t.layer) && this.usable(e, w)), r = Math.max(0, ...hit.map(w => w.range)) * .88, far = (this.dist(e, t) - t.def.size * .35) / (e.nearT && !d.air ? 1.1 : 1); e.nearT = far > r ? 0 : t.id;
         if (d.air ? !(d.hover && far < r) : far > r || this.t - (e.noLos ?? -9) < .6) e.goal = d.air ? this.bombLead(e, t) : [t.x, t.z]; // also when a hill or a big building is in the way
         else if (!d.air && hit.length) { // too close for every gun that could do it: back off first
           const mn = Math.min(...hit.map(w => w.minRange || 0)), q = this.dist(e, t) || 1; if (q < mn + 2) { const k = (mn + 14) / q, W = this.w; e.goal = [clamp(t.x + (e.x - t.x) * k, W.x0 + 12, W.x0 + W.size - 12), clamp(t.z + (e.z - t.z) * k, W.z0 + 12, W.z0 + W.size - 12)]; }
@@ -913,7 +918,7 @@ export class Sim {
         e.engage = true;
         if (d.builder && (t.built < 1 || t.upgrade || t.prod || t.hp < t.def.hp)) { this.workOn(e, t); break; }
         const en = d.air ? this.get(e.wt[d.mainW]) : this.foe(e);
-        if (en && this.dist(en, t) < 300) { if ((d.air && !d.hover) || this.dist(e, en) - en.def.size * .4 > this.reach(e, en) * .85) e.goal = [en.x, en.z]; }
+        if (en && this.dist(en, t) < 300) { if ((d.air && !d.hover) || this.dist(e, en) - en.def.size * .4 > this.reach(e, en) * (e.nearT ? .95 : .85)) { e.nearT = 0; e.goal = [en.x, en.z]; } else e.nearT = en.id; }
         else if (this.dist(e, t) > 40 + t.def.size) e.goal = [t.x + Math.sin(e.id) * 20, t.z + Math.cos(e.id) * 20];
         break; }
       case 'build': this.doBuild(e, o, done); break;
@@ -1387,7 +1392,7 @@ export class Sim {
         if (!og && o.speedNow < .5) avo += (lat > 0 ? -1 : 1) * k; else if (on < -.15 * o.def.speed) avo += k; // parked: the shorter side; oncoming: everybody keeps to the same side
         else { if (on < e.speedNow + .5 && (e.id > o.id || dx * Math.sin(o.yaw) + dz * Math.cos(o.yaw) < Math.abs(dz * Math.sin(o.yaw) - dx * Math.cos(o.yaw)))) front = Math.min(front, Math.max(on, 0) + Math.max(0, fx - rr) * 1.1 + d.speed * .12); if (on < d.speed * .6) avo += (lat > 0 ? -.5 : .5) * k; }
       });
-      e.front = front; avo = clamp(avo, -1, 1) * (nav.tight[L][nav.cj(e.z) * nav.n + nav.ci(e.x)] === 2 ? .4 : .95); e.avo = (e.avo || 0) + (avo - (e.avo || 0)) * Math.min(1, dt * 6); if (Math.abs(e.avo) < .01) e.avo = 0;
+      e.front = front > 1e8 ? e.front < 1e8 && (e.frN = (e.frN || 0) + 1) < 8 ? Math.min(d.speed * 1.2, e.front + d.speed * .06) : 1e9 : (e.frN = 0, e.front < 1e8 ? e.front + (front - e.front) * (front < e.front ? .5 : .15) : front); avo = clamp(avo, -1, 1) * (nav.tight[L][nav.cj(e.z) * nav.n + nav.ci(e.x)] === 2 ? .4 : .95); e.avo = (e.avo || 0) + (avo - (e.avo || 0)) * Math.min(1, dt * 3); if (Math.abs(e.avo) < .01) e.avo = 0;
       // stay out of building walls (hull radius, not just the centre)
       const cell = nav.cj(e.z) * nav.n + nav.ci(e.x); if (!eSub && !e.esc && (nav.tight[L][cell] || d.size > 16)) { if ((tick + e.id) % 2 === 0) { let wx = 0, wz = 0; this.near(e.x, e.z, r + 26, o => {
         if (o.def.kind !== 'building' || o.def.mine || o.def.under || o.wet !== (e.layer === 'sea') && o.def.placement !== 'shore') return;
@@ -1589,15 +1594,15 @@ export class Sim {
     if (/rail|sniper/.test(ty)) return {T: .05, g: 0, arc: 'beam'};
     if (/flak/.test(ty)) return {T: dd / 260, g: 0, arc: 'flat'};
     if (ty === 'mg') return {T: dd / 170, g: 0, arc: 'flat'};
-    if (/missile/.test(ty) || (/rocket/.test(ty) && t.layer === 'air')) return {T: clamp(dd / 110, .6, 5), g: 0, arc: 'home'};
+    if (/missile/.test(ty) || (/rocket/.test(ty) && t.layer === 'air')) return {T: w.swift ? clamp(.5 + dd / 190, .7, 4) : clamp(dd / 110, .6, 5), g: 0, arc: 'home'};
     if (/torp/.test(ty)) return {T: Math.max(.6, dd / 60), g: 0, arc: 'home'};
     if (w.thrown) { const H = clamp(dd * .24, 14, 130), T = 2.3 + dd / 130; return {T, g: 8 * H / (T * T), arc: 'lob'}; } // depth charges from the shore: a high throw, then 1.3 s of sinking
     if (/depth/.test(ty)) return {T: 2.2 + dd / 60, g: 25, arc: 'lob'};
     if (/rocket/.test(ty)) { const T = clamp(1 + dd / 130, 1.2, 4), H = dd * (w.low ? .055 : .22); return {T, g: 8 * H / (T * T), arc: 'lob'}; }
-    if (w.far) { const H = clamp(dd * .24, 10, 360), T = 1.5 + dd / 130; return {T, g: 8 * H / (T * T), arc: 'lob'}; } // guns that shoot across the map: slow shells, a high arc
-    if (/artillery|howitzer|mortar/.test(ty) || ((/shell|plasma/.test(ty)) && dd > 260)) { const H = clamp(dd * (/shell|plasma/.test(ty) ? .2 : .3), 10, 210), T = clamp(1.3 + dd / 160, 1.6, 7.5); return {T, g: 8 * H / (T * T), arc: 'lob'}; }
-    if (/plasma/.test(ty)) return {T: dd / 95, g: 0, arc: 'flat'};
-    return {T: dd / 125, g: 9, arc: 'flat'};
+    if (w.far) { const H = clamp(dd * .2, 10, 300), T = 1.1 + dd / 250; return {T, g: 8 * H / (T * T), arc: 'lob'}; } // guns that shoot across the map: heavy shells in a high arc
+    if (/artillery|howitzer|mortar/.test(ty) || ((/shell|plasma/.test(ty)) && dd > 260)) { const H = clamp(dd * (/shell|plasma/.test(ty) ? .2 : .3), 10, 210), T = clamp(.9 + dd / 260, 1.1, 5); return {T, g: 8 * H / (T * T), arc: 'lob'}; }
+    if (/plasma/.test(ty)) return {T: dd / 140, g: 0, arc: 'flat'};
+    return {T: dd / 185, g: 9, arc: 'flat'};
   }
   aimY(t) { return t.def.under ? Math.max(-3, this.ground(t.x, t.z) + 1) : t.y + (t.def.air && t.down !== 1 ? 0 : t.layer === 'sub' && t.def.domain === 'sub' ? 0 : t.def.kind === 'building' ? Math.min(4, t.def.size * .25) : Math.min(4, t.def.size * .3)); }
   solve(e, w, t) {
@@ -1614,7 +1619,7 @@ export class Sim {
     const bomb = w.type === 'bomb', R = bomb ? (e.engage ? 260 : 170) : w.range * this.rangeMul(e, w) + (e.engage && d.kind === 'unit' && !d.commander ? 45 : 0), big = w.dmg >= 700;
     const consider = o => {
       if (!o.alive || o.built < .02 || this.ally(o.team, e.team)) return;
-      if (!this.canHit(w, o.layer)) return;
+      if (!this.canHit(w, o.layer) || w.structures && o.def.kind !== 'building') return;
       const dc = this.dist(e, o), dd = dc - o.def.size * .4; if (dd > R || dc < (w.minRange || 0)) return;
       if (!this.detect(e.team, o) || w.far && o.def.commander) return; // only on an order
       let s = dd + 20; if (o.def.armed) s *= .55; if (o.def.commander) s *= .8; if (o.def.wall) s *= e.blocked ? .25 : 8; if (o.def.mine) s *= 3;
@@ -1744,9 +1749,10 @@ export class Sim {
     this.strikes = this.strikes.filter(s => !s.dead);
   }
   splash(p) {
-    const r = Math.max(p.aoe, 3), solid = !(p.aoe > 0); let one = null, od = 1e9; // a solid shot hurts only the one it strikes
-    this.near(p.x, p.z, r + 24, o => {
+    const r = Math.max(p.aoe, 3), solid = !(p.aoe > 0), up = p.aoe >= 20 && p.y !== undefined && !(p.w?.air) && p.y <= this.surf(p.x, p.z) + 12 ? p.aoe * 1.3 : 0; let one = null, od = 1e9; // up: how far the blast of a big ground explosion reaches into the air // a solid shot hurts only the one it strikes
+    this.near(p.x, p.z, Math.max(r, up) + 24, o => {
       if (o.id === p.tgt || o.team === p.spare || (!p.all && this.ally(o.team, p.team) && (!this.ff || o.id === p.src))) return; // strategic warheads hurt everyone, other blasts everyone but the shooter unless friendly fire is off
+      if (up && o.layer === 'air') { const h = Math.hypot(Math.max(0, Math.hypot(o.x - p.x, o.z - p.z) - o.def.size * .4), Math.max(0, o.y - p.y)); if (h < up) this.damage(o, p.dmg * .45 * (1 - h / up * .8), p.team, p.src, p.w?.type); return; }
       if (!this.canHit(p.w || {ground: true, sea: true}, o.layer)) return;
       const dd = Math.hypot(o.x - p.x, o.z - p.z) - o.def.size * .4;
       if (dd > r) return;

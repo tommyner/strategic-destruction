@@ -13,6 +13,8 @@ const soft = (() => {
   t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t;
 })();
 const mats = new Map();
+let fixed = null, fixedN = 0; // materials handed out by toon() and glow(): many models share them, so no model animates them
+export function isFixed(m) { if (fixedN !== mats.size) { fixed = new Set(mats.values()); fixedN = mats.size; } return fixed.has(m); }
 // Surface finishes on top of the toon ramp: a hard-edged glint and a thin rim, different for painted armour, bare metal, rubber and glass.
 // The glint needs direct light, so it goes out in shadow, at night and on dark (switched off, wrecked) instances.
 const FINISH = {

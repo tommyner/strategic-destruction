@@ -94,7 +94,7 @@ export class Sats {
       const k = q.see; if (k < .02) continue; const o = []; for (let i = 0; i <= 64; i++) { foot(q, i % 64, 64, P); o.push([P.x, P.z]); }
       if (q.mode === 'stare') { way(o, .7 * k, 1.5); corners(l, q.tx, q.tz, q.r * .8, q.r * .8, q.r * .2).forEach(p => way(p, .6 * k, 1.8)); if (!q.ghost) view.label(q.tx, q.tz, `Camera on target, ${Math.max(1, Math.ceil(q.left - .01))} s`, '#bfeeff', 4); }
       else { way(o, .2 * k, 1); corners(l, q.x, q.z, q.hw, q.hd, 34).forEach(p => way(p, .7 * k, 1.6)); }
-      const [A, B] = scanLine(q, t), p = []; for (let i = 0; i <= 12; i++) p.push([A.x + (B.x - A.x) * i / 12, A.z + (B.z - A.z) * i / 12]); way(p, .5 * k, 1.3);
+      
     }
   }
   // on the minimap: X, Z map metres to pixels, m pixels per metre, u line scale

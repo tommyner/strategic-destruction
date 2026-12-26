@@ -387,7 +387,7 @@ const PLUS = `
 [data-style=modern] .bgrid{display:flex;flex-wrap:wrap;width:39.6em;gap:.3em;max-height:calc(12.2em + .3em + 4px)}[data-style=modern][data-compact="1"] .bgrid{width:30em}[data-style=modern] .bgrid .bi{width:4.6em;flex:none}[data-style=modern] .bgrid .empty{width:100%}
 [data-style=modern] .bg1{display:flex;gap:.3em;flex:none}[data-style=modern] .bh{writing-mode:vertical-rl;transform:rotate(180deg);height:var(--ch);margin:0;justify-content:center;gap:.3em;font-size:11px;padding:0 .1em;flex:none;white-space:nowrap;overflow:hidden}[data-style=modern] .bh::after{flex:0 1 1px;width:auto;height:auto;align-self:stretch}
 [data-style=classic]{--sw:21em!important}[data-style=classic][data-compact="1"]{--sw:18.4em!important}[data-style=classic] .bgrid{--bc:4}[data-style=classic][data-compact="1"] .bgrid{--bc:4}
-[data-style=classic] .b-mini .mf{width:78%;margin:0 auto}[data-style=classic] .ob:not([data-id=upgrade]){min-height:2.2em}
+[data-style=classic] .ob:not([data-id=upgrade]){min-height:2.2em}
 .pl-root:has(.shh.menu-open) :is(.pl-side,.pl-tip){visibility:hidden}
 `;
 export const CSS = BASE + CLASSIC + MODERN + PLUS;

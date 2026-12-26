@@ -26,6 +26,7 @@ const I = {
   // defence
   mg_turret: '<path class="s" d="M5 21l1.5-5h11l1.5 5z"/><path d="M5 21l1.5-5h11l1.5 5zM7 16c0-3 2.2-5 5-5s5 2 5 5"/><path d="M14 11.8l7-4.3M14.8 13.2l7-4.3"/>',
   cannon_turret: '<path class="s" d="M4 21l1.5-5h13l1.5 5z"/><path d="M4 21l1.5-5h13l1.5 5zM6.5 16c0-3.2 2.5-5.5 5.5-5.5s5.5 2.3 5.5 5.5"/><path d="M14 11.2l7.5-3.2v2.6L15.5 13" stroke-linejoin="round"/>',
+  long_aa: '<path class="s" d="M2 21l1.6-4h16.8L22 21z"/><path d="M2 21l1.6-4h16.8L22 21zM5 17l1-3h12l1 3"/><path class="s" d="M6.4 14V6l1.5-3.4L9.4 6v8zM10.5 14V4.6L12 1.2l1.5 3.4V14zM14.6 14V6l1.5-3.4L17.6 6v8z"/><path d="M6.4 14V6l1.5-3.4L9.4 6v8zM10.5 14V4.6L12 1.2l1.5 3.4V14zM14.6 14V6l1.5-3.4L17.6 6v8z"/>',
   missile_turret: '<path class="s" d="M4 21l1.5-4h13l1.5 4z"/><path d="M4 21l1.5-4h13l1.5 4zM7 17v-4h10v4"/><path d="M8.5 13V6l1-2 1 2v7M13.5 13V6l1-2 1 2v7"/>',
   heavy_cannon_turret: '<path class="s" d="M3 21l1.6-5.5h14.8L21 21z"/><path d="M3 21l1.6-5.5h14.8L21 21zM5.5 15.5c0-4 3-6.5 6.5-6.5s6.5 2.5 6.5 6.5M8 12h8"/><path d="M14.5 10l7-4.5M15.5 11.6l7-4.5M21 5l1.6 2.6"/>',
   mortar_battery: '<path class="s" d="M3 21l2-4h14l2 4z"/><path d="M3 21l2-4h14l2 4zM9 17l3-7.5 2.6 1-1.6 6.5M11.6 9.3l.8-2.2 2.6 1-.8 2.2"/><path d="M14 5c2-2.2 5-2.5 7-.5" stroke-dasharray="1.6 1.8"/>',
@@ -162,7 +163,7 @@ const BUILD_CAT = {
   air_pad: 'def',
   metal_extractor: 'eco', adv_metal_extractor: 'eco', metal_maker: 'eco', solar_tracker: 'eco', wind_turbine: 'eco', tidal_generator: 'eco',
   geothermal_plant: 'eco', fusion_reactor: 'eco', adv_fusion: 'eco', energy_storage: 'eco', metal_storage: 'eco',
-  mg_turret: 'def', cannon_turret: 'def', missile_turret: 'def', aa_turret: 'def', heavy_cannon_turret: 'def', mortar_battery: 'def', flak_battery: 'def',
+  mg_turret: 'def', cannon_turret: 'def', missile_turret: 'def', aa_turret: 'def', heavy_cannon_turret: 'def', mortar_battery: 'def', flak_battery: 'def', long_aa: 'def',
   long_cannon: 'def', depth_cannon: 'def', heavy_depth_cannon: 'def', plasma_artillery: 'def', missile_silo: 'def', torpedo_launcher: 'def',
   gatling_tower: 'def', wall_segment: 'def', naval_mine_field: 'def', laser_turret: 'def', coastal_gun: 'def', shield_generator: 'def', anti_missile: 'def',
   rail_artillery: 'def', rapid_howitzer: 'def', continental_cannon: 'def', lone_howitzer: 'def', farreach_cannon: 'def', highspan_cannon: 'def', worldspan_cannon: 'def', cataclysm_cannon: 'def', apex_turret: 'def', doomsday_silo: 'def',

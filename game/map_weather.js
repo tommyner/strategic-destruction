@@ -87,10 +87,9 @@ export function buildWeather(def, size, ctx) {
   return {
     group: g,
     get flash() { return flash; },
-    // camD: distance of the camera; seen from far above the box of rain or snow would show as a patch, so it fades out
+    // camD: distance of the camera; from far above the box of rain or snow grows with the picture, so the weather is seen at every zoom
     update(dt, t, focus, camD = 0) {
-      const near = 1 - Math.max(0, Math.min(1, (camD - 260) / 160)); for (const p of g.children) if (p.isPoints || p.isLineSegments) { const u = p.material.uniforms.op; p.userData.op ??= u.value; u.value = p.userData.op * near; p.visible = near > .01; }
-      for (const m of sys) { m.uniforms.t.value = t; m.uniforms.ctr.value.set(focus.x, focus.y + box[1] * .35, focus.z); }
+      const z = Math.max(1, camD / 230), thin = 1 - .4 * Math.max(0, Math.min(1, (camD - 300) / 700)); for (const m of sys) { const u = m.uniforms; u.zs.value = z; m.userData.op ??= u.op.value; u.op.value = m.userData.op * thin; u.t.value = t; u.ctr.value.set(focus.x, focus.y + box[1] * .35 * z, focus.z); }
       if (w === 'storm') {
         next -= dt; if (next < 0) { strike(focus); next = 2.5 + Math.random() * 5; }
         flash = Math.max(0, flash - dt * 3.2); if (boltLife > 0) { boltLife -= dt; boltMat.opacity = (boltLife > .2 || (boltLife > .08 && boltLife < .14)) ? 1 : .15; if (boltLife <= 0 && bolt) bolt.visible = false; }

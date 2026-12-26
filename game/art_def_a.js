@@ -27,6 +27,21 @@ export function missile_turret() {
   g.userData = {muzzle: M[0], muzzles: M, turret: tur, barrel: bG, footprint: [6, 6], anim: t => { tur.rotation.y = Math.sin(t * .6) * .8; bG.rotation.x = -.5 + Math.sin(t * 1.1) * .1; }}; return g;
 }
 
+// Farwatch: four tall launch tubes in one raised cradle between two side towers, a flat search radar on its own mast at the back. 12x12
+export function long_aa() {
+  const g = G(), k = new Kit(g, F); k.c2(slab(11.6, 11.6, .7, 2.6, .14)); k.co(slab(10, 10, .9, 2.4, .16), 0, .5); k.m(slab(10.14, 10.14, .3, 2.45, .08), 0, .85); k.d(turn([[0, 0], [3.7, 0], [3.6, .3], [0, .3]], 28), 0, 1.4);
+  spin(4, (a, s, c) => { k.co(side([[-.9, 0], [1.1, 0], [.6, 1.1], [-.9, 1.4]], 1.7, .12), s * 4.9, .5, c * 4.9, 0, a); }, Math.PI / 4); mir(s => { k.ol(bx(1.5, 1.1, 2.6, .12), s * 4.5, 1.9, .4); k.d(bx(1.2, .16, 2.2, .04), s * 4.5, 2.5, .4); }); k.end();
+  const tur = sub(g, F, 0, 1.7, 0, k => {
+    k.m2(turn([[0, 0], [3.3, 0], [3.35, .45], [2.9, .7], [0, .7]], 24)); k.m(plan([[-2.6, 2.4], [2.6, 2.4], [3, 1.6], [3, -2.8], [2.3, -3.5], [-2.3, -3.5], [-3, -2.8], [-3, 1.6]], .7, .16), 0, .6);
+    mir(s => { k.l(side([[-1.5, 1.2], [1.4, 1.2], [.75, 4.4], [-.65, 4.7], [-1.3, 4.2]], .5, .1), s * 2.55); k.m(tubeX(.72, .2, 18), s * 2.9, 3.7, 0); k.me(tubeX(.3, .3, 12), s * 3.05, 3.7, 0); k.d(rod([s * 1.7, 1.4, 1.8], [s * 1.5, 3.3, 1.5], .16, 10)); });
+    k.d(bx(3.4, 1.3, 1.3, .14), 0, 1.9, -2.7); k.l(bx(2.4, .5, .3, .06), 0, 2.1, -3.4); k.g(bx(1.6, .1, .06, .02), 0, 2.1, -3.58); });
+  const M = [], bG = sub(tur, F, 0, 3.7, 0, k => { k.me(tubeX(.38, 5)); k.d(bx(3.9, .6, 3.2, .14), 0, -.05, 0);
+    for (const x of [-1.05, 1.05]) for (const y of [-.95, .95]) { k.l(bx(1.86, 1.7, 7.2, .3), x, y, .3); k.m(bx(1.94, 1.78, .7, .16), x, y, 2.5); k.m(bx(1.94, 1.78, .7, .16), x, y, -1.9); k.d(ringZ(.66, .1, 20), x, y, 3.92); k.d(turnZ([[0, 0], [.64, 0], [.64, .06], [0, .06]], 18), x, y, 3.88); k.wh(turnZ([[0, 0], [.42, 0], [.3, .5], [.1, .86], [0, .92]], 14), x, y, 3.9); k.red(turnZ([[0, .62], [.24, .62], [.1, .92], [0, .98]], 12), x, y, 3.92); k.d(bx(1.3, 1.2, .5, .1), x, y, -3.5); M.push([x, y, 5]); } }, -.75);
+  const rad = sub(g, F, -3.9, 1.4, -4.0, k => { k.d(turn([[0, 0], [.7, 0], [.5, .8], [0, .8]], 12)); k.me(rod([0, .6, 0], [0, 4.6, 0], .2, 10)); }), head = sub(rad, F, 0, 4.9, 0, k => { k.d(bx(.6, .8, .6, .08)); k.l(bx(3.6, 1.7, .26, .08), 0, .3, .45); k.cell(bx(3.2, 1.35, .06, .02), 0, .3, .6); k.g(bx(2.6, .07, .04, .01), 0, 1.0, .64); });
+  const Z = M.map(p => mzl(bG, ...p));
+  g.userData = {muzzle: Z[0], muzzles: Z, turret: tur, barrel: bG, footprint: [12, 12], anim: t => { tur.rotation.y = Math.sin(t * .4) * .7; bG.rotation.x = -.75 + Math.sin(t * .7) * .08; head.rotation.y = t * 1.3; }}; return g;
+}
+
 // Citadel: wide wedge turret with split cheek armour and two sleeved guns, on a stepped bastion with corner buttresses. 10x10
 export function heavy_cannon_turret() {
   const g = G(), k = new Kit(g, F); k.c2(slab(9.6, 9.6, .7, 2.3, .14)); k.co(slab(8.2, 8.2, 1.5, 2.1, .16), 0, .4); k.m(slab(8.36, 8.36, .32, 2.15, .08), 0, 1.15); spin(4, (a, s, c) => { k.co(side([[-1, 0], [1.2, 0], [.75, 1.3], [-1, 1.75]], 1.5, .12), s * 3.7, .5, c * 3.7, 0, a); k.on('hz', [s * 3.6, 6, c * 3.6], [0, -1, 0], 1.05, .5, {up: [s, 0, c], t: .07}); }, Math.PI / 4); k.d(turn([[0, 0], [2.95, 0], [2.85, .3], [0, .3]], 28), 0, 1.9); k.me(bolts(16, 2.6, 2.22, .1)); k.end();

@@ -1,5 +1,40 @@
 # What changed
 
+## v0.9.2 (December 26, 2026)
+**New**
+- Long-range AA battery (tier 3, both sides, own models): two heavy guided missiles per salvo, range 620, own radar. 600 energy per missile salvo. The enemy builds it too.
+- Tier 1 fighter jets carry one light missile against buildings (110 damage every 6 s; the strike fighter does 400 every 5 s).
+- Big ground explosions (blast radius 20 m and more) also hurt low aircraft, less the higher they fly.
+
+**Guns and explosions**
+- Shells of all large guns fly about 40 to 70 % faster.
+- Large guns fire real shells: a big solid body with a short glowing streak instead of a smoke trail. Smoke trails now belong to rockets and missiles.
+- Explosions are as wide as the damage they do: fireball, shock ring and a wall of dust that rolls out to the edge.
+
+**Movement**
+- Robots and commanders walk 20 to 25 % faster.
+- Units and turrets are drawn more smoothly, and steer more calmly in a crowd.
+- Robots keep walking when you zoom out (their legs stopped before), and their steps match the ground they cover.
+- Landing and parked aircraft keep belly, nose, tail and wings above the ground, also on slopes.
+- Small aircraft are 15 % larger.
+
+**Easier to read**
+- New health bars: rounded, larger, with quarter marks and a pale part for what was just lost. Units with damage always show theirs.
+- The team glow and the selection ring lie fully on the ground, also on slopes.
+- The classic minimap fills its whole frame.
+- The blue line in the middle of the satellite picture is gone.
+
+**Factories**
+- All factories of one tier now have the same size. A factory keeps the ground for its last tier, so nothing can be placed too close to it.
+
+**Maps**
+- Copper Dunes and Red Mesa have natural sand dunes instead of the striped pattern. Metal floors have larger, calmer plates.
+- Rain, snow, sand, mist, birds and smoke can be seen at every zoom level.
+
+**Speed in big battles**
+- Models need fewer drawing calls, and shadows skip tiny parts. In a test battle with 144 units the drawing calls fell from 672 to 504.
+- When the picture still gets slow, the game thins out effects, ink lines and shadow updates by itself, and brings them back when there is room.
+
 ## v0.9.1 (December 26, 2026)
 **Walls**
 - The wall tool stays active after each click or line until you right click (or press Esc). Click or drag as many walls as you like.

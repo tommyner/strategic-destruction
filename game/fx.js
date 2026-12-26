@@ -283,17 +283,25 @@ export class FX {
   }
   shell(from, to, sc = 1, o = {}) {
     const f = this._sd(o), a = at3(from), b = at3(to), T = Math.max(.05, a.distanceTo(b) / (o.speed ?? 120)), g = Math.max(9, 8 * this._lift(a, b) / (T * T)), s = .5 + sc * .38;
-    const tr = this.trails.add({w0: .09 * s, w1: .36 * s, life: .5, c0: 0xc4c0ba, c1: 0xe6e3de, alpha: .42, step: 3}), c = o.col ?? SIDE[f].sh, len = f === 'v' ? 6.5 : 4;
+    const tr = this.trails.add({w0: .09 * s, w1: .36 * s, life: .22, c0: 0xd8d2c8, c1: 0xf2efe9, alpha: .26, step: 3}), c = o.col ?? SIDE[f].sh, len = f === 'v' ? 6.5 : 4;
     const pr = this._arc('shell', a, b, T, g, s, pr => { const L = Math.min(len * s, pr.v.length() * pr.t); this.trace(pr.p, pr.v, L, (f === 'v' ? .13 : .18) * s, c, 1.2); this.glow(pr.p.x, pr.p.y, pr.p.z, .75 * s, c, .5); this.trails.push(tr, pr.p.x, pr.p.y, pr.p.z, this.time); }, p => { if (o.onHit) o.onHit(p); else this.explode(p, sc); }, f);
     pr.tr = tr; this.trails.push(tr, a.x, a.y, a.z, this.time); return pr;
   }
+  // a gun shell: a solid body with a glowing base and a short hot streak. No smoke trail, that belongs to rockets. o.big: size of the body for heavy guns
   artillery(from, to, sc = 1.6, T = 3, o = {}) {
-    const f = this._sd(o), hc = SIDE[f].sh, a = at3(from), b = at3(to), d = a.distanceTo(b), g = o.g ?? Math.min(32, 8 * Math.max(26, d * .4, this._lift(a, b)) / (T * T)), s = .55 + Math.min(3.2, sc) * .22, tr = this.trails.add({w0: .16 * s, w1: .75 * s, life: 1.7, c0: 0xb9b5af, c1: 0xe9e6e1, alpha: .72, step: Math.max(2, d / T * .05), heat: .1}); let w = false;
+    const f = this._sd(o), hc = SIDE[f].sh, a = at3(from), b = at3(to), d = a.distanceTo(b), g = o.g ?? Math.min(32, 8 * Math.max(26, d * .4, this._lift(a, b)) / (T * T)), s = Math.max(.55 + Math.min(3.2, sc) * .22, o.big || 0), tr = this.trails.add({w0: .1 * s, w1: .3 * s, life: .38, c0: 0xffe2b8, c1: 0xe9e6e1, alpha: .34, step: Math.max(2, d / T * .04), heat: .5}); let w = false;
     const pr = this._arc(o.body ?? 'arty', a, b, T, g, s, pr => {
-      this.trails.push(tr, pr.p.x, pr.p.y, pr.p.z, this.time); this.trace(pr.p, pr.v, Math.min(3.2 * s, pr.v.length() * pr.t), .2 * s, hc, 1.2); this.glow(pr.p.x, pr.p.y, pr.p.z, .9 * s, hc, .5);
+      const p = pr.p, v = pr.v, l = v.length() || 1, k = 1.1 * s / l; this.trails.push(tr, p.x, p.y, p.z, this.time); this.trace(T1.set(p.x - v.x * k, p.y - v.y * k, p.z - v.z * k), v, Math.min(5.5 * s, l * pr.t), .24 * s, hc, 1.5); this.glow(p.x - v.x * k, p.y - v.y * k, p.z - v.z * k, 1.15 * s, hc, .75);
       if (!w && T - pr.t < 1.1) { w = true; this.snd.whistle(Math.min(1.05, T - pr.t), {p: b}); }
     }, p => { if (o.onHit) o.onHit(p); else this.explode(p, sc); }, f);
     pr.tr = tr; this.trails.push(tr, a.x, a.y, a.z, this.time); return pr;
+  }
+  // an explosion as wide as the damage it does: a fireball, a wall of dust that rolls out to the edge (aoe metres), a bright ring that marks it
+  areaBlast(p, aoe = 8, sc = 1) {
+    p = at3(p).clone(); const k = Math.min(7, Math.max(sc, aoe / 9)); this.explode(p, k); if (aoe < 13) return; const water = this.isWater(p.x, p.z), G0 = this.surface(p.x, p.z), y = (water ? this.wl : this.ground(p.x, p.z)) + .5, t = .35 + aoe / 90, c = water ? this.foam : G0.l;
+    this.fade('ring', new V(p.x, y, p.z), null, aoe * .2, aoe * 1.08, .95, t, 0xffe0a8, 1.1, {band: .16}); this.fade('ring', new V(p.x, y + .3, p.z), null, aoe * .15, aoe, .6, t * 2.2, c, 1.3, {band: .34});
+    for (let i = 0, n = this.N(8 + aoe * .42); i < n; i++) { const a = (i + R(-.4, .4)) / n * TAU, v = aoe * R(2, 2.7), cs = Math.cos(a), sn = Math.sin(a), x = p.x + cs * aoe * .22, z = p.z + sn * aoe * .22; this.pf(x, y + R(.2, 1.2), z, cs * v, R(.5, 3), sn * v, R(1.1, 2.1), aoe * .07, aoe * R(.15, .24), c, c, 2.9, -.1, .5, .62); }
+    if (aoe >= 26) for (let i = 0, n = this.N(4 + aoe * .16); i < n; i++) { const a = R(0, TAU), q = aoe * Math.sqrt(Math.random()) * .62; this.pf(p.x + Math.cos(a) * q, y + 1, p.z + Math.sin(a) * q, Math.cos(a) * 3, R(5, 11), Math.sin(a) * 3, R(.9, 1.6), aoe * .06, aoe * R(.12, .18), 0x2a2320, 0x6b625a, 2.2, -2, .4, .92, R(.8, 1.3)); } // fire over the whole ground it hit
   }
   _burner(pr, back, s, col = SIDE[pr.side].fl) { // rocket flame for this frame: a coloured tongue with a white core
     const l = pr.v.length() || 1, x = pr.p.x - pr.v.x / l * back, y = pr.p.y - pr.v.y / l * back, z = pr.p.z - pr.v.z / l * back, f = R(.85, 1.15) * s, c = rgb(col), L = (pr.side === 'v' ? 2.7 : 1.9) * f;

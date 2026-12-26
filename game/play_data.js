@@ -213,7 +213,7 @@ export function getDef(id, f = 'a') {
     if (d.placement === 'water' || d.placement === 'shore') d.domain = d.placement === 'water' ? 'water_building' : 'building';
     d.size = Math.max(d.footprint[0], d.footprint[1]);
   } else {
-    d.size = num(d.size, fb?.size ?? 8); if (d.domain === 'air') d.size *= [1, .7, .85][d.tier] || 1; // small aircraft at the start, the large ones later
+    d.size = num(d.size, fb?.size ?? 8); if (d.domain === 'air') { d.size *= [1, .7, .85][d.tier] || 1; if (d.size < 12.2) d.size *= 1.15; } // small aircraft at the start, the large ones later
     d.turn = num(d.turn, d.domain === 'air' ? 1.6 : d.domain === 'sea' ? .6 : 2.2);
   }
   d.alt = num(d.alt, fb?.alt ?? (d.domain === 'air' ? 40 : 0));

@@ -265,8 +265,17 @@ export default async function create(ctx) {
     if (!silent) { back(); setupEl.hidden = false; renderSetup(); }
   }
   // graphics level, also during a match. The render scale only applies while the playtest is on screen
-  function setGfx(k) { if (!GFX[k]) return; cfg.gfx = k; saveCfg(); if (!G) return; G.wl.render.raw?.setQuality?.(k); if (G.fx) G.fx.quality = GFX[k][2]; pixels(); }
-  function pixels() { const r = G && shown ? GFX[cfg.gfx][1] : 1; if (renderer.getPixelRatio() !== r) renderer.setPixelRatio(r); }
+  function setGfx(k) { if (!GFX[k]) return; cfg.gfx = k; saveCfg(); if (!G) return; G.wl.render.raw?.setQuality?.(k); if (G.fx) G.fx.quality = GFX[k][2]; G.ez = null; G.view.inkFar = 0; pixels(); }
+  // when the picture gets slow in a big battle: first thinner effects and no ink lines on small far units, then the shadow every 2nd or 3rd picture, last
+  // a slightly coarser picture. It comes back by itself when there is room again
+  const EASE = [[1, 0, 1, 1], [.75, 420, 2, 1], [.55, 260, 2, .88], [.4, 170, 3, .76]];
+  function ease(dt) {
+    const Z = G.ez ||= {l: 0, t: 0, n: 0, ok: 0, f: 0}; Z.f++; const sun = G.wl.render.sun; if (sun && Z.l && sun.shadow.map) { sun.shadow.autoUpdate = false; if (sun.intensity > 0 && Z.f % EASE[Z.l][2] === 0) sun.shadow.needsUpdate = true; }
+    if (document.hidden || dt > .5) return; Z.t += dt; Z.n++; if (Z.t < 1.2) return; const ms = Z.t / Z.n * 1000; Z.t = Z.n = 0;
+    let l = Z.l; if (ms > 25 && l < 3) { l++; Z.ok = 0; } else if (ms < 18.5 && l) { if (++Z.ok > 6 + (Z.fall || 0) * 6) { l--; Z.ok = 0; Z.fall = Math.min(5, (Z.fall || 0) + 1); } } else Z.ok = 0;
+    if (l !== Z.l) { Z.l = l; if (G.fx) G.fx.quality = GFX[cfg.gfx][2] * EASE[l][0]; G.view.inkFar = EASE[l][1]; pixels(); }
+  }
+  function pixels() { const r = (G && shown ? GFX[cfg.gfx][1] : 1) * (G?.ez ? EASE[G.ez.l][3] : 1); if (renderer.getPixelRatio() !== r) renderer.setPixelRatio(r); }
   function setSpeed(d) { if (!G) return; let i = SPEEDS.indexOf(G.speed); i = Math.max(0, Math.min(SPEEDS.length - 1, i + d)); pickSpeed(SPEEDS[i]); }
   function pickSpeed(v) { if (!G || !SPEEDS.includes(v)) return; if (G.speed !== v) G.spdSnd = true; G.speed = v; markSpeed(); }
   function markSpeed() { for (const b of speedB.children) if (b.dataset.v) b.setAttribute('aria-pressed', String(+b.dataset.v === G?.speed)); }
@@ -506,6 +515,7 @@ export default async function create(ctx) {
     if ((G.sideT = (G.sideT || 0) - dt) <= 0) { G.sideT = .5; sidePanel(); }
     strikeAlerts();
     if ((G.warmT -= dt) <= 0) { G.warmT = .3; while (G.warm.length) { const [id, f] = G.warm.shift(); if (!G.bank.protos.has(id + '|' + f)) { G.bank.proto(id, f); break; } if (f === G.sim.teams[G.team].faction && !G.bank.proto(id, f).flat) { G.view.blds.warm(id, f); break; } } }
+    ease(dt);
     G.frames++; G.fpsT += dt; if (G.fpsT > 1) { G.fps = G.frames / G.fpsT; G.frames = 0; G.fpsT = 0; }
   }
   const MODE_TIP = {scan: 'Aim the satellite: left-click the place to look at, also on the minimap · right-click cancels', ground: 'Attack a place: left-click it, or drag a line to spread the fire · Stop (X) ends it · right-click cancels', place: 'Left-click to build · drag for a row · Shift places more · R rotates · right-click or Esc cancels', block: 'Click for one · hold for a growing block · drag to fill an area · Shift places more · right-click a planned one to remove it · Esc cancels', wall: 'Drag to place a line of walls · right-click or Esc cancels', move: 'Move: left-click a point · right-click cancels', attack: 'Attack: left-click an enemy or the ground · right-click cancels', patrol: 'Patrol: click where to, or drag a way · hold Shift for more points · right-click cancels', guard: 'Guard: left-click a friendly unit · right-click cancels', assist: 'Assist: left-click a builder, factory or building site · right-click cancels', reclaim: 'Reclaim: left-click trees, wrecks or own buildings · right-click cancels', repair: 'Repair: left-click a friendly unit or building · right-click cancels', launch: 'Launch: left-click the target · right-click cancels', land: 'Land: left-click a place, a repair pad or a carrier · right-click cancels'};

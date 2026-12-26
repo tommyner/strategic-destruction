@@ -56,7 +56,7 @@ float S(float x){ return clamp((x - .5) / max(fwidth(x), 1e-4) + .5, 0., 1.); } 
 vec3 plate(vec2 p, float h, float w, out float ln){
   vec2 c = p / 9.; vec2 g = abs(fract(c) - .5); float id = mh(floor(c)), aa = w / 9. + .004, far = 1. - smoothstep(1., 3.5, w), m = max(g.x, g.y);
   ln = smoothstep(.47 - aa, .47 + aa, m) * mix(.35, 1., far);
-  vec3 col = mix(tMetal, tMetal * .9, step(.5, id)); col = mix(col, mix(tMetal, tRock, .7), step(.92, id));
+  vec3 col = mix(tMetal, tMetal * .9, step(.5, id)); col = mix(col, mix(tMetal, tRock, .3), step(.93, id));
   float bolt = smoothstep(.4 - aa, .4 + aa, min(g.x, g.y)) * (1. - smoothstep(.44 - aa, .44 + aa, m));
   col = mix(col, tMetal * 1.2, bolt * far);
   float st = abs(fract((p.x + p.y) * .09) - .5) * 2.; float strip = smoothstep(.499 - w * .2, .501 + w * .2, st) * (1. - smoothstep(.0, .2, abs(h - tP.x - .8) - 1.4));
@@ -116,7 +116,7 @@ float crackK = 0., faceK = 0.; vec3 faceN = vec3(0., 1., 0.), gEm = vec3(0.); //
 #ifdef LOWQ
   col = mix(col, tMetal, S(fM)); line += eL(fM);
 #else
-  { float pl; vec3 mc = plate(p * 2.2, 99., fw * 2.2, pl); mc = mix(tMetal, mc, .6) * (1. - pl * .25); col = mix(col, mc, S(fM)); line += eL(fM); }
+  { float pl; vec3 mc = plate(p, 99., fw, pl); mc = mix(tMetal, mc, .55) * (1. - pl * .22); col = mix(col, mc, S(fM)); line += eL(fM); }
 #endif
   // special: 1 lava cracks, 2 glowing veins, 3 path/scorch
   float fX = vMask.z + (n2 - .5) * .5;
@@ -142,7 +142,7 @@ totalEmissiveRadiance += tSpec * crackK * tQ.z * (.75 + .25 * sin(tQ.w * 2. + vW
   vec3 wc = mix(tWS, tWD, k) * uDay.rgb; outgoingLight = mix(outgoingLight, wc, smoothstep(0., tW.x * .75, wd) * tW.y); }
 #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'terrain-v5' + (sh.ground?.k ?? '');
+  m.customProgramCacheKey = () => 'terrain-v6' + (sh.ground?.k ?? '');
   return m;
 }
 
@@ -403,12 +403,12 @@ export function pointsMaterial(o) {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: o.add ? THREE.AdditiveBlending : THREE.NormalBlending,
     uniforms: {t: {value: 0}, c: {value: new THREE.Color(o.color)}, c2: {value: new THREE.Color(o.color2 ?? o.color)}, ctr: {value: new THREE.Vector3()},
-      box: {value: new THREE.Vector3(...o.box)}, vel: {value: new THREE.Vector3(...o.vel)}, sz: {value: o.size}, op: {value: o.opacity ?? .9}, wob: {value: o.wobble ?? 0}},
-    vertexShader: `uniform float t, sz, wob; uniform vec3 ctr, box, vel; attribute float aS; varying float vS; varying float vA;
+      box: {value: new THREE.Vector3(...o.box)}, vel: {value: new THREE.Vector3(...o.vel)}, sz: {value: o.size}, op: {value: o.opacity ?? .9}, wob: {value: o.wobble ?? 0}, zs: {value: 1}},
+    vertexShader: `uniform float t, sz, wob, zs; uniform vec3 ctr, box, vel; attribute float aS; varying float vS; varying float vA;
 void main(){ vec3 p = position + vel * t + vec3(sin(t * 1.3 + aS * 40.), 0., cos(t * 1.1 + aS * 30.)) * wob;
-  p = mod(p - ctr + box * .5, box) - box * .5 + ctr;
-  vS = aS; float fy = (p.y - ctr.y) / box.y + .5; vA = smoothstep(0., .12, fy) * (1. - smoothstep(.85, 1., fy));
-  vec4 mv = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mv; gl_PointSize = sz * (.6 + aS * .8) * 300. / max(-mv.z, 1.); }`,
+  p = mod(p - ctr / zs + box * .5, box) - box * .5; float fy = p.y / box.y + .5; p = p * zs + ctr;
+  vS = aS; vA = smoothstep(0., .12, fy) * (1. - smoothstep(.85, 1., fy));
+  vec4 mv = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mv; gl_PointSize = max(sz * zs * (.6 + aS * .8) * 300. / max(-mv.z, 1.), 1.3); }`,
     fragmentShader: `uniform vec3 c, c2; uniform float op, t; varying float vS; varying float vA;
 void main(){ vec2 q = gl_PointCoord - .5; float r = length(q); if (r > .5) discard;
   float blink = .55 + .45 * sin(t * 3. + vS * 50.);
@@ -418,9 +418,9 @@ void main(){ vec2 q = gl_PointCoord - .5; float r = length(q); if (r > .5) disca
 export function rainMaterial(o) {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,
-    uniforms: {t: {value: 0}, c: {value: new THREE.Color(o.color)}, ctr: {value: new THREE.Vector3()}, box: {value: new THREE.Vector3(...o.box)}, vel: {value: new THREE.Vector3(...o.vel)}, len: {value: o.len}, op: {value: o.opacity}},
-    vertexShader: `uniform float t, len; uniform vec3 ctr, box, vel; attribute float aEnd; varying float vA;
-void main(){ vec3 p = position + vel * t; p = mod(p - ctr + box * .5, box) - box * .5 + ctr; p -= normalize(vel) * len * aEnd;
+    uniforms: {t: {value: 0}, c: {value: new THREE.Color(o.color)}, ctr: {value: new THREE.Vector3()}, box: {value: new THREE.Vector3(...o.box)}, vel: {value: new THREE.Vector3(...o.vel)}, len: {value: o.len}, op: {value: o.opacity}, zs: {value: 1}},
+    vertexShader: `uniform float t, len, zs; uniform vec3 ctr, box, vel; attribute float aEnd; varying float vA;
+void main(){ vec3 p = position + vel * t; p = (mod(p - ctr / zs + box * .5, box) - box * .5) * zs + ctr; p -= normalize(vel) * len * zs * aEnd;
   vA = 1. - aEnd * .8; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }`,
     fragmentShader: 'uniform vec3 c; uniform float op; varying float vA; void main(){ gl_FragColor = vec4(c, op * vA); }'
   });

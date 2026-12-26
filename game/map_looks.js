@@ -64,7 +64,7 @@ plated_expanse: { // machine planet: rows of amber lights, chimneys, steaming pi
   fx: [{t: 'smoke', c: 0xd8d0c8, h: 18}, {t: 'mist', c: 0xe0b898, n: 14, w: 80, l: 110, y: 10, sp: 3, op: .14}]},
 red_mesa: { // red canyons: giant cacti, small arches and balanced rocks, dune ripples, whirling dust
   veg: {0: [{k: 'saguaro', w: 3, c: [0x5f9450, 0x6fa458]}, {k: 'cactus', w: 1}], 1: 'torchtree', 5: [{k: 'boulder', w: 2}, {k: 'rockarch', w: 1, c: [0xc0643e, 0xb0563a]}, {k: 'totemrock', w: 1, c: [0xc0643e, 0xcc7448]}]},
-  ground: {k: 'dune', a: 0xf2c88c, b: 0xa86238, c: 0x8a4a30, p: [6.5, 1, 0, 0]},
+  ground: {k: 'dune', a: 0xf2c88c, b: 0xa86238, c: 0x8a4a30, p: [8, 1, 0, 0]},
   sky: {sunCol: 0xffd498, hemiSky: 0xffe8d0},
   fx: [{t: 'devils', c: 0xe0a06a, n: 3, h: 28}, blowing(0xf0c890, {op: .4}), {t: 'birds', c: 0x3a2a24, c2: 0x241a18, n: 3, flocks: 3, size: 2.4, y: 44, when: 'day'}]},
 glacier_floes: { // arctic: ice spikes and arches, cracked ice, blowing snow, aurora on the snow
@@ -214,7 +214,7 @@ copper_dunes: { // copper turning green: verdigris in the hollows, half-buried c
   mark: {0: {k: 'coil', s: 2.2, c: [0x5ab498]}},
   veg: works([{k: 'coil', w: 1, c: [0x5ab498, 0xc07a50]}, {k: 'pylon', w: 1, c: [0x5a9a88]}], [{k: 'coil', w: 1, c: [0x5ab498], s: 1.2}, {k: 'tank', w: 1, c: [0x5ab498, 0xc88a5a]}], [{k: 'gear', w: 1, c: [0x5ab498, 0xb87850]}, {k: 'scrap', w: 1, c: [0xb87850]}]),
   add: [{t: 'gear', n: 70, sl: .2, c: [0x5ab498, 0xb87850], sc: [.9, 1.7]}],
-  ground: {k: 'dune', a: 0xeaa676, b: 0x3f9a80, c: 0x5ab498, p: [7, 1.25, 0, 0]}, fx: [blowing(0xf4d0a0, {op: .42}), {t: 'devils', c: 0xe0b080, n: 3, h: 30}, {t: 'smoke', spark: true, c: 0x9affe0}]},
+  ground: {k: 'dune', a: 0xeab088, b: 0x7f8a68, c: 0x5ab498, p: [9, 1.1, 1, 0]}, fx: [blowing(0xf4d0a0, {op: .42}), {t: 'devils', c: 0xe0b080, n: 3, h: 30}, {t: 'smoke', spark: true, c: 0x9affe0}]},
 gearheart: { // stopped clockwork: brass gears everywhere, coils that spark
   mark: {0: {k: 'gear', s: 2.8, c: [0xd8a848]}},
   veg: works([{k: 'coil', w: 2, c: [0xd8a848, 0xb88a40]}, {k: 'mast', w: 1, c: [0xffd890]}], [{k: 'gear', w: 2, c: [0xd8a848, 0xa8884a], s: 1.5}, {k: 'tank', w: 1, c: [0xc09a50]}], [{k: 'gear', w: 2, c: [0xc09a50, 0x8a7a58]}, {k: 'pipes', w: 1, c: [0xc88a48]}]),
