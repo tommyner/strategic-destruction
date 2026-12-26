@@ -11,7 +11,7 @@ const E = (id, cat, tier, label, a, v) => ({id, cat, tier, label, a: wrap(id, {.
 export const CATALOG = [
   E('commander_t4', 'Commander', 4, 'Commander Mk IV',
     {name: 'Warden Eternal', role: 'Apex upgrade: four legs, triple Lance, great tower shield, twin siege guns, two gun houses and missile banks.', stats: [5, 2, 5, 2], size: '≈ 20 m tall'},
-    {name: 'Harrow Umbra', role: 'Apex upgrade: great rail lance, energy scythe claw, twin beam cannons and blade wings.', stats: [4, 4, 5, 4], size: '≈ 20 m tall'}),
+    {name: 'Harrow Umbra', role: 'Apex upgrade: great rail lance, power gauntlet, two laser turrets on the shoulders, twin beam cannons and missile racks.', stats: [4, 4, 5, 4], size: '≈ 20 m tall'}),
   E('adv_builder_bot', 'Robots', 2, 'Advanced construction robot',
     {name: 'Artificer engineer', role: 'Walking engineer with nano arm, crane and welding torch. Builds Tier 2 to 4.', stats: [3, 2, 1, 2]},
     {name: 'Silkmaster engineer', role: 'Six-legged engineer with a tail-mounted nano arm. Climbs steep slopes, builds Tier 2 to 4.', stats: [2, 4, 1, 4]}),

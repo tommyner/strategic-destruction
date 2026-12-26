@@ -1,5 +1,6 @@
 // Aegis Union defences and sensors: heavy concrete bunkers, blue/white armour, cyan glow.
 // Also exports small shared helpers used by defense_v.js.
+import {onto} from './art_kit.js';
 import * as THREE from 'three';
 import {P, G, toon, glow, loft, wing, lathe, cyl, sph, cap, tor, barrel} from './lib.js';
 
@@ -78,8 +79,8 @@ export function cannon_turret() {
   P(tur, new THREE.LatheGeometry([[1.72, .3], [1.98, .3], [1.98, 1.3], [1.7, 2.5], [1.46, 2.5], [1.72, 1.3], [1.72, .3]].map(([r, y]) => new THREE.Vector2(r, y)), 22, -1.25, 2.5), M());
   P(tur, new THREE.LatheGeometry([[1.95, 1.05], [2.05, 1.05], [2.05, 1.35], [1.95, 1.35], [1.95, 1.05]].map(([r, y]) => new THREE.Vector2(r, y)), 22, -1.27, 2.54), L());
   for (const sx of [-1, 1]) { const x = sx * Math.sin(1.25), z = Math.cos(1.25); rod(tur, V3(x * 1.85, .3, z * 1.85), V3(x * 1.85, 1.3, z * 1.85), .15, L()); rod(tur, V3(x * 1.85, 1.3, z * 1.85), V3(x * 1.58, 2.5, z * 1.58), .15, L()); P(tur, rbox(.3, 1.5, 1.0, 4, .08), L(), sx * .62, 1.25, .1); }
-  P(tur, rbox(1.5, .16, 1.3, 5, .04), D(), 0, .45, -1.1); P(tur, rbox(.55, .5, .8, 4, .08), toon(0x5f6b4c), -1.05, .65, -.85); for (let i = 0; i < 3; i++) P(tur, cyl(.12, .12, .75, 10), toon(0xc9a24a), -1.25 + i * .2, 1.1, -.85);
-  P(tur, rbox(.35, .3, .5, 4, .05), D(), .85, 1.95, .3); P(tur, sph(.1, 10, 8), GL(), .85, 1.95, .02); P(tur, cyl(.03, .03, 1.6, 6), D(), -.95, 2.9, .9);
+  P(tur, rbox(1.5, .16, 1.3, 5, .04), D(), 0, .45, -1.1); P(tur, rbox(.55, .5, .8, 4, .08), toon(0x5f6b4c), -1.05, .58, -.85); for (let i = 0; i < 3; i++) P(tur, cyl(.12, .12, .75, 10), toon(0xc9a24a), -1.25 + i * .2, 1.1, -.85);
+  P(tur, rbox(.35, .3, .5, 4, .05), D(), .85, 1.95, .3); P(tur, sph(.1, 10, 8), GL(), .85, 1.95, .02); P(tur, cyl(.04, .04, 1.6, 6), D(), -1.04, 3.0, 1.12);
   const bar = G(); bar.position.set(0, 1.45, .2); tur.add(bar);
   P(bar, rbox(.8, .85, 1.7, 4, .12), ME(), 0, 0, -.45); P(bar, rbox(.6, .6, .3, 4, .06), D(), 0, 0, -1.4); P(bar, sph(.6), L(), 0, 0, 1.6); P(bar, barrel(.2, 6.2), ME(), 0, 0, .3); P(bar, barrel(.12, 2.4, 10), D(), 0, .38, .2); P(bar, barrel(.29, .7), D(), 0, 0, 3.2); P(bar, barrel(.33, .7), D(), 0, 0, 6.3);
   g.userData = {muzzle: mz(bar, 0, 0, 7.1), turret: tur, barrel: bar, footprint: [6.5, 6.5],
@@ -95,7 +96,7 @@ export function flak_battery() {
   P(g, octPad(3.9, 1.2), CO(), 0, 0, 0, 0, Math.PI / 8); P(g, lathe([[3.93, .12], [3.93, .4], [3.6, .4], [3.6, .12]], 8), M(), 0, 0, 0, 0, Math.PI / 8);
   P(g, lathe([[0, 0], [1.9, 0], [1.5, .9], [0, .9]], 24), CO2(), 0, 1.1);
   const tur = G(); tur.position.y = 1.95; g.add(tur);
-  P(tur, cyl(1.9, 2.0, .35, 28), ME(), 0, .17); P(tur, rbox(4.6, .5, 2.6, 4, .1), M(), 0, .55, -.3);
+  P(tur, cyl(1.9, 2.0, .35, 28), ME(), 0, .17); P(tur, rbox(4.6, .5, 3.2, 4, .1), M(), 0, .55, -.6);
   for (const sx of [-1, 1]) {
     P(tur, vloft([{z: 0, w: .5, h: 2.2, n: 4}, {z: 1.9, w: .45, h: 1.4, n: 4}]), M(), sx * 1.95, .6, 0); P(tur, cyl(1.15, 1.15, .4, 28), L(), sx * 2.35, 2.2, 0, 0, 0, Math.PI / 2); P(tur, tor(1.0, .1, 28), M(), sx * 2.56, 2.2, 0, 0, Math.PI / 2); P(tur, cyl(.35, .35, .5, 14), D(), sx * 2.4, 2.2, 0, 0, 0, Math.PI / 2);
     P(tur, cyl(.72, .72, .8, 20), L(), sx * 1.05, 1.35, -1.5, 0, 0, Math.PI / 2); P(tur, cyl(.3, .3, .86, 12), D(), sx * 1.05, 1.35, -1.5, 0, 0, Math.PI / 2);
@@ -213,8 +214,8 @@ export function radar_tower() {
     rod(g, at(i, lv[l - 1]), at(j, lv[l]), .055, L(), 6);
   }
   P(g, cyl(1.5, 1.3, .3, 24), L(), 0, y1 + .1);
-  P(g, tor(1.45, .05, 24), D(), 0, y1 + .7, 0, Math.PI / 2);
-  P(g, rbox(1.4, 1.0, 1.2, 4, .12), M(), .1, y1 + .75, -.2);
+  P(g, tor(1.42, .05, 24), D(), 0, y1 + .7, 0, Math.PI / 2); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + .5; P(g, cyl(.05, .05, .6, 6), D(), Math.sin(a) * 1.42, y1 + .42, Math.cos(a) * 1.42); }
+  P(g, rbox(1.4, 1.0, 1.2, 4, .12), M(), 0, y1 + .75, 0);
   const head = G(); head.position.set(0, y1 + 1.25, 0); g.add(head);
   P(head, cyl(.32, .42, .6, 14), ME(), 0, .3);
   P(head, rbox(.5, .9, .6, 4, .08), D(), 0, .9, -.1);
@@ -232,8 +233,8 @@ export function advanced_radar() {
   const g = G();
   P(g, footing(11, 8, 2.4, .4), CO()); P(g, footing(11.12, 8.12, .3, 0), CO2());
   P(g, footing(9.8, 6.8, .35, .15), M(), 0, 2.4);
-  P(g, rbox(4.2, .3, .06, 4, .03), GL(), -2.2, 1.4, 4.0);
-  P(g, rbox(1.4, 1.7, .25, 4, .06), D(), 3.0, .85, 3.95);
+  P(g, onto(g, [-1.6, 1.3, 9], [0, 0, -1], 4.4, .3), GL());
+  P(g, onto(g, [2.7, .92, 9], [0, 0, -1], 1.4, 1.2, {t: .12}), D());
   P(g, cyl(2.4, 2.6, 1.0, 28), L(), -2.6, 3.2);
   const ico = new THREE.IcosahedronGeometry(2.8, 1); ico.computeVertexNormals();
   P(g, ico, toon(C.white), -2.6, 4.9);
@@ -272,7 +273,7 @@ export function satellite_uplink() {
   P(yaw, rbox(1.8, 1.2, 1.6, 4, .12), D(), 0, 1.1, -1.4);
   const pit = G(); pit.position.y = 3.7; yaw.add(pit);
   P(pit, cyl(.42, .42, 4.6, 14), ME(), 0, 0, 0, 0, 0, Math.PI / 2);
-  P(pit, rbox(2.2, 1.3, 1.3, 4, .12), D(), 0, 0, -1.3);
+  P(pit, rbox(2.2, 1.3, 1.9, 4, .12), D(), 0, 0, -1.1);
   const dg = G(); dg.position.z = 1.2; pit.add(dg);
   P(dg, dish(5.4, 1.6, .26, 40), L(), 0, 0, 0, Math.PI / 2);
   P(dg, tor(5.45, .17, 56), M(), 0, 0, 1.68);

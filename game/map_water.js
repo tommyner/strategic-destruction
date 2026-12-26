@@ -47,7 +47,7 @@ export function waterField(o) {
   distances();
   for (let k = 0; k < n; k++) { const f = flow && D[k] > -step * 2 ? flow(-half + (k % W) * step, -half + ((k / W) | 0) * step) : [0, 0]; data[k * 4] = hf(h[k]); data[k * 4 + 1] = hf(D[k]); data[k * 4 + 2] = hf(f[0]); data[k * 4 + 3] = hf(f[1]); }
   const tex = new THREE.DataTexture(data, W, W, THREE.RGBAFormat, THREE.HalfFloatType); tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.needsUpdate = true;
-  return {tex, D,
+  return {tex, D, flowAt: (x, z) => flow ? flow(x, z) : [0, 0],
     refresh(get) {
       let i0 = W, i1 = -1, j0 = W, j1 = -1; for (let k = 0; k < n; k++) { const v = get(k); if (Math.abs(v - h[k]) > .01) { h[k] = v; const i = k % W, j = (k / W) | 0; i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j); } }
       if (i1 < 0) return; const m = Math.ceil(FAR / step) + 2; i0 = Math.max(0, i0 - m); i1 = Math.min(W - 1, i1 + m); j0 = Math.max(0, j0 - m); j1 = Math.min(W - 1, j1 + m); distances(i0, j0, i1, j1);

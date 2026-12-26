@@ -7,8 +7,8 @@ on:
         description: Version to build
         required: true
         type: choice
-        default: v0.8.5
-        options: [v0.8.5, v0.8.4, v0.8.3, v0.8.2, v0.8.1, v0.8.0, v0.7.1, v0.7.0, v0.6.1, v0.6.0, v0.5.0, v0.4.0, v0.3.0, v0.2.0, v0.1.0]
+        default: v0.9.0
+        options: [v0.9.0, v0.8.5, v0.8.4, v0.8.3, v0.8.2, v0.8.1, v0.8.0, v0.7.1, v0.7.0, v0.6.1, v0.6.0, v0.5.0, v0.4.0, v0.3.0, v0.2.0, v0.1.0]
       release:
         description: Put the installer on the Releases page
         type: boolean
@@ -30,8 +30,8 @@ jobs:
       - run: desktop/build.sh "${V#v}"
       - uses: actions/upload-artifact@v4
         with:
-          name: Steel-Horizon-${{ inputs.version }}
-          path: out/Steel-Horizon-Setup.exe
+          name: Strategic-Destruction-${{ inputs.version }}
+          path: out/*-Setup.exe
           compression-level: 0
           retention-days: 7
       - name: Put the installer on the Releases page
@@ -39,5 +39,5 @@ jobs:
         run: |
           # the notes are this version's part of CHANGELOG.md
           { [ -f CHANGELOG.md ] && awk -v v="## $V " 'index($0, "## ") == 1 {on = index($0, v) == 1; next} on' CHANGELOG.md; echo; echo "Windows installer. Not code-signed yet, so Windows may show a warning."; } > notes.md
-          if gh release view "$V" >/dev/null 2>&1; then gh release edit "$V" --notes-file notes.md; else gh release create "$V" --target "$(git rev-parse HEAD)" --title "Steel Horizon $V" --notes-file notes.md; fi
-          gh release upload "$V" out/Steel-Horizon-Setup.exe --clobber
+          if gh release view "$V" >/dev/null 2>&1; then gh release edit "$V" --notes-file notes.md; else gh release create "$V" --target "$(git rev-parse HEAD)" --title "Strategic Destruction $V" --notes-file notes.md; fi
+          gh release upload "$V" out/*-Setup.exe --clobber

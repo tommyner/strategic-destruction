@@ -5,7 +5,7 @@ import {DEFS} from './economy.js';
 
 const base = (g, f, r, h, seg) => { const k = new Kit(g, f); // stepped foot, kerb in paint, steel race
   k.c2(turn([[0, 0], [r, 0], [r, h * .4], [r * .96, h * .5], [0, h * .5]], seg)); k.co(turn([[0, 0], [r * .88, 0], [r * .8, h * .5], [0, h * .5]], seg), 0, h * .48);
-  k.m(turn([[r * .9, 0], [r * .91, h * .06], [r * .86, h * .3], [r * .84, h * .3]], seg), 0, h * .48); k.d(turn([[0, 0], [r * .66, 0], [r * .65, h * .2], [0, h * .2]], 28), 0, h * .96); return k; };
+  k.m(turn([[r * .9, 0], [r * .91, h * .06], [r * .86, h * .3], [r * .84, h * .3]], seg), 0, h * .48); k.d(turn([[0, 0], [r * .66, 0], [r * .65, h * .24], [0, h * .24]], 28), 0, h * .96); return k; };
 const done = (g, tur, bG, len, fp, el, recoil) => { bG.rotation.x = -el; g.userData = {muzzle: mzl(bG, 0, 0, len), turret: tur, barrel: bG, footprint: [fp, fp], recoil, anim: t => { tur.rotation.y = Math.sin(t * .25) * .35; bG.rotation.x = -el + Math.sin(t * .4) * .05; }}; return g; };
 const rings = (k, c, n, z0, dz, r0, dr, t, seg) => { for (let i = 0; i < n; i++) k[c](ringZ(r0 + dr * i, t, seg), 0, 0, z0 + dz * i); };
 
@@ -18,9 +18,9 @@ function loneA() { // Anvil: stubby siege tube in an open horseshoe breastwork
   return done(g, tur, bG, 8.6, 12, .75, 1.3);
 }
 function loneV() { // Ember: coil mortar slung in three claws
-  const g = G(), k = base(g, 'v', 5.9, 1.2, 6); spin(3, (a, s, c) => { k.m(prism([[-.7, 0], [.7, 0], [.25, 3.6], [-.25, 3.6]], .8, .12), s * 4.9, .9, c * 4.9, -.35, a); k.l(bx(.3, 2.6, .2, .05), s * 5.1, 2, c * 5.1, -.35, a); }, Math.PI); k.end();
+  const g = G(), k = base(g, 'v', 5.9, 1.2, 6); spin(3, (a, s, c) => { k.m(prism([[-.7, 0], [.7, 0], [.25, 3.6], [-.25, 3.6]], .8, .12).rotateX(-.35), s * 4.9, .72, c * 4.9, 0, a); k.on('l', [s * 9, 2.3, c * 9], [-s, 0, -c], .34, 2.4, {t: .08}); }, Math.PI); k.end();
   const tur = sub(g, 'v', 0, 1.35, 0, k => { k.d(turn([[0, 0], [3, 0], [2.5, .8], [0, .8]], 6)); mir(s => { k.m(side([[-2.4, .4], [2.4, .4], [.2, 3.8], [-1.2, 2.8]], .5, .1), s * 1.5); k.l(tubeX(.55, .3, 6), s * 1.85, 2.6, 0); }); k.g(ring(2.7, .08, 6), 0, .5); });
-  const bG = sub(tur, 'v', 0, 2.6, 0, k => { k.me(tubeX(.4, 2.9)); k.d(turnZ([[0, 0], [.7, .1], [1.2, 1], [1.1, 3.4], [.75, 3.8], [0, 3.8]], 6), 0, 0, -1.8); k.d(turnZ([[0, 0], [.62, 0], [.5, 7], [0, 7]], 6), 0, 0, 1.8); rings(k, 'g', 4, 2.6, 1.4, .86, -.03, .12, 6); k.m(turnZ([[.5, 0], [1.05, .3], [.95, 1.3], [.5, 1]], 6), 0, 0, 7.8); });
+  const bG = sub(tur, 'v', 0, 2.6, 0, k => { k.me(tubeX(.4, 2.9)); k.d(turnZ([[0, 0], [.7, .1], [1.2, 1], [1.1, 3.4], [.75, 3.8], [0, 3.8]], 6), 0, 0, -1.8); k.d(turnZ([[0, 0], [.62, 0], [.5, 7], [0, 7]], 6), 0, 0, 1.8); rings(k, 'g', 4, 2.6, 1.4, .68, -.025, .12, 6); k.m(turnZ([[.5, 0], [1.05, .3], [.95, 1.3], [.5, 1]], 6), 0, 0, 7.8); });
   return done(g, tur, bG, 9.1, 12, .75, 1.2);
 }
 // ---------- tier 3: the long barrel ----------
@@ -32,7 +32,7 @@ function farA() { // Farreach: barrel stiffened by a king post and stays
   return done(g, tur, bG, 24, 16, .3, 2.2);
 }
 function farV() { // Javelin: two long blades with the shell between them
-  const g = G(), k = base(g, 'v', 8, 1.6, 6); spin(6, (a, s, c) => k.l(prism([[-.5, 0], [.5, 0], [0, 2.6]], .5, .08), s * 7, .8, c * 7, -.3, a), Math.PI / 6); k.end();
+  const g = G(), k = base(g, 'v', 8, 1.6, 6); spin(6, (a, s, c) => k.l(prism([[-.5, 0], [.5, 0], [0, 2.6]], .5, .08).rotateX(-.3), s * 7, .8, c * 7, 0, a), Math.PI / 6); k.end();
   const tur = sub(g, 'v', 0, 1.9, 0, k => { k.d(turn([[0, 0], [4.6, 0], [3.8, 1.1], [0, 1.1]], 6)); k.m(plan([[0, 5.6], [2.8, 1], [3.8, -5.8], [1.6, -4.2], [-1.6, -4.2], [-3.8, -5.8], [-2.8, 1]], 1, .15), 0, .8); mir(s => { k.m(side([[-4.4, 1.2], [2.6, 1.2], [.4, 5.8], [-1.8, 5]], .6, .1), s * 2.1); k.l(tubeX(.8, .4, 6), s * 2.55, 4.5, 0); k.g(tubeZ(.25, 3), s * 3, 2, -4); }); });
   const bG = sub(tur, 'v', 0, 4.5, 0, k => { k.me(tubeX(.55, 4.2)); k.d(turnZ([[0, 0], [1, .3], [1.6, 2], [1.4, 5], [.8, 6], [0, 6]], 6), 0, 0, -4); mir(s => k.d(side([[1, -.9], [21, -.35], [24, 0], [21, .45], [1, 1.1]], .36, .06), s * .62)); k.g(tubeZ(.16, 20), 0, 0, 1.6); for (let i = 0; i < 6; i++) k[i % 2 ? 'l' : 'm'](bx(2 - i * .1, 2.2 - i * .16, .6, .3), 0, 0, 3.5 + i * 3.1); });
   return done(g, tur, bG, 24.2, 16, .3, 1.8);
@@ -41,14 +41,14 @@ function farV() { // Javelin: two long blades with the shell between them
 function highA() { // Highspan: barrel carried between two A-frame towers with a counterweight
   const g = G(), k = base(g, 'a', 11, 2, 8); spin(8, (a, s, c) => k.c2(bx(2.8, 2.2, 1.6, .25), s * 9.9, 1.3, c * 9.9, 0, a)); k.end();
   const tur = sub(g, 'a', 0, 2.4, 0, k => { k.m(slab(11, 15, 1.4, 2.6, .2), 0, 0, -1); mir(s => { k.l(bar([s * 4.2, 1.2, 5], [s * 3.5, 11.4, 0], 1.1)); k.l(bar([s * 4.2, 1.2, -5.4], [s * 3.5, 11.4, 0], 1.1)); k.m(bar([s * 4, 4.8, 3.2], [s * 4, 4.8, -3.5], .7)); k.m(bx(1.7, 2.4, 2.8, .3), s * 3.5, 10.4, 0); k.g(tubeX(.6, .3), s * 4.45, 10.4, 0); k.l(bx(2, 2.6, 4, .25), s * 3.9, 2.6, -5.6); }); k.gs(bx(2.6, 1.1, .2, .05), 0, 2.4, 5.7); k.m(bx(3.4, 1.9, 2.2, .3), 0, 2.2, 4.6); });
-  const bG = sub(tur, 'a', 0, 10.4, 0, k => { k.d(tubeX(.9, 6)); k.m(bx(3.6, 3.4, 6, .5), 0, 0, -.6); k.d(bx(4.4, 4, 3, .5), 0, -.2, -6.2); k.l(turnZ([[0, 0], [1.6, 0], [1.4, 9], [0, 9]], 12), 0, 0, 2.2); k.me(gun(35, .85, {seg: 14}), 0, 0, 3); mir(s => { k.l(bar([s * .7, -1.6, 3], [s * .4, -1, 28], .35)); for (let i = 0; i < 6; i++) k.d(rod([s * .6, -1.5, 5 + i * 4], [0, 0, 7 + i * 4], .13)); }); for (let i = 0; i < 4; i++) k.m(bx(2.3, 2.3, .8, .3), 0, -.1, 12 + i * 6); });
+  const bG = sub(tur, 'a', 0, 10.4, 0, k => { k.d(tubeX(.9, 6)); k.m(bx(3.6, 3.4, 6, .5), 0, 0, -.6); k.d(bx(4.4, 4, 3, .5), 0, -.2, -6.2); k.me(bx(2.4, 2.2, 1.8, .2), 0, 0, -4.1); k.l(turnZ([[0, 0], [1.6, 0], [1.4, 9], [0, 9]], 12), 0, 0, 2.2); k.me(gun(35, .85, {seg: 14}), 0, 0, 3); mir(s => { k.l(bar([s * .7, -1.6, 3], [s * .4, -1, 28], .35)); for (let i = 0; i < 6; i++) k.d(rod([s * .6, -1.5, 5 + i * 4], [0, 0, 7 + i * 4], .13)); }); for (let i = 0; i < 4; i++) k.m(bx(2.3, 2.3, .8, .3), 0, -.1, 12 + i * 6); });
   return done(g, tur, bG, 38, 22, .32, 3);
 }
 function highV() { // Stormneedle: a needle through a standing ring cradle
-  const g = G(), k = base(g, 'v', 11, 2, 6); spin(6, (a, s, c) => { k.m(prism([[-1.1, 0], [1.1, 0], [.3, 4.6], [-.3, 4.6]], 1.1, .15), s * 9.6, .8, c * 9.6, .3, a); k.g(bx(.3, 2, .2, .05), s * 10.1, 2.4, c * 10.1, .3, a); }); k.end();
+  const g = G(), k = base(g, 'v', 11, 2, 6); spin(6, (a, s, c) => { k.m(prism([[-1.1, 0], [1.1, 0], [.3, 4.6], [-.3, 4.6]], 1.1, .15).rotateX(.3), s * 9.6, .8, c * 9.6, 0, a); k.on('g', [s * 14, 2.8, c * 14], [-s, 0, -c], .5, 2.4, {t: .07}); }); k.end();
   const tur = sub(g, 'v', 0, 2.4, 0, k => { k.d(turn([[0, 0], [7, 0], [6, 1.5], [0, 1.5]], 6)); k.g(ring(6.3, .12, 6), 0, 1.1); mir(s => { k.m(side([[-6.4, .8], [5.6, .8], [2, 7], [-.4, 10.6], [-3, 7]], 1, .15), s * 5); k.l(side([[-4, 1.2], [3, 1.2], [0, 7]], .3, .06), s * 5.7); k.l(tubeX(1.1, .6, 6), s * 5.4, 9.2, -.3); }); });
   const bG = sub(tur, 'v', 0, 9.2, -.3, k => { k.m(ringZ(4.1, .55, 12)); k.g(ringZ(3.45, .14, 24)); for (let i = 0; i < 3; i++) { const a = i * TAU / 3 + HP; k.l(bar([Math.cos(a) * 1.2, Math.sin(a) * 1.2, 0], [Math.cos(a) * 3.9, Math.sin(a) * 3.9, 0], .6)); }
-    k.d(turnZ([[0, 0], [1.1, 1], [2, 4], [1.8, 8], [1.1, 12], [.5, 34], [0, 46]], 6), 0, 0, -8); rings(k, 'g', 7, 7, 3.6, 1.5, -.1, .16, 6); mir(s => k.l(plan([[s * .8, -7], [s * 3.2, -9.6], [s * 1.2, -2]].slice(0, 3).sort((p, q) => s * (p[0] - q[0])), .3, .05))); });
+    k.d(turnZ([[0, 0], [1.1, 1], [2, 4], [1.8, 8], [1.1, 12], [.5, 34], [0, 46]], 6), 0, 0, -8); rings(k, 'g', 7, 7, 3.6, 1.07, -.098, .15, 6); mir(s => k.l(plan([[s * .8, -7], [s * 3.2, -9.6], [s * 1.2, -2]].slice(0, 3).sort((p, q) => s * (p[0] - q[0])), .3, .05))); });
   return done(g, tur, bG, 38, 22, .32, 2.4);
 }
 // ---------- tier 4: 2700 m ----------
@@ -61,7 +61,7 @@ function worldA() { // Worldspan: a bridge girder carries the tube, side chamber
   return done(g, tur, bG, 57, 30, .4, 4.5);
 }
 function worldV() { // Nightfall lance: three spines converge on a chain of growing rings
-  const g = G(), k = base(g, 'v', 15, 2.4, 6); spin(6, (a, s, c) => { k.m(prism([[-1.8, 0], [1.8, 0], [.3, 8], [-.3, 8]], 1.5, .2), s * 13, 1, c * 13, .32, a); k.l(prism([[-.5, 0], [.5, 0], [0, 5]], .4, .06), s * 13.6, 1.6, c * 13.6, .32, a); k.g(bx(2.6, .2, .3, .05), s * 11, 2.6, c * 11, 0, a); }, Math.PI / 6); k.end();
+  const g = G(), k = base(g, 'v', 15, 2.4, 6); spin(6, (a, s, c) => { k.m(prism([[-1.8, 0], [1.8, 0], [.3, 8], [-.3, 8]], 1.5, .2).rotateX(.32), s * 13, 1, c * 13, 0, a); k.l(prism([[-.5, 0], [.5, 0], [0, 5]], .4, .06).rotateX(.32), s * 13.6, 1.6, c * 13.6, 0, a); k.g(bx(2.6, .2, .3, .05), s * 10.9, 2.4, c * 10.9, 0, a); }, Math.PI / 6); k.end();
   const tur = sub(g, 'v', 0, 2.8, 0, k => { k.d(turn([[0, 0], [10, 0], [8.4, 2.2], [0, 2.2]], 6)); k.g(ring(9, .18, 6), 0, 1.6); k.m(plan([[0, 11], [4.4, 3], [7, -11], [2.4, -7.6], [-2.4, -7.6], [-7, -11], [-4.4, 3]], 1.4, .2), 0, 1.8); mir(s => { k.m(side([[-9.6, 2], [6.6, 2], [3, 9], [-.2, 15.4], [-4.4, 10]], 1.4, .2), s * 5); k.l(tubeX(1.7, .9, 6), s * 5.8, 12.4, -.6); k.g(tubeX(.9, 1.1, 6), s * 5.9, 12.4, -.6); k.l(side([[-12, 5], [-5, 3.6], [-3.4, 9]], .4, .08), s * 5.2); }); });
   const bG = sub(tur, 'v', 0, 12.4, -.6, k => { k.me(tubeX(1.2, 9.4)); k.d(turnZ([[0, 0], [1.6, 1], [3.2, 5], [2.8, 11], [1.4, 15], [0, 15]], 6), 0, 0, -8); k.g(tubeZ(.4, 50), 0, 0, 6);
     for (let i = 0; i < 3; i++) { const a = i * TAU / 3 + HP, c = Math.cos(a), s = Math.sin(a); k.d(bar([c * 1.8, s * 1.8, 2], [c * 1.35, s * 1.35, 56], .7, .9)); k.l(bar([c * 2.5, s * 2.5, 4], [c * 1.8, s * 1.8, 34], .35)); } for (let i = 0; i < 9; i++) k[i % 3 ? 'm' : 'l'](turnZ([[1.5, 0], [2.3 + i * .09, .1], [2.3 + i * .09, .9], [1.5, 1]], 6), 0, 0, 9 + i * 5.4); });

@@ -44,12 +44,12 @@ class Cloud {
 
 // Soft round motes of light with a bright core, true to size but never smaller than about two pixels. One draw call for all builders.
 class Pixels {
-  constructor(scene, max = 9000) {
+  constructor(scene, max = 14000) {
     this.max = max; this.n = 0; const g = new THREE.BufferGeometry(); this.p = new THREE.BufferAttribute(new Float32Array(max * 4), 4).setUsage(THREE.DynamicDrawUsage); this.c = new THREE.BufferAttribute(new Float32Array(max * 4), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute('aP', this.p); g.setAttribute('aC', this.c); g.setAttribute('position', this.p); g.setDrawRange(0, 0);
     this.mat = new THREE.ShaderMaterial({uniforms: {res: {value: new THREE.Vector2(1, 1)}}, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: `attribute vec4 aP; attribute vec4 aC; uniform vec2 res; varying vec4 vC;
 void main(){ vC = aC; vec4 m = viewMatrix * vec4(aP.xyz, 1.); gl_Position = projectionMatrix * m; gl_Position.z -= .0006 * gl_Position.w; float s = aP.w * projectionMatrix[1][1] * res.y * .5 / max(1., -m.z), lo = res.y / 340.; vC.a *= clamp(s / lo, .35, 1.); gl_PointSize = clamp(s, lo, lo * 14.); }`,
-    fragmentShader: `varying vec4 vC; void main(){ float d = length(gl_PointCoord - .5) * 2.; if (d > 1.) discard; float halo = (1. - d) * (1. - d), core = 1. - smoothstep(.12, .42, d); vec3 c = mix(vC.rgb, vec3(1.), core * .85);
-  gl_FragColor = linearToOutputTexel(vec4(c, 1.)); float a = clamp(halo * .55 + core, 0., 1.) * vC.a; gl_FragColor = vec4(gl_FragColor.rgb * a, a * .8); }`}); // light on top of the picture, but still visible on snow
+    fragmentShader: `varying vec4 vC; void main(){ vec2 q = abs(gl_PointCoord - .5) * 2.; float d = max(q.x, q.y), core = 1. - smoothstep(.46, .56, d), halo = (1. - d) * (1. - d); vec3 c = mix(vC.rgb, vec3(1.), core * .28);
+  gl_FragColor = linearToOutputTexel(vec4(c, 1.)); float a = clamp(halo * .3 + core, 0., 1.) * vC.a; gl_FragColor = vec4(gl_FragColor.rgb * a, a * .85); }`}); // light on top of the picture, but still visible on snow
     this.mesh = new THREE.Points(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 6; const sz = new THREE.Vector2(); this.mesh.onBeforeRender = r => { r.getDrawingBufferSize(sz); this.mat.uniforms.res.value.copy(sz); }; scene.add(this.mesh);
   }
   put(x, y, z, s, c, al) { if (this.n >= this.max) return; const i = this.n++ * 4, a = this.p.array, b = this.c.array; a[i] = x; a[i + 1] = y; a[i + 2] = z; a[i + 3] = s; b[i] = c[0]; b[i + 1] = c[1]; b[i + 2] = c[2]; b[i + 3] = al; }
@@ -195,28 +195,29 @@ export function installBig(FX, {R, rdir, qFrom, at3, rgb}) {
       if ((sp += dt) > .16) { sp = 0; T1.set(b.x + R(-.6, .6) * w, b.y + R(-.4, .6) * w, b.z + R(-.6, .6) * w); this.sparks(T1, 2, Y, {speed: 8, col: [0xffffff, color], life: [.2, .45]}); }
     });
   };
-  // construction: glowing motes wind around a faint thread of light from the builder's emitter to the rising edge of the thing being built, where
-  // they settle and glide apart. Nothing is stored per mote (Pixels above draws them).
-  // from: position or function, or (i, n, out) => out when each jet has its own emitter. area(out) fills {x, y, z, r, yaw, h}: the work plane. o: {n, dur}
-  M.construct = function (from, area, color = 0x7fe6ff, o = {}) {
-    const J = o.n ?? 6, c = rgb(color), multi = o.multi, a = new V(), b = new V(), sd = Math.random() * 60, A = {x: 0, y: 0, z: 0, r: 3, yaw: 0, h: 1}, px = this.pixels ||= new Pixels(this.scene);
-    const pale = [c[0] * .5 + .5, c[1] * .5 + .5, c[2] * .5 + .5], h = (i, k) => { const q = Math.sin(i * 12.9898 + k * 78.233 + sd) * 43758.5453; return q - Math.floor(q); };
+  // construction: a shower of small glowing squares. They leave the nozzle close together, fan out in a cone, fly in a shallow arc at slightly
+  // different speeds and settle all over the thing being built, where they flash, slide a little and go out. No line, no beam: only the squares.
+  // Nothing is stored per square (Pixels above draws them): place and look follow from its number and the time.
+  // from: position or function, or (i, n, out) => out when each jet has its own emitter. area(out) fills {x, y, z, r, yaw, h, y0}: the work. o: {n, dur}
+  M.construct = function (from, area, color = 0x5dff9a, o = {}) {
+    const J = o.n ?? 6, c = rgb(color), multi = o.multi, a = new V(), sd = Math.random() * 60, A = {x: 0, y: 0, z: 0, r: 3, yaw: 0, h: 1, y0: null}, px = this.pixels ||= new Pixels(this.scene);
+    const pale = c.map(v => v * .45 + .55), deep = c.map(v => v * .62), h = (i, k) => { const q = Math.sin(i * 12.9898 + k * 78.233 + sd) * 43758.5453; return q - Math.floor(q); };
     return this.emit(o.dur ?? Infinity, (k, dt, e) => {
-      area(A); const t = e.t, cs = Math.cos(A.yaw), sn = Math.sin(A.yaw), per = Math.round((multi ? 14 : 21) * (.5 + .5 * this.quality)); if (!multi) { at3(from, a); this.glow(a.x, a.y, a.z, 1.1 + .15 * Math.sin(t * 9), color, .6); }
-      for (let i = 0; i < J; i++) {
-        if (multi) { from(i, J, a); this.glow(a.x, a.y, a.z, .7, color, .5); }
-        const u = J > 1 ? i / (J - 1) * 2 - 1 : 0, sw = Math.sin(t * (.9 + i * .11) + sd + i * 2.1), lx = u * A.r * .8, lz = sw * A.r * .75; b.set(A.x + lx * cs + lz * sn, A.y, A.z - lx * sn + lz * cs);
-        const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, L = Math.hypot(dx, dy, dz) || 1, H = Math.hypot(dx, dz) || 1, sx = dz / H, sz = -dx / H, rate = Math.min(2.2, Math.max(.7, 28 / Math.max(8, L))), cnt = Math.round(per * Math.min(2.4, Math.max(1, L / 24))), arc = Math.min(2.2, L * .06), wide = .22 + Math.min(.75, A.r * .1);
-        // a faint thread of light in the middle, in four pieces along the arc
-        let ox = a.x, oy = a.y, oz = a.z; for (let n = 1; n <= 4; n++) { const w = n / 4, x = a.x + dx * w, y = a.y + dy * w + 4 * arc * w * (1 - w), z = a.z + dz * w; this.lines.put(ox, oy, oz, x, y, z, .5, .5, c[0], c[1], c[2], .16, 2.4, 0, 1.6, 1); this.lines.put(ox, oy, oz, x, y, z, .07, .07, c[0], c[1], c[2], .3, .7, .1, 1.2, 1); ox = x; oy = y; oz = z; }
-        this.glow(b.x, b.y + .1, b.z, .9 + .25 * Math.sin(t * 13 + i * 1.7), color, .42);
+      area(A); const t = e.t, cs = Math.cos(A.yaw), sn = Math.sin(A.yaw), jets = multi ? J : 1, low = A.y0 == null ? A.y - Math.min(3, A.h * .4) : A.y0, near = this.camP ? Math.hypot(this.camP.x - A.x, this.camP.y - A.y, this.camP.z - A.z) : 100;
+      const all = Math.round((multi ? 38 : 48 + J * 12) * (.55 + .45 * this.quality) * (near > 700 ? .5 : 1)), fat = Math.min(1.7, Math.max(1, near / 190));
+      for (let i = 0; i < jets; i++) {
+        if (multi) from(i, J, a); else at3(from, a); this.glow(a.x, a.y, a.z, (multi ? .8 : 1.15) + .18 * Math.sin(t * 11 + i * 2), color, .6);
+        const L = Math.hypot(A.x - a.x, A.y - a.y, A.z - a.z) || 1, T = Math.min(1.5, Math.max(.45, L / 34)), cnt = Math.round(all * Math.min(1.8, Math.max(1, L / 30))), arc = Math.min(3.2, .5 + L * .055);
         for (let n = 0; n < cnt; n++) {
-          const ph = t * rate + n / cnt + i * .137, id = Math.floor(ph) * 31 + n * 7 + i * 101, v = ph - Math.floor(ph), big = h(id, 4) < .16, col = h(id, 5) < .45 ? pale : c;
-          if (v < .84) { // the stream: motes wind around the thread, tight at the nozzle, open in the middle, tight again at the work
-            const w = v / .84, R0 = wide * (.25 + .75 * h(id, 1)) * Math.sin(Math.PI * (.12 + .8 * w)), an = h(id, 2) * TAU + (w * 5 + t * .8) * (h(id, 3) < .5 ? 1 : .6), s1 = Math.cos(an) * R0, up = Math.sin(an) * R0;
-            px.put(a.x + dx * w + sx * s1, a.y + dy * w + 4 * arc * w * (1 - w) + up, a.z + dz * w + sz * s1, big ? 1.35 : .5 + .4 * h(id, 6), col, Math.min(1, w * 9) * (big ? .95 : .8));
-          } else { // it settles on the work line: motes glide outwards along the surface and fade
-            const w = (v - .84) / .16, an = h(id, 2) * TAU, d = (.2 + 1.5 * h(id, 1)) * w * (2 - w); px.put(b.x + Math.cos(an) * d, b.y + .1 + .5 * h(id, 6) * Math.sin(w * Math.PI), b.z + Math.sin(an) * d, (big ? 1.4 : .75) * (1 - w * .6), col, (1 - w) * .95);
+          const sp = .8 + .45 * h(n + i * 97, 8), ph = t / T * sp * .8 + n / cnt * 7.3 + i * .137, id = Math.floor(ph) * 31 + n * 7 + i * 101, v = ph - Math.floor(ph);
+          // its own spot on the work: anywhere on the footprint, between the ground and the rising edge, mostly near the edge
+          const u1 = h(id, 1) * 2 - 1, u2 = h(id, 2) * 2 - 1, lx = u1 * A.r * .95, lz = u2 * A.r * .95, up = Math.sqrt(h(id, 3)), tx = A.x + lx * cs + lz * sn, tz = A.z - lx * sn + lz * cs, ty = low + (A.y - low) * up + .15;
+          const g = h(id, 5), col = g < .3 ? pale : g < .78 ? c : deep, s0 = (.62 + .6 * h(id, 6)) * fat, tw = .72 + .28 * Math.sin(t * 23 + id);
+          if (v < .8) {
+            const w = v / .8, q = w * (1.25 - .25 * w), wob = Math.sin(w * Math.PI) * (.25 + L * .012), j1 = (h(id, 7) - .5) * wob * 2, j2 = (h(id, 9) - .5) * wob * 2, j3 = (h(id, 10) - .5) * wob * 2;
+            px.put(a.x + (tx - a.x) * q + j1, a.y + (ty - a.y) * q + 4 * arc * (.55 + .7 * h(id, 11)) * w * (1 - w) + j2, a.z + (tz - a.z) * q + j3, s0 * (.62 + .5 * w), col, Math.min(1, w * 12) * tw);
+          } else { // landed: a short flash, then it slides down the wall and fades
+            const w = (v - .8) / .2, fl = w < .25 ? 1.7 : 1.15 * (1 - w * .5); px.put(tx + lx * .05 * w, ty - w * .5, tz + lz * .05 * w, s0 * fl, w < .25 ? pale : c, (1 - w) * (w < .25 ? 1 : .85));
           }
         }
       }

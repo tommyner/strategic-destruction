@@ -232,8 +232,8 @@ export function heavy_bomber() {
   const bombBay = bay(b, -1.8, -8.2, 5.6, 1.1, .9, D(), L(), M());
   for (const z of [-6.5, -3.1, .3, 3.7]) for (const sx of [-1, 1]) aBomb(b, sx * .55, -2.14, z, .93);
   const turs = [];
-  for (const [z, y, ry, sc] of [[8.3, 1.85, 0, 1], [-14.0, 1.45, Math.PI, .9], [8.6, -1.76, Math.PI, .85]]) {
-    const t = G(); t.position.set(0, y, z); t.rotation.set(0, ry, y < 0 ? Math.PI : 0); t.scale.setScalar(sc); b.add(t); turs.push(t);
+  for (const [z, y, ry, sc] of [[8.3, 1.82, 0, 1.2], [-13.9, 1.35, Math.PI, 1.15], [8.6, -1.72, Math.PI, 1.15]]) {
+    const t = G(); t.position.set(0, y, z); t.rotation.set(0, ry, y < 0 ? Math.PI : 0, 'YXZ'); t.scale.setScalar(sc); b.add(t); turs.push(t);
     P(t, cyl(.78, .78, .16, 18), D());
     P(t, cg('hbt', () => new THREE.SphereGeometry(.72, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2)), M());
     P(t, sph(.3, 12, 8), GS(), 0, .45, .35);

@@ -1,6 +1,7 @@
 // Playtest tab: setup screen -> a full skirmish vs the AI (or AI vs AI with autoplay).
 // Modules: play_sim (rules), play_ai, play_input, play_render, play_models, play_world, play_data. Other agents' modules
 // (economy.js, maps.js, hud.js, fx.js, catalogs) are loaded dynamically, with small fallbacks if one is missing.
+import {satText} from './play_orbit.js';
 import {aboard, DECK} from './play_land.js';
 import {ORDERS, GLOBAL} from './keys.js';
 import {icons, ICON_LABEL} from './ui_glyphs.js';
@@ -17,7 +18,7 @@ import {GRID, isPlant, solarOutput, getDef, getPerk, factionInfo, setEconomy, cl
 
 const tryImport = async p => { try { return await import(p); } catch (e) { console.warn('playtest: could not load', p, e); return null; } };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
-const FACTIONS = {a: {name: 'Arganium', get col() { return paint.color('a'); }, tag: 'Hold your ground'}, v: {name: 'Cavexlion', get col() { return paint.color('v'); }, tag: 'Stay on the move'}};
+const FACTIONS = {a: {name: 'Argan', get col() { return paint.color('a'); }, tag: 'Hold your ground'}, v: {name: 'Cavex', get col() { return paint.color('v'); }, tag: 'Stay on the move'}};
 const keyLine = l => l.map(k => `${ORDERS[k][1]} ${ORDERS[k][0].toLowerCase()}`).join(' · ');
 // graphics levels: name, render scale, effect density. The map scales its own shadows and plants (maps.js QUALITY)
 const GFX = {low: ['Low', .7, .4], medium: ['Medium', 1, .55], high: ['High', 1, .7]};
@@ -26,7 +27,7 @@ const MODES = {commander: 'Commander kill — lose your commander, lose the game
 
 const CSS = `
 body.play-full #panel{display:none}body.play-full #view,body.play-full #overlays,body.play-full #pages,body.play-full #load{left:0!important}
-.pl-root{position:absolute;inset:0;pointer-events:none!important;font:14px/1.4 "Segoe UI",system-ui,sans-serif;color:#e2eaf2}
+.pl-root{position:absolute;inset:0;pointer-events:none!important;font:14px/1.4 Orbitron,"Segoe UI",system-ui,sans-serif;color:#e2eaf2}
 .pl-root canvas.pl-ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .pl-hud{position:absolute;inset:0;pointer-events:none}
 .pl-setup{position:absolute;inset:0;pointer-events:auto;overflow:auto;background:radial-gradient(ellipse at 30% 20%,#1d2b3a,#0a0f15 70%);display:grid;place-items:center;padding:20px}
@@ -55,24 +56,21 @@ body.play-full #panel{display:none}body.play-full #view,body.play-full #overlays
 .pl-stats{display:grid;grid-template-columns:auto 1fr 1fr;gap:4px 14px;text-align:left;margin:12px 0;font-size:13px}
 .pl-tag{position:static;align-self:flex-end;background:#0c1117cc;border:1px solid #2a3a4b;border-radius:6px;padding:4px 10px;font-size:12px;pointer-events:none;z-index:6;white-space:nowrap}
 .pl-side{position:absolute;right:10px;top:84px;display:flex;flex-direction:column;gap:6px;align-items:flex-end;z-index:7;pointer-events:none;max-width:250px}.pl-side[hidden]{display:none}
-.pl-root[data-hud=tactical] .pl-side{right:auto;left:10px;align-items:flex-start}.pl-root[data-hud=tactical] .pl-tag{align-self:flex-start}
-.pl-root[data-hud=holo] .pl-side{right:auto;left:10px;top:104px;align-items:flex-start}.pl-root[data-hud=holo] .pl-tag{align-self:flex-start}
+
+.pl-quick.pl-sand{margin-top:-8px;color:#d9efe2;border:1px solid;padding:11px 22px;min-height:52px;background:#10261c;border-color:#3f9a68}.pl-quick.pl-sand:hover{background:#17382a}.pl-quick.pl-sand b{font-size:19px;color:#7df0ae;letter-spacing:.04em}
+.pl-sandbar{display:grid;gap:5px;padding:7px 9px;width:250px;box-sizing:border-box;background:var(--pb);border:1px solid #3f9a68;border-radius:min(var(--pr),10px);color:var(--pi);font-size:12px;pointer-events:auto}.pl-sandbar[hidden]{display:none}
+.pl-sandbar{grid-template-columns:auto 1fr;align-items:center}.pl-sandbar b{grid-column:1/-1;color:#7df0ae;letter-spacing:.08em;font-size:11px}.pl-sandbar i{display:flex;gap:4px;font-style:normal}.pl-sandbar i:last-child{grid-column:1/-1}
+.pl-sandbar button{flex:1;font:inherit;font-weight:600;min-height:30px;padding:2px 6px;color:inherit;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:6px;cursor:pointer;white-space:nowrap}.pl-sandbar button:hover{background:rgba(255,255,255,.18)}.pl-sandbar button[aria-pressed=true]{background:#2f8a5a;color:#fff}
 .pl-root{--pb:#0c1117dd;--pl:#2a3a4b;--pi:#c9d6e2;--pa:#ffcf5a;--pt:#14181d;--pr:6px}
 .pl-root[data-hud=classic]{--pb:linear-gradient(#3d454f,#262c33);--pl:#0a0c0f;--pi:#dbe3ea;--pa:#ffc24a;--pr:2px}
 .pl-root[data-hud=modern]{--pb:rgba(18,24,32,.72);--pl:rgba(255,255,255,.16);--pi:#f3f6f9;--pa:#f3f6f9;--pr:17px}
-.pl-root[data-hud=tactical]{--pb:#2c301d;--pl:#6f7448;--pi:#cdbd8c;--pa:#cdbd8c;--pt:#1b1d12;--pr:0px}
-.pl-root[data-hud=holo]{--pb:rgba(5,18,30,.88);--pl:#7fe6ff80;--pi:#bff2ff;--pa:#7fe6ff;--pt:#04121c;--pr:0px}
-.pl-root[data-hud=cartoon]{--pb:#fff5dc;--pl:#1d1a26;--pi:#24202e;--pa:#ffc61a;--pt:#1d1a26;--pr:17px}
 .pl-speed{display:flex;align-self:flex-end;background:var(--pb);border:1px solid var(--pl);border-radius:var(--pr);overflow:hidden;pointer-events:auto;height:34px}
 .pl-speed button{flex:none;width:32px;height:100%;display:grid;place-items:center;font:600 12px/1 inherit;font-family:inherit;color:var(--pi);background:none;border:0;border-left:1px solid color-mix(in srgb,var(--pi) 18%,transparent);padding:0;margin:0;cursor:pointer;font-variant-numeric:tabular-nums}
 .pl-speed button:first-child{border-left:0;font-size:11px;width:36px}.pl-speed button:hover{background:color-mix(in srgb,var(--pi) 18%,transparent)}.pl-speed button[aria-pressed=true]{background:var(--pa);color:var(--pt)}.pl-speed button:focus-visible{outline:2px solid #5fb0ff;outline-offset:-2px}
 .pl-root[data-hud] .pl-tag{background:var(--pb);border-color:var(--pl);border-radius:var(--pr);color:var(--pi)}.pl-root[data-hud] .pl-idle{background:var(--pb);border-color:var(--pa);border-radius:var(--pr);color:var(--pi)}
 .pl-root[data-hud] .pl-hint{background:var(--pb);border-color:var(--pl);border-left-color:var(--pa);border-radius:min(var(--pr),10px);color:var(--pi)}.pl-root[data-hud] .pl-hint :is(li,button){color:inherit}.pl-root[data-hud] .pl-hint li.ok{opacity:.55}
-.pl-root[data-hud=cartoon] .pl-hint{border-width:2px;border-left-width:5px}.pl-root[data-hud=cartoon] kbd{background:#ffe08a;color:#1d1a26}
-.pl-root[data-hud=cartoon] :is(.pl-speed,.pl-tag,.pl-idle){border-width:2px;border-color:var(--pl);font-weight:700}.pl-root[data-hud=cartoon] .pl-idle kbd{background:#ffe08a}
-.pl-root[data-hud=tactical] .pl-speed,.pl-root[data-hud=holo] .pl-speed{align-self:flex-start}
 .pl-idle{font:inherit;font-size:12px;color:#e2eaf2;background:#0c1117dd;border:1px solid #ffcf5a;border-radius:6px;padding:6px 10px;cursor:pointer;pointer-events:auto;min-height:32px}
-.pl-idle:hover{filter:brightness(1.15)}.pl-idle kbd,.pl-hint kbd{font:600 11px ui-monospace,monospace;background:#223040;border-radius:3px;padding:1px 5px;margin-left:4px}
+.pl-idle:hover{filter:brightness(1.15)}.pl-idle kbd,.pl-hint kbd{font:600 11px Orbitron,monospace;background:#223040;border-radius:3px;padding:1px 5px;margin-left:4px}
 .pl-hint{background:#0c1117e6;border:1px solid #2a3a4b;border-left:3px solid #ffcf5a;border-radius:6px;padding:8px 10px;font-size:12px;pointer-events:auto;width:236px}
 .pl-hint b{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}.pl-hint button{font:inherit;color:#8ea0b2;background:none;border:0;cursor:pointer;padding:4px 6px}
 .pl-hint button:hover{color:#fff}.pl-hint li{margin:3px 0;list-style:none;color:#c9d6e2}.pl-hint li.ok{color:#6f8193;text-decoration:line-through}.pl-hint ul{margin:0;padding:0}
@@ -145,6 +143,11 @@ export default async function create(ctx) {
   const tag = document.createElement('div'); tag.className = 'pl-tag'; tag.hidden = true;
   const side = document.createElement('div'); side.className = 'pl-side'; side.hidden = true; root.appendChild(side); side.append(speedB, tag);
   const idleB = document.createElement('button'); idleB.className = 'pl-idle'; idleB.hidden = true; idleB.onclick = () => { G?.input.nextIdle(); idleB.blur(); }; side.appendChild(idleB);
+  // sandbox: what can be switched while testing
+  const sand = document.createElement('div'); sand.className = 'pl-sandbar'; sand.hidden = true; side.appendChild(sand);
+  sand.onclick = e => { const b = e.target.closest('button'); if (!b || !G) return; const t = G.sim.teams[G.team]; if (b.dataset.r) t.rush = +b.dataset.r; else if (b.dataset.a === 'foe') { G.sleep = !G.sleep; G.hud.message(G.sleep ? 'The enemy sleeps' : 'The enemy is awake', G.sleep ? 'info' : 'warn'); } else G.view.setReveal(!G.view.reveal); b.blur(); sandbar(); };
+  const sandbar = () => { sand.hidden = !cfg.sandbox || !G; if (sand.hidden) return; const r = G.sim.teams[G.team].rush || 1, p = (on, a, t, h) => `<button ${a} aria-pressed="${on}" title="${h}">${t}</button>`;
+    sand.innerHTML = `<b>SANDBOX</b><span>Build speed</span><i>${[1, 5, 20].map(v => p(r === v, `data-r="${v}"`, v + '×', `Everything is built ${v} times as fast`)).join('')}</i><i>${p(!G.sleep, 'data-a="foe"', G.sleep ? 'Wake the enemy' : 'Enemy awake', 'Let the computer play, or stop it')}${p(G.view.reveal, 'data-a="fog"', G.view.reveal ? 'Map shown' : 'Show the map', 'Fog of war on or off')}</i>`; };
   const hint = document.createElement('div'); hint.className = 'pl-hint'; hint.hidden = true; side.appendChild(hint);
   const tip = document.createElement('div'); tip.className = 'pl-tip'; tip.hidden = true; root.appendChild(tip);
   const setupEl = document.createElement('div'); setupEl.className = 'pl-setup'; root.appendChild(setupEl);
@@ -162,6 +165,7 @@ export default async function create(ctx) {
     const m = MAPLIST.find(x => x.id === cfg.map) || MAPLIST[0], st = STYLES.find(s => s.id === cfg.hud) || STYLES[0];
     setupEl.innerHTML = `<div class="pl-card" role="dialog" aria-label="Skirmish setup"><h2>Skirmish setup</h2><p>Pick a side, a map and an interface style, then start. One AI opponent.</p>
       <button class="pl-quick"><b>Quick 1v1</b><span>You as ${FACTIONS[cfg.faction].name} against one Normal AI on ${esc(MAPLIST.find(x => x.id === QUICK_MAP)?.name)}. Destroy its commander to win, about 20 to 35 minutes.</span></button>
+      <button class="pl-quick pl-sand"><b>SANDBOX MODE</b><span>For testing: endless metal and energy, every tier open, and the enemy sleeps until you wake it. Build speed, enemy and fog can be switched during the game. Uses the faction and map picked below.</span></button>
       <div class="pl-grid"><div>
         <h3>Your faction</h3><div class="pl-fac">${Object.entries(FACTIONS).map(([k, f]) => `<button class="pl-opt ${cfg.faction === k ? 'on' : ''}" data-k="faction" data-v="${k}" style="border-left:4px solid ${f.col}"><b>${f.name}</b><span>${f.tag}</span></button>`).join('')}</div>
         <h3 style="margin-top:14px">Colours</h3><div data-paint></div>
@@ -194,8 +198,9 @@ export default async function create(ctx) {
   paint.onChange(hudPaint); hudPaint();
   setupEl.addEventListener('click', e => {
     const b = e.target.closest('.pl-opt'); if (b?.dataset.mk) { mapKind = b.dataset.mk; renderSetup(); return; } if (b) { cfg[b.dataset.k] = b.dataset.k === 'unitCap' ? +b.dataset.v : b.dataset.v; saveCfg(); renderSetup(); return; }
-    if (e.target.closest('.pl-quick')) { snd.init?.(); mine = {map: cfg.map, mapSize: cfg.mapSize, difficulty: cfg.difficulty, mode: cfg.mode, autoplay: cfg.autoplay, reveal: cfg.reveal}; start({map: QUICK_MAP, mapSize: 'standard', difficulty: 'normal', mode: 'commander', autoplay: false, reveal: false}).catch(failed); return; }
-    if (e.target.closest('.pl-start')) { snd.init?.(); start({...cfg}).catch(failed); }
+    if (e.target.closest('.pl-sand')) { snd.init?.(); mine = {autoplay: cfg.autoplay, reveal: cfg.reveal}; start({autoplay: false, sandbox: true}).catch(failed); return; }
+    if (e.target.closest('.pl-quick')) { snd.init?.(); mine = {map: cfg.map, mapSize: cfg.mapSize, difficulty: cfg.difficulty, mode: cfg.mode, autoplay: cfg.autoplay, reveal: cfg.reveal}; start({sandbox: false, map: QUICK_MAP, mapSize: 'standard', difficulty: 'normal', mode: 'commander', autoplay: false, reveal: false}).catch(failed); return; }
+    if (e.target.closest('.pl-start')) { snd.init?.(); start({...cfg, sandbox: false}).catch(failed); }
   });
   setupEl.addEventListener('change', e => { const c = e.target.dataset.c; if (c) { cfg[c] = e.target.checked; saveCfg(); } });
   renderSetup();
@@ -213,7 +218,7 @@ export default async function create(ctx) {
     if (!scene.background) scene.background = new THREE.Color(0x9fd6ff);
     const enemy = cfg.faction === 'a' ? 'v' : 'a', team = 0;
     const D = DIFFICULTY[cfg.difficulty] || DIFFICULTY.normal;
-    const sim = new Sim(wl.world, [{faction: cfg.faction, name: 'You'}, {faction: enemy, name: 'AI'}], {mode: cfg.mode, friendlyFire: cfg.friendlyFire, unitCap: cfg.unitCap, bonus: [cfg.autoplay ? D.bonus : 1, D.bonus]});
+    const sim = new Sim(wl.world, [{faction: cfg.faction, name: 'You'}, {faction: enemy, name: 'AI'}], {mode: cfg.mode, friendlyFire: cfg.friendlyFire, unitCap: cfg.unitCap, sandbox: cfg.sandbox ? team : -1, bonus: [cfg.autoplay ? D.bonus : 1, D.bonus]});
     paint.match([cfg.faction, enemy]);
     const bank = new ModelBank(scene, [uc?.CATALOG, sc?.CATALOG], getDef, sim.unitCap * 2 + 900);
     const fx = fxM?.FX ? new fxM.FX(scene, (x, z) => sim.ground(x, z), snd, {waterLevel: 0, isWater: (x, z) => wl.world.hasWater !== false && sim.ground(x, z) < 0, quality: .7}) : null;
@@ -228,14 +233,16 @@ export default async function create(ctx) {
     const warm = [...bank.cat.keys()].map(id => [id, getDef(id, cfg.faction)?.tier ?? 9]).filter(q => q[1] <= 2).sort((a, b) => a[1] - b[1]).flatMap(q => [[q[0], cfg.faction], [q[0], enemy]]);
     const hud = hudM ? hudM.createHUD(hudRoot, cfg.hud, {faction: cfg.faction, renderer, bank, onMenu: a => { if (a === 'quit') stop(); else if (a === 'resume') setPause(false); else setPause(true); }}) : fallbackHUD(hudRoot);
     { const m = hud.message; hud.message = (t, k) => m(t, k, sim.t); } // messages carry the game clock
+    // models and pictures of the own side are made ready before the match, so the build bar is complete from the first click and nothing pops in later
+    if (hud.preload) { const own = [...bank.cat.keys()].filter(id => getDef(id, cfg.faction)).sort((a, b) => getDef(a, cfg.faction).tier - getDef(b, cfg.faction).tier).map(id => [id, cfg.faction]), n0 = performance.now(); await hud.preload(own, (i, n) => { if (btn) btn.textContent = `Preparing units and buildings… ${Math.round(i / n * 100)}%`; for (const q of setupEl.querySelectorAll('.pl-quick b')) q.textContent = `Loading… ${Math.round(i / n * 100)}%`; }); api.loadMs = Math.round(performance.now() - n0); }
     const ais = [new AI(sim, 1, cfg.difficulty)]; if (cfg.autoplay) ais.push(new AI(sim, 0, cfg.difficulty));
-    G = {sim, wl, bank, fx, view, hud, ais, team, acc: 0, speed: 1, paused: false, hudT: 0, selSig: '', mm: null, warm, warmT: 3, flashes: [], fps: 0, frames: 0, fpsT: 0, sunI: wl.render.sun?.intensity ?? 2.4, hemiI: wl.render.hemi?.intensity ?? 1.2, over: false};
+    G = {sleep: !!cfg.sandbox, sim, wl, bank, fx, view, hud, ais, team, acc: 0, speed: 1, paused: false, hudT: 0, selSig: '', mm: null, warm, warmT: 3, flashes: [], fps: 0, frames: 0, fpsT: 0, sunI: wl.render.sun?.intensity ?? 2.4, hemiI: wl.render.hemi?.intensity ?? 1.2, over: false};
     const input = new Input({dom: renderer.domElement, overlay: ov, camera, view, sim, team, bank, scene, paused: () => G?.paused || G?.over,
       cb: {onPause: () => setPause(!G.paused), onSelect: () => { G.selSig = ''; updateHUD(true); }, onMode: m => { G.mode = m; updateHUD(true); }, onMsg: (t, k) => { hud.message(t, k); if (k === 'warn') G.audio?.ui('error'); },
         onUpgrade: () => upgradeSel(), onSpeed: d => setSpeed(d), onOrderKey: k => orderKey(k), onDestroy: () => destroySel(), onBuildKey: (k, e) => !!hud.pressBuild?.(k, e), onBuildTab: d => !!hud.nextPage?.(d), onBadges: () => hud.message('Unit badges: ' + ICON_LABEL[icons.next()], 'info'),
         onPlace: d => { const raw = wl.render.raw; raw?.highlightNodes?.(d?.placement === 'node'); raw?.highlightVents?.(d?.placement === 'vent'); }, onFlash: (x, z, c) => G.flashes.push({x, z, c, t: 0})}});
     setGfx(cfg.gfx);
-    G.input = input; input.active = shown; root.dataset.hud = cfg.hud; side.hidden = false; startHints();
+    sandbar(); G.input = input; input.active = shown; root.dataset.hud = cfg.hud; side.hidden = false; startHints();
     view.onMsg = (t, k) => { hud.message(t, k === 'warn' ? 'warn' : k); if (k === 'warn' && REFUSED.test(t)) G.audio?.ui('error'); };
     view.onOver = w => gameOver(w); markSpeed();
     for (const k in vols) snd.setVolume?.(k, vols[k]);
@@ -253,7 +260,7 @@ export default async function create(ctx) {
     G.audio?.dispose(); G.input.dispose(); G.view.dispose(); G.hud.destroy(); G.fx?.clear?.(); G.fx?.dispose?.();
     G.bank.dispose();
     G.wl.render.dispose?.(); scene.clear(); scene.fog = null; scene.background = null;
-    modal?.remove(); modal = null; G = null; pixels(); document.body.classList.remove('play-full'); tag.hidden = true; side.hidden = true; hint.hidden = true; tip.hidden = true;
+    modal?.remove(); modal = null; G = null; pixels(); document.body.classList.remove('play-full'); tag.hidden = true; side.hidden = true; sand.hidden = true; hint.hidden = true; tip.hidden = true;
     const c = ov.getContext('2d'); c.clearRect(0, 0, ov.width, ov.height);
     if (!silent) { back(); setupEl.hidden = false; renderSetup(); }
   }
@@ -308,7 +315,7 @@ export default async function create(ctx) {
   }
   function dismantleSel() {
     const l = selection().filter(e => e.team === G.team && e.def.kind === 'building'), b = selection().filter(e => e.team === G.team && e.def.builder && e.def.kind === 'unit').map(e => e.id), m = l.reduce((a, e) => a + G.sim.scrapValue(e), 0), n = G.sim.cmd(G.team, {k: 'dismantle', ids: l.map(e => e.id), only: b.length ? b : null});
-    if (n) G.hud.message(`Dismantling ${n === 1 ? l[0].def.label : n + ' buildings'} for ${Math.round(m)} metal`, 'info'); else { G.hud.message('No builder can get there', 'warn'); G.audio?.ui('error'); } G.selSig = ''; updateHUD(true);
+    if (n < 0) G.hud.message('Dismantling stopped', 'info'); else if (n) G.hud.message(`Dismantling ${n === 1 ? l[0].def.label : n + ' buildings'} for ${Math.round(m)} metal`, 'info'); else { G.hud.message('No builder can get there', 'warn'); G.audio?.ui('error'); } G.selSig = ''; updateHUD(true);
   }
   // a key does what the order button carrying it does, so keys and buttons can never differ
   function orderKey(k) { const b = G.btns?.find(q => q.key === k); if (!b) return false; if (b.disabled) G.audio?.ui('error'); else G.pickOrder(b.id); return true; }
@@ -351,7 +358,7 @@ export default async function create(ctx) {
       if (b) {
         // what this builder can start now on this map; items one tier up stay visible as locked goals
         const legal = new Set(sim.legalBuilds(b)), next = b.def.builds.filter(id => { const d = getDef(id, b.f); return d && !/_t[234]$/.test(id) && d.tier === T.tech + 1 && (sim.hasWater || !/water|shore/.test(d.placement)) && (d.placement !== 'vent' || sim.hasVents); });
-        const ids = [...b.def.builds.filter(id => legal.has(id)), ...next];
+        const ids = sim.sandbox === team ? [...legal] : [...b.def.builds.filter(id => legal.has(id)), ...next];
         hud.setBuildMenu(ids.map(id => { const d = getDef(id, b.f); return {id, label: d.label, tier: d.tier, cost: d.cost, time: Math.round(d.buildTime / b.def.buildPower), locked: d.tier > T.tech, lockedReason: `Needs tech tier ${d.tier}: upgrade a factory or your commander (U)`, desc: desc(d)}; }), (id, it, o) => { if (!o?.remove) G.input.startPlace(id); });
       } else if (facs.length) {
         const f = facs[0], ids = f.def.produces.filter(id => getDef(id, f.f) && sim.offers(f, id));
@@ -361,15 +368,15 @@ export default async function create(ctx) {
       } else hud.setBuildMenu([], () => {});
       const can = own.filter(e => e.def.upgradeTo && !e.upgrade && e.built >= 1), up = can[0], upD = up && getDef(up.def.upgradeTo, up.f), upN = can.filter(e => e.type === up.type).length, upping = own.some(e => e.upgrade), upTech = !!upD && upD.tier > T.tech + (up.def.factory || up.def.commander ? 1 : 0);
       const orders = own.some(e => e.def.kind === 'unit') ? ['move', 'attack', ...(own.some(e => e.def.armed) ? ['ground'] : []), ...(own.some(e => e.def.silo) ? ['launch'] : []), 'patrol', 'guard', 'stop', ...(own.some(e => e.def.air) ? ['land'] : []), ...(own.some(e => e.def.builder) ? ['reclaim', 'repair', 'assist'] : [])] : own.some(e => e.def.factory) ? ['patrol', 'stop'] : own.some(e => e.def.silo) ? ['launch'] : own.some(e => e.def.scan) ? ['scan'] : own.some(e => e.def.armed) ? ['ground', 'stop'] : [];
-      const btns = orders.map(id => ({id, label: ORDERS[id][0], key: ORDERS[id][1], title: id === 'scan' ? (q => `Satellite scan: click a place on the map or minimap. Shows everything within ${q.radius} m for ${q.time} s, even under water and behind jammers. ${q.e.toLocaleString('en-US')} energy, ready again after ${q.cool} s`)(own.find(e => e.def.scan).def.scan) : id === 'land' ? 'Land: click a place, water for seaplanes, a repair pad or a carrier' : id === 'ground' ? 'Attack a place: click the map, or drag a line to spread the fire. The guns keep firing there until you press Stop' : id === 'assist' ? 'Assist: follow a builder, factory or site and join its work' : undefined, disabled: id === 'launch' && !own.some(e => sim.canLaunch(e.id)) || id === 'scan' && !own.some(e => sim.canScan(e)), ...(id === 'patrol' && {active: own.some(e => e.rally?.pts || e.orders[0]?.type === 'patrol'), title: own.some(e => e.def.kind === 'unit') ? 'Patrol: click where to, or drag a way. Shift+click for more points' : 'Patrol for new units: click where to, or drag a way. Armed units go there by themselves when they are built. Right-click the map for an ordinary waypoint again'})}));
+      const btns = orders.map(id => ({id, label: ORDERS[id][0], key: ORDERS[id][1], title: id === 'scan' ? (q => `Aim the satellite: click a place on the map or minimap. It arrives after ${q.lead} s, keeps its camera there while it flies past and shows everything within ${q.radius} m for ${q.time} s, even under water and behind jammers. ${q.e.toLocaleString('en-US')} energy, ready again after ${q.cool} s`)(own.find(e => e.def.scan).def.scan) : id === 'land' ? 'Land: click a place, water for seaplanes, a repair pad or a carrier' : id === 'ground' ? 'Attack a place: click the map, or drag a line to spread the fire. The guns keep firing there until you press Stop' : id === 'assist' ? 'Assist: follow a builder, factory or site and join its work' : undefined, disabled: id === 'launch' && !own.some(e => sim.canLaunch(e.id)) || id === 'scan' && !own.some(e => sim.canScan(e)), ...(id === 'patrol' && {active: own.some(e => e.rally?.pts || e.orders[0]?.type === 'patrol'), title: own.some(e => e.def.kind === 'unit') ? 'Patrol: click where to, or drag a way. Shift+click for more points' : 'Patrol for new units: click where to, or drag a way. Armed units go there by themselves when they are built. Right-click the map for an ordinary waypoint again'})}));
       const sw = own.filter(e => sim.canSwitch(e)), swOn = sw.filter(e => !e.off).length; if (sw.length) btns.push({id: 'power', label: swOn ? 'Switch off' : 'Switch on', key: ORDERS.power[1], active: swOn > 0, title: `${swOn ? 'Switch off' : 'Switch on'} ${sw.length === 1 ? sw[0].def.label : (swOn || sw.length) + ' buildings'}. Off: no income, no use, no function`});
       const fly = own.filter(e => e.def.air && e.def.kind === 'unit'), stay = fly.some(e => e.stay); if (fly.length) btns.push({id: 'perch', label: stay ? 'Keep circling' : 'Land when idle', icon: stay ? 'circling' : 'perch', key: '', active: !stay, title: stay ? 'These aircraft stay in the air when idle. Click: land when idle' : 'These aircraft land by themselves when idle. Click: keep circling'});
       if (own.filter(e => e.def.kind === 'unit').length > 1) { const k = G.input.formOf(); btns.push({id: 'form', icon: k ? 'form_' + k : 'form', label: k ? G.input.formName(k) : 'Formation', key: ORDERS.form[1], active: !!k, title: 'Formation: off, line, column, wedge, box (Shift steps back). Right-drag on the map sets width and facing. The slowest sets the pace, artillery and anti-air stay behind the front'}); }
-      if (upD) btns.push({id: 'upgrade', label: `Upgrade T${upD.tier}`, title: upTech ? `${upD.label} needs tech tier ${upD.tier}: upgrade a factory or your commander first` : `Upgrade ${upN > 1 ? upN + ' × ' : ''}to ${upD.label} (tier ${upD.tier}): ${(upD.cost.m * upN).toLocaleString('en-US')} metal, ${(upD.cost.e * upN).toLocaleString('en-US')} energy.${newIn(up.def, upD)} Builders nearby make it faster`, key: ORDERS.upgrade[1], icon: 'up', disabled: upTech});
+      if (upD) btns.unshift({id: 'upgrade', label: `Upgrade to T${upD.tier}`, title: upTech ? `${upD.label} needs tech tier ${upD.tier}: upgrade a factory or your commander first` : `Upgrade ${upN > 1 ? upN + ' × ' : ''}to ${upD.label} (tier ${upD.tier}): ${(upD.cost.m * upN).toLocaleString('en-US')} metal, ${(upD.cost.e * upN).toLocaleString('en-US')} energy.${newIn(up.def, upD)} Builders nearby make it faster`, key: ORDERS.upgrade[1], icon: 'up', disabled: upTech});
       if (upping) { for (let i = btns.length - 1; i >= 0; i--) if (btns[i].id === 'stop') btns.splice(i, 1); btns.push({id: 'stop', label: 'Cancel upgrade', key: ORDERS.stop[1]}); }
       const mine = sel.filter(e => e.team === team && !e.def.commander), doomed = mine.filter(e => e.doom), blds = mine.filter(e => e.def.kind === 'building');
       if (doomed.length && !btns.some(b => b.id === 'stop')) btns.push({id: 'stop', label: 'Stop', key: ORDERS.stop[1]});
-      if (blds.length && sim.wreckers(blds[0]).length) { const m = Math.round(blds.reduce((a, e) => a + sim.scrapValue(e), 0)); btns.push({id: 'dismantle', icon: 'reclaim', label: `Dismantle +${m < 1e4 ? m : (m / 1000).toFixed(1) + 'k'}`, key: ORDERS.dismantle[1], active: blds.every(e => e.tear), title: `Dismantle: builders take ${blds.length > 1 ? `these ${blds.length} buildings` : 'it'} apart and return ${m.toLocaleString('en-US')} metal. Within a minute of completion all the metal comes back. The ground can be planned on at once`}); }
+      if (blds.length && sim.wreckers(blds[0]).length) { const m = Math.round(blds.reduce((a, e) => a + sim.scrapValue(e), 0)); btns.push({id: 'dismantle', icon: 'reclaim', label: `Dismantle +${m < 1e4 ? m : (m / 1000).toFixed(1) + 'k'}`, key: ORDERS.dismantle[1], active: blds.every(e => e.tear), title: `Dismantle: builders take ${blds.length > 1 ? `these ${blds.length} buildings` : 'it'} apart and return ${m.toLocaleString('en-US')} metal. Within a minute of completion all the metal comes back. The ground can be planned on at once. Press again to stop`}); }
       if (mine.length) { const all = doomed.length === mine.length, bang = mine.some(e => e.def.kind === 'building' && (e.def.deathAoe || e.def.deathBoom)); btns.push({id: 'destroy', icon: 'stop', label: all ? `Keep (${Math.max(1, Math.ceil(Math.min(...doomed.map(e => e.doom)) - sim.t))})` : 'Destroy', key: ORDERS.destroy[1], active: doomed.length > 0, title: all ? 'Cancel the destruction' : `Destroy: blows up after 3 seconds, no metal back, clear ground. Press again to cancel. Unfinished buildings go at once and are refunded${bang ? '. WARNING: the explosion damages everything near it' : ''}`}); }
       for (const b of btns) if (b.id === G.input.mode) b.active = true; G.btns = btns;
       hud.setOrders(btns, G.pickOrder = id => { if (id === 'stop') { sim.cmd(G.team, {k: 'order', ids: [...G.view.selected], o: {type: 'stop'}}); } else if (id === 'upgrade') upgradeSel(); else if (id === 'power') powerSel(); else if (id === 'form') G.input.nextForm(); else if (id === 'perch') { const l = selection().filter(e => e.team === G.team && e.def.air); sim.cmd(G.team, {k: 'stay', ids: l.map(e => e.id), on: !l.some(e => e.stay)}); G.selSig = ''; updateHUD(); } else if (id === 'destroy') destroySel(); else if (id === 'dismantle') dismantleSel(); else G.input.setMode(id); });
@@ -386,7 +393,7 @@ export default async function create(ctx) {
     if (e.upgrade) { const u = e.upgrade, t = u.rate > 1e-5 ? (1 - u.p) / u.rate : -1; return `Upgrading to ${getDef(u.to, e.f)?.label || 'the next tier'} · ${Math.floor(u.p * 100)}%${t < 0 ? ` · waiting for ${s.teams[e.team].short || 'resources'}` : t < 5999 ? ' · ' + fmtT(t) + ' left' : ''}`; }
     if (e.off) return d.income.m || d.income.e ? 'Switched off: no output, no use' : 'Switched off: no function, no use';
     if (!s.powered(e)) return 'Starting up';
-    if (d.scan) { const c = (e.scanT || 0) - s.t; return e.scanA && s.t < e.scanA.end ? `Scanning, ${Math.ceil(e.scanA.end - s.t)} s left` : c > 0 ? `Satellite turns around, ready in ${Math.ceil(c)} s` : s.teams[e.team].e < d.scan.e ? `Scan needs ${d.scan.e.toLocaleString('en-US')} energy` : 'Scan ready · press L and click a place'; }
+    if (d.scan) return satText(s, e);
     if (d.silo) return e.launching ? 'Launching' : e.ammo ? `${e.ammo} ready · press L and click a target` : `Building missile ${Math.round(e.ammoP * 100)}%`;
     if (d.antiMissile) return `${e.ammo} interceptors ready${e.ammo < 4 ? `, next ${Math.round(e.ammoP * 100)}%` : ''}`;
     if (d.shield) return (e.shDown > 0 ? `Shield down, ${Math.ceil(e.shDown)} s` : `Shield ${Math.round(e.sh)} / ${d.shield.hp}`) + ' · ' + flow(e);
@@ -441,6 +448,7 @@ export default async function create(ctx) {
         c.fillStyle = v === 1 ? '#ffffffaa' : view.selected.has(e.id) ? '#ffffff' : e.off && e.team === G.team ? '#8791a0' : paint.bright(e.team);
         if (e.def.kind === 'building') c.fillRect(x - r / 2, y - r / 2, r, r); else { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
       }
+      view.sats.mini(c, x => (x - sim.w.x0) * sx, z => (z - sim.w.z0) * sz, sx, Math.max(1, w / 220), view.selected);
       // upgrades: a double chevron in a dark ring, drawn over everything else
       for (const e of sim.list) if (e.alive && e.upgrade && view.vis(e) === 2) { const x = (e.x - sim.w.x0) * sx, y = (e.z - sim.w.z0) * sz, k = 5 + .8 * Math.sin(t * 5); c.fillStyle = '#1a1028e6'; c.beginPath(); c.arc(x, y, k + 2, 0, 7); c.fill(); c.strokeStyle = paint.bright(e.team); c.lineWidth = 1; c.stroke(); view.chevrons(x, y, k * .55, '#ffe28a', 1.6, c); }
       for (const p of view.pings) { const k = (view.time - p.t) / 1.2 % 1; if (view.time - p.t > 3.6) continue; c.globalAlpha = 1 - k; c.strokeStyle = '#ff5050'; c.lineWidth = 1.5; c.beginPath(); c.arc((p.x - sim.w.x0) * sx, (p.z - sim.w.z0) * sz, 2 + k * 7, 0, 7); c.stroke(); c.globalAlpha = 1; }
@@ -465,7 +473,7 @@ export default async function create(ctx) {
 
   // ---------- per-frame ----------
   function stepSim(n) {
-    for (let i = 0; i < n && (!G.sim.over || G.sim.free); i++) { for (const a of G.ais) a.update(STEP); G.sim.step(STEP); }
+    for (let i = 0; i < n && (!G.sim.over || G.sim.free); i++) { if (!G.sleep) for (const a of G.ais) a.update(STEP); G.sim.step(STEP); }
   }
   function frame(dt, t) {
     if (!G) { renderer.setClearColor(0x0a0f15); renderer.clear(); return; }
@@ -497,13 +505,13 @@ export default async function create(ctx) {
     if ((G.hudT -= dt) <= 0) { G.hudT = .25; updateHUD(); tag.textContent = `${fmtT(sim.t)} · Units ${sim.teams[G.team].units}/${sim.unitCap}${G.speed !== 1 ? ' · ×' + G.speed : ''}${G.ais.length > 1 ? ' · autoplay' : ''}${sim.teams[G.team].short ? ` · not enough ${sim.teams[G.team].short}: work is slower` : ''}`; }
     if ((G.sideT = (G.sideT || 0) - dt) <= 0) { G.sideT = .5; sidePanel(); }
     strikeAlerts();
-    if ((G.warmT -= dt) <= 0) { G.warmT = .7; while (G.warm.length) { const [id, f] = G.warm.shift(); if (!G.bank.protos.has(id + '|' + f)) { G.bank.proto(id, f); break; } } }
+    if ((G.warmT -= dt) <= 0) { G.warmT = .3; while (G.warm.length) { const [id, f] = G.warm.shift(); if (!G.bank.protos.has(id + '|' + f)) { G.bank.proto(id, f); break; } } }
     G.frames++; G.fpsT += dt; if (G.fpsT > 1) { G.fps = G.frames / G.fpsT; G.frames = 0; G.fpsT = 0; }
   }
-  const MODE_TIP = {scan: 'Satellite scan: left-click the place to look at, also on the minimap · right-click cancels', ground: 'Attack a place: left-click it, or drag a line to spread the fire · Stop (X) ends it · right-click cancels', place: 'Left-click to build · drag for a row · Shift places more · R rotates · right-click or Esc cancels', block: 'Click for one · hold for a growing block · drag to fill an area · Shift places more · right-click a planned one to remove it · Esc cancels', wall: 'Drag to place a line of walls · right-click or Esc cancels', move: 'Move: left-click a point · right-click cancels', attack: 'Attack: left-click an enemy or the ground · right-click cancels', patrol: 'Patrol: click where to, or drag a way · hold Shift for more points · right-click cancels', guard: 'Guard: left-click a friendly unit · right-click cancels', assist: 'Assist: left-click a builder, factory or building site · right-click cancels', reclaim: 'Reclaim: left-click trees, wrecks or own buildings · right-click cancels', repair: 'Repair: left-click a friendly unit or building · right-click cancels', launch: 'Launch: left-click the target · right-click cancels', land: 'Land: left-click a place, a repair pad or a carrier · right-click cancels'};
+  const MODE_TIP = {scan: 'Aim the satellite: left-click the place to look at, also on the minimap · right-click cancels', ground: 'Attack a place: left-click it, or drag a line to spread the fire · Stop (X) ends it · right-click cancels', place: 'Left-click to build · drag for a row · Shift places more · R rotates · right-click or Esc cancels', block: 'Click for one · hold for a growing block · drag to fill an area · Shift places more · right-click a planned one to remove it · Esc cancels', wall: 'Drag to place a line of walls · right-click or Esc cancels', move: 'Move: left-click a point · right-click cancels', attack: 'Attack: left-click an enemy or the ground · right-click cancels', patrol: 'Patrol: click where to, or drag a way · hold Shift for more points · right-click cancels', guard: 'Guard: left-click a friendly unit · right-click cancels', assist: 'Assist: left-click a builder, factory or building site · right-click cancels', reclaim: 'Reclaim: left-click trees, wrecks or own buildings · right-click cancels', repair: 'Repair: left-click a friendly unit or building · right-click cancels', launch: 'Launch: left-click the target · right-click cancels', land: 'Land: left-click a place, a repair pad or a carrier · right-click cancels'};
   function sidePanel() {
     // the side bar starts right below whatever the current style has in that corner
-    { const s = root.dataset.hud, q = {holo: '.d-tl', classic: '.d-top', tactical: '.d-top', modern: '.d-tr', cartoon: '.d-tr'}[s], d = q && hudRoot.querySelector(q); if (!q) { if (G.sideY) { G.sideY = 0; side.style.top = ''; } } else if (d) { const y = Math.round(d.getBoundingClientRect().bottom - root.getBoundingClientRect().top + 12); if (y > 0 && y !== G.sideY) { G.sideY = y; side.style.top = y + 'px'; } } }
+    { const s = root.dataset.hud, q = {classic: '.d-top', modern: '.d-tr'}[s], d = q && hudRoot.querySelector(q); if (!q) { if (G.sideY) { G.sideY = 0; side.style.top = ''; } } else if (d) { const y = Math.round(d.getBoundingClientRect().bottom - root.getBoundingClientRect().top + 12); if (y > 0 && y !== G.sideY) { G.sideY = y; side.style.top = y + 'px'; } } }
     const {sim, input} = G, n = input.idleBuilders().length; idleB.hidden = !n || G.ais.length > 1; idleB.innerHTML = `${n} idle builder${n > 1 ? 's' : ''}<kbd>${GLOBAL.idle[1]}</kbd>`; updateHints();
     // dim the map's own markers where a node or vent is taken
     const raw = G.wl.render.raw; if (!raw?.setNodeUsed) return; const B = sim.list.filter(e => e.alive && (e.def.placement === 'node' || e.def.placement === 'vent') && sim.knows(G.team, e)), on = p => B.some(e => Math.abs(e.x - p.x) < 5 && Math.abs(e.z - p.z) < 5), used = G.used ||= new Map();

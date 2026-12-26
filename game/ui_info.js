@@ -1,4 +1,4 @@
-// Steel Horizon tooltip texts. Owned by the UI agent. infoOf(id, faction) -> {what, use: [special use with its key], hits, rows: [[name, value]], good, bad} from the live definitions. The build tooltip and the plate of a selected unit both show it.
+// Strategic Destruction tooltip texts. Owned by the UI agent. infoOf(id, faction) -> {what, use: [special use with its key], hits, rows: [[name, value]], good, bad} from the live definitions. The build tooltip and the plate of a selected unit both show it.
 import {getDef, GRID, isPlant} from './play_data.js';
 import {ORDERS as OK} from './keys.js';
 
@@ -69,7 +69,7 @@ export function infoOf(id, f = 'a') {
   } else if (d.kind === 'unit') bad.push(d.air ? 'fighters and anti-air guns' : d.domain === 'sub' ? 'torpedoes and depth charges' : 'every armed enemy');
   // special use, with its key
   const key = k => OK[k][1], own = f => Math.max(0, ...ws.filter(w => w.ground).map(w => w.range)) >= f;
-  if (d.scan) use.push(`${key('scan')}: scan a place, shows everything within ${far(d.scan.radius)} for ${d.scan.time} s`);
+  if (d.scan) use.push(`${key('scan')}: aim the satellite at a place, it arrives after ${d.scan.lead} s and shows everything within ${far(d.scan.radius)} for ${d.scan.time} s`);
   if (d.silo) use.push(`${key('launch')}: launch, then click the target`);
   if (d.builder) use.push(`${key('assist')}: help a builder or factory`, `${key('repair')}: repair`, `${key('reclaim')}: take wrecks for metal`);
   if (d.commander) use.push('Its short beam melts what comes close'); if (d.factory) use.push('Right-click: where new units go', `${key('patrol')} or Ctrl+right-click: new units patrol there`);

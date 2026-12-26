@@ -1,5 +1,6 @@
 // Vex Collective ROUND 3 defences and sensors: hex plinths, swept blades, gold trim, orange glow.
 // Conventions: faces +z, y up, ground (or waterline) at y = 0. Negative barrel.rotation.x raises the gun.
+import {onto} from './art_kit.js';
 import * as THREE from 'three';
 import {P, G, toon, glow, loft, wing, fin, lathe, cyl, sph, cap, tor, barrel} from './lib.js';
 import {V3, vloft, mz, clamp01, ease, rbox, rod, dish} from './defense_a.js';
@@ -11,10 +12,10 @@ const M = () => toon(VC.main), GR = () => toon(VC.gra), AU = () => toon(VC.gold)
 const PI = Math.PI, H = PI / 2, HEX = PI / 6;
 const mir = (pts, s) => s > 0 ? pts : pts.map(([x, z]) => [-x, z]).reverse();
 const hexL = (pts, ry = HEX) => lathe(pts, 6).rotateY(ry);
-function hexPad(par, r, h, y = 0, mat = GR(), ry = HEX) {
+function hexPad(par, r, h, y = 0, mat = GR(), ry = HEX, gr = .76) {
   P(par, lathe([[0, 0], [r, 0], [r, h * .6], [r * .86, h], [0, h]], 6), mat, 0, y, 0, 0, ry);
   P(par, lathe([[r * .95, h * .16], [r * 1.012, h * .16], [r * 1.012, h * .4], [r * .95, h * .4]], 6), AU(), 0, y, 0, 0, ry);
-  P(par, lathe([[r * .76, h - .03], [r * .81, h - .03], [r * .81, h + .04], [r * .76, h + .04]], 6), GL(), 0, y, 0, 0, ry);
+  if (gr) P(par, lathe([[r * gr, h - .03], [r * (gr + .05), h - .03], [r * (gr + .05), h + .04], [r * gr, h + .04]], 6), GL(), 0, y, 0, 0, ry); // none where the next step covers it
 }
 const pod = (len, w, h, y = 0) => loft([{z: -len / 2, w: w * .55, h: h * .6, y, tt: .35, n: 3}, {z: -len / 2 + len * .2, w, h, y, tt: .4, n: 3}, {z: len / 2 - len * .25, w: w * .92, h: h * .92, y, tt: .45, n: 3}, {z: len / 2, w: w * .45, h: h * .45, y, n: 3}]);
 // swept wedge turret shell
@@ -116,7 +117,7 @@ export function rapid_howitzer() {
 
 export function continental_cannon() {
   const g = G();
-  hexPad(g, 11, 1.1); hexPad(g, 9.2, 1.2, 1.0);
+  hexPad(g, 11, 1.1, 0, GR(), HEX, 0); hexPad(g, 9.2, 1.2, 1.0, GR(), HEX, 0);
   const tips = []; for (let i = 0; i < 6; i++) { const a = i * PI / 3 + HEX, o = G(); o.rotation.y = a; g.add(o); P(o, fin([[0, 1.2], [0, -1.0], [2.3, -.1], [2.6, .5]], .5), AU(), 0, .7, 9.4); tips.push(P(o, sph(.22, 10, 8), GL(), 0, 3.4, 9.8)); }
   const tur = G(); tur.position.y = 2.2; g.add(tur);
   P(tur, cyl(7.2, 7.7, .7, 6), D(), 0, .35, 0, 0, HEX); P(tur, hexL([[0, 0], [7.0, 0], [6.4, 1.2], [0, 1.2]]), M(), 0, .65); P(tur, hexL([[5.0, 1.17], [5.4, 1.17], [5.4, 1.26], [5.0, 1.26]]), GL(), 0, .65);
@@ -127,7 +128,7 @@ export function continental_cannon() {
     P(tur, fin([[0, -3.0], [5.0, -7.2], [5.6, -8.6], [0, -6.0]], .3), AU(), s * 3.6, 2.0, 0, 0, 0, s * -.35);
     P(tur, cap(.7, 3.6, 12), GR(), s * 5.2, 2.5, -1.5, H); for (let i = 0; i < 3; i++) P(tur, tor(.76, .1, 6), GL(), s * 5.2, 2.5, -2.9 + i * 1.4);
   }
-  P(tur, pod(3.6, 4.6, 2.2), GR(), 0, 2.6, 4.4); P(tur, rbox(2.2, .34, .2, 4, .04), GL(), 0, 2.9, 6.05);
+  P(tur, pod(3.6, 4.6, 2.2), GR(), 0, 2.6, 4.4); P(tur, onto(tur, [0, 2.7, 12], [0, 0, -1], 1.5, .32), GL());
   // loading crane: a scorpion arm on the left rear
   const crane = G(); crane.position.set(-4.4, 1.8, -5.0); tur.add(crane); P(crane, hexL([[0, 0], [1.0, 0], [.7, .9], [0, .9]]), D()); P(crane, sph(.6, 14, 10), AU(), 0, 1.0); rod(crane, V3(0, 1, 0), V3(0, 5.6, -2.4), .34, M()); P(crane, sph(.5, 14, 10), AU(), 0, 5.6, -2.4); rod(crane, V3(0, 5.6, -2.4), V3(0, 7.6, 1.4), .26, M()); P(crane, sph(.36, 12, 8), AU(), 0, 7.6, 1.4);
   P(crane, cyl(.05, .05, 1.8, 6), D(), 0, 6.7, 1.4); const sh = P(crane, lathe([[0, 0], [.5, 0], [.55, 1.2], [.25, 2.4], [0, 2.8]], 6), GL(), 0, 3.1, 1.4); P(crane, rbox(.7, .4, .7, 4, .08), D(), 0, 5.9, 1.4);
@@ -157,7 +158,7 @@ export function laser_turret() {
   const bar = G(); bar.position.set(0, .85, .9); tur.add(bar); P(bar, cyl(.36, .5, .8, 6), GR(), 0, 0, .5, H);
   // three swept prongs hold a crystal in front of the emitter
   const pr = loft([{z: 0, w: .22, h: .34, y: .3, n: 3}, {z: 1.0, w: .2, h: .32, y: .72, n: 3}, {z: 2.0, w: .16, h: .26, y: .62, n: 3}, {z: 2.8, w: .08, h: .1, y: .3, n: 3}]); for (let i = 0; i < 3; i++) P(bar, pr, i ? GR() : AU(), 0, 0, .5, 0, 0, i * PI * 2 / 3);
-  const cr = G(); cr.position.z = 1.95; bar.add(cr); P(cr, new THREE.OctahedronGeometry(.42), GL()).scale.set(1, 1, 1.9); const rg = P(bar, tor(.62, .07, 6), M(), 0, 0, 1.4);
+  const cr = G(); cr.position.z = 1.95; bar.add(cr); P(cr, new THREE.OctahedronGeometry(.48), GL()).scale.set(1, 1, 1.8); const rg = P(bar, tor(.62, .07, 6), M(), 0, 0, 1.4);
   g.userData = {muzzle: mz(bar, 0, 0, 3.45), turret: tur, barrel: bar, footprint: [6, 6], anim: idle(tur, bar, .9, 1, -.06, .1, t => { cr.rotation.z = t * 3; rg.rotation.z = -t; })};
   return g;
 }
@@ -175,7 +176,7 @@ export function shield_generator() {
 
 export function coastal_gun() {
   const g = G();
-  hexPad(g, 4.1, 1.1); P(g, hexL([[0, 0], [3.2, 0], [2.8, .8], [0, .8]]), D(), 0, 1.05); for (let i = 0; i < 6; i++) { const a = i * PI / 3 + HEX; P(g, rbox(1.3, .22, .1, 4, .03), GL(), Math.sin(a) * 2.68, 1.5, Math.cos(a) * 2.68, -.46, a); }
+  hexPad(g, 4.1, 1.1, 0, GR(), HEX, .79); P(g, hexL([[0, 0], [3.2, 0], [2.8, .8], [0, .8]]), D(), 0, 1.05); for (let i = 0; i < 6; i++) { const a = i * PI / 3 + HEX; P(g, rbox(1.3, .22, .1, 4, .03), GL(), Math.sin(a) * 2.68, 1.5, Math.cos(a) * 2.68, -.46, a).rotation.order = 'YXZ'; }
   const tur = G(); tur.position.y = 1.85; g.add(tur);
   P(tur, cyl(2.4, 2.6, .35, 6), GR(), 0, .17, 0, 0, HEX); P(tur, shell(6.2, 4.0, 1.9, 1.15), M()); P(tur, loft([{z: -2.0, w: 1.4, h: .3, y: 2.02, n: 3}, {z: .8, w: 1.0, h: .24, y: 1.96, n: 3}, {z: 1.6, w: .3, h: .1, y: 1.7, n: 3}]), GR());
   for (const s of [-1, 1]) { P(tur, wing(mir([[1.6, 1.4], [2.7, -.6], [2.9, -2.6], [1.6, -2.0]], s), .24), AU(), 0, .85); P(tur, fin([[0, -.8], [1.3, -2.1], [1.3, -2.6], [0, -2.2]], .14), GR(), s * .9, 1.75, 0, 0, 0, s * -.45); }
@@ -192,7 +193,7 @@ export function naval_mine_field() {
   const g = G(), ms = [], core = new THREE.OctahedronGeometry(.62, 0), bl = wing([[.35, -.34], [1.25, 0], [.35, .34]], .14), ch = cyl(.045, .045, 2.0, 6), wt = lathe([[0, 0], [.45, 0], [.2, .5], [0, .5]], 6), rg = tor(.66, .07, 6);
   [[-3.7, 1.9], [-.3, 3.8], [3.5, 2.6], [3.8, -1.9], [.3, -3.8], [-3.4, -2.6]].forEach(([x, z], k) => {
     const m = G(); m.position.set(x, 0, z); g.add(m); ms.push(m); P(m, hexL([[0, -.75], [.5, -.45], [.75, 0], [.5, .45], [0, .75]]), GR()); P(m, rg, GL(), 0, .2, 0, H).scale.setScalar(.95);
-    for (let i = 0; i < 3; i++) P(m, bl, M(), 0, 0, 0, 0, i * PI * 2 / 3); P(m, hexL([[0, 0], [.16, 0], [0, .5]]), AU(), 0, .65); P(m, ch, ME(), 0, -1.7); P(m, wt, D(), 0, -3.1); m.rotation.y = k; });
+    for (let i = 0; i < 3; i++) P(m, bl, M(), 0, 0, 0, 0, i * PI * 2 / 3); P(m, hexL([[0, 0], [.16, 0], [0, .5]]), AU(), 0, .65); P(m, ch, ME(), 0, -1.7); P(m, wt, D(), 0, -3.1); m.rotation.order = 'YXZ'; m.rotation.y = k; });
   const b = G(); g.add(b); P(b, hexL([[0, -.7], [.7, -.5], [1.15, 0], [.8, .45], [0, .45]]), M()); P(b, hexL([[.95, -.08], [1.17, -.08], [1.17, .1], [.95, .1]]), AU()); P(b, hexL([[0, 0], [.4, 0], [.1, 1.8], [0, 1.9]]), GR(), 0, .4); const lt = P(b, sph(.18, 12, 8), GL(), 0, 2.35);
   g.userData = {footprint: [10, 10], mines: ms, anim: t => { ms.forEach((m, i) => { m.position.y = Math.sin(t + i * 1.7) * .1; m.rotation.y = i + t * .3; }); b.position.y = Math.sin(t * 1.1) * .08; blink(lt, t, 3); }};
   return g;
@@ -207,9 +208,9 @@ export function orbital_network() {
   for (let i = 0; i < 3; i++) { const o = G(); o.rotation.y = i * PI * 2 / 3; g.add(o); P(o, cg, M(), 0, 1.9, 7.2); P(o, pod(2.8, 2.2, 1.2), AU(), 0, 2.3, 7.4); tips.push(P(o, sph(.28, 12, 8), GL(), 0, 11.45, 7.35 + .95 - 0)); 
     const q = G(); q.rotation.y = PI / 3; o.add(q); P(q, hexL([[0, 0], [1.1, 0], [.6, 1.1], [.7, 1.4], [0, 1.4]]), GR(), 0, 2.2, 6.4); const p = G(); p.position.set(0, 4.1, 6.4); p.rotation.x = -.8; q.add(p); P(p, sph(.55, 14, 10), D()); P(p, dish(2.2, .7, .16, 6), M(), 0, 0, .35, H); P(p, cyl(.05, .1, 2.2, 6), AU(), 0, 0, 1.4, H); P(p, sph(.24, 10, 8), GL(), 0, 0, 2.5); dishes.push(p); }
   // armillary crown: nested rings turning around a captive star
-  const crown = G(); crown.position.y = 17.4; g.add(crown); const star = P(crown, sph(1.0, 22, 16), GL()); P(g, lathe([[0, 0], [.5, 0], [1.5, .9], [1.3, 1.1], [0, .5]], 6), AU(), 0, 14.0); P(g, cyl(.12, .2, 2.2, 6), ME(), 0, 15.2);
-  const rs = []; for (let i = 0; i < 3; i++) { const r = G(); crown.add(r); P(r, tor(2.2 + i * .75, .17 - i * .02, 6, 40), i === 1 ? AU() : M()); P(r, new THREE.OctahedronGeometry(.34), GL(), 2.2 + i * .75, 0, 0); P(r, new THREE.OctahedronGeometry(.34), GL(), -2.2 - i * .75, 0, 0); r.rotation.set(i * 1.05, i * .7, 0); rs.push(r); }
-  const orbs = []; for (let i = 0; i < 3; i++) { const o = G(); o.rotation.set(.4 * Math.cos(i * 2.1 + 1), 0, .4 * Math.sin(i * 2.1 + 1)); crown.add(o); const R = 5.6 + i * 1.3, tr = new THREE.Mesh(new THREE.TorusGeometry(R, .045, 6, 60), new THREE.MeshBasicMaterial({color: VC.glow, transparent: true, opacity: .45, depthWrite: false})); tr.rotation.x = H; o.add(tr); const r = G(); r.rotation.y = i * 2.1; o.add(r); const s = G(); s.position.x = R; r.add(s);
+  const crown = G(); crown.position.y = 17.4; g.add(crown); const star = P(crown, sph(1.0, 22, 16), GL()); P(g, lathe([[0, 0], [.5, 0], [1.5, .9], [1.3, 1.1], [0, .5]], 6), AU(), 0, 14.0); P(g, cyl(.12, .2, 2.8, 6), ME(), 0, 15.4);
+  const rs = []; for (let i = 0; i < 3; i++) { const r = G(); crown.add(r); P(r, tor(2.2 + i * .75, .17 - i * .02, 6, 40), i === 1 ? AU() : M()); P(r, cyl(.07, .07, 4.4 + i * 1.5, 6), ME(), 0, 0, 0, 0, 0, H); P(r, new THREE.OctahedronGeometry(.34), GL(), 2.2 + i * .75, 0, 0); P(r, new THREE.OctahedronGeometry(.34), GL(), -2.2 - i * .75, 0, 0); r.rotation.set(i * 1.05, i * .7, 0); rs.push(r); }
+  const orbs = []; for (let i = 0; i < 3; i++) { const o = G(); o.rotation.set(.4 * Math.cos(i * 2.1 + 1), 0, .4 * Math.sin(i * 2.1 + 1)); crown.add(o); const R = 5.6 + i * 1.3, tr = new THREE.Mesh(new THREE.TorusGeometry(R, .045, 6, 60), new THREE.MeshBasicMaterial({color: VC.glow, transparent: true, opacity: .45, depthWrite: false})); tr.rotation.x = H; o.add(tr); const r = G(); r.rotation.order = 'YXZ'; r.rotation.y = i * 2.1; o.add(r); const s = G(); s.position.x = R; r.add(s);
     P(s, hexL([[0, -.9], [.4, -.3], [.4, .3], [0, .9]]).rotateX(H), GR()); for (const k of [-1, 1]) P(s, wing(mir([[.3, .3], [2.0, -.3], [2.1, -.8], [.3, -.45]], k), .07), M()); P(s, tor(.42, .06, 6), GL()); orbs.push(r); }
   g.userData = {footprint: [20, 20], anim: t => { star.scale.setScalar(1 + .1 * Math.sin(t * 3)); rs.forEach((r, i) => r.rotation.set(i * 1.05 + t * (.5 + i * .2), i * .7 + t * .35, 0)); orbs.forEach((o, i) => { o.rotation.y = i * 2.1 + t * (.7 - i * .15); }); dishes.forEach((d, i) => { d.rotation.x = -.8 + Math.sin(t * .5 + i * 2) * .22; }); tips.forEach((m, i) => blink(m, t, 3, i * 2)); }};
   return g;
@@ -218,7 +219,7 @@ export function orbital_network() {
 // ---------- APEX ----------
 export function apex_turret() {
   const g = G();
-  hexPad(g, 8.8, 1.3); hexPad(g, 7.2, 1.6, 1.2); const minis = [];
+  hexPad(g, 8.8, 1.3, 0, GR(), HEX, 0); hexPad(g, 7.2, 1.6, 1.2); const minis = [];
   for (let i = 0; i < 6; i++) { const a = i * PI / 3 + PI / 3, o = G(); o.rotation.y = a; g.add(o); if (i % 2) { P(o, claw(2.9, 1.5, 1.9, .1, -.5), M(), 0, .9, 7.4); P(o, claw(2.8, .6, .4, .1, -.5, .92), AU(), 0, .9, 7.4); } else { P(o, hexL([[0, 0], [1.3, 0], [.9, .8], [0, .8]]), GR(), 0, 1.2, 7.2); const m = G(); m.position.set(0, 2.0, 7.2); o.add(m); P(m, pod(1.8, 1.3, .8, .4), M()); for (const s of [-1, 1]) P(m, barrel(.09, 1.6, 6), ME(), s * .25, .4, .6); P(m, sph(.12, 8, 6), GL(), 0, .85, 0); minis.push(m); } }
   const tur = G(); tur.position.y = 2.8; g.add(tur);
   P(tur, cyl(4.6, 5.0, .6, 6), D(), 0, .3, 0, 0, HEX); P(tur, shell(12.4, 8.0, 2.8, 2.0), GR());

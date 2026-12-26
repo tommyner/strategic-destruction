@@ -1,4 +1,4 @@
-// Cavexlion building kit: shapes shared by vx_def.js and vx_eco.js. Built on the helpers in factories_a.js.
+// Cavex building kit: shapes shared by vx_def.js and vx_eco.js. Built on the helpers in factories_a.js.
 import * as THREE from 'three';
 import {toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js';
 import {P, G, toon, glow, glass, loft, cyl, sph} from './lib.js';

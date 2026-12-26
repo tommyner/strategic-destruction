@@ -17,7 +17,7 @@ export function cannon_turret() {
   P(g, cached('dcl', () => merge([0, 1, 2].map(i => { const a = Math.PI + i * Math.PI * 2 / 3; return [side([[1.2, .1], [3, .1], [3.1, .45], [1.3, 1.1]], .9, .08), 0, 0, 0, 0, a]; }))), M()); P(g, cached('dcf', () => around(plate(1.3, 1, .5, 0, .3), 3, 2.85, 0, Math.PI)), AU());
   const tur = G(); tur.position.y = 1.15; g.add(tur); P(tur, cached('dch', () => facet([[0, 0], [1.6, 0], [1.95, .5], [1.75, 1.25], [.9, 1.95], [0, 2.05]], 8)), M()); P(tur, ringG(1.66, .12, 8), AU(), 0, .16); P(tur, cached('dcs', () => side([[-2.1, .5], [-.6, 1.4], [-1.7, 2.9], [-2.5, 2.9]], .3, .07)), GR());
   const bar = G(); bar.position.set(0, .85, 1.1); tur.add(bar); mir(s => P(bar, cached('dcp' + s, () => ext([[s * .4, -.75], [s * 1.5, -.35], [s * 1.75, .55], [s * .95, 1.0], [s * .4, .6]], .3, .07)), DR(), 0, 0, .75, 0, s * .4)); P(bar, plate(1.0, 1.7, .9, 0, .2), GR(), 0, -.45, .1); rails(bar, 0, 4.7, .5, .26, .2, .46, 3);
-  g.userData = {muzzle: mz(bar, 0, 0, 5.2), turret: tur, barrel: bar, footprint: [6.5, 6.5], anim: t => { tur.rotation.y = Math.sin(t * .8) * .8; bar.rotation.x = -.05 + Math.sin(t * 1.2) * .06; }};
+  g.userData = {muzzle: mz(bar, 0, 0, 4.8), turret: tur, barrel: bar, footprint: [6.5, 6.5], anim: t => { tur.rotation.y = Math.sin(t * .8) * .8; bar.rotation.x = -.05 + Math.sin(t * 1.2) * .06; }};
   return g;
 }
 
@@ -50,8 +50,8 @@ export function long_cannon() {
 export function sonar_station() {
   const g = G(), b = G(); g.add(b);
   mir(s => { P(b, cached('dsf', () => loft([{z: -2.9, w: .3, h: .5, y: .1}, {z: -2, w: .95, h: 1, n: 3, tb: .3}, {z: 1.8, w: .95, h: 1, n: 3, tb: .3}, {z: 3, w: .15, h: .4, y: .2}], 12)), GR(), s * 1.9); P(b, box(.2, .1, 2.8), AU(), s * 1.9, .52, -.1); P(b, sph(.14, 8, 6), GL(), s * 1.9, .55, 2.1); });
-  P(b, cached('dsa', () => ext([[2.2, .1], [1.5, 1.35], [.6, 1.75], [-.6, 1.75], [-1.5, 1.35], [-2.2, .1], [-1.6, .1], [-1.2, .85], [-.5, 1.2], [.5, 1.2], [1.2, .85], [1.6, .1]], 1.7, .1)), M()); P(b, cached('dsk', () => facet([[0, -3.3], [.14, -3.1], [.5, -.4], [.42, 1.4], [0, 1.4]], 6)), DR()); for (const y of [-1.3, -2.3]) P(b, ringG(.62, .08, 6), GL(), 0, y);
-  const head = G(); head.position.y = 1.75; b.add(head); P(head, cached('dsn', () => facet([[0, 0], [.6, 0], [.4, .5], [.3, 1], [0, 1]], 6)), GR()); P(head, cached('dsh', () => facet([[0, 0], [.35, 0], [.45, .7], [.85, 1.5], [1.65, 2.1], [1.5, 2.1], [.7, 1.6], [0, 1.2]], 8).rotateX(Math.PI / 2 - .3)), AU(), 0, 1.25, -.7); P(head, sph(.26, 8, 6), GL(), 0, 1.85, 1.25); P(head, cached('dst', () => side([[-1.9, .9], [-.6, 1], [-1.2, 2.5], [-1.9, 2.5]], .16, .04)), M());
+  P(b, cached('dsa', () => ext([[2.2, .1], [1.5, 1.35], [.6, 1.75], [-.6, 1.75], [-1.5, 1.35], [-2.2, .1], [-1.6, .1], [-1.2, .85], [-.5, 1.2], [.5, 1.2], [1.2, .85], [1.6, .1]], 1.7, .1)), M()); P(b, cached('dsk', () => facet([[0, -3.3], [.14, -3.1], [.5, -.4], [.42, 1.4], [0, 1.4]], 6)), DR()); for (const y of [-1.3, -2.3]) P(b, ringG(.5, .08, 6), GL(), 0, y);
+  const head = G(); head.position.y = 1.75; b.add(head); P(head, cached('dsn', () => facet([[0, 0], [.6, 0], [.4, .5], [.3, 1], [0, 1]], 6)), GR()); P(head, cached('dsh', () => facet([[0, 0], [.35, 0], [.45, .7], [.85, 1.5], [1.65, 2.1], [1.5, 2.1], [.7, 1.6], [0, 1.2]], 8).rotateX(Math.PI / 2 - .3)), AU(), 0, 1.25, -.7); P(head, sph(.26, 8, 6), GL(), 0, 1.85, 1.25); P(head, cyl(.05, .09, 1.8, 6), GR(), 0, 1.58, .42, Math.PI / 2 - .3); P(head, cached('dst', () => side([[-1.9, .9], [-.6, 1], [-1.2, 2.5], [-1.9, 2.5]], .16, .04)), M());
   const ping = pingRing(b, 0xff7a2e, 3.3); g.userData = {footprint: [6, 6], turret: head, anim: t => { b.position.y = Math.sin(t * .9) * .1; head.rotation.y = t * .9; ping(t); }};
   return g;
 }
@@ -66,7 +66,7 @@ export function aa_turret() {
   const q = [[-.42, -.34], [0, 0], [.42, .34]], n = 3.1;
   P(bar, cached('dab', () => merge(q.flatMap(([x, a]) => [[barrel(.1, n, 8), x, 0, 0, 0, a], [barrel(.18, n * .32, 6), x, 0, 0, 0, a]]))), D());
   P(bar, cached('dag', () => merge(q.map(([x, a]) => [barrel(.17, .55, 6), x + Math.sin(a) * (n - .3), 0, Math.cos(a) * (n - .3), 0, a]))), AU());
-  P(bar, cached('dar', () => merge(q.flatMap(([x, a]) => [.45, .62].map(k => [tor(.18, .05, 6), x + Math.sin(a) * n * k, 0, Math.cos(a) * n * k, 0, a])))), GL());
+  P(bar, cached('dar', () => merge(q.flatMap(([x, a]) => [.45, .62].map(k => [tor(.165, .06, 6), x + Math.sin(a) * n * k, 0, Math.cos(a) * n * k, 0, a])))), GL());
   const muzzles = q.map(([x, a]) => { const m = mz(bar, x + Math.sin(a) * (n + .35), 0, Math.cos(a) * (n + .35)); m.rotation.y = a; return m; });
   g.userData = {muzzle: muzzles[1], muzzles, turret: tur, barrel: bar, footprint: [4, 4], anim: t => { tur.rotation.y = Math.sin(t * .9) * .9; bar.rotation.x = -1.3 + Math.sin(t * 1.4) * .1; }};
   return g;

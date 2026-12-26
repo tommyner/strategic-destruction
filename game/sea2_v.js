@@ -118,7 +118,7 @@ export function apex_sub() {
   const s1 = [{z: -4.2, w: .5, h: 2.4, y: 4.0, n: 3}, {z: -1.4, w: 2.8, h: 3.4, y: 4.4, n: 3, tt: .45}, {z: 3.2, w: 2.5, h: 3.2, y: 4.3, n: 3, tt: .45}, {z: 5.8, w: .5, h: 1.6, y: 3.6}];
   P(b, loft(s1), M()); band(b, s1, -1.0, AU(), 0, .16); belt(b, s1, 4.7, .22, GL(), .05, .2);
   wings2(b, [[0, 1.2], [4.4, -1.4], [4.4, -2.5], [0, -1.6]], .24, GR(), .9, 4.4, 1.4); wings2(b, [[3.7, -1.0], [4.42, -1.42], [4.42, -2.5], [3.7, -2.36]], .28, AU(), .9, 4.4, 1.4);
-  P(b, fin([[0, .8], [2.6, -2.0], [2.6, -2.8], [0, -2.2]], .2), GR(), 0, 5.8, .4); const ring = sensorRing(b, 0, 7.4, 2.0, .8); P(b, cyl(.12, .3, 1.6, 6), D(), 0, 6.4, 2.0);
+  P(b, fin([[0, .8], [2.6, -2.0], [2.6, -2.8], [0, -2.2]], .2), GR(), 0, 5.8, .4); const ring = sensorRing(b, 0, 6.9, 2.0, 1.25);
   P(b, cyl(2.0, 2.3, .5, 6), D(), 0, 3.35, 9.4); P(b, cyl(2.0, 2.3, .5, 6), D(), 0, 3.35, -11.6);
   const A = turret(b, 0, 3.55, 9.4, 0, 1.5, 3, 6.4), X = turret(b, 0, 3.55, -11.6, Math.PI, 1.5, 3, 6.0);
   hatches(b, 3.33, seq(3).flatMap(i => [[-1.05, -8.4 + i * 1.65], [0, -7.6 + i * 1.65], [1.05, -8.4 + i * 1.65]]).slice(0, 8), .56);
@@ -144,7 +144,7 @@ export function carrier() {
   const hs = [{z: -26, w: 2.6, h: 4.2, y: 1.2, n: 3, tt: .2, tb: .4}, {z: -20, w: 3.6, h: 4.8, y: 1.0, n: 3, tt: .2, tb: .5}, {z: 12, w: 3.6, h: 4.8, y: 1.0, n: 3, tt: .2, tb: .5}, {z: 21, w: 2.2, h: 4.4, y: 1.2, n: 3, tt: .2, tb: .7}, {z: 28, w: .15, h: 3.6, y: 1.6, n: 3, tb: .9}];
   for (const sx of [-1, 1]) { const o = G(); o.position.x = sx * 5.0; b.add(o); P(o, loft(hs, 30), HULL()); belt(o, hs, .25, .34, M(), .06); belt(o, hs, 1.9, .1, GL(), .05, -24, 25); }
   P(b, loft([{z: -25, w: 9.4, h: 1.7, y: 2.5, n: 5}, {z: 12, w: 9.4, h: 1.7, y: 2.5, n: 5}, {z: 15.5, w: 7, h: .8, y: 2.8, n: 5}]), GR());
-  const F = [[0, 13.5], [3.0, 19.5], [5.6, 27.4], [7.2, 21], [8.2, 10], [10.0, 1], [10.0, -15], [7.6, -20], [7.0, -27.6], [3.4, -26.0], [0, -27.6]], fy = 3.55;
+  const F = [[0, 22.6], [3.4, 23.6], [5.6, 27.4], [7.2, 21], [8.2, 10], [10.0, 1], [10.0, -15], [7.6, -20], [7.0, -27.6], [3.4, -26.0], [0, -27.6]], fy = 3.55;
   P(b, wing(mir(F), .8), GR(), 0, fy); P(b, wing(mir(F.map(([x, z]) => [x * .965, z > 0 ? z * .975 : z * .985])), .12), DECK(), 0, fy + .42);
   const dt = fy + .5;
   const dl = P(b, mg('vcL', () => [-1, 1].flatMap(s => [[box(.16, .05, 34), s * 2.5, 0, -7.5], ...seq(5).map(i => [box(.5, .05, 1.2), s * (3.6 + i * .42), 0, 13.6 + i * 2.6, 0, s * .28, 0])])), GL(), 0, dt, 0);
@@ -157,12 +157,12 @@ export function carrier() {
   P(b, loft(br, 34), M()); belt(b, br, dt + 5.5, .36, HOT(), .05, -8.4); belt(b, br, dt + 4.9, .09, AU(), .05);
   const tw = [{z: -11.6, w: 2.0, h: 1.8, y: dt + 6.9, n: 3}, {z: -10.4, w: 3.2, h: 2.4, y: dt + 7.0, n: 3, tt: .5}, {z: -8.0, w: 3.0, h: 2.2, y: dt + 6.9, n: 3, tt: .5}, {z: -7.0, w: 1.2, h: 1.1, y: dt + 6.5, n: 3}];
   P(b, loft(tw), GR()); belt(b, tw, dt + 7.0, .24, WIN(), .05, -9);
-  pyramid(b, 0, dt + 8.0, -9.4, .95, 2.4, .2); const ring = sensorRing(b, 0, dt + 11.1, -9.4, 1.0);
-  const rings = [-1, 1].map(sx => { P(b, cyl(.5, .7, .5, 6), D(), sx * 4.2, dt + 6.3, -9.3); return sensorRing(b, sx * 4.2, dt + 7.3, -9.3, .8); });
+  pyramid(b, 0, dt + 7.9, -9.4, 1.0, 2.8, .2); const ring = sensorRing(b, 0, dt + 11.0, -9.4, 1.5);
+  const rings = [-1, 1].map(sx => { P(b, cyl(.5, .7, .5, 6), D(), sx * 4.2, dt + 6.3, -9.3); return sensorRing(b, sx * 4.2, dt + 7.2, -9.3, 1.4); });
   // air defence
   const aa = [];
-  for (const [x, z, ry] of [[8.7, 16.6, .3], [-8.7, 16.6, -.3], [8.8, -22.6, Math.PI - .4], [-8.8, -22.6, Math.PI + .4]]) { P(b, cyl(1.5, .8, .9, 6), GR(), x, fy + .05, z); const q = turret(b, x, dt, z, ry, .72, 2, 2.6); q.t.userData.ry = ry; q.bg.rotation.x = -.3; aa.push(q); }
-  for (const sx of [-1, 1]) { P(b, cyl(1.0, .6, .8, 6), GR(), sx * 9.9, fy + .1, -2.4); ciws(b, sx * 9.9, dt, -2.4); vls(b, sx * 9.0, dt - .02, -13.8, 2, 5); ciws(b, sx * 5.4, dt + 6.15, -8.0, .8); }
+  for (const [x, z, ry] of [[8.7, 16.6, .3], [-8.7, 16.6, -.3], [8.8, -22.6, Math.PI - .4], [-8.8, -22.6, Math.PI + .4]]) { P(b, cyl(1.9, 1.0, .9, 6), GR(), x, fy + .05, z); const q = turret(b, x, dt, z, ry, 1.0, 2, 3.0); q.t.userData.ry = ry; q.bg.rotation.x = -.3; aa.push(q); }
+  for (const sx of [-1, 1]) { P(b, cyl(1.6, .9, .8, 6), GR(), sx * 9.9, fy + .1, -2.4); ciws(b, sx * 9.9, dt, -2.4, 1.8); vls(b, sx * 9.0, dt - .02, -13.8, 2, 5); ciws(b, sx * 5.0, dt + 6.05, -8.2, 1.7); }
   // parking places: small ones as gold hexagons, large ones as glowing bars (same spots as DECK in play_land.js, model units)
   P(b, mg('vcPk', () => [[-5.6, -22.8], [5.6, -19.6], [-5.6, 2.6], [5.6, 3.7], [-4.7, 13.4], [4.4, 14.5]].flatMap(([x, z]) => [[tor(1.6, .1, 6).rotateX(Math.PI / 2), x, 0, z], [box(.22, .05, 1.7), x, 0, z + 2.6]])), AU(), 0, dt + .02, 0, 0, 0, 0, false);
   P(b, mg('vcPl', () => [-24, 5.1, 22.1].map(z => [box(3.4, .05, .14), 0, 0, z])), GL(), 0, dt + .02, 0);
@@ -183,7 +183,7 @@ export function flagship() {
   for (const sx of [-1, 1]) {
     const o = G(); o.position.x = sx * 10.4; b.add(o); P(o, loft(os), HULL()); belt(o, os, .1, .32, M(), .06, -22, 17); belt(o, os, 1.2, .09, GL(), .05, -21, 14);
     P(b, cyl(1.7, 2.0, .7, 6), D(), sx * 9.6, 2.35, -1.0); side.push(turret(b, sx * 9.6, 2.65, -1.0, 0, 1.1, 2, 4.6));
-    for (const z of [-7, -12]) { P(b, cyl(.8, .95, .5, 6), GR(), sx * 9.8, 2.3, z); ciws(b, sx * 9.8, 2.5, z); }
+    for (const z of [-7, -12]) { P(b, cyl(.8, .95, .5, 6), GR(), sx * 9.8, 2.3, z); ciws(b, sx * 9.8, 2.5, z, 1.9); }
     vls(b, sx * 7.0, 2.24, -11.5, 4, 8, .62); for (const z of [2.6, -3.0]) slit(b, sx * 7.0, 2.3, z, 2.8, .09);
     P(b, fin([[0, 1.2], [3.4, -1.8], [3.4, -3.0], [0, -2.6]], .22), M(), sx * 10.4, 2.0, -18.5, 0, 0, -sx * .25);
   }
@@ -197,7 +197,7 @@ export function flagship() {
     P(b, fin([[0, 3.2], [5.6, -2.2], [6.4, -4.2], [2.4, -3.8], [0, -3.4]], .3), GR(), sx * 1.6, y3 + .6, -2.2, 0, 0, -sx * .42);   // citadel blades
     P(b, fin([[4.9, -1.55], [5.62, -2.22], [6.42, -4.22], [5.4, -4.1]], .34), AU(), sx * 1.6, y3 + .6, -2.2, 0, 0, -sx * .42);
     for (const z of [-5.0, -2.2, .6]) slit(b, sx * 2.72, y2 + 1.7, z, 1.5, .1, 0, 0, sx * .4);
-    ciws(b, sx * 2.9, y2 - .1, 5.4 - .8, .9); P(b, box(1.0, .8, .12), GL(), sx * 3.0, dy + 1.5, -12.55);
+    ciws(b, sx * 2.9, y2 - .15, 4.6, 1.9); P(b, box(1.0, .8, .12), GL(), sx * 3.0, dy + 1.5, -12.55);
   }
   // crown lance: a plasma sphere held by three prongs
   const cr = G(); cr.position.set(0, y4 + 1.6, .2); b.add(cr); P(cr, cyl(.9, 1.3, 1.0, 6), D(), 0, .3);

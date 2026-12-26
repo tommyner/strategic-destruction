@@ -232,7 +232,7 @@ export function getDef(id, f = 'a') {
   // a dome must fit the small preview maps: cap the radius so one generator covers a base quarter, not half the map
   if (d.shield) d.shield.radius = Math.min(d.shield.radius, 110);
   d.sweep = d.sweep || d.visionSweep || null; d.counterJam = num(d.counterJam, 0);
-  d.sweep = d.sweep ? {radius: Math.min(260, num(d.sweep.radius, 150)), period: num(d.sweep.period, 40)} : null;
+  if (d.sweep) { const q = d.sweep, r = Math.min(300, num(q.radius, 200)); d.sweep = {radius: r, period: num(q.period, 60), width: num(q.width, r * 2), depth: num(q.depth, 240), pass: num(q.pass, 11), gap: num(q.gap, 5), sats: num(q.sats, 1)}; } // orbits: play_orbit.js
   d.wall = id.startsWith('wall'); d.mine = d.weapons.some(w => w.trigger === 'proximity') || id.includes('mine_field');
   d.silo = d.weapons.some(w => w.strategic); d.doomsday = d.weapons.some(w => w.doomsday); d.antiMissile = d.weapons.some(w => w.interceptor);
   d.air = d.domain === 'air'; d.sea = d.domain === 'sea' || d.domain === 'sub';

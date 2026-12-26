@@ -32,7 +32,7 @@ export const CATALOG = [
     'Sunfan Collector', `Six-petal fan on a slim mast, tracks the sun faster. Up to ${stat('solar_tracker', 'a').income.e} energy/s, about 30% by moonlight.`),
   entry('wind_turbine', 'Energy', 1, 'Wind turbine',
     'Skyline Turbine', `Three blades; turns into the wind. Up to ${stat('wind_turbine', 'a').income.e} energy/s, more on high ground, stops in storms.`,
-    'Gyre Ducted Turbine', 'Shrouded five-blade rotor on a tri-pylon mast. Same output, yaws faster.'),
+    'Gyre Ducted Turbine', 'Five blades in a ring on an open three-legged mast. Same output, turns into the wind faster.'),
   entry('tidal_generator', 'Energy', 1, 'Tidal generator',
     'Tidewheel Platform', `Two big paddle wheels between three floats. Steady output, up to ${stat('tidal_generator', 'a').income.e} energy/s on water.`,
     'Undertow Kite', `A steep duct ring with turning vanes between two blade floats. Steady output, up to ${stat('tidal_generator', 'a').income.e} energy/s.`),

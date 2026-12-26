@@ -11,10 +11,10 @@ const mirror = (pts, sx) => sx > 0 ? pts : pts.map(([x, z]) => [-x, z]).reverse(
 const blink = (m, t, rate = 2, ph = 0) => m.scale.setScalar(Math.sin(t * rate + ph) > 0 ? 1 : .35);
 
 // chamfered hex plinth with gold trim band and a glowing seam on top
-function hexPad(par, r, h, y = 0, mat = GR(), ry = HEX) {
+function hexPad(par, r, h, y = 0, mat = GR(), ry = HEX, gr = .76) {
   P(par, lathe([[0, 0], [r, 0], [r, h * .6], [r * .86, h], [0, h]], 6), mat, 0, y, 0, 0, ry);
   P(par, lathe([[r * 1.012, h * .16], [r * 1.012, h * .4], [r * .95, h * .4], [r * .95, h * .16]], 6), AU(), 0, y, 0, 0, ry);
-  P(par, lathe([[r * .76, h - .03], [r * .81, h - .03], [r * .81, h + .04], [r * .76, h + .04]], 6), GL(), 0, y, 0, 0, ry);
+  if (gr) P(par, lathe([[r * gr, h - .03], [r * (gr + .05), h - .03], [r * (gr + .05), h + .04], [r * gr, h + .04]], 6), GL(), 0, y, 0, 0, ry); // none where the next step covers it
 }
 // angular armoured pod (length along z) with tapered top
 const pod = (len, w, h, y = 0) => loft([{z: -len / 2, w: w * .55, h: h * .6, y, tt: .35, n: 3}, {z: -len / 2 + len * .2, w, h, y, tt: .4, n: 3}, {z: len / 2 - len * .25, w: w * .92, h: h * .92, y, tt: .45, n: 3}, {z: len / 2, w: w * .45, h: h * .45, y, n: 3}]);
@@ -57,7 +57,7 @@ export function flak_battery() {
 // ---------- LONG RANGE ----------
 export function plasma_artillery() {
   const g = G();
-  hexPad(g, 7.6, .8);
+  hexPad(g, 7.6, .8, 0, GR(), HEX, 0);
   hexPad(g, 6.2, 1.5, .8);
   const tips = [];
   for (let i = 0; i < 3; i++) {
@@ -70,7 +70,7 @@ export function plasma_artillery() {
   P(tur, loft([{z: -4.6, w: 3.0, h: 1.6, y: 1.7, tt: .4, n: 3}, {z: -3.8, w: 5.4, h: 2.8, y: 1.9, tt: .45, n: 3}, {z: 1.6, w: 5.0, h: 2.6, y: 1.9, tt: .5, n: 3}, {z: 3.2, w: 3.0, h: 1.6, y: 1.8, n: 3}, {z: 3.7, w: 1.4, h: .6, y: 1.7}]), M());
   P(tur, loft([{z: -4.0, w: 2.0, h: .4, y: 3.3, n: 3}, {z: 1.4, w: 1.4, h: .3, y: 3.2, n: 3}, {z: 2.4, w: .5, h: .1, y: 3.0, n: 3}]), GR());
   for (const sx of [-1, 1]) {
-    P(tur, fin([[0, -1.0], [2.4, -3.2], [2.4, -4.0], [0, -3.6]], .2), AU(), sx * 1.9, 2.9, 0, 0, 0, sx * -.6);
+    P(tur, fin([[0, -1.0], [2.4, -3.2], [2.4, -4.0], [0, -3.6]], .2), AU(), sx * 1.75, 2.9, 0, 0, 0, sx * -.6);
     P(tur, wing(mirror([[2.5, 1.4], [3.2, .4], [3.2, -3.4], [2.5, -4.0]], sx), .26), GR(), 0, 1.3);
     P(tur, cap(.09, 4.0, 6), GL(), sx * 2.85, 1.47, -1.3, Math.PI / 2);
   }
@@ -85,11 +85,11 @@ export function plasma_artillery() {
   }
   const core = P(bar, cap(.22, 15, 8), GL(), 0, 0, 8.8, Math.PI / 2);
   const rings = [];
-  for (let i = 0; i < 5; i++) { const r = G(); r.position.z = 2.8 + i * 3.0; bar.add(r); P(r, tor(1.55, .16, 6), M()); rings.push(r); }
+  for (let i = 0; i < 5; i++) { const r = G(); r.position.z = 2.8 + i * 3.0; bar.add(r); P(r, tor(1.44, .17, 6), M()); rings.push(r); }
   g.userData = {muzzle: mz(bar, 0, 0, 17.8), turret: tur, barrel: bar, footprint: [15, 15],
     anim: t => {
       tur.rotation.y = Math.sin(t * .35) * .45; bar.rotation.x = -.3 + Math.sin(t * .5) * .04;
-      rings.forEach((r, i) => { r.rotation.z = t * (i % 2 ? -1.2 : 1.2); r.scale.setScalar(1 + .12 * Math.max(0, Math.sin(t * 5 - i))); });
+      rings.forEach((r, i) => { r.scale.setScalar(1 + .12 * Math.max(0, Math.sin(t * 5 - i))); });
       cage[0].rotation.y = t * 1.5; cage[1].rotation.x = t * 1.1;
       orb.scale.setScalar(1 + .1 * Math.sin(t * 4)); core.scale.set(1 + .3 * Math.sin(t * 9), 1, 1 + .3 * Math.sin(t * 9));
       tips.forEach((m, i) => blink(m, t, 3, i * 2));
@@ -165,7 +165,7 @@ export function radar_tower() {
 
 export function advanced_radar() {
   const g = G();
-  hexPad(g, 5, 1.0);
+  hexPad(g, 5, 1.0, 0, GR(), HEX, .8);
   hexPad(g, 3.8, 1.4, 1.0);
   P(g, lathe([[0, 0], [1.4, 0], [1.0, 4.5], [.6, 5.4], [0, 5.6]], 6), GR(), 0, 2.4, 0, 0, HEX);
   for (const a of [0, 2.1, 4.2]) P(g, pod(1.8, .9, .7, 0), M(), Math.sin(a) * 3.9, 1.3, Math.cos(a) * 3.9, 0, a);
@@ -181,7 +181,7 @@ export function advanced_radar() {
   const ring = G(); ring.position.y = 8.9; g.add(ring);
   const tilt = G(); tilt.rotation.z = .42; ring.add(tilt);
   P(tilt, tor(3.3, .24, 6), M(), 0, 0, 0, Math.PI / 2);
-  P(tilt, tor(3.3, .09, 6), GL(), 0, .22, 0, Math.PI / 2);
+  P(tilt, tor(3.3, .09, 6), GL(), 0, .22, 0, Math.PI / 2); for (const a of [0, 1, 2]) P(tilt, cyl(.08, .08, 6.5, 6), ME(), 0, 0, 0, 0, a * Math.PI / 3, Math.PI / 2);
   for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; P(tilt, sph(.3, 6, 4), AU(), Math.cos(a) * 3.3, 0, Math.sin(a) * 3.3); }
   P(g, cyl(.06, .06, 1.6, 6), ME(), 0, 8.6);
   const orb = P(g, sph(.45, 16, 12), GL(), 0, 9.0);

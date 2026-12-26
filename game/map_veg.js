@@ -184,28 +184,38 @@ kit('ventcone', () => {
   return {sway: 0, parts: [{geo: merge(c), outline: true}, {geo: merge(gl), kind: 'glow', color: 0xffffff, tint: true}]};
 });
 export const KITS = Object.keys(kits);
-export {piece, blob, cyl, cone, merge, kit, blades}; // for map_landmarks.js
+export {piece, blob, cyl, cone, merge, kit, blades, frond};
+export const kitEmit = name => kits[name]?.emit; // where smoke leaves a prop // for map_landmarks.js
 
 const ZERO = new M4().makeScale(0, 0, 0);
 // Build instanced meshes for a list of placements of one kit. pts: [{x,y,z,s,ry,c(THREE.Color)?}]
 // The group carries userData.hide(i) / show(i) / tint(i, colour), i = index in pts.
-export function instanceKit(name, pts, {shadow = true, cull = false} = {}) {
+// all solid parts of a kit as one mesh (aT marks what takes the plant's own colour), and one ink shell around them: fewer draw calls, also for shadows
+const fusedKits = new WeakMap();
+function fused(K) {
+  let f = fusedKits.get(K); if (f) return f;
+  const body = K.parts.filter(p => p.kind !== 'glow'), ink = body.filter(p => p.outline); f = K.parts.filter(p => p.kind === 'glow');
+  if (body.length) { const geo = merge(body.map(p => { const g = p.geo.clone(); g.setAttribute('aT', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(p.tint ? 1 : 0), 1)); return g; }));
+    f = [{geo, kind: body.some(p => p.kind === 'soft') ? 'soft' : 'toon', tint: body.some(p => p.tint), ink: ink.length ? outlineGeo(ink.length === 1 ? ink[0].geo : merge(ink.map(p => p.geo))) : null}, ...f]; }
+  fusedKits.set(K, f); return f;
+}
+export function instanceKit(name, pts, {shadow = true, cull = false, out = false} = {}) {
   const K = kits[name], g = new THREE.Group(); g.name = 'veg:' + name;
   g.userData = {hide() {}, show() {}, tint() {}};
   if (!K || !pts.length) return g;
   const n = pts.length, m = new M4(), q = new Q(), s = new V3(), p = new V3(), up = new V3(0, 1, 0), tinted = [];
   let shared = null, sphere = null;
-  const compose = i => { const o = pts[i]; q.setFromAxisAngle(up, o.ry); if (o.tilt) q.multiply(new Q().setFromEuler(new E(o.tilt[0], 0, o.tilt[1]))); s.set(o.s, o.s * (o.sy ?? 1), o.s); p.set(o.x, o.y, o.z); return m.compose(p, q, s); };
-  if (cull) { const b = new THREE.Box3(); let ms = 1; for (const o of pts) { b.expandByPoint(p.set(o.x, o.y, o.z)); ms = Math.max(ms, o.s * (o.sy ?? 1)); } sphere = b.getBoundingSphere(new THREE.Sphere()); sphere.radius += 15 * ms; }
+  const compose = i => { const o = pts[i]; q.setFromAxisAngle(up, o.ry); if (o.tilt) q.multiply(new Q().setFromEuler(new E(o.tilt[0], 0, o.tilt[1]))); const vs = o.s * (o.vs ?? 1); s.set(vs, vs * (o.sy ?? 1), vs); p.set(o.x, o.y, o.z); return m.compose(p, q, s); };
+  if (cull) { const b = new THREE.Box3(); let ms = 1; for (const o of pts) { b.expandByPoint(p.set(o.x, o.y, o.z)); ms = Math.max(ms, o.s * (o.vs ?? 1) * (o.sy ?? 1)); } sphere = b.getBoundingSphere(new THREE.Sphere()); sphere.radius += 20 * ms; }
   const place = im => { if (sphere) { im.boundingSphere = sphere; im.frustumCulled = true; } else im.frustumCulled = false; g.add(im); };
-  for (const part of K.parts) {
-    const kind = part.kind || 'toon', mat = vegMaterial(kind, K.sway, part.color ?? 0xffffff);
+  for (const part of fused(K)) {
+    const kind = part.kind || 'toon', mat = vegMaterial(kind, K.sway, part.color ?? 0xffffff, out);
     const im = new THREE.InstancedMesh(part.geo, mat, n);
     if (!shared) { for (let i = 0; i < n; i++) im.setMatrixAt(i, compose(i)); shared = im.instanceMatrix; } else im.instanceMatrix = shared;
     if (part.tint) { for (let i = 0; i < n; i++) im.setColorAt(i, pts[i].c || tmpC.set(0xffffff)); im.instanceColor.needsUpdate = true; tinted.push(im); }
     im.castShadow = K.shadow !== false && shadow && kind !== 'glow'; im.receiveShadow = kind !== 'glow';
     place(im);
-    if (part.outline) { const ol = new THREE.InstancedMesh(outlineGeo(part.geo), vegOutline(K.sway), n); ol.userData.outline = true; ol.instanceMatrix = shared; place(ol); }
+    if (part.ink) { const ol = new THREE.InstancedMesh(part.ink, vegOutline(K.sway, .07, out), n); ol.userData.outline = true; ol.instanceMatrix = shared; place(ol); }
   }
   g.userData = {
     hide(i) { ZERO.toArray(shared.array, i * 16); shared.needsUpdate = true; },

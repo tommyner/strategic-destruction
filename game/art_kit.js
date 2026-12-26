@@ -14,8 +14,27 @@ export const MAT = {
 };
 export class Kit {
   constructor(par, f) { this.par = par; this.f = f; this.bins = new Map(); for (const c of Object.keys(MAT[f])) this[c] = (geo, ...p) => { let b = this.bins.get(c); if (!b) this.bins.set(c, b = []); b.push([geo, ...p]); return this; }; }
+  // plate that lies on the parts already in this kit: rays from o along d find the surface, so windows, slits and stripes follow walls, drums and horns. w across, h along q.up (default y)
+  on(c, o, d, w, h, q = {}) { const l = []; for (const b of this.bins.values()) for (const e of b) l.push(e.tr ??= trisOf(e)); const g = flush(l, o, d, w, h, q); if (g) this[c](g); return this; }
   end() { const out = {}; for (const [c, it] of this.bins) out[c] = P(this.par, merge(it), MAT[this.f][c]()); this.bins.clear(); return out; }
 }
+// ---- flush plates: see Kit.on; flush() works on lists from trisOf, onto() on the meshes of a finished group ----
+const fA = new THREE.Vector3(), fB = new THREE.Vector3(), fC = new THREE.Vector3(), fH = new THREE.Vector3();
+function trisOf([geo, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0], m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1))) {
+  const p = geo.attributes.position, ix = geo.index, n = ix ? ix.count : p.count, box = new THREE.Box3(), a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { fA.fromBufferAttribute(p, ix ? ix.getX(i) : i).applyMatrix4(m).toArray(a, i * 3); box.expandByPoint(fA); } return {a, box}; }
+export function flush(list, o, d, w, h, q = {}) {
+  const D = new THREE.Vector3(...d).normalize(), U = new THREE.Vector3(...(q.up || (Math.abs(D.y) > .9 ? [0, 0, 1] : [0, 1, 0]))); U.addScaledVector(D, -U.dot(D)).normalize(); const R = new THREE.Vector3().crossVectors(D, U), O = new THREE.Vector3(...o), t = q.t ?? .05, ray = new THREE.Ray();
+  const hit = (u, v) => { ray.origin.copy(O).addScaledVector(R, u).addScaledVector(U, v); ray.direction.copy(D); let b = null; for (const {a, box} of list) { if (!ray.intersectsBox(box)) continue; for (let i = 0; i < a.length; i += 9) if (ray.intersectTriangle(fA.fromArray(a, i), fB.fromArray(a, i + 3), fC.fromArray(a, i + 6), false, fH)) { const l = fH.distanceTo(ray.origin); if (!b || l < b.l) { const n = fB.sub(fA).cross(fC.sub(fA)).normalize().clone(); if (n.dot(D) > 0) n.negate(); b = {l, p: fH.clone(), n}; } } } return b; };
+  const grid = (nx, ny) => { const g = []; for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const k = hit((i / nx - .5) * w, (j / ny - .5) * h); if (!k || -k.n.dot(D) < .2) return null; g.push(k); } for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const k = g[j * (nx + 1) + i], a = i && g[j * (nx + 1) + i - 1], b = j && g[(j - 1) * (nx + 1) + i]; if (a && Math.abs(a.l - k.l) > w / nx * 1.6 + .02 || b && Math.abs(b.l - k.l) > h / ny * 1.6 + .02) return null; } return g; };
+  let G5 = null; for (let i = 0; i < 9 && !(G5 = grid(4, 4)); i++) { w *= .9; h *= .9; } if (!G5) { globalThis.__flush?.(o, d); return null; }
+  const at = (i, j) => G5[j * 5 + i].l, bent = f => { for (let k = 0; k < 5; k++) { const a = f(0, k), b = f(4, k); for (let i = 1; i < 4; i++) if (Math.abs(f(i, k) - a - (b - a) * i / 4) > t * .3) return true; } return false; }, nx = q.n?.[0] ?? (bent(at) ? 5 : 1), ny = q.n?.[1] ?? (bent((i, k) => at(k, i)) ? 6 : 1), g = grid(nx, ny); if (!g) return null;
+  const pos = [], P = (i, j, k) => { const e = g[j * (nx + 1) + i]; return fA.copy(e.p).addScaledVector(e.n, k ? t : -.03).toArray(); }, quad = (a, b, c, e) => pos.push(...a, ...c, ...b, ...a, ...e, ...c);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) quad(P(i, j, 1), P(i, j + 1, 1), P(i + 1, j + 1, 1), P(i + 1, j, 1));
+  for (let i = 0; i < nx; i++) { quad(P(i, 0, 0), P(i, 0, 1), P(i + 1, 0, 1), P(i + 1, 0, 0)); quad(P(i + 1, ny, 0), P(i + 1, ny, 1), P(i, ny, 1), P(i, ny, 0)); } for (let j = 0; j < ny; j++) { quad(P(0, j + 1, 0), P(0, j + 1, 1), P(0, j, 1), P(0, j, 0)); quad(P(nx, j, 0), P(nx, j, 1), P(nx, j + 1, 1), P(nx, j + 1, 0)); }
+  const m = new THREE.BufferGeometry(); m.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); m.computeVertexNormals(); return m;
+}
+// flush plate on the finished meshes of a group (its own space): geometry to hand to P(), or null
+export function onto(root, o, d, w, h, q) { root.updateWorldMatrix(true, true); const inv = root.matrixWorld.clone().invert(), l = []; root.traverse(m => { if (m.isMesh && !m.material.isShaderMaterial && !m.material.transparent) l.push(trisOf([m.geometry], inv.clone().multiply(m.matrixWorld))); }); return flush(l, o, d, w, h, q); }
 // child group with its own kit: sub(parent, f, x, y, z, k => ..., rx) -> group
 export function sub(par, f, x, y, z, fn, rx = 0, ry = 0, rz = 0) { const g = G(); g.position.set(x, y, z); g.rotation.set(rx, ry, rz); par.add(g); const k = new Kit(g, f); fn(k, g); k.end(); return g; }
 export const mir = fn => { fn(-1); fn(1); };

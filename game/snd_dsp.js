@@ -1,4 +1,4 @@
-// Sound synthesis kit for Steel Horizon: pure functions that render every sample of the game (no Web Audio, no files), so the
+// Sound synthesis kit for Strategic Destruction: pure functions that render every sample of the game (no Web Audio, no files), so the
 // same code runs in the page, in snd_worker.js and in node for measurements. Owned by the sound designer.
 // BANK lists all sounds; bakeSamples(key, sampleRate, variant) renders one. Playback and mixing live in fx_sound.js.
 

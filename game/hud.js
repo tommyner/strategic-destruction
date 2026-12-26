@@ -1,4 +1,4 @@
-// Steel Horizon in-game HUD. Owned by the UI agent.
+// Strategic Destruction in-game HUD. Owned by the UI agent.
 // Framework-free DOM overlay: createHUD(root, styleId, opts) puts an absolutely positioned layer over `root`
 // (any container that holds the game canvas). Only panels take pointer events; the battlefield stays clickable.
 // API (SPEC.md): setResources, setSelection, setBuildMenu, setMinimap, message, setTime, setOrders, destroy.
@@ -19,36 +19,33 @@ import {infoOf, shortName} from './ui_info.js';
 import {ORDERS as OK, GLOBAL as GK, buildKeys, keyOf, label as keyLabel} from './keys.js';
 
 export const STYLES = [
-  {id: 'console', name: 'Iron console', blurb: 'One solid steel console: a build panel with large pictures of every unit and building, the minimap bolted to its foot and a supply rail across the top. The rest of the screen is battlefield.'},
   {id: 'classic', name: 'Classic sidebar', blurb: 'One command column on the left with the minimap on top, orders and the build grid below, and a resource strip across the top. Bevelled gunmetal with amber readouts.'},
-  {id: 'modern', name: 'Clean modern', blurb: 'Floating frosted-glass cards and thin type. Selection, orders and builds share one bottom-centre command card so the battlefield stays open.'},
-  {id: 'tactical', name: 'Military tactical', blurb: 'Olive drab and khaki field kit: stencil capitals, hard edges, segmented gauges, map grid references and a full-width command strip.'},
-  {id: 'holo', name: 'Sci-fi holographic', blurb: 'Dark translucent glass with glowing edge lines, cut corners, drifting scanlines and a radar sweep. Build column on the right, glow follows the faction.'},
-  {id: 'cartoon', name: 'Cartoon chunky', blurb: 'Made to match the cel-shaded units: thick ink outlines, big rounded buttons, bright colours and hard drop shadows.'}
+  {id: 'modern', name: 'Clean modern', blurb: 'Floating frosted-glass cards and thin type. Selection, orders and builds share one bottom-centre command card so the battlefield stays open.'}
 ];
 
 // which block goes in which dock, per style (docks are positioned by ui_styles.js)
 const LAYOUT = {
-  console: {tr: ['res', 'env', 'menu'], panel: ['sel', 'ord', 'build'], foot: ['mini'], feed: ['feed']},
   classic: {top: ['menu', 'res', 'env'], side: ['mini', 'sel', 'ord', 'build'], feed: ['feed']},
-  modern: {top: ['res'], tr: ['env', 'menu'], bl: ['mini'], cmd: ['sel', 'ord', 'build'], feed: ['feed']},
-  tactical: {top: ['menu', 'res', 'env'], strip: ['sel', 'ord', 'build', 'mini'], feed: ['feed']},
-  holo: {tl: ['res'], tr: ['env', 'menu'], bl: ['sel', 'ord'], right: ['build', 'mini'], feed: ['feed']},
-  cartoon: {tl: ['res'], tr: ['env', 'menu'], bl: ['mini'], bottom: ['build'], br: ['sel', 'ord'], feed: ['feed']}
+  modern: {top: ['res'], tr: ['env', 'menu'], bl: ['mini'], cmd: ['sel', 'ord', 'build'], feed: ['feed']}
 };
-const HEAD = { // panel headings (styles that show them use [data-h])
-  classic: {}, console: {},
-  tactical: {sel: 'Unit status', ord: 'Orders', build: 'Construction', mini: 'Map grid', feed: 'Signals log'},
-  holo: {sel: 'Selection', ord: 'Command', build: 'Fabrication', mini: 'Tactical scan', feed: 'Comms'},
-  modern: {}, cartoon: {sel: 'Selected', ord: 'Orders', build: 'Build'}
-};
-// the console replaced the old default: a stored 'classic' from before was hardly ever a choice, so it moves over once
-try { const o = JSON.parse(localStorage.getItem('sh-setup') || 'null'); if (!localStorage.getItem('sh-hud2')) { localStorage.setItem('sh-hud2', '1'); if (o?.hud === 'classic') localStorage.setItem('sh-setup', JSON.stringify({...o, hud: 'console'})); } } catch (e) { /* no storage */ }
+// the build menu in groups: by kind of building or unit, or by tier when the player prefers that. The choice stays on this device
+const KINDS = ['Metal', 'Energy', 'Storage', 'Land', 'Air', 'Sea', 'Builders', 'Main force', 'Guns', 'Long range', 'Artillery', 'Anti-air', 'Against ships', 'Missiles', 'Walls', 'Shields', 'Radar', 'Sonar', 'Jamming', 'Satellites', 'Support'];
+function kindOf(id, d, cat) {
+  if (!d) return 'Support'; const w = d.weapons || [], far = Math.max(0, ...w.map(q => q.range || 0));
+  if (d.kind === 'unit') return d.builder ? 'Builders' : d.group === 'artillery' || /artillery/.test(id) ? 'Artillery' : !w.length || /^(radar|sonar|jammer)_/.test(id) ? 'Support' : w.some(q => q.air) && !w.some(q => q.ground || q.sea) && !d.air ? 'Anti-air' : 'Main force';
+  if (cat === 'eco') return d.extractor || d.converter ? 'Metal' : d.income?.e > 0 || d.solar || d.wind || d.tidal ? 'Energy' : 'Storage';
+  if (cat === 'fac') return /airfield|seaplane/.test(id) ? 'Air' : /naval|sub_yard/.test(id) ? 'Sea' : 'Land';
+  if (cat === 'sen') return /jammer/.test(id) ? 'Jamming' : /satellite|orbital/.test(id) ? 'Satellites' : /sonar/.test(id) ? 'Sonar' : 'Radar';
+  if (/mine|wall/.test(id)) return 'Walls'; if (d.shield || d.antiMissile || /air_pad/.test(id)) return 'Shields'; if (/silo/.test(id)) return 'Missiles';
+  if (/torpedo|depth|coastal/.test(id)) return 'Against ships'; if (w.length && !w.some(q => q.ground)) return 'Anti-air'; return far > 520 || /howitzer|artillery|mortar/.test(id) ? 'Long range' : 'Guns';
+}
+const view = {by: 'kind', tier: 0}; try { const o = JSON.parse(localStorage.getItem('sh-build') || '{}'); if (o.by === 'tier') view.by = 'tier'; } catch (e) { /* no storage */ }
+const HEAD = {};
 const TABS = [['eco', 'Economy', 'Eco'], ['fac', 'Factories', 'Fact'], ['def', 'Defence', 'Def'], ['sen', 'Sensors', 'Sens']];
-const PAGED = {console: 3}; // styles that show the build menu in pages, with the number of columns
+const PAGED = {}; // styles that show the build menu in pages, with the number of columns
 export const FACTIONS = {
-  a: {name: 'Arganium', acc: '#4f7fc4', glow: '#7fe6ff', hi: '#d8dee6', dark: '#2c3340'},
-  v: {name: 'Cavexlion', acc: '#c63c3c', glow: '#ff7a2e', hi: '#e9c46a', dark: '#34343c'}
+  a: {name: 'Argan', acc: '#4f7fc4', glow: '#7fe6ff', hi: '#d8dee6', dark: '#2c3340'},
+  v: {name: 'Cavex', acc: '#c63c3c', glow: '#ff7a2e', hi: '#e9c46a', dark: '#34343c'}
 };
 export const DEFAULT_ORDERS = [
   {id: 'move', label: 'Move', key: OK.move[1]}, {id: 'attack', label: 'Attack', key: OK.attack[1]}, {id: 'patrol', label: 'Patrol', key: OK.patrol[1]},
@@ -70,11 +67,11 @@ function injectCSS() {
   const s = document.createElement('style'); s.id = 'shh-css'; s.textContent = CSS; document.head.appendChild(s);
 }
 
-export function createHUD(root, styleId = 'console', opts = {}) {
+export function createHUD(root, styleId = 'classic', opts = {}) {
   injectCSS();
   if (getComputedStyle(root).position === 'static') root.style.position = 'relative';
   const id = ++uid, t0 = performance.now();
-  const S = {style: LAYOUT[styleId] ? styleId : 'console', faction: opts.faction || 'a', res: null, sel: [], selPick: null, selSig: null, selNote: '', alerts: [], buildHtml: null, ordHtml: null, qHtml: null, scroll: {}, page: {}, accent: null,
+  const S = {style: LAYOUT[styleId] ? styleId : 'classic', faction: opts.faction || 'a', res: null, sel: [], selPick: null, selSig: null, selNote: '', alerts: [], buildHtml: null, ordHtml: null, qHtml: null, scroll: {}, page: {}, accent: null,
     build: [], buildPick: null, tab: 'eco', orders: DEFAULT_ORDERS.map(o => ({...o})), orderPick: null, time: null, feed: [],
     about: (() => { try { return localStorage.getItem('sh-about2') === 'on'; } catch (e) { return false; } })(), peek: false, draw: null, mmFns: opts.onMinimap ? [opts.onMinimap] : [], menuOpen: false};
   const el = document.createElement('div'); el.className = 'shh';
@@ -82,8 +79,11 @@ export function createHUD(root, styleId = 'console', opts = {}) {
   // ---------- pictures ----------
   const own = !opts.portraits, pics = opts.portraits || (opts.renderer && opts.bank ? createPortraits({renderer: opts.renderer, bank: opts.bank}) : null);
   const facOf = u => FACTIONS[u.faction] ? u.faction : Object.keys(FACTIONS).find(k => (u.sub || '').includes(FACTIONS[k].name)) || S.faction;
-  const pic = (id, f = S.faction, icon) => `<span class="pi" data-pic="${esc(id)}|${f}">${svg(icon || iconFor(id))}</span>`;
-  const putPic = (n, url) => { const i = new Image(); i.alt = ''; i.draggable = false; i.src = url; n.replaceChildren(i); n.classList.add('ok'); };
+  const kept = new Map(); // decoded pictures stay in memory: a rebuilt button shows its picture in the same frame
+  const keep = url => { if (!kept.has(url)) { const i = new Image(); i.src = url; i.decode?.().catch(() => {}); kept.set(url, i); if (kept.size > 400) kept.delete(kept.keys().next().value); } return url; };
+  const pic = (id, f = S.faction, icon) => { const u = pics?.get(id, f); return u ? `<span class="pi ok" data-pic="${esc(id)}|${f}"><img alt="" draggable="false" decoding="sync" src="${keep(u)}"></span>` : pic0(id, f, icon); };
+  const pic0 = (id, f, icon) => `<span class="pi" data-pic="${esc(id)}|${f}">${svg(icon || iconFor(id))}</span>`;
+  const putPic = (n, url) => { const i = new Image(); i.alt = ''; i.draggable = false; i.decoding = 'sync'; i.src = keep(url); n.replaceChildren(i); n.classList.add('ok'); };
   function fillPics(box) { if (pics && box) for (const n of [...box.querySelectorAll('[data-pic]:not(.ok)')].reverse()) { const [id, f] = n.dataset.pic.split('|'), u = pics.get(id, f); if (u) putPic(n, u); } } // the last one asked for is drawn first
   const offPics = pics?.onReady((id, f, url) => { for (const n of el.querySelectorAll(`[data-pic="${id}|${f}"]`)) putPic(n, url); });
 
@@ -140,9 +140,10 @@ export function createHUD(root, styleId = 'console', opts = {}) {
     },
     build() {
       const d = document.createElement('div'); d.className = 'pn b-build';
-      d.innerHTML = `<div class="tabs" role="tablist">${TABS.map(([k, n, sn]) => `<button role="tab" data-k="${k}" title="${n}"><span class="tn">${n}</span><span class="ts">${sn}</span><span class="tc"></span></button>`).join('')}</div><div class="bwrap"><div class="bgrid"></div><button class="bmore up" tabindex="-1" aria-label="Scroll up">${svg('chevron')}</button><button class="bmore dn" tabindex="-1" aria-label="Show more">${svg('chevron')}</button></div><div class="bf"><span class="bft"></span><span class="bpg"></span></div><div class="bq" hidden></div>`;
+      d.innerHTML = `<div class="tabs" role="tablist">${TABS.map(([k, n, sn]) => `<button role="tab" data-k="${k}" title="${n}"><span class="tn">${n}</span><span class="ts">${sn}</span><span class="tc"></span></button>`).join('')}</div><div class="tf" role="group" aria-label="Tiers" hidden></div><div class="bwrap"><div class="bgrid"></div><button class="bmore up" tabindex="-1" aria-label="Scroll up">${svg('chevron')}</button><button class="bmore dn" tabindex="-1" aria-label="Show more">${svg('chevron')}</button></div><div class="bf"><span class="bft"></span><span class="bpg"></span></div><div class="bq" hidden></div>`;
       // a click on the open tab turns the page (so does Tab after B when there is only one tab)
       d.querySelector('.tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.k === S.tab) turnPage(1, true); S.tab = b.dataset.k; renderBuild(); };
+      d.querySelector('.tf').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.t) view.tier = +b.dataset.t; else { view.by = view.by === 'tier' ? 'kind' : 'tier'; try { localStorage.setItem('sh-build', JSON.stringify({by: view.by})); } catch (err) { /* no storage */ } } S.scroll[S.tab] = 0; S.page[S.tab] = 0; b.blur(); renderBuild(); };
       d.querySelector('.bpg').onclick = e => { const b = e.target.closest('button'); if (b) { S.page[S.tab] = +b.dataset.p; renderBuild(); } };
       d.querySelector('.bwrap').addEventListener('wheel', e => { if (PAGED[S.style]) { e.preventDefault(); const n = performance.now(); if (n - (S.wheelT || 0) > 160) { S.wheelT = n; turnPage(e.deltaY > 0 ? 1 : -1); } } }, {passive: false});
       d.querySelector('.bq').onclick = e => { const b = e.target.closest('[data-q]'); if (b) pickBuild(b.dataset.q, e, true); };
@@ -187,7 +188,7 @@ export function createHUD(root, styleId = 'console', opts = {}) {
   }
   function toggleMenu(v = !S.menuOpen) {
     S.menuOpen = v; const dd = R.menu?.querySelector('.mdrop'); if (dd) dd.hidden = !v; if (R.scrim) R.scrim.hidden = !v;
-    R.menu?.classList.toggle('open', v);
+    R.menu?.classList.toggle('open', v); el.classList.toggle('menu-open', v);
   }
 
   // ---------- resources ----------
@@ -196,10 +197,10 @@ export function createHUD(root, styleId = 'console', opts = {}) {
     for (const k of ['m', 'e']) {
       const n = R.resEls[k], cur = r[k] || 0, max = r[k + 'Max'] || 1, inc = r[k + 'In'] || 0, out = r[k + 'Out'] || 0, f = Math.max(0, Math.min(1, cur / max)), net = inc - out;
       n.querySelector('.fill').style.width = (f * 100).toFixed(1) + '%';
-      n.querySelector('.rs').textContent = fmt(cur); n.querySelector('.rmx').textContent = ' / ' + fmt(max);
+      n.querySelector('.rs').textContent = max >= 9e6 ? '∞' : fmt(cur); n.querySelector('.rmx').textContent = max >= 9e6 ? '' : ' / ' + fmt(max);
       n.querySelector('.in').textContent = '+' + fmtR(inc); n.querySelector('.out').textContent = out < .05 ? '0' : '−' + fmtR(out);
       const st = f < .03 && net < 0 ? 'stall' : f < .15 && net < 0 ? 'low' : f > .985 && net > 0 ? 'full' : '';
-      if (n.dataset.st !== st) { n.dataset.st = st; n.querySelector('.rw').textContent = st === 'stall' ? (k === 'm' ? 'Out of metal' : 'Out of energy') : st === 'low' ? 'Running low' : st === 'full' ? 'Storage full' : ''; }
+      if (n.dataset.st !== st) { n.dataset.st = st; n.querySelector('.rw').textContent = st === 'stall' ? (k === 'm' ? 'Out of metal' : 'Out of energy') : st === 'low' ? 'Running low' : st === 'full' && max < 9e6 ? 'Storage full' : ''; }
       n.title = `${k === 'm' ? 'Metal' : 'Energy'}: ${fmt(cur)} of ${fmt(max)} stored, +${fmtR(inc)} income, −${fmtR(out)} use per second${st === 'stall' ? '. Building and production are slower' : st === 'full' ? '. Storage is full, new income is lost' : ''}`;
     }
   }
@@ -237,7 +238,7 @@ export function createHUD(root, styleId = 'console', opts = {}) {
         const u = list[0], v = Math.max(0, Math.min(3, u.vet || 0));
         box.innerHTML = `<div class="card"><div class="cp">${pic(u.id, facOf(u), u.icon)}${tierB(u.tier)}${badge(u.state)}<button class="ib" title="Keep the description open" aria-label="What it does">i</button></div>
           <div class="cd"><b class="cn">${esc(u.label || u.id)}</b><span class="cs">${esc(u.sub || (FACTIONS[u.faction || S.faction]?.name || ''))}</span>
-          ${u.noVet ? '' : `<div class="vet" title="Veterancy ${v} of 3">${[0, 1, 2].map(i => `<i class="${i < v ? 'on' : ''}">${svg(S.style === 'cartoon' ? 'star' : 'chevron')}</i>`).join('')}<em>${['Recruit', 'Veteran', 'Elite', 'Ace'][v]}</em></div>`}
+          ${u.noVet ? '' : `<div class="vet" title="Veterancy ${v} of 3">${[0, 1, 2].map(i => `<i class="${i < v ? 'on' : ''}">${svg('chevron')}</i>`).join('')}<em>${['Recruit', 'Veteran', 'Elite', 'Ace'][v]}</em></div>`}
           <div class="hp"><i></i></div><span class="hpn"></span><span class="cx"></span>${u.progress != null ? '<div class="pg"><i></i><b></b></div>' : ''}</div></div>`;
       } else {
         box.innerHTML = `<div class="mh"><b>${list.length} selected</b><span>${esc(S.selNote || `${groups.length} type${groups.length > 1 ? 's' : ''}`)}</span></div><div class="mg">${groups.map(g =>
@@ -299,6 +300,11 @@ export function createHUD(root, styleId = 'console', opts = {}) {
   // ---------- build ----------
   const bkeys = () => buildKeys(S.orders.map(o => (o.key || '').toUpperCase()).filter(Boolean)); // keys of the buttons on the page, in their order
   function itemsOf(cat) { return S.build.filter(it => (it.cat || catOf(it.id)) === cat); }
+  // in the order of the groups; inside a group by tier, then as the builder lists them. Every item gets g, the name of its group
+  function sorted(L, cat) {
+    const q = L.map((it, i) => ({it, i, g: view.by === 'tier' ? it.tier || 1 : KINDS.indexOf(it.g = kindOf(it.id, infoOf(it.id, S.faction)?.d, cat))}));
+    if (view.by === 'tier') for (const o of q) o.it.g = 'Tier ' + (o.it.tier || 1); return q.sort((a, b) => a.g - b.g || (a.it.tier || 1) - (b.it.tier || 1) || a.i - b.i).map(o => o.it);
+  }
   // how many buttons fit on one page (paged styles only)
   function pageSize() {
     const cols = PAGED[S.style], w = R.build?.querySelector('.bwrap'); if (!cols || !w) return 999; const fs = parseFloat(el.style.fontSize) || 13, gap = fs * .3, h = w.clientHeight - fs * .5 - 1;
@@ -313,13 +319,15 @@ export function createHUD(root, styleId = 'console', opts = {}) {
       b.classList.toggle('on', k === S.tab && n.length > 0); b.setAttribute('aria-selected', k === S.tab); if (b.disabled !== !n.length) b.disabled = !n.length;
       const c = b.querySelector('.tc'), t = qn ? String(qn) : ''; if (c.textContent !== t) c.textContent = t;
     });
-    const all = itemsOf(S.tab), per = S.per = pageSize(), pages = Math.max(1, Math.ceil(all.length / per)), pg = S.page[S.tab] = Math.min(S.page[S.tab] || 0, pages - 1), items = all.slice(pg * per, pg * per + per);
+    const base = itemsOf(S.tab), tiers = [...new Set(base.map(it => it.tier || 1))].sort(), only = tiers.includes(view.tier) ? view.tier : 0, all = sorted(base, S.tab).filter(it => !only || (it.tier || 1) === only), heads = new Set(all.map(it => it.g)).size > 1;
+    { const n = R.build.querySelector('.tf'), h = tiers.length < 2 ? '' : `<button data-t="0" aria-pressed="${!only}" title="Show every tier">All</button>${tiers.map(t => `<button data-t="${t}" class="t${t}" aria-pressed="${only === t}" title="Show only tier ${t}">T${t}</button>`).join('')}<button data-by class="by" aria-pressed="${view.by === 'tier'}" title="Sort the list by tier or by kind">${view.by === 'tier' ? 'By tier' : 'By kind'}</button>`; if (n.dataset.h !== h) { n.dataset.h = h; n.innerHTML = h; n.hidden = !h; } }
+    const per = S.per = pageSize(), pages = Math.max(1, Math.ceil(all.length / per)), pg = S.page[S.tab] = Math.min(S.page[S.tab] || 0, pages - 1), items = all.slice(pg * per, pg * per + per);
     const ks = bkeys(), html = items.map((it, i) => {
       const c = costOf(it.cost);
-      return `<button class="bi${it.locked ? ' lk' : ''}" data-id="${esc(it.id)}" data-i="${i}" aria-label="${esc(it.label)}, ${fmt(c.m)} metal, ${fmt(c.e)} energy${it.locked ? ' (locked)' : ''}">
+      const first = heads && it.g !== items[i - 1]?.g; return `${first ? `<div class="bg1"><h4 class="bh">${esc(it.g)}</h4>` : ''}<button class="bi${it.locked ? ' lk' : ''}" data-id="${esc(it.id)}" data-i="${i}" aria-label="${esc(it.label)}, ${fmt(c.m)} metal, ${fmt(c.e)} energy${it.locked ? ' (locked)' : ''}">
         <span class="bic">${pic(it.id, S.faction, it.icon)}<i class="bsw"></i></span>${tierB(it.tier)}<kbd>${esc(ks[i] ? keyLabel(ks[i]) : '')}</kbd>
         <span class="bl">${esc(shortName(it.id, it.label))}</span><span class="bc"><span class="cm">${fmtS(c.m)}</span><span class="ce">${fmtS(c.e)}</span></span>
-        <span class="qn" hidden></span>${it.locked ? `<span class="lki">${svg('lock')}<em>Needs tier ${it.tier || ''}</em></span>` : ''}</button>`;
+        <span class="qn" hidden></span>${it.locked ? `<span class="lki">${svg('lock')}<em>Needs tier ${it.tier || ''}</em></span>` : ''}</button>${first ? '</div>' : ''}`;
     }).join('') || `<div class="empty">${svg('builder')}<b>Nothing to build here</b><span>Select a builder or a factory</span><ul><li><kbd>${GK.home[1]}</kbd>${GK.home[0]}</li><li><kbd>${GK.idle[1]}</kbd>${GK.idle[0]}</li></ul></div>`;
     const g = R.build.querySelector('.bgrid'), key = S.tab + '|' + pg + '|' + S.faction + '|' + html;
     // only touch the page when something changed, so hovering and clicking survive frequent updates
@@ -487,6 +495,7 @@ export function createHUD(root, styleId = 'console', opts = {}) {
     setStyle(sid) { if (!LAYOUT[sid] || sid === S.style) return; S.style = sid; hideTip(); mount(); },
     setFaction(f) { if (!FACTIONS[f]) return; S.faction = f; el.dataset.f = f; applyFaction(); S.selSig = S.qHtml = null; renderSel(); renderQueue(); renderBuild(); },
     setAccent(a) { S.accent = a || null; applyFaction(); },
+    preload: (list, onStep) => pics?.preload ? pics.preload(list, onStep) : Promise.resolve(),
     repaint() { pics?.refresh(); }, get pictures() { return pics?.stats() || null; },
     get style() { return S.style; }, get faction() { return S.faction; },
     destroy() { cancelAnimationFrame(raf); ro.disconnect(); removeEventListener('keydown', onKey); removeEventListener('pointerup', onFree); removeEventListener('pointercancel', onFree); offPics?.(); if (own) pics?.dispose(); el.remove(); }

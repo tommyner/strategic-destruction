@@ -68,7 +68,7 @@ export function adv_metal_maker() {
     claw(g, [[4.4, h, .8, .7], [5.2, h + 2.2, .65, .5], [4.6, h + 4.6, .4, .4], [3.5, h + 5.7, .12, .16]], a, M());
     beam(g, V(s * 1.1, h + .6, c * 1.1), V(s * 2.5, h + .6, c * 2.5), .5, .6, D());
   }, PI);
-  const halo = G(); halo.position.y = h + 5.5; g.add(halo); P(halo, tor(2.3, .15, 6), AU(), 0, 0, 0, PI / 2); P(halo, tor(2.05, .07, 36), core, 0, 0, 0, PI / 2);
+  const halo = G(); halo.position.y = h + 5.5; g.add(halo); P(halo, tor(2.3, .15, 6), AU(), 0, 0, 0, PI / 2); P(halo, tor(2.05, .07, 36), core, 0, 0, 0, PI / 2); for (let i = 0; i < 3; i++) P(halo, cyl(.08, .08, 4.5, 6), GR(), 0, 0, 0, 0, i * PI / 3, PI / 2);
   P(g, loft([{z: 1.2, w: 1.5, h: .5, n: 4}, {z: 5.0, w: 1.5, h: .5, n: 4}], 18), D(), 0, h + .3);
   const ig = loft([{z: -.32, w: .85, h: .34, n: 5, tt: .35}, {z: .32, w: .85, h: .34, n: 5, tt: .35}], 16), belt = []; for (let i = 0; i < 3; i++) belt.push(P(g, ig, i ? AU() : core, 0, h + .72, 2 + i));
   ingots(g, 2.4, h, 3.0, .5, 2);
@@ -90,7 +90,7 @@ export function adv_wind_turbine() {
   P(yaw, wing([[.4, -.9], [2.6, -2.9], [2.6, -3.5], [.3, -2.3]], .16).rotateZ(PI / 2), GR());
   const duct = lathe([[2.2, -.6], [2.45, -.45], [2.5, .25], [2.32, .6], [2.14, .5], [2.12, -.5]], 36), lit = tor(2.33, .06, 40), pod = loft([{z: -1.1, w: .2, h: .2}, {z: -.5, w: .8, h: .8}, {z: .35, w: .7, h: .7}], 18), spin = lathe([[0, 0], [.36, 0], [.28, .4], [0, .7]], 14), bl = wing([[-.14, .25], [-.4, 1.1], [-.3, 2.02], [.24, 2.02], [.32, 1.0], [.14, .25]], .09), strut = cyl(.08, .08, 2.0, 6), rotors = [];
   ring(3, (a, s, c, i) => {
-    const x = s * 2.95, y = c * 2.95;
+    const x = s * 2.42, y = c * 2.42; // the outermost point stays inside the 10 m plot
     P(yaw, duct, i ? GR() : M(), x, y, .4, PI / 2); P(yaw, lit, GL(), x, y, 1.0); P(yaw, pod, GR(), x, y, .4); beam(yaw, V(s * .3, c * .3, 0), V(s * .85, c * .85, .1), .8, .5, AU());
     ring(3, (b, bs, bc) => P(yaw, strut, D(), x + bs * 1.25, y + bc * 1.25, .05, 0, 0, -b), a);
     const rt = G(); rt.position.set(x, y, .75); yaw.add(rt); rotors.push(rt); P(rt, spin, AU(), 0, 0, 0, PI / 2);

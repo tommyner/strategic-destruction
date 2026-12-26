@@ -1,7 +1,8 @@
-// Steel Horizon desktop shell: serves the bundled game files to one window. No network access.
+// Strategic Destruction desktop shell: serves the bundled game files to one window. No network access.
 const {app, BrowserWindow, Menu, protocol, session} = require('electron'), path = require('path'), fs = require('fs');
 const ROOT = path.join(__dirname, 'site'), TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png'};
 protocol.registerSchemesAsPrivileged([{scheme: 'game', privileges: {standard: true, secure: true, supportFetchAPI: true}}]);
+app.setPath('userData', path.join(app.getPath('appData'), 'Steel Horizon')); // the folder of the first versions: settings and colours stay after the change of name
 app.commandLine.appendSwitch('force_high_performance_gpu');
 if (!app.requestSingleInstanceLock()) app.quit();
 app.whenReady().then(() => {
@@ -13,7 +14,7 @@ app.whenReady().then(() => {
   session.defaultSession.webRequest.onBeforeRequest((d, cb) => cb({cancel: /^(https?|wss?|ftp):/.test(d.url)}));
   session.defaultSession.setPermissionRequestHandler((_, p, cb) => cb(p === 'fullscreen' || p === 'pointerLock'));
   Menu.setApplicationMenu(null);
-  const w = new BrowserWindow({width: 1600, height: 900, minWidth: 1024, minHeight: 640, show: false, backgroundColor: '#0c1117', title: 'Steel Horizon', autoHideMenuBar: true, webPreferences: {autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false}});
+  const w = new BrowserWindow({width: 1600, height: 900, minWidth: 1024, minHeight: 640, show: false, backgroundColor: '#0c1117', title: 'Strategic Destruction', autoHideMenuBar: true, webPreferences: {autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false}});
   w.once('ready-to-show', () => { w.maximize(); w.show(); });
   w.webContents.setWindowOpenHandler(() => ({action: 'deny'}));
   w.webContents.on('will-navigate', (e, u) => { if (!u.startsWith('game://')) e.preventDefault(); });

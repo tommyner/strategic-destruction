@@ -161,7 +161,7 @@ export const DEFS = [
     h += 18 * sm(.36, .16, hyp(u, v)); h = lerp(h, terrace(h, 5, .8), .6);
     h = lerp(h, -2.5, sm(.09, .04, hyp(u + .45, v - .1))); return lerp(h, -2.5, sm(.09, .04, hyp(u - .45, v + .1)));
   },
-  sandMask: (u, v) => sm(.06, .02, polyDist(u, v, [[-1, .6], [-.4, .5], [.1, .75], [.6, .55], [1, .7]])),
+  sandMask: (u, v) => sm(.06, .02, polyDist(u, v, [[-2.6, .3], [-1.6, .75], [-1, .6], [-.4, .5], [.1, .75], [.6, .55], [1, .7], [1.6, .5], [2.6, .8]])),
   marks: [{t: 'lm_ribs', u: .15, v: .3, h: [2, 40], s: 1.5}],
   pal: pal({grass1: 0xc0b468, grass2: 0xa8a058, dirt: 0xb0905a, sand: 0xdcc490, rock: 0x8a7058, rock2: 0xa08066, seabed: 0x7a8a6a}), lushK: -.15,
   water: water({shallow: 0x6ac0b0, deep: 0x2a6a7a, depth: 3}), shade: {},
@@ -182,7 +182,7 @@ export const DEFS = [
     return max(h, lerp(-8, 12, sm(.1, .085, max(abs(u), abs(v)))));
   },
   marks: [{t: 'lm_dish', u: .45, v: -.4, h: [3, 60], s: 1.5}, {t: 'lm_dish', u: -.45, v: .4, h: [3, 60], s: 1.5}],
-  pal: {grass1: 0x8e99a6, grass2: 0x8e99a6, dirt: 0x8e99a6, sand: 0x8e99a6, rock: 0xa7b0ba, rock2: 0x5d6670, snow: 0xffffff, seabed: 0x46525a, metal: 0x8e99a6, ore: 0xd8b04a, skirtTop: 0x5d6670, skirtBot: 0x2a2e34},
+  pal: {grass1: 0x8e99a6, grass2: 0x8e99a6, dirt: 0x8e99a6, sand: 0x8e99a6, rock: 0xa7b0ba, rock2: 0x4a535d, snow: 0xffffff, seabed: 0x46525a, metal: 0x8e99a6, ore: 0xd8b04a, skirtTop: 0x5d6670, skirtBot: 0x2a2e34},
   water: water({shallow: 0x5ac8c8, deep: 0x1e5a66, foam: 0xd8fff8, depth: 8}), shade: {metalAll: true, rockSlope: .25, lineDark: .3},
   sky: sky({top: 0x2e3440, horizon: 0xd0906a, bottom: 0x4a4440, sunCol: 0xffd0a0, sunEl: .45, sunAz: 2.6, sunInt: 2.2, hemiSky: 0xd8d8e8, hemiGround: 0x5a5048, fogCol: 0xb08a70, fog: [.6, 2.4], clouds: {n: 14, color: 0x9a8a88, y: .18}}),
   veg: [{t: 'pylon', n: 36, sl: .1, c: [0x6a7480, 0x8a6a4a]}, {t: 'tank', n: 26, sl: .08, c: [0xc8ccd0, 0xd8b04a, 0x8a96a4], sc: [.9, 1.3]}, {t: 'scrap', n: 90, sl: .4, c: [0x7a828c, 0x8a6a4a, 0x5d6670]},
@@ -280,6 +280,7 @@ export const DEFS = [
     for (const b of [[[0, -.1], [-.25, .15], [-.5, .45], [-.62, .9]], [[0, -.1], [.05, .25], [-.05, .5], [.02, .9]], [[0, -.1], [.3, .12], [.45, .4], [.62, .9]]]) h = carve(h, polyDist(u, v, b), .03, lerp(-3.2, -1, ford), .05);
     return h - 3 * sm(.62, .72, N.u01(u * 7, v * 7)) * sm(-.2, .3, v);
   },
+  outside: (h, u, v) => carve(h, polyDist(u, v, [[.05, -1.1], [.16, -1.4], [-.06, -1.8], [.1, -2.6]]), .05, -3.4, .06), // the great river comes from afar
   marks: [{t: 'lm_stilts', u: -.12, v: .15, r: .2, h: [-.8, 2.5], wet: 1, s: 1.3}, {t: 'lm_stilts', u: .3, v: .5, r: .2, h: [-.8, 2.5], wet: 1, s: 1.2}],
   pal: pal({grass1: 0x7ac850, grass2: 0x5aa840, dirt: 0x7a6a48, sand: 0xd8c890, seabed: 0x6a7a5a}),
   water: water({shallow: 0x6ac0a8, deep: 0x2a6a8a, depth: 6}), shade: {sandH: 1.2},
@@ -329,6 +330,7 @@ export const DEFS = [
     for (const p of [[[-1, .1], [-.5, .0], [-.1, .2], [.4, .05], [1, .2]], [[.1, -1], [.0, -.5], [.2, -.1]]]) h = carve(h, polyDist(u, v, p), .025, -2, .05);
     return h;
   },
+  outside(h, u, v) { for (const p of [[[-1, .1], [-1.35, .22], [-1.8, .05], [-2.6, .3]], [[1, .2], [1.4, .1], [1.8, .3], [2.6, .15]], [[.1, -1], [.02, -1.4], [.2, -1.9], [.05, -2.6]]]) h = carve(h, polyDist(u, v, p), .025, -2, .05); return h; }, // the streams run on beyond the border
   marks: [{t: 'lm_stones', u: .25, v: .3, r: .25, h: [6, 60], s: 1.4}],
   pal: pal({grass1: 0x8ac458, grass2: 0x6aa648, dirt: 0x8a7458, rock: 0x7a7068, rock2: 0x8e8478}),
   water: water({shallow: 0x6ac8d8, deep: 0x2a6a9a, depth: 4}), shade: {rockSlope: .24, strata: .3},
@@ -346,7 +348,7 @@ export const DEFS = [
     h = lerp(h, terrace(h, 4, .6), .7);
     return lerp(h, -2, sm(.08, .04, hyp(u, v)));
   },
-  sandMask: (u, v) => sm(.05, .015, polyDist(u, v, [[-1, -.3], [-.4, -.1], [0, 0], [.5, .15], [1, .4]])),
+  sandMask: (u, v) => sm(.05, .015, polyDist(u, v, [[-2.6, -.2], [-1.6, -.5], [-1, -.3], [-.4, -.1], [0, 0], [.5, .15], [1, .4], [1.6, .3], [2.6, .7]])),
   marks: [{t: 'lm_hoodoo', u: .2, v: -.15, h: [1, 8], s: 1.5}, {t: 'lm_hoodoo', u: -.25, v: .2, h: [1, 8], s: 1.3}],
   pal: pal({grass1: 0xb0a070, grass2: 0x9a9468, dirt: 0xc89a6a, sand: 0xe0b888, rock: 0xb85a3a, rock2: 0xd8885a, seabed: 0x8a6a4a}), lushK: -.2,
   water: water({shallow: 0x8aa070, deep: 0x4a5a40, depth: 3}), shade: {rockSlope: .22, strata: .32, tone: .68},
@@ -378,6 +380,11 @@ export const DEFS = [
   height(u, v, N, cr) {
     let h = 6 + N.fbm(u * 2, v * 2, 5) * 5;
     for (const [x, z, r] of cr(u, v)) { const d = hyp(u - x, v - z) / r; if (d < 1.6) h += r * N.k * 95 * (d < 1 ? -.55 * (1 - d * d) + .3 * Math.pow(d, 4) : .3 * Math.exp(-(sq((d - 1) / .25)))); }
+    return h;
+  },
+  outside(h, u, v, N) { // more craters all around
+    const c = .34 / N.k, i0 = Math.floor(u / c), j0 = Math.floor(v / c), q = (i, j, s) => { const a = Math.sin(i * 127.1 + j * 311.7 + s * 74.7) * 43758.5453; return a - Math.floor(a); };
+    for (let j = j0 - 1; j <= j0 + 1; j++) for (let i = i0 - 1; i <= i0 + 1; i++) { const r = c * (.12 + .4 * Math.pow(q(i, j, 1), 2)), x = (i + .3 + .4 * q(i, j, 2)) * c, z = (j + .3 + .4 * q(i, j, 3)) * c, d = hyp(u - x, v - z) / r; if (d < 1.6 && max(abs(x), abs(z)) > 1.02 + r * 1.6) h += r * N.k * 95 * (d < 1 ? -.55 * (1 - d * d) + .3 * Math.pow(d, 4) : .3 * Math.exp(-(sq((d - 1) / .25)))); }
     return h;
   },
   marks: [{t: 'lm_lander', u: .15, v: .2, r: .25, h: [2, 20], s: 1.4}],

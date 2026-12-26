@@ -1,4 +1,4 @@
-// Steel Horizon HUD icons. Owned by the UI agent. Original line icons on a 24x24 grid.
+// Strategic Destruction HUD icons. Owned by the UI agent. Original line icons on a 24x24 grid.
 // Strokes use currentColor; class "f" = solid fill, class "s" = soft fill (25%). Stroke width comes from CSS (--icw).
 const I = {
   // resources

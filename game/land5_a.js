@@ -1,8 +1,8 @@
 // Aegis Union land units, round 4: vehicles redesigned so that every tier has its own silhouette from the game camera.
-// Owned by the units agent. All designs are original to Steel Horizon.
+// Owned by the units agent. All designs are original to Strategic Destruction.
 import * as THREE from 'three';
 import {P, G, glass, loft, wing, lathe, cyl, sph, cap, tor, barrel} from './lib.js';
-import {V3, muzzle, gc, at, merged, rod, hazard, vloft, aTracks, aWheels, aHull, aLeg, gait, M, L, D, ME, TR, M2, GL, HL, TL, AMB, dishOn, screen} from './land_a.js';
+import {V3, muzzle, gc, at, merged, rod, hazard, vloft, aTracks, aWheels, aHull, aLeg, gait, M, L, D, ME, TR, M2, GL, HL, TL, AMB, dishOn, glaze} from './land_a.js';
 import {gunHouse, aaMount, headlights, nanoArm, tubes, snorkel} from './land2_a.js';
 
 const both = f => [-1, 1].flatMap(f);
@@ -14,7 +14,7 @@ export function light_tank() {
   const g = G();
   aTracks(g, 6.2, .72, 1.42, .82, 4);
   P(g, loft([{z: -2.7, w: 1.5, h: .9, y: 1.1, n: 3.4}, {z: -2.3, w: 1.95, h: 1.15, y: 1.15, n: 3.4}, {z: .9, w: 1.95, h: 1.15, y: 1.15, n: 3.4}, {z: 2.5, w: 1.6, h: .62, y: .95, n: 3.2}, {z: 3.15, w: 1.05, h: .3, y: .85, n: 3}]), M());
-  P(g, merged('A5l5f', () => both(s => [at(bx(.86, .12, 1.9), s * 1.42, 1.62, 1.55, .16), at(bx(.86, .12, 1.7), s * 1.42, 1.62, -1.75, -.14)])), L()); // short mudguards, middle left open
+  P(g, merged('A5l5f', () => both(s => [at(bx(.86, .12, 1.9), s * 1.42, 1.53, 1.5, .1), at(bx(.86, .12, 1.7), s * 1.42, 1.53, -1.7, -.08)])), L()); // short mudguards, middle left open
   P(g, merged('A5l5d', () => [...both(s => [at(cyl(.34, .34, 1.0, 18), s * .52, 1.72, -2.45, 0, 0, Math.PI / 2)]), at(bx(1.2, .1, 1.0), 0, 1.75, -1.5)]), D());
   P(g, merged('A5l5e', () => both(s => [at(tor(.35, .05, 18), s * .3, 1.72, -2.45, 0, Math.PI / 2), at(tor(.35, .05, 18), s * .78, 1.72, -2.45, 0, Math.PI / 2), at(cyl(.11, .13, .5, 12), s * .75, 1.2, -2.75, Math.PI / 2)])), ME());
   headlights(g, .55, 1.32, 2.42); P(g, merged('A5l5t', () => both(s => [at(sph(.08, 8, 6), s * .85, 1.35, -2.66)])), TL());
@@ -38,7 +38,7 @@ export function main_tank() {
   // faceted arrowhead: narrow at the gun, widest behind the ring, square bustle
   P(T, loft([{z: -2.5, w: 2.5, h: .7, y: .6, n: 4.5}, {z: -2.2, w: 2.9, h: .92, y: .58, n: 4.5, tt: .08}, {z: -.4, w: 3.35, h: 1.0, y: .56, n: 4.5, tt: .2}, {z: 1.5, w: 1.7, h: .8, y: .52, n: 4, tt: .25}, {z: 2.35, w: .8, h: .46, y: .48, n: 3.4}]), M());
   P(T, loft([{z: -2.0, w: 2.0, h: .08, y: 1.08, n: 6}, {z: -.4, w: 2.2, h: .08, y: 1.08, n: 6}, {z: 1.1, w: .9, h: .08, y: .95, n: 5}]), L());
-  P(T, merged('A5m5r', () => [at(bx(2.5, .5, .7), 0, .6, -2.75), ...both(s => [0, 1, 2].map(i => at(barrel(.075, .38, 8), s * (1.3 - i * .06), .82, .15 + i * .24, -.5, s * .8))), at(cyl(.3, .3, .1, 18), -.55, 1.14, -1.1)]), D());
+  P(T, merged('A5m5r', () => [at(bx(2.5, .5, .7), 0, .6, -2.75), ...both(s => [0, 1, 2].map(i => at(barrel(.075, .38, 8), s * (1.3 - i * .06), .82, .15 + i * .24, -.5, s * .8, 0, 1, 1, 1, 'YXZ'))), at(cyl(.3, .3, .1, 18), -.55, 1.14, -1.1)]), D());
   P(T, lathe([[0, 0], [.4, 0], [.42, .2], [.34, .34], [0, .38]], 18), L(), .6, 1.08, -1.0);
   P(T, bx(.4, .34, .6), D(), -.6, 1.25, .1); P(T, sph(.13, 10, 8), glass(0x7fe6ff), -.6, 1.25, .42);
   P(T, merged('A5m5a', () => both(s => [at(cyl(.022, .035, 2.4, 6), s * 1.0, 1.95, -2.3)])), D());
@@ -133,15 +133,14 @@ export function artillery_vehicle() {
   aTracks(g, 8.0, .62, 1.4, .95, 6);
   P(g, loft([{z: -4.0, w: 2.0, h: .7, y: 1.3, n: 4}, {z: -3.7, w: 2.3, h: .9, y: 1.3, n: 4}, {z: 3.6, w: 2.3, h: .9, y: 1.3, n: 4}, {z: 4.1, w: 2.0, h: .5, y: 1.15, n: 4}]), M());
   P(g, merged('A5ar5m', () => both(s => [at(bx(1.0, .12, 7.4), s * 1.42, 1.42, 0)])), L());
-  P(g, loft([{z: 1.9, w: 2.4, h: 1.1, y: 2.1, n: 3.6}, {z: 3.2, w: 2.4, h: 1.1, y: 2.1, n: 3.6}, {z: 3.95, w: 2.1, h: .55, y: 1.85, n: 3.4}]), L());
-  screen(g, 1.7, .42, 0, 2.36, 3.62, -.88); headlights(g, .8, 1.55, 3.9);
+  const cab = P(g, loft([{z: 1.9, w: 2.4, h: 1.1, y: 2.1, n: 3.6}, {z: 3.2, w: 2.4, h: 1.1, y: 2.1, n: 3.6}, {z: 3.95, w: 2.1, h: .55, y: 1.85, n: 3.4}]), L());
+  glaze(g, cab, [2.39, 3.57, .82, .57, 1.7, .5], [2.26, 2.65, .85, .42]); headlights(g, .8, 1.55, 3.9);
   // spades: two braced arms spread behind the hull
   P(g, merged('A5ar5s', () => both(s => [rod(V3(s * .8, 1.3, -3.6), V3(s * 2.5, .5, -5.0), .2), rod(V3(s * .8, 1.0, -3.7), V3(s * 2.3, .4, -4.9), .11)])), ME());
   P(g, merged('A5ar5p', () => both(s => [at(bx(1.5, 1.0, .2), s * 2.6, .52, -5.1, .2, s * -.35)])), D());
   const T = G(); T.position.set(0, 1.78, -1.7); g.add(T);
   P(T, merged('A5ar5t', () => [at(cyl(1.15, 1.25, .3, 26), 0, .1), ...both(s => [at(loft([{z: -.7, w: .22, h: 1.1, y: .7, n: 4}, {z: .6, w: .22, h: 1.7, y: 1.0, n: 4}]), s * .62, 0, 0)])]), D());
   P(T, merged('A5ar5c', () => both(s => [at(wing([[.42, -.9], [1.75, -.75], [1.75, .35], [1.2, .95], [.42, .95]].map(([a, b]) => [a, b]), .16), 0, 1.35, .95, -Math.PI / 2 - .22, 0, 0, s, 1, 1)])), M()); // split gun shield
-  P(T, merged('A5ar5h', () => [0, 1, 2].map(i => at(cap(.15, .8, 10), -.95, .55, -.95 + i * .34, 0, 0, Math.PI / 2))), GL());
   const bar = G(); bar.position.set(0, 1.35, 0); bar.rotation.x = -.5; T.add(bar);
   P(bar, merged('A5ar5b', () => [at(barrel(.23, 7.2, 18), 0, 0, -.6), at(barrel(.32, 2.4, 18), 0, 0, -.4)]), ME());
   P(bar, merged('A5ar5d', () => [at(bx(.72, .72, 1.5), 0, 0, -1.2), at(barrel(.4, .7, 18), 0, 0, 5.9), ...both(s => [at(barrel(.12, 2.6, 10), s * .3, .3, -.5)])]), D());
@@ -156,8 +155,8 @@ export function builder_vehicle() {
   aWheels(g, [-2.35, -.75, 2.2], 1.4, .62, .6);
   P(g, loft([{z: -3.3, w: 1.9, h: .8, y: 1.05, n: 4}, {z: 3.2, w: 1.9, h: .8, y: 1.05, n: 4}]), D());
   P(g, loft([{z: -3.4, w: 2.3, h: .36, y: 1.6, n: 4}, {z: .7, w: 2.3, h: .36, y: 1.6, n: 4}]), L());
-  P(g, loft([{z: .9, w: 2.5, h: 1.5, y: 2.05, n: 3.4}, {z: 2.3, w: 2.5, h: 1.5, y: 2.05, n: 3.4, tt: .1}, {z: 3.1, w: 2.35, h: .9, y: 1.75, n: 3.4}, {z: 3.35, w: 2.1, h: .5, y: 1.55, n: 3.4}]), M());
-  screen(g, 1.9, .55, 0, 2.42, 2.74, -.82); for (const s of [-1, 1]) screen(g, .8, .5, s * 1.24, 2.35, 1.6, 0, s * Math.PI / 2);
+  const cab = P(g, loft([{z: .9, w: 2.5, h: 1.5, y: 2.05, n: 3.4}, {z: 2.3, w: 2.5, h: 1.5, y: 2.05, n: 3.4, tt: .1}, {z: 3.1, w: 2.35, h: .9, y: 1.75, n: 3.4}, {z: 3.35, w: 2.1, h: .5, y: 1.55, n: 3.4}]), M());
+  glaze(g, cab, [2.5, 2.7, .6, .8, 1.8, .6], [2.32, 1.65, .85, .5]);
   hazard(g, 1.9, .28, 0, 1.18, 3.3); hazard(g, 2.0, .28, 0, 1.6, -3.42, Math.PI);
   P(g, cyl(.13, .13, .22, 10), AMB(), .7, 2.9, 1.5);
   P(g, merged('A5bv5c', () => both(s => [at(cap(.27, .9, 14), s * .78, 2.02, -.1, Math.PI / 2)])), GL());
@@ -172,8 +171,9 @@ export function aa_vehicle() {
   const g = G(), q = G(); q.position.z = -1.35; g.add(q);
   aTracks(q, 4.2, .62, 1.4, .85, 3); aWheels(g, [2.5], 1.25, .62, .5);
   P(g, loft([{z: -3.6, w: 2.0, h: .8, y: 1.35, n: 4}, {z: -3.3, w: 2.5, h: 1.05, y: 1.4, n: 4}, {z: .6, w: 2.5, h: 1.05, y: 1.4, n: 4}, {z: 1.4, w: 1.7, h: .9, y: 1.35, n: 3.4}, {z: 3.1, w: 1.45, h: .75, y: 1.25, n: 3.2}, {z: 3.5, w: 1.1, h: .45, y: 1.2, n: 3}]), M());
-  P(g, loft([{z: .1, w: 2.1, h: .5, y: 2.0, n: 3.6}, {z: .9, w: 2.1, h: .62, y: 2.0, n: 3.6}, {z: 1.5, w: 1.7, h: .3, y: 1.85, n: 3.6}]), L()); screen(g, 1.5, .3, 0, 2.08, 1.24, -.75);
+  const cab = P(g, loft([{z: .1, w: 2.1, h: .5, y: 2.0, n: 3.6}, {z: .9, w: 2.1, h: .62, y: 2.0, n: 3.6}, {z: 1.5, w: 1.7, h: .3, y: 1.85, n: 3.6}]), L()); glaze(g, cab, [2.155, 1.2, .89, .46, 1.4, .4], [2.04, .6, .5, .26]);
   P(g, merged('A5aa5f', () => [...both(s => [at(loft([{z: -.85, w: .56, h: .14, y: 1.15, n: 4}, {z: -.4, w: .6, h: .18, y: 1.4, n: 4}, {z: .4, w: .6, h: .18, y: 1.4, n: 4}, {z: .85, w: .56, h: .14, y: 1.15, n: 4}], 14), s * 1.25, 0, 2.5), at(bx(.9, .12, 3.9), s * 1.42, 1.38, -1.45)])]), L());
+  P(g, merged('A5aa5b2', () => both(s => [at(bx(.5, .14, .5), s * .86, 1.36, 2.5)])), D()); // fender brackets
   P(g, merged('A5aa5g', () => [0, 1, 2].map(i => at(cap(.045, .6, 8), 0, 1.12 + i * .13, 3.5 - i * .03, 0, 0, Math.PI / 2))), D()); headlights(g, .62, 1.5, 3.12);
   const T = G(); T.position.set(0, 1.9, -1.7); g.add(T);
   P(T, merged('A5aa5r', () => [at(cyl(1.0, 1.08, .3, 24), 0, .1), at(bx(.8, .5, 1.6), 0, .5, 0)]), D());

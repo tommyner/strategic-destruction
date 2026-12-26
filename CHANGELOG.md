@@ -1,5 +1,39 @@
 # What changed
 
+## v0.9.0 (December 26, 2026)
+The game is now called **Strategic Destruction** (before: Steel Horizon) and the factions are **Argan** and **Cavex**. The installer replaces the old copy and keeps your settings.
+
+**New**
+- SANDBOX MODE: endless metal and energy, every tier open, any builder can build everything. The enemy sleeps until you wake it. Build speed 1x, 5x or 20x, and the fog can be switched during the game. A sandbox match does not end by itself.
+- The build bar is sorted into groups (metal, energy, guns, long range, anti-air ...). Show only T1, T2, T3 or T4, or sort the whole list by tier.
+- Every map has its own character: jungle giants, snow-laden trees, frozen ponds and snowfall, glowing lava cracks, autumn leaves, glowing alien plants, rain, steaming pipes on the metal worlds, and more.
+- Orbitron is the typeface of the whole game.
+- Ships, submarines, floating buildings and aircraft that crash at sea sink to the bottom and lie there for a while.
+
+**Reworked**
+- The land outside the maps: natural islands, hills and rivers that go on beyond the border instead of stretched streaks and spikes. Woods no longer stop at the border.
+- Satellites fly real passes: strip after strip across the map, then below the horizon until the next pass. A scan order calls the satellite in, it keeps its camera on the target while it flies past.
+- Construction spray: a shower of small glowing squares over the whole building, without a line in the middle. It also shows for builder planes and in factories.
+- The Cavex commander (all four marks) and the Cavex walkers: armoured warlords instead of bird legs.
+- All 318 unit and building models were checked. Windows sit flush, loose parts are attached, floating pieces are gone. Landing pads were removed from sea factories.
+- Two interface styles remain: Classic sidebar and Clean modern.
+
+**Changed**
+- At most two shields may cover the same ground, for players and the computer.
+- The upgrade button is large and golden in both styles.
+- Wind turbines take 10 x 10 m, so their blades no longer touch. The advanced turbine carries two rotors above each other.
+- A diagonal drag places walls in straight runs with one corner instead of a staircase.
+
+**Fixed**
+- Pictures in the build bar are made ready while the match loads, so nothing pops in later. Loading takes a few seconds longer for it.
+- Buildings under construction and units look the same at every zoom.
+- The menu is no longer covered by the speed buttons and the first steps.
+- Softer edge of the fog. Steel walls on metal maps instead of brown rock.
+- Dismantle pressed twice stops the dismantling.
+
+**Known**
+- Matches between equal computers can still go on for long. The computer player is being worked on.
+
 ## v0.8.5 (December 24, 2026)
 **Fixed**
 - The satellite uplink and the orbital network bring their own energy storage (12,000 and 30,000). Before, a base without extra storage could never hold enough energy for a scan.

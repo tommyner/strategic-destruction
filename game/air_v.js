@@ -161,7 +161,7 @@ export function heavy_bomber() {
     bays.push(bay(o, -.27, -4, 2.6, .78, .55, D(), GR(), AU()));
     vBomb(o, 0, -.66, -2.3, 1.0); vBomb(o, 0, -.66, .9, 1.0);
   }
-  const aa = [-1, 1].map(sx => { const q = G(); q.position.set(sx * 1.2, 1.0, -1.4); b.add(q);
+  const aa = [-1, 1].map(sx => { const q = G(); q.position.set(sx * 1.2, .95, -1.4); q.scale.setScalar(1.7); b.add(q);
     P(q, sph(.42, 16, 10), D()); P(q, tor(.42, .06, 18), AU(), 0, .05, 0, Math.PI / 2); for (const d of [-.12, .12]) P(q, barrel(.05, 1.1), ME(), d, .16, .2, -.12); return q; });
   lights(b, 14.6, -.05, -3.6);
   g.userData = {muzzle: bays[0], muzzles: [...bays, ...aa.map(q => mz(q, 0, .32, 1.35))], turrets: aa, bombBay: mz(b, 0, -.9, -.7), anim: t => { flyBob(b, t, .4); pulse(noz, t); aa.forEach((q, i) => { q.rotation.y = Math.sin(t * .7 + i * 2) * 1.2; }); }};

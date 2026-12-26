@@ -63,7 +63,7 @@ const KINDS = [
     a: [
       ['Bulwark Float', 'Floating dry dock with one light crane.'],
       ['Bulwark Rig', 'Jack-up rig on four lattice legs with a travelling crane.'],
-      ['Bulwark Bridge Dock', 'A flight deck bridges the slip, ships grow underneath.'],
+      ['Bulwark Bridge Dock', 'A roofed work deck on four pillars, ships grow underneath.'],
       ['Bulwark Sea Fortress', 'Four round bastions and a crown ring above the hull.']],
     v: [
       ['Outrigger Raft', 'Two slim floats and one long lift arm.'],

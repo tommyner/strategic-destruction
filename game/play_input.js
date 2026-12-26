@@ -4,6 +4,7 @@ import {Hint} from './play_aim.js';
 import {ORDERS, GLOBAL, CAMKEY, keyOf} from './keys.js';
 import {FORMS, FORM_LABEL, FORM_AIR} from './play_form.js';
 
+const s_can = (inp, x, id) => !!x.def.builds?.includes(id) || inp.sim.sandbox === x.team && !!x.def.builder; // in a sandbox every builder can build everything
 export class Input {
   constructor(o) {
     Object.assign(this, o); // dom, overlay, camera, view, sim, team, bank, scene, cb: {onPause, onSelect, onMode, onMsg, onUpgrade, onSpeed, onFlash}
@@ -49,7 +50,7 @@ export class Input {
     const l = Math.hypot(fx, fz); return l > 1 ? [fx / l, fz / l] : [fx, fz];
   }
   update(dt) {
-    if (this.place || this.mode) { const id = this.place?.id; if (!this.sel().some(x => x.team === this.team && (!id || x.def.builds?.includes(id)))) this.cancel(); } // the last unit that could do it is gone
+    if (this.place || this.mode) { const id = this.place?.id; if (!this.sel().some(x => x.team === this.team && (!id || s_can(this, x, id)))) this.cancel(); } // the last unit that could do it is gone
     const c = this.cam, a = this.aim, w = this.sim.w, now = performance.now(), real = Math.max(dt, Math.min(.5, (now - (this.lastT ?? now)) / 1000)); this.lastT = now; dt = Math.min(real, .1); // a hitch never throws the camera
     if (c.x !== a.was.x || c.z !== a.was.z) { a.vx = a.vz = 0; a.glide = null; a.px = null; this.camGround = undefined; } // moved from outside: be there at once
     for (const k of ['dist', 'yaw', 'pitch']) if (c[k] !== a.was[k]) { a[k] = c[k]; if (k === 'dist') { a.px = null; a.vd = 0; } }
@@ -355,11 +356,11 @@ export class Input {
     fs.forEach((f, i) => this.sim.cmd(this.team, {k: 'order', ids, o: {type: 'reclaim', fid: f.id}, queue: queue || i > 0}));
   }
   // ---------- building placement ----------
-  // wall segments every 4 m along the longer axis, so neighbours always touch
+  // wall segments every 4 m in straight runs, so neighbours always touch
   wallLine(d, g) {
-    const sn = v => Math.round(v / 4) * 4, x0 = sn(d.gx), z0 = sn(d.gz), x1 = sn(g.x), z1 = sn(g.z), m = Math.max(Math.abs(x1 - x0), Math.abs(z1 - z0)) / 4, out = [];
-    const add = (x, z) => { const r = this.sim.canPlace(this.team, this.place.id, x, z, 0); out.push({x, z, y: r.y ?? this.sim.wallY(x, z), ok: r.ok, reason: r.reason}); }; let px = x0, pz = z0;
-    for (let i = 0; i <= Math.min(40, m); i++) { const x = sn(x0 + (x1 - x0) * i / (m || 1)), z = sn(z0 + (z1 - z0) * i / (m || 1)); if (x !== px && z !== pz) add(x, pz); add(x, z); px = x; pz = z; } // a corner piece on diagonals: walls join edge to edge
+    const sn = v => Math.round(v / 4) * 4, x0 = sn(d.gx), z0 = sn(d.gz), out = []; let x1 = sn(g.x), z1 = sn(g.z); const ax = Math.abs(x1 - x0) >= Math.abs(z1 - z0); if (ax ? Math.abs(z1 - z0) < Math.abs(x1 - x0) * .3 : Math.abs(x1 - x0) < Math.abs(z1 - z0) * .3) { if (ax) z1 = z0; else x1 = x0; } // nearly straight becomes straight
+    const add = (x, z) => { const r = this.sim.canPlace(this.team, this.place.id, x, z, 0); out.push({x, z, y: r.y ?? this.sim.wallY(x, z), ok: r.ok, reason: r.reason}); }; const run = (xa, za, xb, zb, from) => { const k = Math.max(Math.abs(xb - xa), Math.abs(zb - za)) / 4; for (let i = from; i <= k && out.length < 60; i++) add(xa + (xb - xa) * i / (k || 1), za + (zb - za) * i / (k || 1)); };
+    if (ax) { run(x0, z0, x1, z0, 0); run(x1, z0, x1, z1, 1); } else { run(x0, z0, x0, z1, 0); run(x0, z1, x1, z1, 1); } // a slanted drag gives two straight runs with one corner
     return out;
   }
   // a straight row of any building, side by side; deposits and vents: every free one along the line
@@ -409,7 +410,7 @@ export class Input {
   }
   // Rows to and fro, starting at the corner next to the builders. Several builders start at different parts of the same list, then help with the rest.
   placeBlock(l, shift) {
-    const id = this.place?.id, s = this.sim, b = this.sel().filter(x => x.team === this.team && x.def.builder && x.def.builds.includes(id)), ok = l.filter(q => q.ok); if (!b.length) { this.cancel(); return; }
+    const id = this.place?.id, s = this.sim, b = this.sel().filter(x => x.team === this.team && x.def.builder && s_can(this, x, id)), ok = l.filter(q => q.ok); if (!b.length) { this.cancel(); return; }
     if (!ok.length) { this.cb.onMsg?.(`Can't build here: ${l[0]?.reason || 'blocked'}`, 'warn'); return; }
     let cx = 0, cz = 0; for (const e of b) { const o = shift && [...e.orders].reverse().find(o => o.x != null) || e; cx += o.x / b.length; cz += o.z / b.length; }
     const xs = ok.map(q => q.x), zs = ok.map(q => q.z), mid = a => (Math.min(...a) + Math.max(...a)) / 2, fx = cx > mid(xs) ? -1 : 1, fz = cz > mid(zs) ? -1 : 1, rows = new Map(); for (const q of ok) { if (!rows.has(q.j)) rows.set(q.j, []); rows.get(q.j).push(q); }
@@ -430,7 +431,7 @@ export class Input {
   // take back a building that is ordered but not begun
   unplanAt(p) { const g = this.pick(p.x, p.y), q = g && this.sim.cmd(this.team, {k: 'unplan', x: g.x, z: g.z}); if (q) this.cb.onMsg?.(`${q.def.label} removed from the plan`, 'info'); return !!q; }
   placeWall(l, shift) {
-    const id = this.place?.id, b = this.sel().filter(x => x.team === this.team && x.def.builder && x.def.builds.includes(id)).map(x => x.id), ok = l.filter(q => q.ok), z = l[l.length - 1]; if (!b.length) { this.cancel(); return; }
+    const id = this.place?.id, b = this.sel().filter(x => x.team === this.team && x.def.builder && s_can(this, x, id)).map(x => x.id), ok = l.filter(q => q.ok), z = l[l.length - 1]; if (!b.length) { this.cancel(); return; }
     if (!ok.length) { this.cb.onMsg?.(`Can't build here: ${l[0]?.reason || 'blocked'}`, 'warn'); return; }
     const yaw = Math.abs(l[0].x - z.x) >= Math.abs(l[0].z - z.z) ? 0 : Math.PI / 2; ok.forEach((q, i) => this.sim.cmd(this.team, {k: 'order', ids: b, o: {type: 'build', id, x: q.x, z: q.z, yaw: q.yaw ?? yaw}, queue: shift || i > 0}));
     if (!shift) this.cancel();
@@ -473,7 +474,7 @@ export class Input {
   doPlace(shift) {
     const pl = this.place; if (!pl) return; this.updateGhost();
     if (!pl.ok) { this.cb.onMsg?.(`Can't build here: ${pl.reason || 'blocked'}`, 'warn'); return; }
-    const b = this.sel().filter(x => x.team === this.team && x.def.builder && x.def.builds.includes(pl.id));
+    const b = this.sel().filter(x => x.team === this.team && x.def.builder && s_can(this, x, pl.id));
     if (!b.length) { this.cancel(); return; }
     this.sim.cmd(this.team, {k: 'order', ids: b.map(x => x.id), o: {type: 'build', id: pl.id, x: pl.x, z: pl.z, yaw: pl.face}, queue: shift});
     this.cb.onFlash?.(pl.x, pl.z, '#7dff8a'); pl.last = null; pl.at = null;

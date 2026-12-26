@@ -1,5 +1,5 @@
-# Steel Horizon
-An original real-time strategy game: Arganium against Cavexlion, on land, at sea and in the air. Private project.
+# Strategic Destruction
+An original real-time strategy game: Argan against Cavex, on land, at sea and in the air. Private project.
 
 - `game/` the game itself (three.js, no build step), with its tests in `game/tools/`
 - `desktop/` the Windows shell and installer recipe
@@ -7,7 +7,7 @@ An original real-time strategy game: Arganium against Cavexlion, on land, at sea
 
 ## Get the Windows installer
 1. Open **Actions**, choose **Build Windows installer**, press **Run workflow**, choose a version and press the green button.
-2. After a few minutes it is on the **Releases** page as `Steel-Horizon-Setup.exe`.
+2. After a few minutes it is on the **Releases** page as `Strategic-Destruction-Setup.exe`.
 
 ## Go back to an older version
 Every version is kept on its own branch, `version/v0.1.0` and so on. Do not change those branches. Run the same workflow with an older version to get its installer, or pick the branch at the top of the **Code** page to see its files.
@@ -31,6 +31,7 @@ What changed in each version, in full: [CHANGELOG.md](CHANGELOG.md)
 | v0.8.3 | Against submarines: two depth charge turrets for the shore and a torpedo plane |
 | v0.8.4 | Seaplane base, submarine yards under water, more sonar, the Cataclysm cannon, satellite scan and a unit limit you choose |
 | v0.8.5 | The satellite scan works without extra energy storage, the computer uses it too |
+| v0.9.0 | New name Strategic Destruction, sandbox mode, maps with their own character, new Cavex commander, satellite passes, sorted build bar |
 
 ## Play without installing
 In the `game` folder run `python3 -m http.server`, then open http://localhost:8000/#play (needs internet for three.js).

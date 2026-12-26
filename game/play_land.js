@@ -24,13 +24,13 @@ export function seaNear(s, f) {
 const docks = (s, e) => { if (s.dockT !== s.t) { s.dockT = s.t; s.dockL = s.list.filter(o => o.alive && o.dock); } return s.dockL.filter(o => o !== e && o.alive && o.dock); };
 // a free place on this pad or carrier, or null. spare: leave that many places for damaged ones
 function slotOn(s, e, h, spare = 0) {
-  const D = deckOf(h); if (!D || !h.alive || h.built < 1 || h.upgrade || h.team !== e.team) return null; const sz = e.def.size, n = DECK[h.type].n, on = docks(s, e).filter(o => o.dock.host === h.id), big = sz > 15.5;
+  const D = deckOf(h); if (!D || !h.alive || h.built < 1 || h.upgrade || !s.ally(h.team, e.team)) return null; const sz = e.def.size, n = DECK[h.type].n, on = docks(s, e).filter(o => o.dock.host === h.id), big = sz > 15.5;
   if (on.length + spare >= n || !fits(e, h)) return null; const cap = q => Math.min(22, q), take = i => on.every(o => { const j = o.dock.slot; if (i === j) return false; if (i < n && j < n && sz < 13.6 && o.def.size < 13.6) return true; const [a, b] = D.slots[j], [c, d] = D.slots[i]; return Math.hypot(a - c, b - d) >= (cap(sz) + cap(o.def.size)) * .425; });
   for (let i = big ? n : 0; i < (big ? D.slots.length : n); i++) if (take(i)) return i; if (big && sz < 17) for (let i = 0; i < n; i++) if (take(i)) return i; return null;
 }
 const hostDock = (h, i) => ({k: 'host', host: h.id, slot: i, x: h.x, y: h.y, z: h.z, yaw: h.yaw});
 export function nearestHost(s, e, x, z, R, spare = 0) {
-  let best = null, bd = R; for (const h of s.list) { if (!h.alive || h.team !== e.team || !DECK[h.type]) continue; const q = Math.hypot(h.x - x, h.z - z); if (q >= bd) continue; const i = slotOn(s, e, h, spare); if (i !== null) { best = [h, i]; bd = q; } } return best;
+  let best = null, bd = R; for (const h of s.list) { if (!DECK[h.type] || !h.alive || !s.ally(h.team, e.team)) continue; const q = Math.hypot(h.x - x, h.z - z); if (q >= bd) continue; const i = slotOn(s, e, h, spare); if (i !== null) { best = [h, i]; bd = q; } } return best;
 }
 // open flat ground near (x, z): places lie on a grid, so parked aircraft form rows with gaps between them
 function field(s, e, x, z, R) {
@@ -69,7 +69,7 @@ function choose(s, e, o) {
   if (d.seaplane) return lagoon(s, e, x, z, o ? 200 : REACH + 40); return field(s, e, x, z, o ? 160 : REACH);
 }
 // an armed enemy this side knows of, close enough to matter
-function threat(s, e) { if (s.t < (e.thT || 0)) return e.thr; e.thT = s.t + .8 + (e.id % 5) * .08; let f = false; const R = e.down === 1 ? Math.max(110, e.def.maxRange || 0) : Math.max(170, (e.def.maxRange || 0) + 60); s.near(e.x, e.z, R, o => { if (!f && o.team !== e.team && o.def.armed && o.built >= 1 && s.detect(e.team, o)) f = true; }); return e.thr = f; }
+function threat(s, e) { if (s.t < (e.thT || 0)) return e.thr; e.thT = s.t + .8 + (e.id % 5) * .08; let f = false; const R = e.down === 1 ? Math.max(110, e.def.maxRange || 0) : Math.max(170, (e.def.maxRange || 0) + 60); s.near(e.x, e.z, R, o => { if (!f && !s.ally(o.team, e.team) && o.def.armed && o.built >= 1 && s.detect(e.team, o)) f = true; }); return e.thr = f; }
 
 function steer(s, e, x, z, sp, acc, rate, dt) {
   const d = e.def, W = s.w, dy = wrap(Math.atan2(x - e.x, z - e.z) - e.yaw), wy = clamp(dy * 3, -rate, rate); e.w = (e.w || 0) + clamp(wy - (e.w || 0), -rate * 4 * dt, rate * 4 * dt); e.yaw = wrap(e.yaw + e.w * dt);
@@ -91,7 +91,7 @@ function selfCare(s, e, o) {
 export function thinkLand(s, e, o, done) {
   e.goal = null; const D = e.dock; if (o.type === 'dock') {
     const h = s.get(o.target), end = () => { done(); if (o.auto && e.saved) { e.orders.push(...e.saved); } e.saved = null; };
-    if (!h || !deckOf(h) || h.team !== e.team) { end(); return; } if (e.down === 1 && D?.host === h.id) { if (e.hp >= e.def.hp * .995) end(); return; }
+    if (!h || !deckOf(h) || !s.ally(h.team, e.team)) { end(); return; } if (e.down === 1 && D?.host === h.id) { if (e.hp >= e.def.hp * .995) end(); return; }
     if (!D && s.t > (e.fullT || 0) && e.down !== 1) { e.fullT = s.t + 1.5; const i = slotOn(s, e, h); if (i === null) { const q = nearestHost(s, e, e.x, e.z, 1200); if (q) o.target = q[0].id; else if (s.t > (o.t0 ||= s.t + 20)) { if (!o.auto && s.human(e.team)) s.msg(e.team, `${e.def.label}: no free place for it on the ${h.def.label.toLowerCase()}`, 'warn'); end(); } } }
     if (!e.dock && Math.hypot(h.x - e.x, h.z - e.z) > 120) e.goal = [h.x, h.z]; return; // wait close by until a place is free
   }

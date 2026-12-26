@@ -47,7 +47,7 @@ export function adv_metal_extractor() {
   for (const sx of [-1, 1]) {
     const pod = G(); pod.position.set(sx * 3.55, h + 1.5, 0); g.add(pod);
     P(pod, loft([{z: -1.4, w: .4, h: .4}, {z: -1, w: 1.1, h: .9, n: 3, tt: .3}, {z: 1, w: 1.1, h: .9, n: 3, tt: .3}, {z: 1.5, w: .3, h: .3}]), M());
-    P(pod, tor(.45, .08, 16), GL(), 0, -.5, 0, Math.PI / 2);
+    P(pod, tor(.45, .08, 16), GL(), 0, -.5, 0, Math.PI / 2); P(g, lathe([[0, 0], [.6, 0], [.34, .5], [.26, 1.4], [0, 1.4]], 6), GR(), sx * 3.55, h, 0);
     pods.push(pod);
   }
   for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + Math.PI / 6; P(g, cap(.09, .5, 8), GL(), Math.sin(a) * 2.52, h + 1.45, Math.cos(a) * 2.52, 0, a, Math.PI / 2); }
@@ -67,7 +67,7 @@ export function metal_maker() {
   P(g, lathe([[0, 0], [1.1, 0], [2.5, .8], [2.9, 1.8], [2.65, 1.8], [2.25, 1.0], [0, .6]], 28), M(), 0, h + 1.8);
   P(g, tor(2.78, .14, 36), AU(), 0, h + 3.6, 0, Math.PI / 2);
   P(g, tor(1.62, .1, 6), GL(), 0, h + 1.1, 0, Math.PI / 2);
-  const core = pulseMat(VC.glow), ball = P(g, sph(1.15, 22, 14), core, 0, h + 4.0);
+  const core = pulseMat(VC.glow), ball = P(g, sph(1.15, 22, 14), core, 0, h + 3.55);
   const prongs = G(); prongs.position.y = h + 3.5; g.add(prongs);
   for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + Math.PI / 6; claw(prongs, [[2.7, -.1, .4, .34], [3.0, .8, .34, .3], [2.5, 1.9, .24, .22], [1.6, 2.5, .08, .1]], a, i % 2 ? GR() : M(), 14); P(prongs, sph(.13, 10, 8), GL(), Math.sin(a) * 1.55, 2.5, Math.cos(a) * 1.55); }
   P(g, loft([{z: 1.4, w: 1.3, h: .4, n: 4}, {z: 3.6, w: 1.3, h: .4, n: 4}], 18), D(), 0, h + .22);
@@ -75,7 +75,7 @@ export function metal_maker() {
   for (let i = 0; i < 3; i++) bars.push(P(g, ig, i ? AU() : core, 0, h + .56, 1.9 + i * .65));
   for (const sx of [-1, 1]) P(g, lathe([[0, 0], [.55, 0], [.45, 1.0], [.2, 1.4], [0, 1.4]], 6), ME(), sx * 2.7, h, -.9);
   g.userData = {footprint: [8, 8], anim: t => {
-    const k = .5 + .5 * Math.sin(t * 3.4); ball.scale.setScalar(.85 + .2 * k); ball.position.y = h + 4.0 + Math.sin(t * 1.7) * .15; core.color.setHSL(.07, 1, .5 + .15 * k);
+    const k = .5 + .5 * Math.sin(t * 3.4); ball.scale.setScalar(.85 + .2 * k); ball.position.y = h + 3.55 + Math.sin(t * 1.7) * .15; core.color.setHSL(.07, 1, .5 + .15 * k);
     prongs.rotation.y = t * .5; bars.forEach((m, i) => { m.position.z = 1.75 + ((t * .4 + i / 3) % 1) * 1.6; });
   }};
   return g;
@@ -128,7 +128,7 @@ export function wind_turbine() {
     m.position.set(bx, h, bz); m.lookAt(Math.sin(a) * .2, top, Math.cos(a) * .2);
     P(g, sph(.3), AU(), bx, h + .1, bz);
   }
-  for (const y of [4.5, 9]) P(g, tor(1.98 - y * .125, .08, 3), AU(), 0, h + y, 0, Math.PI / 2, 0, Math.PI / 6);
+  for (const y of [4.5, 9]) P(g, tor(1.95 - y * .13, .08, 3), AU(), 0, h + y, 0, Math.PI / 2, 0, Math.PI / 2);
   P(g, lathe([[.45, 0], [.3, 1], [0, 1.1]], 6), GR(), 0, top - .2);
   const yaw = G(); yaw.position.y = top + .9; g.add(yaw);
   P(yaw, loft([{z: -2.8, w: .2, h: .3, y: .1}, {z: -2.2, w: .9, h: .8, n: 3, tt: .35}, {z: .8, w: 1.2, h: 1.1, n: 3, tt: .35}, {z: 1.3, w: 1, h: .9}]), M());
@@ -145,7 +145,7 @@ export function wind_turbine() {
   const st = {yaw: 0, tgt: 0, str: .6, spin: 0, manual: false};
   const setWind = (dir, strength) => { st.manual = true; st.tgt = dir + Math.PI; st.str = strength; };
   let last = 0;
-  g.userData = {footprint: [6, 6], setWind, yaw, rotor, anim: t => {
+  g.userData = {footprint: [10, 10], setWind, yaw, rotor, anim: t => {
     const dt = Math.min(.1, Math.max(0, t - last)); last = t;
     if (!st.manual) { const w = windAt(t * 6, {dir: 0, strength: .7}); st.tgt = w.dir * 2.2 + Math.PI; st.str = w.strength; }
     st.yaw = angLerp(st.yaw, st.tgt, .32 * dt); yaw.rotation.y = st.yaw;

@@ -1,6 +1,8 @@
 // Vex Collective: sleek, swept, fast. Crimson, graphite and gold, orange glow.
 import * as THREE from 'three';
 import {P, G, toon, glow, glass, loft, wing, fin, lathe, cyl, sph, cap, tor, barrel} from './lib.js';
+import {commander_t1} from './land_v.js';
+import {V as WALK} from './art_land.js';
 import {vloft, spinBlade} from './models_a.js';
 
 export const VC = {main: 0xc63c3c, gra: 0x34343c, gold: 0xe9c46a, dark: 0x1e1e24, metal: 0x707079, glow: 0xff7a2e};
@@ -12,62 +14,11 @@ function limb(par, a, b, r, mat) {
   const d = b.clone().sub(a), m = P(par, cap(r, d.length()), mat);
   m.position.copy(a).addScaledVector(d, .5); m.quaternion.setFromUnitVectors(UP, d.normalize()); return m;
 }
-// reverse-knee (bird-like) leg from hip; returns group so it can swing
-function birdLeg(par, x, hipY, s = 1) {
-  const leg = G(); leg.position.set(x, hipY, 0); par.add(leg);
-  const k = V3(0, -1.6 * s, 1.0 * s), an = V3(0, -3.3 * s, -.5 * s), toe = V3(0, -3.75 * s, .9 * s);
-  P(leg, sph(.5 * s), ME());
-  limb(leg, V3(0, 0, 0), k, .42 * s, M()); P(leg, sph(.45 * s), GR(), k.x, k.y, k.z);
-  limb(leg, k, an, .32 * s, GR()); P(leg, sph(.34 * s), ME(), an.x, an.y, an.z);
-  for (const a of [-.45, 0, .45]) limb(leg, an, toe.clone().add(V3(Math.sin(a) * .7 * s, 0, 0)), .16 * s, D());
-  limb(leg, an, V3(0, -3.75 * s, -1.0 * s), .14 * s, D());
-  return leg;
-}
 
-export function commander() {
-  const g = G(), body = G(); g.add(body);
-  const legs = [birdLeg(body, -1.0, 4.4), birdLeg(body, 1.0, 4.4)];
-  const torso = G(); body.add(torso);
-  P(torso, vloft([{z: 4.2, w: 1.3, h: 1.1}, {z: 5.0, w: 2.1, h: 1.4}, {z: 6.2, w: 3.1, h: 1.7, n: 2.2}, {z: 6.9, w: 2.5, h: 1.4}, {z: 7.2, w: 1.2, h: .9}]), M());
-  P(torso, vloft([{z: 5.4, w: 1.2, h: .3, y: -.75}, {z: 6.6, w: 1.9, h: .3, y: -.8}, {z: 7, w: 1, h: .2, y: -.7}]), AU());
-  P(torso, loft([{z: -.7, w: .8, h: .6, tt: .3}, {z: 0, w: 1.0, h: .75, tt: .3}, {z: .9, w: .4, h: .3, tt: .3}, {z: 1.1, w: .1, h: .1}]), GR(), 0, 7.55);
-  P(torso, cap(.07, .55), GL(), 0, 7.62, .55, 0, 0, Math.PI / 2);
-  for (const sx of [-1, 1]) {
-    P(torso, fin([[0, .4], [2.4, -1.4], [2.4, -1.9], [0, -.9]], .16), GR(), sx * 1.4, 6.7, 0, 0, 0, sx * -.55);
-    P(torso, sph(.5), ME(), sx * 1.7, 6.4, 0);
-    limb(torso, V3(sx * 1.8, 6.3, 0), V3(sx * 2.0, 5.2, .5), .32, GR());
-  }
-  const rg = G(); rg.position.set(2.05, 5.0, .4); torso.add(rg);
-  for (const sx of [-1, 1]) P(rg, loft([{z: -1, w: .22, h: .4, n: 4}, {z: 4, w: .22, h: .4, n: 4}, {z: 4.4, w: .1, h: .2, n: 4}]), D(), sx * .22);
-  for (let i = 0; i < 4; i++) P(rg, tor(.42, .09, 16), GL(), 0, 0, .3 + i * .95);
-  P(rg, cyl(.4, .4, 1.6), GR(), 0, 0, -.6, Math.PI / 2);
-  P(torso, fin([[0, .6], [1.6, -.4], [1.6, -.9], [0, -.6]], .16), AU(), -2.0, 4.9, .5, 0, 0, Math.PI);
-  g.userData = {muzzle: muzzle(rg, 4.6), anim: (t, walk = 1) => {
-    const w = Math.sin(t * 3.6) * .3 * walk;
-    legs[0].rotation.x = w; legs[1].rotation.x = -w; body.position.y = Math.abs(Math.cos(t * 3.6)) * .15 * walk;
-    torso.rotation.y = Math.sin(t * 1.7) * .08;
-  }};
-  return g;
-}
-
-export function robot() {
-  const g = G(), body = G(); g.add(body);
-  const legs = [birdLeg(body, -.9, 3.8, .85), birdLeg(body, .9, 3.8, .85)];
-  const pod = G(); pod.position.y = 4.1; body.add(pod);
-  P(pod, loft([{z: -1.6, w: 1.1, h: .9, tt: .2}, {z: -1.0, w: 2.1, h: 1.5, tt: .25}, {z: .9, w: 1.9, h: 1.3, tt: .3}, {z: 1.7, w: .9, h: .5, tt: .3}, {z: 1.9, w: .1, h: .1}]), M());
-  P(pod, loft([{z: .7, w: 1.5, h: .25, y: .25, n: 3}, {z: 1.6, w: .7, h: .15, y: .1, n: 3}]), GL());
-  P(pod, fin([[0, -.4], [1.2, -1.4], [1.2, -1.8], [0, -1.4]], .14), AU(), 0, .6);
-  for (const sx of [-1, 1]) {
-    P(pod, loft([{z: -.6, w: .5, h: .5, n: 3}, {z: .8, w: .5, h: .5, n: 3}]), GR(), sx * 1.25);
-    P(pod, barrel(.1, 1.5), ME(), sx * 1.25, .08, .7);
-  }
-  g.scale.setScalar(.8);
-  g.userData = {muzzle: muzzle(pod, 2.4, .08, 1.25), anim: (t, walk = 1) => {
-    const w = Math.sin(t * 4.5) * .35 * walk;
-    legs[0].rotation.x = w; legs[1].rotation.x = -w; pod.position.y = 4.1 + Math.abs(Math.cos(t * 4.5)) * .15 * walk;
-  }};
-  return g;
-}
+// the armoured walkers of the match, in the sizes this set was drawn in
+const sized = (g, len) => { const w = new THREE.Group(); w.add(g); g.scale.setScalar(len); w.userData = g.userData; return w; };
+export const commander = () => sized(commander_t1(), .9);
+export const robot = () => sized(WALK.assault_bot(), 1);
 
 export function tank() {
   const g = G(), b = G(); g.add(b);

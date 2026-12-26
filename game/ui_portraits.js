@@ -1,9 +1,10 @@
-// Steel Horizon unit pictures. Owned by the UI agent.
+// Strategic Destruction unit pictures. Owned by the UI agent.
 // createPortraits({renderer, bank, getDef}) renders catalog models once into small images (blob URLs) and keeps them.
 //   get(id, f)      -> URL or null (and puts the picture on the list to draw)
 //   onReady(fn)     -> fn(id, f, url) whenever a picture is done
 //   refresh()       -> all pictures are drawn again; happens by itself when a team colour changes. The old ones stay visible until then
 //   tick(now)       -> call once per frame: draws at most two pictures, and never prepares more than one model per 200 ms
+//   preload(list, onStep) -> promise: all pictures of [[id, f], …] now (loading screen)
 //   dispose()       -> frees GPU and image memory
 // It uses the match's own ModelBank and renderer. The pixels come back through a buffer and a fence, so the match never waits for the
 // graphics card. Without WebGL 2 or a renderer get() returns null and the HUD keeps showing its line icons.
@@ -101,6 +102,9 @@ export function createPortraits({renderer, bank, getDef = (i, f) => bank?.getDef
     x.save(); x.filter = 'blur(3px)'; x.fillStyle = look === 'sea' ? 'rgba(8,34,48,.5)' : 'rgba(14,16,18,.55)'; x.beginPath(); sh.forEach((s, i) => i ? x.lineTo(s[0] + 3, s[1] + 2) : x.moveTo(s[0] + 3, s[1] + 2)); x.fill(); x.restore();
   }
 
+  function collect(max) { // pictures whose pixels have arrived
+    for (let i = 0, n = 0; i < jobs.length && n < max; i++) { const j = jobs[i], s = gl.clientWaitSync(j.sync, 0, 0); if (s === gl.TIMEOUT_EXPIRED && ++j.n < 600) continue; jobs.splice(i--, 1); n++; if (s === gl.WAIT_FAILED || s === gl.TIMEOUT_EXPIRED) { gl.deleteBuffer(j.pbo); gl.deleteSync(j.sync); continue; } finish(j); }
+  }
   let turn = 0; const off = paint.onChange(() => { clearTimeout(turn); turn = setTimeout(() => api.refresh(), 250); }); // while a colour is dragged only the last one counts
   const api = {
     able,
@@ -109,11 +113,23 @@ export function createPortraits({renderer, bank, getDef = (i, f) => bank?.getDef
       if (!P) { if (!bank.cat?.has(id) && !getDef(id, f)) return null; pics.set(k, P = {id, f, url: null, busy: true}); queue.push(P); } else if (P.busy && !P.url) { const i = queue.indexOf(P); if (i > 0) { queue.splice(i, 1); queue.push(P); } } // asked for again: soon
       return P.url;
     },
+    // every picture of the list at once, for the loading screen: works in slices of about 30 ms. onStep(done, all); ends early after `limit` ms, the rest follows during the game
+    async preload(list, onStep, limit = 12000) {
+      if (!able) return; const t0 = performance.now(), L = list.filter(([id, f]) => { const P = pics.get(id + '|' + f); return !P || !P.url; }); let i = 0;
+      while (!dead && (i < L.length || jobs.length)) {
+        const s = performance.now(); if (s - t0 > limit) break;
+        while (i < L.length && jobs.length < 12 && performance.now() - s < 30) {
+          const [id, f] = L[i++], k = id + '|' + f; if (!bank.cat?.has(id) && !getDef(id, f)) continue; const w = queue.findIndex(q => q.id === id && q.f === f); if (w >= 0) queue.splice(w, 1); if (!pics.has(k)) pics.set(k, {id, f, url: null, busy: true});
+          try { draw(id, f); } catch (e) { console.warn('picture failed', id, f, e); }
+        }
+        await new Promise(r => setTimeout(r, 0)); collect(12); onStep?.(i, L.length);
+      }
+    },
     onReady(fn) { fns.add(fn); return () => fns.delete(fn); },
     refresh() { gen++; queue.length = 0; for (const m of mats.values()) m.dispose(); mats.clear(); for (const P of pics.values()) { P.busy = true; queue.push(P); } },
     tick(now) {
       if (!able || dead || gl.isContextLost()) return;
-      for (let i = 0, n = 0; i < jobs.length && n < 2; i++) { const j = jobs[i], s = gl.clientWaitSync(j.sync, 0, 0); if (s === gl.TIMEOUT_EXPIRED && ++j.n < 600) continue; jobs.splice(i--, 1); n++; if (s === gl.WAIT_FAILED || s === gl.TIMEOUT_EXPIRED) { gl.deleteBuffer(j.pbo); gl.deleteSync(j.sync); continue; } finish(j); }
+      collect(2);
       const t0 = performance.now();
       for (let n = 0; queue.length && n < 2 && jobs.length < 6 && performance.now() - t0 < 5; n++) {
         // newest wishes first, models that are already prepared before the others

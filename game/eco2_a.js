@@ -86,7 +86,7 @@ export function adv_metal_maker() {
   // yoke that carries the tilting crucible
   for (const sx of [-1, 1]) { beam(g, V(sx * 2.9, h, 1.5), V(sx * 2.55, py, 0), .7, .7, L(), 4, .55, .55); beam(g, V(sx * 2.9, h, -1.5), V(sx * 2.55, py, 0), .7, .7, L(), 4, .55, .55); P(g, cyl(.85, .85, .6, 22), M(), sx * 2.62, py, 0, 0, 0, PI / 2); P(g, cyl(.35, .35, .7, 14), D(), sx * 2.72, py, 0, 0, 0, PI / 2); }
   const cru = G(); cru.position.y = py; g.add(cru);
-  P(cru, lathe([[0, -2.7], [1.2, -2.7], [1.75, -2.1], [2.0, 1.0], [2.2, 1.1], [2.2, 1.5], [1.75, 1.5], [1.7, .9], [0, .9]], 32), M()); P(cru, lathe([[1.94, -.35], [2.12, -.35], [2.14, .35], [1.98, .35]], 32), L()); P(cru, cyl(1.68, 1.68, .1, 30), hot, 0, 1.12); P(cru, loft([{z: 0, w: 1.1, h: .4, n: 4}, {z: .8, w: .6, h: .3, n: 4}], 14), D(), 0, 1.3, 1.8);
+  P(cru, lathe([[0, -2.7], [1.2, -2.7], [1.75, -2.1], [2.0, 1.0], [2.2, 1.1], [2.2, 1.5], [1.75, 1.5], [1.7, .9], [0, .9]], 32), M()); P(cru, lathe([[1.94, -.35], [2.12, -.35], [2.14, .35], [1.98, .35]], 32), L()); P(cru, cyl(1.7, 1.7, .1, 30), hot, 0, 1.0); P(cru, loft([{z: 0, w: 1.1, h: .4, n: 4}, {z: .8, w: .6, h: .3, n: 4}], 14), D(), 0, 1.3, 1.8);
   P(cru, cyl(.3, .3, 4.6, 12), ME(), 0, 0, 0, 0, 0, PI / 2);
   // electrode mast behind
   P(g, loft([{z: 0, w: 1.7, h: 1.5, n: 4}, {z: 7.4, w: 1.2, h: 1.1, n: 4}], 20).rotateX(-PI / 2), M(), 0, h, -3.4); const el = G(); el.position.y = py + 3.4; g.add(el); beam(el, V(0, 0, -3.6), V(0, 0, .8), .9, .6, L()); 
@@ -143,15 +143,16 @@ export function adv_wind_turbine() {
   ring(3, (a, s, c) => { P(g, loft([{z: -.9, w: 1.3, h: 1.2, y: .6, n: 4}, {z: .9, w: 1.3, h: 1.2, y: .6, n: 4}], 18), L(), s * 3.3, h, c * 3.3, 0, a, 0); P(g, cap(.1, .5, 8), GL(), s * 4.2, h + .75, c * 4.2, 0, a, PI / 2); }, PI);
   const yaw = G(); yaw.position.y = top; g.add(yaw);
   P(yaw, lathe([[0, -.6], [.95, -.5], [1.1, .1], [.8, .8], [0, 1]], 24), D());
-  P(yaw, loft([{z: -4.8, w: .7, h: .9, n: 3}, {z: 0, w: 1.0, h: 1.5, n: 3}, {z: 4.8, w: .7, h: .9, n: 3}], 24), M(), 0, .3, 0, 0, PI / 2);
-  P(yaw, wing([[-.12, -.4], [-.12, -3.2], [.12, -3.2], [.12, -.4]], .2).rotateZ(PI / 2), L(), 0, 1.2);
-  P(yaw, cyl(.05, .05, 1.2, 6), D(), 0, 1.7, .1); P(yaw, sph(.16, 10, 8), glow(0xff4a3a), 0, 2.35, .1);
-  const pod = loft([{z: -1.9, w: .6, h: .6}, {z: -1.4, w: 1.35, h: 1.35}, {z: 1.0, w: 1.45, h: 1.45}, {z: 1.4, w: 1.15, h: 1.15}], 24), hub = lathe([[0, 0], [.6, 0], [.55, .5], [.3, .95], [0, 1.1]], 18);
-  const blade = wing([[-.26, 0], [-.44, 1.0], [-.32, 3.0], [-.08, 4.3], [.1, 4.3], [.26, 2.8], [.32, .9], [.22, 0]], .14), tip = cyl(.05, .05, .3, 6), rotors = [];
-  for (const sx of [-1, 1]) {
-    P(yaw, pod, L(), sx * 4.9, .3, 0); P(yaw, tor(.74, .09, 24), GL(), sx * 4.9, .3, .85);
-    const rt = G(); rt.position.set(sx * 4.9, .3, 1.45); yaw.add(rt); rotors.push(rt); P(rt, hub, M(), 0, 0, 0, PI / 2);
-    for (let i = 0; i < 3; i++) { const b = P(rt, blade, L(), 0, 0, .3); b.rotation.order = 'ZYX'; b.rotation.set(PI / 2, sx * .18, i / 3 * TAU + (sx > 0 ? PI : 0)); P(b, tip, M(), 0, 0, 4.0, 0, 0, 0, false); }
+  // two rotors, one above the other: twice the wind on the ground of one, and no blade reaches over the plot
+  P(yaw, wing([[-.12, -1.2], [-.12, -3.6], [.12, -3.0], [.12, -1.2]], .2).rotateZ(PI / 2), L(), 0, .95);
+  P(yaw, cyl(.05, .05, 1.2, 6), D(), 0, 1.5, -1.0); P(yaw, sph(.16, 10, 8), glow(0xff4a3a), 0, 2.15, -1.0);
+  const pod = loft([{z: -1.9, w: .6, h: .6}, {z: -1.4, w: 1.45, h: 1.45}, {z: 1.4, w: 1.5, h: 1.5}, {z: 1.8, w: 1.15, h: 1.15}], 24), hub = lathe([[0, 0], [.6, 0], [.55, .5], [.3, .95], [0, 1.1]], 18);
+  const blade = wing([[-.28, 0], [-.48, 1.0], [-.34, 3.3], [-.09, 4.85], [.1, 4.85], [.28, 2.9], [.34, .9], [.22, 0]], .14), tip = cyl(.05, .05, .3, 6), rotors = [];
+  for (const [y, k] of [[.2, 0], [-9.7, 1]]) {
+    if (k) P(yaw, lathe([[1.0, -.75], [1.22, -.6], [1.22, .6], [1.0, .75]], 26), D(), 0, y); // collar round the mast
+    P(yaw, pod, k ? L() : M(), 0, y, .55); P(yaw, tor(.77, .09, 24), GL(), 0, y, 1.75);
+    const rt = G(); rt.position.set(0, y, 2.35); yaw.add(rt); rotors.push(rt); P(rt, hub, k ? M() : L(), 0, 0, 0, PI / 2);
+    for (let i = 0; i < 3; i++) { const b = P(rt, blade, L(), 0, 0, .3); b.rotation.order = 'ZYX'; b.rotation.set(PI / 2, k ? -.18 : .18, i / 3 * TAU + k * PI); P(b, tip, M(), 0, 0, 4.5, 0, 0, 0, false); }
   }
   const st = {yaw: 0, tgt: 0, str: .6, spin: 0, manual: false}; let last = 0;
   g.userData = {footprint: [10, 10], yaw, setWind: (dir, strength) => { st.manual = true; st.tgt = dir + PI; st.str = strength; }, anim: t => {
@@ -214,7 +215,7 @@ export function adv_energy_storage() {
     P(g, term, D(), x, h + 6.6, z); beam(g, V(x, h + 6.75, z), V(s * .9, h + 7.4, c * .9), .26, .26, ME(), 2.4);
   }, PI / 8);
   P(g, lathe([[0, 0], [1.9, 0], [1.7, 3.5], [1.2, 6.2], [1.1, 7.2], [0, 7.2]], 26), D(), 0, h + 1);
-  for (let i = 0; i < 3; i++) P(g, tor(.95 - i * .16, .2, 24), L(), 0, h + 8.4 + i * .65, 0, PI / 2);
+  for (let i = 0; i < 3; i++) P(g, tor(.95 - i * .16, .2, 24), L(), 0, h + 8.4 + i * .65, 0, PI / 2); P(g, cyl(.45, .6, 2, 16), D(), 0, h + 9, 0);
   P(g, cyl(.35, .6, 2.6, 16), ME(), 0, h + 9.1); const top = pulseMat(AC.glow); P(g, sph(.62), top, 0, h + 10.8);
   g.userData = {footprint: [12, 12], anim: t => { bands.forEach((b, i) => b.color.setHSL(.52, 1, .42 + .3 * Math.max(0, sin(t * 2 - i * 1.4)))); top.color.setHSL(.52, 1, .6 + .2 * sin(t * 7)); }};
   return g;

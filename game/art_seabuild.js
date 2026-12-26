@@ -6,7 +6,7 @@ const A = {}, V = {};
 const lamp = (k, x, y, z) => { k.d(bx(.5, .42, .4, .06), x, y, z); k.g(bx(.36, .28, .06, .02), x, y, z + .22); };
 const bob = (b, t, a = 1) => { b.position.y = Math.sin(t * .8) * .12 * a; b.rotation.z = Math.sin(t * .55) * .012 * a; b.rotation.x = Math.sin(t * .47) * .006 * a; };
 
-// Arganium lifting arm: turntable, slab counterweight, two-part box jib, ring emitter head looking down
+// Argan lifting arm: turntable, slab counterweight, two-part box jib, ring emitter head looking down
 function jib(par, x, y, z, s) {
   const t = sub(par, 'a', x, y, z, k => {
     k.d(turn([[0, 0], [1.7 * s, 0], [1.7 * s, .35 * s], [1.35 * s, .55 * s], [0, .55 * s]], 20)); k.hz(ring(1.62 * s, .08 * s, 24), 0, .36 * s, 0);
@@ -21,7 +21,7 @@ function jib(par, x, y, z, s) {
   });
   return {t, tip: mzl(t, 0, 1.55 * s, 6.8 * s)};
 }
-// Cavexlion weaving arm: hexagon base, one swept horn like a sting, open claw around a hot emitter
+// Cavex weaving arm: hexagon base, one swept horn like a sting, open claw around a hot emitter
 function sting(par, x, y, z, s) {
   const t = sub(par, 'v', x, y, z, k => {
     k.d(turn([[0, 0], [1.6 * s, 0], [1.25 * s, .6 * s], [0, .6 * s]], 6)); k.g(ring(1.42 * s, .07 * s, 6), 0, .36 * s, 0); k.m(turn([[1.05 * s, .5 * s], [.8 * s, 1.5 * s], [.35 * s, 2.0 * s], [0, 2.0 * s]], 8));
@@ -38,7 +38,7 @@ function sting(par, x, y, z, s) {
 A.adv_builder_boat = () => {
   const g = G(), b = G(); g.add(b); const k = new Kit(b, 'a');
   k.m(loft([{z: -13.8, w: 8.6, h: 3.6, y: .3, n: 5, tb: .25}, {z: -6, w: 9.8, h: 3.8, y: .3, n: 5, tb: .3}, {z: 5.5, w: 9.6, h: 3.9, y: .35, n: 4.5, tb: .4}, {z: 11, w: 5.6, h: 4.3, y: .7, n: 3.4, tb: .6}, {z: 14, w: .6, h: 4.2, y: 1.1, n: 3, tb: .8}], 26));
-  mir(s => { k.l(bar([s * 4.86, 1.55, -13], [s * 4.94, 1.65, 5.2], .16, .34)); k.l(bar([s * 4.9, 1.65, 5.2], [s * 2.9, 2.2, 10.9], .16, .34)); for (let i = 0; i < 5; i++) k.d(turn([[.2, -.16], [.5, -.16], [.5, .16], [.2, .16], [.2, -.16]], 12), s * 5.0, .55, -11.4 + i * 3.7, 0, 0, HP); });
+  mir(s => { k.l(bar([s * 4.86, 1.55, -13], [s * 4.94, 1.65, 5.2], .16, .34)); k.l(bar([s * 4.9, 1.65, 5.2], [s * 2.9, 2.2, 10.9], .16, .34)); for (let i = 0; i < 5; i++) k.d(turn([[.2, -.16], [.5, -.16], [.5, .16], [.2, .16], [.2, -.16]], 12), s * (i ? 5.0 : 4.7), .55, -11.4 + i * 3.7, 0, 0, HP); });
   k.co(plan([[-4.2, -13.2], [4.2, -13.2], [4.5, -12.4], [4.5, 5.2], [3.4, 8.6], [-3.4, 8.6], [-4.5, 5.2], [-4.5, -12.4]], .3, .06), 0, 2.1);
   // bridge
   k.l(slab(6.2, 4.6, 1.7, .8, .12), 0, 2.35, 7.4); k.m(slab(4.6, 3.2, 1.5, .6, .1), 0, 4.0, 7.3); k.gs(bx(4.0, .62, .12, .03), 0, 4.85, 8.93); mir(s => k.gs(bx(.12, .62, 2.0, .03), s * 2.32, 4.85, 7.3)); k.l(slab(5.2, 3.7, .26, .6, .06), 0, 5.5, 7.4); k.hz(bx(4.6, .24, .08, .02), 0, 3.5, 9.74);

@@ -1,6 +1,7 @@
 // Vex Collective upper-tier economy buildings (round 4): each has its own outline, unlike the tier below it.
 import * as THREE from 'three';
 import {P, G, toon, loft, cyl, sph} from './lib.js';
+import {onto} from './art_kit.js';
 import {plate, ext, cached, merge, box, beam, pulse, setPulse} from './factories_a.js';
 import {tracker, shell, ingots} from './eco2_v.js';
 import {M, GR, AU, ME, GL, PAD, DR, mir, rise, side, plan, facet, ringG, around, octa, talonG} from './vx_kit.js';
@@ -27,15 +28,15 @@ export function apex_extractor() {
 export function adv_solar() {
   const g = G(), hot = pulse(0xff7a2e), cell = toon(0x2a1626);
   P(g, plate(8.4, 11.4, .5, 0, 2.6), GR()); P(g, plate(8.6, 11.6, .22, 0, 2.7), AU(), 0, .08); P(g, plate(6.2, 9, .08, 0, 2), PAD(), 0, .48, 0, 0, 0, 0, false);
-  P(g, cached('xsm', () => rise([{h: 0, w: 2.8, d: 3.6, n: 4}, {h: 1.6, w: 1.6, d: 2, n: 4}, {h: 4.6, w: 1, d: 1.2, n: 4}], 12)), M(), 0, .4); mir(s => { P(g, cached('xst' + s, () => beam([0, .5, s * 4.4], [0, 3.6, s * .5], .4)), AU()); P(g, cached('xsc', () => facet([[0, 0], [.9, 0], [.75, 1.2], [0, 1.4]], 6)), DR(), s * 3, .5, 0); P(g, cyl(.45, .45, .1, 6), hot, s * 3, 1.92, 0); });
+  P(g, cached('xsm', () => rise([{h: 0, w: 2.8, d: 3.6, n: 4}, {h: 1.6, w: 1.6, d: 2, n: 4}, {h: 4.6, w: 1, d: 1.2, n: 4}], 12)), M(), 0, .4); mir(s => { P(g, cached('xst' + s, () => beam([0, .5, s * 4.4], [0, 3.6, s * .5], .4)), AU()); P(g, cached('xsc', () => facet([[0, 0], [.9, 0], [.75, 1.2], [.52, 1.36], [0, 1.36]], 6)), DR(), s * 3, .5, 0); P(g, cyl(.45, .45, .1, 6), hot, s * 3, 1.88, 0); });
   const yaw = G(); yaw.position.y = 5; g.add(yaw); P(yaw, cached('xsy', () => facet([[0, -.2], [1.1, -.2], [1.1, .5], [.5, 1.1], [0, 1.1]], 8)), GR()); mir(s => P(yaw, cached('xsf', () => plate(.4, 1.1, 1.9, .1)), AU(), s * .75, .3, 0));
   const tilt = G(); tilt.position.y = 1.8; yaw.add(tilt); P(tilt, cached('xsp', () => cyl(.34, .34, 2.4, 8).rotateZ(Math.PI / 2)), ME());
   P(tilt, cached('xsb', () => loft([{z: -4.6, w: .3, h: .3}, {z: -2.4, w: 1.1, h: .7, n: 3}, {z: 2.6, w: 1.3, h: .8, n: 3}, {z: 5.2, w: .2, h: .2}], 12)), M(), 0, .2);
   mir(s => { // four slats a side, each shorter and further back: a swept sail
     [0, 1, 2, 3].forEach(i => { const z = 3.0 - i * 1.95, w = 5.9 - Math.abs(i - 1) * .75, b = i * .55; const q = [[.7, z + .85], [w, z + .5 - b], [w + .5, z - .35 - b], [w - .3, z - 1.0 - b], [.7, z - .85]].map(([x, y]) => [s * x, y]);
       P(tilt, cached(`xss${s}${i}`, () => plan(q, .2, .06)), i % 2 ? DR() : M(), 0, .3 + i * .0, 0, 0, 0, s * .1); const c = q.reduce((a, v) => [a[0] + v[0] / 5, a[1] + v[1] / 5], [0, 0]); P(tilt, cached(`xsd${s}${i}`, () => plan(q.map(([x, y]) => [c[0] + (x - c[0]) * .88, c[1] + (y - c[1]) * .76]), .06, 0)), cell, 0, .5, 0, 0, 0, s * .1, false); });
-    P(tilt, cached('xse' + s, () => merge([[beam([s * .5, -.02, 2.2], [s * 5.4, .36, .9], .22)], [beam([s * .5, -.02, -2.2], [s * 5.0, .36, -3.4], .22)]])), AU()); });
-  P(tilt, cached('xsr', () => merge([-1, 1].map(s => [beam([s * .3, .5, 2.4 * s], [0, 2.6, 0], .16)]))), AU()); P(tilt, sph(.55, 12, 8), hot, 0, 2.6, 0); P(tilt, ringG(.8, .09, 6), AU(), 0, 2.6, 0);
+    P(tilt, cached('xse' + s, () => merge([[beam([s * .5, -.02, 2.2], [s * 5.4, .36, .9], .22)], [beam([s * .5, -.02, -2.2], [s * 5.0, .36, -3.4], .22)], [beam([0, .16, -2.8], [s * 4.3, .58, -4.3], .2)]])), AU()); });
+  P(tilt, cached('xsr', () => merge([-1, 1].map(s => [beam([s * .3, .5, 2.4 * s], [0, 2.6, 0], .16)]))), AU()); P(tilt, sph(.55, 12, 8), hot, 0, 2.6, 0); P(tilt, ringG(.66, .11, 6), AU(), 0, 2.6, 0);
   const tr = tracker(yaw, tilt, .95); g.userData = {footprint: [14, 14], yaw, tilt, sunTrack: tr.sunTrack, anim: t => { tr.step(t); setPulse(hot, .7 + .3 * sin(t * 2.6)); }};
   return g;
 }
@@ -45,7 +46,7 @@ export function adv_fusion() {
   const g = G(), hot = pulse(0xff7a2e), cy = 8.6;
   P(g, plate(18.6, 18.6, .6, 0, 5.4), GR()); P(g, plate(18.8, 18.8, .26, 0, 5.5), AU(), 0, .1); P(g, cached('xfa', () => around(box(2.6, .08, .5), 8, 7.7, .62, Math.PI / 8)), hot);
   P(g, cached('xfl', () => facet([[0, 0], [6.4, 0], [6.4, .7], [5.2, 1.6], [2.6, 4.2], [1.1, 6.6], [0, 6.6]], 8)), M(), 0, .5); P(g, cached('xfu', () => facet([[0, 0], [1.1, 0], [2.6, 2.4], [5.2, 5], [6.2, 6], [5.6, 7], [2.4, 7.6], [0, 7.8]], 8)), M(), 0, 10.1);
-  P(g, cached('xfr', () => merge([[ringG(6.4, .2, 8), 0, 1.2, 0], [ringG(3.0, .18, 8), 0, 4.4, 0], [ringG(3.0, .18, 8), 0, 12.9, 0], [ringG(6.25, .22, 8), 0, 16.1, 0]])), AU()); P(g, cached('xfg', () => merge([-1, 1].map(s => [around(box(.4, 2.2, .16), 8, 0, 0), 0, 0, 0]).slice(0, 1))), GL(), 0, 4.2);
+  P(g, cached('xfr', () => merge([[ringG(6.4, .2, 8), 0, 1.2, 0], [ringG(3.0, .18, 8), 0, 4.4, 0], [ringG(3.0, .18, 8), 0, 12.9, 0], [ringG(6.25, .22, 8), 0, 16.1, 0]])), AU()); for (let i = 0; i < 4; i++) { const s = sin(i * Math.PI / 2), c = cos(i * Math.PI / 2); P(g, onto(g, [s * 12, 3.5, c * 12], [-s, 0, -c], .6, 1.8), GL()); }
   each(4, Math.PI / 4, (a, s, c, i) => { const o = G(); o.rotation.y = a; g.add(o); // straight pylons carrying the upper cone
     P(o, cached('xfp', () => merge([[beam([0, .5, 8.4], [0, 10.4, 7.6], 1.1)], [beam([0, 10.4, 7.6], [0, 16.2, 5.6], .9)]])), i % 2 ? GR() : DR()); P(o, plate(2.4, 2.2, 1.2, 0, .5), GR(), 0, .5, 8.1); P(o, cached('xfpg', () => merge([0, 1, 2, 3].map(k => [box(.4, 1.2, .16), 0, 3 + k * 2, 8.78 - k * .16]))), hot); P(o, cached('xft', () => rise([{h: 0, w: 1, d: 1}, {h: 3.4, w: .1, d: .1, z: .8}], 8)), AU(), 0, 16.2, 5.7); });
   const star = P(g, sph(1.7, 18, 12), hot, 0, cy); P(g, sph(2.1, 10, 7), shell(0xffc79a), 0, cy);
@@ -68,7 +69,7 @@ export function apex_reactor() {
     for (const q of [-1, 1]) { P(g, cached(`xrt${s}${q}`, () => beam([s * 11.4, .8, q * 7], [s * 11, 8.6, q * 2], .8)), GR()); P(g, plate(2.4, 2.4, .8, 0, .6), AU(), s * 11.4, .6, q * 7); } });
   const star = P(g, sph(3.6, 24, 16), hot, 0, cy); P(g, sph(4.3, 10, 7), shell(0xffc79a), 0, cy); P(g, cached('xrn', () => facet([[0, 0], [3.2, 0], [1.6, 1.6], [.7, 4.6], [0, 5]], 8)), GR(), 0, 3.1);
   const r1 = G(), r2 = G(); r1.position.y = r2.position.y = cy; g.add(r1, r2); P(r1, new THREE.TorusGeometry(6.9, .34, 5, 10), AU()); P(r2, new THREE.TorusGeometry(5.7, .26, 5, 10), M());
-  mir(s => { for (const q of [-1, 1]) { P(g, cached('xrv', () => facet([[0, 0], [1.3, 0], [1.05, 2.2], [0, 2.5]], 6)), M(), s * 5.4, .6, q * 8.4); P(g, cyl(.7, .7, .1, 6), hot, s * 5.4, 3.05, q * 8.4); } });
+  mir(s => { for (const q of [-1, 1]) { P(g, cached('xrv', () => facet([[0, 0], [1.3, 0], [1.05, 2.2], [.76, 2.4], [0, 2.4]], 6)), M(), s * 5.4, .6, q * 8.4); P(g, cyl(.7, .7, .1, 6), hot, s * 5.4, 3.02, q * 8.4); } });
   g.userData = {footprint: [28, 28], anim: t => { r1.rotation.set(1.2 + .3 * sin(t * .4), t * .6, 0); r2.rotation.set(t * .5, .4, t * .3); const k = .5 + .5 * sin(t * 2); star.scale.setScalar(.94 + .1 * k); setPulse(hot, .65 + .35 * k); }};
   return g;
 }
@@ -80,7 +81,7 @@ export function adv_energy_storage() {
   [4.6, 7, 9.2, 7, 4.6].forEach((h, i) => { const a = (i - 2) * .56, x = sin(a) * 4.7, z = 1.4 - cos(a) * 4.7, o = G(); o.position.set(x, .5, z); o.rotation.y = a * -.6; g.add(o);
     P(o, cached('xcf', () => facet([[0, 0], [1.35, 0], [1.35, .8], [1.05, 1.2], [0, 1.2]], 6)), GR()); P(o, cached('xcp' + h, () => facet([[0, 1], [.78, 1.1], [.78, h - .5], [0, h - .4]], 6)), ph[i]); P(o, cached('xcs' + h, () => merge([0, 1, 2].map(k => { const b = k * TAU / 3 + Math.PI; return [box(.34, h, .34), sin(b) * .98, h / 2 + .3, cos(b) * .98, 0, b]; }))), i % 2 ? DR() : M());
     P(o, cached('xcr' + h, () => merge([.35, .68].map(k => [ringG(1.12, .13, 6), 0, h * k + .4, 0]))), AU()); P(o, cached('xcc', () => facet([[0, 0], [1.2, 0], [1.35, .35], [1.0, .75], [0, .75]], 6)), GR(), 0, h, 0); P(o, cached('xcq', () => around(talonG(1.9, .5, .7, {back: .3}), 3, .8, .5, Math.PI / 3)), AU(), 0, h, 0); });
-  P(g, cached('xcd', () => facet([[0, 0], [1.9, 0], [1.6, .8], [.9, 1.2], [0, 1.2]], 8)), GR(), 0, .5, 2.4); const o = G(); o.position.set(0, 3.4, 2.4); g.add(o); P(o, octa(.75, 2.6), GL()); P(o, ringG(1.35, .13, 6), AU());
+  P(g, cached('xcd', () => facet([[0, 0], [1.9, 0], [1.6, .8], [.9, 1.2], [0, 1.2]], 8)), GR(), 0, .5, 2.4); const o = G(); o.position.set(0, 3.4, 2.4); g.add(o); P(o, octa(.75, 2.6), GL()); P(o, ringG(1.35, .13, 6), AU()); P(o, cached('xco', () => merge([0, 1, 2].map(k => [box(2.6, .12, .12), 0, 0, 0, 0, k * Math.PI / 3]))), GR());
   P(g, cached('xck', () => merge([-1, 1].flatMap(s => [[beam([s * 1.5, .9, 2.2], [s * 3.8, .9, -.8], .34)]]))), ME());
   g.userData = {footprint: [12, 12], anim: t => { ph.forEach((m, i) => setPulse(m, .45 + .55 * Math.max(0, sin(t * 2.4 - i * .9)))); o.rotation.y = t; o.position.y = 3.4 + .2 * sin(t * 1.4); }};
   return g;

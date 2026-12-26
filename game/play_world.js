@@ -137,12 +137,12 @@ function vegetation(root, base) {
     clear(x, z, w, d) { for (const p of all) if (!p.gone && Math.abs(p.x - x) < w / 2 && Math.abs(p.z - z) < d / 2) drop(p); }};
 }
 
-// opts: {maps: maps.js module or null, snd}
+// opts: {size, snd, teams: start places needed (more than the map has of its own: extra ones are made)}
 export function loadWorld(mapId, mod, opts = {}) {
   const [baseId, sizeId] = mod?.splitId ? mod.splitId(mapId, opts.size) : [mapId];
   if (mod?.buildMap && mod.MAPS?.some(m => m.id === baseId)) {
     try {
-      const m = mod.buildMap(baseId, {size: sizeId, snd: opts.snd, markers: true, startMarkers: false});
+      const m = mod.buildMap(baseId, {size: sizeId, snd: opts.snd, markers: true, startMarkers: false, teams: opts.teams});
       const meta0 = mod.MAPS.find(x => x.id === baseId), meta = {...meta0, size: meta0.sizes?.[sizeId] ?? meta0.size, sizeId};
       const S = m.size, half = S / 2, hasW = m.waterLevel > -500;
       let minH = 1e9; for (let j = 0; j <= 64; j++) for (let i = 0; i <= 64; i++) minH = Math.min(minH, m.height(-half + i * S / 64, -half + j * S / 64));

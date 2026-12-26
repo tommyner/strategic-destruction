@@ -23,8 +23,6 @@ function padTex() {
   const t = new THREE.DataTexture(d, N, N); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 const deckV = new THREE.Vector3();
-// what the own satellites look at right now
-const watched = (s, team) => { const l = []; for (const e of s.list) if (e.team === team && e.alive && e.built >= 1 && (e.def.sweep || e.scanA)) { if (e.scanA && s.t < e.scanA.end) { const q = e.scanA; l.unshift({x: q.x, z: q.z, y: s.surf(q.x, q.z), r: e.def.scan.radius, k: Math.min(1, (s.t - q.t0) * 1.5, (q.end - s.t) * 1.5), scan: true}); } if (e.def.sweep && s.powered(e)) { const q = s.sweepPos(e); l.push({x: q.x, z: q.z, y: s.surf(q.x, q.z), r: q.r, k: 1}); } } return l; };
 export class View {
   constructor(o) {
     Object.assign(this, o); // renderer, scene, camera, sim, bank, fx, snd, team, overlay (canvas), worldLoad
@@ -178,9 +176,9 @@ export class View {
       if (this.time - (r.hitT || -9) < .1) col.setRGB(1.5, 1.35, 1.15);
       if (e.hp < (r.hp ?? e.hp) - 1) r.hitT = this.time; r.hp = e.hp;
       const base = p.yOff * sy * r.fit * r.zm, look = (e.upgrade || k < 1) && {fp: d.kind === 'building' ? s.fp(e) : null, dist: cd, dt: dt * Math.min(2, this.rate), busy: e.upgrade ? e.nanoOn || e.upgrade.rate > 1e-5 : true};
-      if (e.upgrade && inView && cd < 900) this.ups.show(e, tmpV2.set(Pv.x, Pv.y - base, Pv.z), Q.setFromEuler(E), this.time, look);
-      else if (k < 1 && scr.on && cd < 420 && this.blds.show(e, tmpV2.set(Pv.x, Pv.y - base, Pv.z), Q.setFromEuler(E), this.time, look)) { /* drawn as blueprint + rising model */ }
-      else if (inView) bank.add(p, Mb, mats, col, cd > 460, e.team);
+      if (e.upgrade && inView) this.ups.show(e, tmpV2.set(Pv.x, Pv.y - base, Pv.z), Q.setFromEuler(E), this.time, look);
+      else if (k < 1 && scr.on && this.blds.show(e, tmpV2.set(Pv.x, Pv.y - base, Pv.z), Q.setFromEuler(E), this.time, look)) { /* drawn as blueprint + rising model */ }
+      else if (inView) bank.add(p, Mb, mats, col, cd > (s.list.length > 1200 ? 520 : 1500), e.team);
       // team / selection rings
       if (nr < this.maxRing && np < this.maxRing && (d.kind === 'unit' ? k >= 1 && !(e.leave && !e.leave.out) : this.selected.has(e.id)) && scr.on) {
         const sel = this.selected.has(e.id), rr = Math.max(2.5, p.r * r.zm * (d.kind === 'building' ? 1.15 : .75)) * (sel ? 1.1 : 1);
@@ -193,7 +191,7 @@ export class View {
       }
       this.support(e, r, d, cd < 700 && scr.front && Math.abs(scr.nx) < 1.7 && Math.abs(scr.ny) < 1.7);
     }
-    this.sats.update(watched(s, this.team), this.time); this.ups.end(s, this.time); this.blds.end(s); this.found.update(s, dt, e => this.reveal || e.team === this.team || this.vis(e) === 2 || this.mem.has(e.id));
+    this.sats.update(s, this.team, s.t + (alpha - 1) * .05, dt * (this.rate ?? 1), camP); this.ups.end(s, this.time); this.blds.end(s); this.found.update(s, dt, e => this.reveal || e.team === this.team || this.vis(e) === 2 || this.mem.has(e.id));
     // enemy buildings seen earlier stay on the map (dimmed) until their ground is seen again without them
     for (const [id, q] of this.mem) {
       if (this.reveal) break; const e = s.get(id); if (s.teams[this.team].vis[q.cell]) { if (!e) this.mem.delete(id); if (!e || this.vis(e) === 2) continue; }
@@ -206,10 +204,17 @@ export class View {
       q.x = q.a.x + (q.b.x - q.a.x) * u; q.z = q.a.z + (q.b.z - q.a.z) * u; q.y = q.a.y + (q.b.y - q.a.y) * u * u; E.set(u * u * .9, q.yaw + u * q.spin * .4, u * q.spin); Q.setFromEuler(E); S.setScalar(p.s);
       Mb.compose(tmpV.set(q.x, q.y + p.yOff, q.z), Q, S); bank.add(p, Mb, p.rest, WRECK, true, q.team); return true;
     });
+    // what goes down at sea: a list to one side, bow or stern first, down to the bottom, where it lies for a while and settles into the mud
+    if (this.sinks?.length) this.sinks = this.sinks.filter(q => {
+      const t = s.t - q.t0 + (alpha - 1) * .05, k = t / q.T; if (t > q.T + 95) return false; if (t < 0) return true; const p = bank.proto(q.type, q.f), u = Math.min(1, k), e = u * u * (1.6 - .6 * u), out = Math.max(0, t - q.T - 75) / 20;
+      const wob = Math.sin(t * 1.3 + q.id) * .05 * (1 - u), y = q.y + (q.bed - q.y) * e - out * (q.high + 1); if (!this.reveal && !this.sim.teams[this.team].seen[s.cell(q.x, q.z)]) return true;
+      E.set(q.pitch * Math.sin(Math.min(1, u * 1.15) * Math.PI) + q.lie[0] * u, q.yaw + q.turn * u, q.roll * Math.min(1, u * 1.8) * (1 - .35 * u) + q.lie[1] * u + wob); Q.setFromEuler(E); S.setScalar(p.s);
+      Mb.compose(tmpV.set(q.x + q.dx * u, y + p.yOff, q.z + q.dz * u), Q, S); bank.add(p, Mb, p.rest, WRECK, true, q.team); q.px = q.x + q.dx * u; q.py = y; q.pz = q.z + q.dz * u; return true;
+    });
     // wrecks
     for (const f of s.features.values()) {
       if (f.kind !== 'wreck' || f.from > s.t || !this.reveal && !this.sim.teams[this.team].seen[s.cell(f.x, f.z)]) continue;
-      if (camP.distanceToSquared(tmpV.set(f.x, 0, f.z)) > 640000) continue; const p = bank.proto(f.src, f.f);
+      if (camP.distanceToSquared(tmpV.set(f.x, 0, f.z)) > 4e6) continue; const p = bank.proto(f.src, f.f);
       if (!f.lay) { // how the wreck lies: along the slope, slightly askew, half a metre deep
         const q = Math.max(1.5, p.r * .6), a = f.yaw || 0, sn = Math.sin(a), cs = Math.cos(a), g = (x, z) => Math.max(-6, s.ground(x, z)), F = g(f.x + sn * q, f.z + cs * q), B = g(f.x - sn * q, f.z - cs * q), R = g(f.x + cs * q, f.z - sn * q), L = g(f.x - cs * q, f.z + sn * q);
         const o = {pitch: 0, roll: 0}, y0 = s.rest?.(f.x, f.z, a, [-(f.size || p.r * 2) * .48, (f.size || p.r * 2) * .48, -(f.size || p.r * 2) * .3, (f.size || p.r * 2) * .3], o); f.lay = y0 !== undefined && s.ground(f.x, f.z) > -5 ? [o.pitch + .04, o.roll + .04, y0 - .3] : [-Math.atan2(F - B, 2 * q) + .06, Math.atan2(R - L, 2 * q) + .05, Math.max(g(f.x, f.z), (F + B) / 2, (R + L) / 2) - .4];
@@ -233,7 +238,7 @@ export class View {
     const tgt = on ? (e.nanoF ? 'f' + e.nanoF : 'e' + e.nanoT) : '';
     if (r.nano && r.nanoK !== tgt) { r.nano.stop?.(); r.nano = null; this.nanos--; }
     if (tgt && !r.nano && this.nanos < this.maxNano && fx.nano) {
-      const id = e.id, fid = e.nanoF, tid = e.nanoT, o = fid ? s.features.get(fid) : s.get(tid), hue = e.f === 'v' ? 0xff7426 : 0x8ff0ff, few = this.nanos > 26 ? 3 : this.nanos > 12 ? 4 : 9;
+      const id = e.id, fid = e.nanoF, tid = e.nanoT, o = fid ? s.features.get(fid) : s.get(tid), hue = e.f === 'v' ? 0xb4ff3c : 0x4dff94, few = this.nanos > 26 ? 3 : this.nanos > 12 ? 4 : 9;
       if (o === e && e.upgrade && fx.construct) { // upgrading itself: the drones do the work
         const n = e.def.commander || this.bank.proto(e.upgrade.to, e.f).r > 9 ? 4 : 3;
         r.nano = fx.construct((i, m, out) => this.ups.emitter(id, i, out), A => { const u = this.ups.live.get(id), q = s.get(id) || e; A.x = q.x; A.z = q.z; A.y = u?.cut ?? q.y + 2; A.r = u ? Math.min(u.w, u.d) * .42 : 4; A.yaw = q.def.kind === 'building' ? 0 : q.yaw; A.h = 1; }, hue, {n, multi: true}); r.nanoK = tgt; if (r.nano) this.nanos++;
@@ -243,14 +248,14 @@ export class View {
       } else
       if (o && !fid && o !== e && fx.construct) { // building, upgrading or repairing: an array of beams over the work line
         const size = o.def.kind === 'building' ? (o.def.size || 6) : (o.def.size || 5) * .8, fac = d.factory && o.def.kind === 'unit', q3 = new V3(), src = new V3(e.x, e.y + 3, e.z);
-        const area = A => { const q = s.get(tid); if (!q) return; const id2 = q.upgrade ? q.upgrade.to : q.type, bp = this.bank.proto(id2, q.f), h = Math.max(1.5, bp.h || size * .6), kk = q.built < 1 ? q.built : q.upgrade ? q.upgrade.p : .55 + .3 * Math.sin(this.time * .8), pr = this.rs.get(tid), y0 = q.def.air && q.built < 1 && pr?.ay != null ? pr.ay - h * .5 : q.y ?? 0; A.x = q.x; A.y = (q.upgrade ? this.ups.live.get(tid)?.cut : q.built < 1 ? this.blds.live.get(tid)?.cut : null) ?? Math.max(y0 + .4, y0 + h * Math.min(1, q.scrapT > s.t - .3 ? 1 - (q.scrap || 0) : kk)); A.z = q.z; A.r = size * .5; A.yaw = q.yaw || 0; A.h = h; };
+        const area = A => { const q = s.get(tid); if (!q) return; const id2 = q.upgrade ? q.upgrade.to : q.type, bp = this.bank.proto(id2, q.f), h = Math.max(1.5, bp.h || size * .6), kk = q.built < 1 ? q.built : q.upgrade ? q.upgrade.p : .55 + .3 * Math.sin(this.time * .8), pr = this.rs.get(tid), y0 = q.def.air && q.built < 1 && pr?.ay != null ? pr.ay - h * .5 : q.y ?? 0; A.x = q.x; A.y = (q.upgrade ? this.ups.live.get(tid)?.cut : q.built < 1 ? this.blds.live.get(tid)?.cut : null) ?? Math.max(y0 + .4, y0 + h * Math.min(1, q.scrapT > s.t - .3 ? 1 - (q.scrap || 0) : kk)); A.z = q.z; A.r = size * .5; A.yaw = q.yaw || 0; A.h = h; A.y0 = y0; };
         const one = () => { const q = s.get(id); return q ? this.marker(q, 'nano', src) : src; };
         const gate = (i, n, out) => { const em = this.emitterOf(id, i, out); if (em) return em; const q = s.get(id) || e, t = s.get(tid) || o, w = Math.min((d.size || 16) * .42, size * .5 + 4), sd = i % 2 ? 1 : -1, l = ((i >> 1) - (n / 2 - 1) / 2) * size * .7, cs = Math.cos(q.yaw), sn = Math.sin(q.yaw), pp = this.bank.proto(q.type, q.f); return out.set(t.x + sd * w * cs + l * sn, (q.y ?? 0) + Math.max(4, Math.min(12, (pp.h || 10) * .6)), t.z - sd * w * sn + l * cs); };
         const n = Math.min(few, fac ? 6 : d.commander ? 8 : d.air ? 4 : (d.tier || 1) > 1 ? 7 : 5);
-        r.nano = fx.construct(fac ? gate : one, area, e.f === 'v' ? 0xff7426 : 0x8ff0ff, {n, multi: fac}); r.nanoK = tgt; if (r.nano) this.nanos++;
+        r.nano = fx.construct(fac ? gate : one, area, e.f === 'v' ? 0xb4ff3c : 0x4dff94, {n, multi: fac}); r.nanoK = tgt; if (r.nano) this.nanos++;
       } else if (o && o !== e) {
         const a = new V3(e.x, e.y + 3, e.z), b = new V3(o.x, o.y || 0, o.z);
-        r.nano = fx.nano(() => { const q = s.get(id); return q ? this.marker(q, 'nano', a) : a; }, () => { const q = fid ? s.features.get(fid) : s.get(tid); return q ? b.set(q.x, (q.y ?? 0) + (q.def ? Math.max(1.5, (q.def.size || 6) * .3 * Math.max(.2, q.built ?? 1)) : 1.5), q.z) : b; }, e.f === 'v' ? 0xff7426 : 0x8ff0ff, {dur: Infinity, w: Math.min(6, (o.def?.size || o.r || 5) * .3), sound: false});
+        r.nano = fx.nano(() => { const q = s.get(id); return q ? this.marker(q, 'nano', a) : a; }, () => { const q = fid ? s.features.get(fid) : s.get(tid); return q ? b.set(q.x, (q.y ?? 0) + (q.def ? Math.max(1.5, (q.def.size || 6) * .3 * Math.max(.2, q.built ?? 1)) : 1.5), q.z) : b; }, e.f === 'v' ? 0xb4ff3c : 0x4dff94, {dur: Infinity, w: Math.min(6, (o.def?.size || o.r || 5) * .3), sound: false});
         r.nanoK = tgt; if (r.nano) this.nanos++;
       }
     }
@@ -277,7 +282,12 @@ export class View {
   }
   updateFog() {
     const s = this.sim, t = s.teams[this.team], d = this.fogTex.image.data, N = s.fogN;
-    for (let i = 0; i < N * N; i++) { const a = t.vis[i] ? 0 : t.seen[i] ? 96 : 215, c = d[i * 4 + 3], o = this.fogInit ? a - c : 0; d[i * 4] = 8; d[i * 4 + 1] = 12; d[i * 4 + 2] = 20; d[i * 4 + 3] = !this.fogInit || Math.abs(o) < 8 ? a : c + o * .4; } // eases in and out instead of flipping cells
+    const F = this.fogA ||= new Float32Array(N * N), B = this.fogB ||= new Float32Array(N * N); for (let i = 0; i < N * N; i++) F[i] = t.vis[i] ? 0 : t.seen[i] ? 96 : 215;
+    for (let p = 0; p < 2; p++) { // twice a small blur: round edges instead of steps of one cell
+      for (let j = 0; j < N; j++) for (let i = 0, q = j * N; i < N; i++, q++) B[q] = (F[i ? q - 1 : q] + 2 * F[q] + F[i < N - 1 ? q + 1 : q]) / 4;
+      for (let j = 0; j < N; j++) for (let i = 0, q = j * N; i < N; i++, q++) F[q] = (B[j ? q - N : q] + 2 * B[q] + B[j < N - 1 ? q + N : q]) / 4;
+    }
+    for (let i = 0; i < N * N; i++) { const a = F[i], c = d[i * 4 + 3], o = this.fogInit ? a - c : 0; d[i * 4] = 8; d[i * 4 + 1] = 12; d[i * 4 + 2] = 20; d[i * 4 + 3] = !this.fogInit || Math.abs(o) < 4 ? a : c + o * .4; } // eases in and out instead of flipping cells
     this.fogInit = true;
     this.fogTex.needsUpdate = true;
   }
@@ -346,7 +356,7 @@ export class View {
         for (; up < 2; up++) { const m = (b.hid || b.up > up ? 6 : -3) * dpr, q = used.find(q => x < q[0] + q[2] + m && x + W + m > q[0] && y < q[1] + q[3] + Math.max(0, m) && y + H + Math.max(0, m) > q[1]); if (!q) { free = true; break; } if (up || y0 - (q[1] - H) > H * 1.3) break; y = q[1] - H - 1; }
         b.hid = !free; if (free) { b.up = up; used.push([x, y, W, H]); } const to = free ? y - y0 : b.dy; b.dy = fresh ? to : b.dy + (to - b.dy) * ease;
         b.a += ((show && free ? 1 : 0) - b.a) * ease; if (b.a < .03) continue; const X = Math.round(x), Y = Math.round(y0 + b.dy); c.globalAlpha = Math.min(1, b.a * 1.05); c.drawImage(im, X, Y);
-        if (n > 1) { c.font = `700 ${Math.round(11 * dpr)}px system-ui, sans-serif`; const t = '' + n, w2 = c.measureText(t).width + 7 * dpr, hh = 14 * dpr, qx = X + W - 7 * dpr, qy = Y - 4 * dpr; c.fillStyle = '#10151ce6'; c.beginPath(); c.roundRect(qx, qy, w2, hh, 4 * dpr); c.fill(); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, qx + w2 / 2, qy + hh / 2 + .5 * dpr); }
+        if (n > 1) { c.font = `700 ${Math.round(11 * dpr)}px Orbitron,system-ui,sans-serif`; const t = '' + n, w2 = c.measureText(t).width + 7 * dpr, hh = 14 * dpr, qx = X + W - 7 * dpr, qy = Y - 4 * dpr; c.fillStyle = '#10151ce6'; c.beginPath(); c.roundRect(qx, qy, w2, hh, 4 * dpr); c.fill(); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, qx + w2 / 2, qy + hh / 2 + .5 * dpr); }
       }
       c.globalAlpha = 1; for (const [id, b] of B) if (b.seen !== this.time || (!show && b.a < .03)) B.delete(id); }
     // what is switched off carries a small power sign
@@ -362,24 +372,22 @@ export class View {
     if (ui?.nodes) for (const n of ui.nodes) this.ring(n.x, n.z, n.free ? 9 : 5, n.free ? '#5fe07a' : 'rgba(255,90,74,.5)', null, n.free ? 2 : 1.2);
     // strategic strikes: target circle and countdown
     for (const q of s.strikes) if (q.doom || q.team === this.team || this.reveal) { const left = Math.max(0, q.hit - s.t); this.ring(q.x, q.z, q.aoe, '#ff3b2a', [12, 8], 2.5); this.ring(q.x, q.z, q.aoe * (left % 1), '#ff3b2a99', null, 1.5); this.label(q.x, q.z, `${q.doom ? 'DOOMSDAY' : 'Missile'} ${Math.ceil(left)} s`, '#ff8a7a'); }
-    if (ui?.scan) { this.ring(ui.scan.x, ui.scan.z, ui.scan.r, '#8cdcff', [12, 8], 2.5); this.label(ui.scan.x, ui.scan.z, 'Click to scan', '#bfeeff'); }
+    if (ui?.scan) { this.ring(ui.scan.x, ui.scan.z, ui.scan.r, '#8cdcff', [12, 8], 2.5); this.label(ui.scan.x, ui.scan.z, 'Click to aim the satellite', '#bfeeff'); }
     if (ui?.strike) { this.ring(ui.strike.x, ui.strike.z, ui.strike.aoe, '#ff3b2a', [12, 8], 2.5); this.label(ui.strike.x, ui.strike.z, ui.strike.why || 'Click to launch', '#ff8a7a'); }
-    // satellite sight circle of the own side
-    for (const e of s.list) if (e.team === this.team && e.alive && e.built >= 1 && e.def.sweep && s.powered(e)) { const q = s.sweepPos(e); this.ring(q.x, q.z, q.r, 'rgba(140,220,255,.35)', [6, 8], 1.2); }
-    for (const e of s.list) if (e.scanA && e.team === this.team && e.alive && s.t < e.scanA.end) { const q = e.scanA, r = e.def.scan.radius, u = (s.t - q.t0) * .4 % 1; this.ring(q.x, q.z, r, '#8cdcff', null, 2); this.ring(q.x, q.z, r * u, `rgba(140,220,255,${(.6 * (1 - u)).toFixed(2)})`, null, 1.5); this.label(q.x, q.z, `Scan ${Math.ceil(q.end - s.t)} s`, '#bfeeff', 14); }
+    this.sats.draw(this); // tracks, strips and targets of the own satellites
     // ordered but not begun: outlines, while a builder is selected or something is being placed
     if (ui?.place || [...this.selected].some(i => s.get(i)?.def.builder)) { if (!(this.planT > this.time - .3 && this.planT <= this.time)) { this.planT = this.time; this.planL = s.plans(this.team); } for (const q of this.planL) this.outline(q, 'rgba(255,210,74,.07)', 'rgba(255,210,74,.75)', dpr); }
     // on its way out: a red cross and the seconds left, or how far the dismantling is
     for (const [id, p] of this.screen) {
       const e = p.on && !p.blip ? s.ents.get(id) : null; if (!e || e.team !== this.team || !(e.doom || e.tear)) continue; const x = (p.x + p.gx) / 2, y = (p.y + p.gy) / 2, r = Math.max(8 * dpr, Math.min(26 * dpr, p.r * .5));
       if (e.def.kind === 'building') { const [fw, fd] = s.fp(e); this.outline({x: e.x, z: e.z, w: fw, d: fd}, e.doom ? 'rgba(255,60,40,.16)' : 'rgba(255,160,60,.1)', e.doom ? '#ff4a3a' : '#ffa04a', dpr); }
-      if (e.doom) { for (const [lw, cl] of [[6, 'rgba(8,10,14,.7)'], [3, '#ff4a3a']]) { c.strokeStyle = cl; c.lineWidth = lw * dpr; c.beginPath(); c.moveTo(x - r, y - r); c.lineTo(x + r, y + r); c.moveTo(x + r, y - r); c.lineTo(x - r, y + r); c.stroke(); } const n = String(Math.max(1, Math.ceil(e.doom - s.t))); c.font = `800 ${18 * dpr}px system-ui,sans-serif`; c.textAlign = 'center'; c.lineWidth = 4 * dpr; c.strokeStyle = 'rgba(8,10,14,.9)'; c.strokeText(n, x, y - r - 4 * dpr); c.fillStyle = '#fff'; c.fillText(n, x, y - r - 4 * dpr); c.textAlign = 'left'; }
+      if (e.doom) { for (const [lw, cl] of [[6, 'rgba(8,10,14,.7)'], [3, '#ff4a3a']]) { c.strokeStyle = cl; c.lineWidth = lw * dpr; c.beginPath(); c.moveTo(x - r, y - r); c.lineTo(x + r, y + r); c.moveTo(x + r, y - r); c.lineTo(x - r, y + r); c.stroke(); } const n = String(Math.max(1, Math.ceil(e.doom - s.t))); c.font = `800 ${18 * dpr}px Orbitron,system-ui,sans-serif`; c.textAlign = 'center'; c.lineWidth = 4 * dpr; c.strokeStyle = 'rgba(8,10,14,.9)'; c.strokeText(n, x, y - r - 4 * dpr); c.fillStyle = '#fff'; c.fillText(n, x, y - r - 4 * dpr); c.textAlign = 'left'; }
       else if (e.scrap > 0) this.label(e.x, e.z, `${Math.round(e.scrap * 100)}%`, '#ffc27a', 14);
     }
     if (ui?.wall) for (const q of ui.wall) { if (q.w) { c.beginPath(); let on = true; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { tmpV.set(q.x + a * q.w / 2, q.y + .4, q.z + b * q.d / 2).project(this.camera); if (tmpV.z >= 1) on = false; c.lineTo((tmpV.x * .5 + .5) * w, (-tmpV.y * .5 + .5) * h); } c.closePath(); if (on) { c.fillStyle = q.ok ? 'rgba(125,255,138,.22)' : 'rgba(255,80,60,.22)'; c.strokeStyle = q.ok ? '#7dff8a' : '#ff5a48'; c.lineWidth = 2 * dpr; c.fill(); c.stroke(); } continue; } tmpV.set(q.x, (q.y ?? s.surf(q.x, q.z)) + 1, q.z).project(this.camera); if (tmpV.z < 1) { c.fillStyle = q.ok ? 'rgba(125,255,138,.8)' : 'rgba(255,80,60,.8)'; c.fillRect((tmpV.x * .5 + .5) * w - 4 * dpr, (-tmpV.y * .5 + .5) * h - 4 * dpr, 8 * dpr, 8 * dpr); } }
     ui?.hint?.draw(this);
     if (ui?.box) { const b = ui.box; c.strokeStyle = '#7dff8a'; c.lineWidth = 1.5 * dpr; c.fillStyle = 'rgba(125,255,138,.1)'; c.fillRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0); c.strokeRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0); }
-    if (ui?.cursorText) { c.font = `${12 * dpr}px system-ui,sans-serif`; c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 3; c.strokeText(ui.cursorText, ui.mx + 14 * dpr, ui.my + 20 * dpr); c.fillText(ui.cursorText, ui.mx + 14 * dpr, ui.my + 20 * dpr); }
+    if (ui?.cursorText) { c.font = `${12 * dpr}px Orbitron,system-ui,sans-serif`; c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 3; c.strokeText(ui.cursorText, ui.mx + 14 * dpr, ui.my + 20 * dpr); c.fillText(ui.cursorText, ui.mx + 14 * dpr, ui.my + 20 * dpr); }
     c.restore();
   }
 
@@ -387,7 +395,7 @@ export class View {
   upLabel(e, x, y, dpr, used, short) {
     const c = this.ctx, u = e.upgrade, own = e.team === this.team, left = u.rate > 1e-5 ? (1 - u.p) / u.rate : -1, sh = this.sim.teams[e.team].short, tm = left < 0 ? (own && this.sim.t - e.lastUp > 1 ? `waiting for ${sh || 'resources'}` : '') : left > 5999 ? '' : `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
     if (left >= 0 || e.lastUp === undefined) e.lastUp = this.sim.t;
-    const txt = `${short ? '' : 'Upgrade '}${Math.floor(u.p * 100)}%${tm && !short ? ' · ' + tm : ''}`, F = 12 * dpr, H = Math.round(18 * dpr); c.font = `700 ${F}px system-ui,sans-serif`; const W = Math.round(c.measureText(txt).width + 26 * dpr), X = Math.round(x - W / 2); let Y = Math.round(y - H);
+    const txt = `${short ? '' : 'Upgrade '}${Math.floor(u.p * 100)}%${tm && !short ? ' · ' + tm : ''}`, F = 12 * dpr, H = Math.round(18 * dpr); c.font = `700 ${F}px Orbitron,system-ui,sans-serif`; const W = Math.round(c.measureText(txt).width + 26 * dpr), X = Math.round(x - W / 2); let Y = Math.round(y - H);
     for (let k = 0; k < 5 && used.some(q => X < q[0] + q[2] && X + W > q[0] && Y < q[1] + q[3] && Y + H > q[1]); k++) Y -= H + 2; used.push([X, Y, W, H]);
     c.fillStyle = 'rgba(16,12,26,.88)'; c.fillRect(X, Y, W, H); c.fillStyle = 'rgba(213,140,255,.35)'; c.fillRect(X, Y, W * u.p, H); c.fillStyle = '#d58cff'; c.fillRect(X, Y + H - 2 * dpr, W * u.p, 2 * dpr);
     this.chevrons(X + 11 * dpr, Y + H / 2, 4.5 * dpr, '#ffe28a', 2 * dpr); c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.fillText(txt, X + 20 * dpr, Y + H / 2 + .5 * dpr); c.textBaseline = 'alphabetic';
@@ -469,6 +477,7 @@ export class View {
     else if (ev.k === 'die') {
       if (ev.silent || !near(ev) || !seen(ev.x, ev.z)) return;
       const p = new V3(ev.x, ev.y, ev.z), sc = Math.min(5, Math.max(.6, ev.size / 8)); if (ev.built < .3) { fx.explode(p.setY(p.y + 1), Math.min(1, sc)); return; }
+      if (ev.fall ? s.ground(ev.fall.x, ev.fall.z) < -3 : ev.domain !== 'air' && s.ground(ev.x, ev.z) < -3) this.sink(ev, sc);
       if (ev.domain === 'air') { fx.explode(p, sc * (ev.fall ? .7 : 1), {air: true});
         if (ev.fall) { const l = ev.fall, q = {type: ev.type, f: ev.f, team: ev.team, yaw: ev.yaw, spin: (ev.id % 2 ? 1 : -1) * (1.2 + ev.id % 3 * .5), t0: ev.at, T: l.T, a: {x: ev.x, y: ev.y, z: ev.z}, b: l, x: ev.x, y: ev.y, z: ev.z}; (this.falls ||= []).push(q); fx.burn?.(q, l.T, sc * .5);
           fx.after(Math.max(0, l.T - .05), () => { const g = new V3(l.x, l.y + .5, l.z); if (this.sim.ground(l.x, l.z) < 0) fx.splash(g, sc); else { fx.explode(g, sc * .8); fx.dust?.(g, sc * .8); } }); } }
@@ -477,6 +486,15 @@ export class View {
       else if (s.get(ev.id) == null && ev.domain && ev.domain.includes('building') && fx.buildingDestroy) fx.buildingDestroy(p, ev.size);
       else if (ev.size > 10 && fx.unitWreck) fx.unitWreck(p, sc * .8, {dur: 8}); else fx.explode(p.setY(p.y + 1), sc);
     } else if (ev.k === 'bigboom') { if (near(ev)) { const p = new V3(ev.x, ev.y + 2, ev.z); fx.explode(p, Math.min(6, ev.aoe / 25)); fx.shockwave?.(p, ev.aoe / 30); } }
+  }
+  // a ship, submarine, floating building or aircraft that came down at sea starts to sink
+  sink(ev, sc) {
+    const s = this.sim, l = ev.fall, x = l ? l.x : ev.x, z = l ? l.z : ev.z, y = l ? 0 : Math.min(ev.y, .5), p = this.bank.proto(ev.type, ev.f), h = k => { const q = Math.sin(ev.id * 12.9898 + k * 78.233) * 43758.5453; return q - Math.floor(q); }, r = Math.max(2, ev.size * .3);
+    const yaw = ev.yaw || 0, go = (h(1) - .3) * r * 1.4, dx = Math.sin(yaw) * go, dz = Math.cos(yaw) * go, X = x + dx, Z = z + dz, g = (a, b) => s.ground(a, b), low = Math.max(-r * 2, p.box.min.y * p.s), high = Math.max(2, p.box.max.y * p.s), sn = Math.sin(yaw), cs = Math.cos(yaw);
+    const F = g(X + sn * r, Z + cs * r), B = g(X - sn * r, Z - cs * r), Rr = g(X + cs * r, Z - sn * r), L = g(X - cs * r, Z + sn * r), bed = Math.min(y, Math.max(g(X, Z), (F + B) / 2, (Rr + L) / 2) - low * .8 - .3), T = Math.min(16, Math.max(3.5, 2.5 + (y - bed) / 2.6 + sc * .5));
+    const q = {id: ev.id, type: ev.type, f: ev.f, team: ev.team, yaw, x, z, y, dx, dz, bed, high, T, t0: ev.at + (l ? l.T : 0), turn: (h(2) - .5) * .5, pitch: (h(3) < .5 ? -1 : 1) * (.25 + .35 * h(4)), roll: (h(5) < .5 ? -1 : 1) * (.45 + .5 * h(6)), lie: [-Math.atan2(F - B, 2 * r), Math.atan2(Rr - L, 2 * r)], px: x, py: y, pz: z}, sinks = this.sinks ||= [];
+    sinks.push(q); if (sinks.length > 70) sinks.shift(); const fx = this.fx; // air and oil come up while it goes down
+    fx.emit?.(T + 3 + (l ? l.T : 0), (k, dt) => { const t = s.t - q.t0; if (t < 0 || !fx.pf) return; const f = Math.max(.15, 1 - t / (T + 3)); for (let i = 0, n = fx.chance((5 + 5 * sc) * f, dt); i < n; i++) { const a = Math.random() * 6.283, d = Math.random() * r * 1.1; fx.pf(q.px + Math.cos(a) * d, .25, q.pz + Math.sin(a) * d, Math.cos(a), .5 + Math.random(), Math.sin(a), 1 + Math.random(), .3 * sc, (.8 + Math.random() * .6) * sc, 0xffffff, 0xd6ecf2, 1.5, 0, .8, .55); } });
   }
   sound(name, p, gap = .05) {
     const t = this.time; if (t - (this.lastSnd[name] || -9) < gap) return false; this.lastSnd[name] = t;
@@ -526,7 +544,7 @@ export class View {
     if (!this.inc?.length) return; const c = this.ctx, w = this.overlay.width, h = this.overlay.height, s = this.sim, dpr = w / Math.max(1, this.overlay.clientWidth); this.inc = this.inc.filter(q => q.t1 > s.t);
     for (const q of this.inc.slice(-24)) { const L = q.t1 - s.t, on = Math.sin(this.time * 8) > -.3; this.ring(q.x, q.z, q.r, on ? 'rgba(255,60,40,.95)' : 'rgba(255,60,40,.45)', null, 2.2); this.ring(q.x, q.z, q.r * (1 + 2.2 * L / q.T), 'rgba(255,170,60,.7)', [8, 6], 1.6);
       tmpV.set(q.x, s.surf(q.x, q.z) + 1, q.z).project(this.camera); if (tmpV.z > 1) continue; const X = (tmpV.x * .5 + .5) * w, Y = (-tmpV.y * .5 + .5) * h, a = 9 * dpr; c.beginPath(); c.moveTo(X, Y - a); c.lineTo(X + a, Y + a * .8); c.lineTo(X - a, Y + a * .8); c.closePath(); c.fillStyle = '#ff3b2a'; c.fill();
-      c.fillStyle = '#fff'; c.fillRect(X - dpr, Y - a * .35, 2 * dpr, a * .6); c.fillRect(X - dpr, Y + a * .42, 2 * dpr, 2 * dpr); c.font = `700 ${12 * dpr}px system-ui,sans-serif`; c.textAlign = 'center'; c.lineWidth = 3 * dpr; c.strokeStyle = 'rgba(8,10,14,.85)'; const t = Math.ceil(L) + ' s'; c.strokeText(t, X, Y + a * 2.2); c.fillText(t, X, Y + a * 2.2); }
+      c.fillStyle = '#fff'; c.fillRect(X - dpr, Y - a * .35, 2 * dpr, a * .6); c.fillRect(X - dpr, Y + a * .42, 2 * dpr, 2 * dpr); c.font = `700 ${12 * dpr}px Orbitron,system-ui,sans-serif`; c.textAlign = 'center'; c.lineWidth = 3 * dpr; c.strokeStyle = 'rgba(8,10,14,.85)'; const t = Math.ceil(L) + ' s'; c.strokeText(t, X, Y + a * 2.2); c.fillText(t, X, Y + a * 2.2); }
   }
   // ---------- rings and labels on the ground (2D overlay) ----------
   ring(x, z, R, colr, dash = null, wd = 1.6) {
@@ -536,7 +554,7 @@ export class View {
     c.stroke(); c.setLineDash([]);
   }
   outline(q, fill, line, dpr) { const c = this.ctx, w = this.overlay.width, h = this.overlay.height; c.beginPath(); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const x = q.x + a * q.w / 2, z = q.z + b * q.d / 2; tmpV.set(x, this.sim.surf(x, z) + .4, z).project(this.camera); if (tmpV.z >= 1) return; c.lineTo((tmpV.x * .5 + .5) * w, (-tmpV.y * .5 + .5) * h); } c.closePath(); c.fillStyle = fill; c.strokeStyle = line; c.lineWidth = 1.5 * dpr; c.fill(); c.stroke(); }
-  label(x, z, text, colr = '#fff', dy = 0) { const c = this.ctx, w = this.overlay.width, h = this.overlay.height, dpr = w / Math.max(1, this.overlay.clientWidth); tmpV.set(x, this.sim.surf(x, z) + 1, z).project(this.camera); if (tmpV.z > 1) return; const X = (tmpV.x * .5 + .5) * w, Y = (-tmpV.y * .5 + .5) * h + dy * dpr; c.font = `600 ${12 * dpr}px system-ui,sans-serif`; c.textAlign = 'center'; c.lineWidth = 3 * dpr; c.strokeStyle = 'rgba(0,0,0,.75)'; c.strokeText(text, X, Y); c.fillStyle = colr; c.fillText(text, X, Y); c.textAlign = 'left'; }
+  label(x, z, text, colr = '#fff', dy = 0) { const c = this.ctx, w = this.overlay.width, h = this.overlay.height, dpr = w / Math.max(1, this.overlay.clientWidth); tmpV.set(x, this.sim.surf(x, z) + 1, z).project(this.camera); if (tmpV.z > 1) return; const X = (tmpV.x * .5 + .5) * w, Y = (-tmpV.y * .5 + .5) * h + dy * dpr; c.font = `600 ${12 * dpr}px Orbitron,system-ui,sans-serif`; c.textAlign = 'center'; c.lineWidth = 3 * dpr; c.strokeStyle = 'rgba(0,0,0,.75)'; c.strokeText(text, X, Y); c.fillStyle = colr; c.fillText(text, X, Y); c.textAlign = 'left'; }
   rangesOf(d, x, z, names, mul = 1, faint = false) {
     const L0 = d.weapons.filter(w => !w.strategic && w.trigger !== 'proximity'), mx = l => l.reduce((a, w) => Math.max(a, w.range), 0), g = mx(L0.filter(w => w.ground)), a = mx(L0.filter(w => w.air)), t = mx(L0.filter(w => !w.ground && !w.air && (w.sea || w.sub))), mn = L0.reduce((q, w) => Math.max(q, w.minRange || 0), 0), ic = d.weapons.find(w => w.interceptor);
     const L = [[g * mul, '#ff6a5a', mul > 1 ? 'steady range' : 'range'], [a * mul, '#ffd24a', 'anti-air'], [t * mul, '#5aa8ff', L0.some(w => w.torp) ? 'torpedo' : 'against submarines'], [mn, '#ff6a5a88', 'minimum', [4, 5]], [d.radar, '#6fe08a', 'radar', [10, 6]], [d.sonar, '#5ad0ff', 'sonar', [10, 6]], [d.jam, '#c58cff', 'jamming', [3, 4]], [d.shield?.radius || 0, '#8fe6ff', 'shield'], [ic ? ic.range : 0, '#9fe6ff', 'missile defence']];

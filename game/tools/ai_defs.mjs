@@ -1,0 +1,3 @@
+// table of buildings / units as the AI sees them. node tools/simtest.mjs --script tools/ai_defs.mjs
+const {D,E,M}=T; for(const k of Object.keys(E.DEFS)){const d=D.getDef(k,'a'),v=D.getDef(k,'v');if(!d)continue;console.log(k,d.kind[0]+'T'+d.tier,'m'+d.cost.m,'e'+d.cost.e,'bt'+d.buildTime,d.upgradeTo?'->'+d.upgradeTo:'',d.income?.e?'inE'+d.income.e:'',d.income?.m?'inM'+d.income.m:'',d.upkeep?.e?'up'+d.upkeep.e:'',d.converter?JSON.stringify(d.converter):'',d.footprint?.join('x')||'',d.kind==='unit'?`${d.domain} hp${d.hp} sp${d.speed}${d.armed?' r'+d.maxRange:''}`:(d.armed?'r'+d.maxRange:'')+(d.shield?JSON.stringify(d.shield):''),d.buildPower?'bp'+d.buildPower:'')}
+console.log(M.MAPS.map(m=>[m.id,m.size,m.metal,m.players,(m.water||'').slice(0,40)].join('|')).join('\n'));

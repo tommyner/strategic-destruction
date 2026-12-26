@@ -1,5 +1,5 @@
-// Laser units of both factions. One shared sign: a large glowing emitter. Arganium: a crystal rod inside wide focus rings. Cavexlion: a burning core between two long prongs.
-import {Kit, sub, mir, mzl, G, loft, prism, side, bx, slab, turn, turnZ, tubeX, tubeZ, ringZ, dome, sym} from './art_kit.js';
+// Laser units of both factions. One shared sign: a large glowing emitter. Argan: a crystal rod inside wide focus rings. Cavex: a burning core between two long prongs.
+import {Kit, sub, mir, mzl, G, loft, prism, side, bx, slab, bar, turn, turnZ, tubeX, tubeZ, ringZ, dome, sym} from './art_kit.js';
 import {aWheels} from './land_a.js';
 import {A as LA, V as LV} from './art_land.js';
 const A = {}, V = {};
@@ -17,7 +17,7 @@ A.laser_buggy = () => {
 };
 V.laser_buggy = () => {
   const g = G(), k = new Kit(g, 'v'); k.m(loft([{z: -2.7, w: 1.5, h: .8, y: 1.15, n: 3}, {z: -.6, w: 1.9, h: 1.0, y: 1.15, n: 3}, {z: 1.6, w: 1.1, h: .7, y: 1.0, n: 3}, {z: 3.3, w: .15, h: .2, y: .85}], 16));
-  mir(s => { k.k(tubeX(.8, .55, 16), s * 1.45, .8, -1.7); k.k(tubeX(.6, .4, 16), s * 1.15, .6, 1.7); k.l(tubeX(.32, .62, 10), s * 1.45, .8, -1.7); }); k.end();
+  mir(s => { k.k(tubeX(.8, .55, 16), s * 1.45, .8, -1.7); k.k(tubeX(.6, .4, 16), s * 1.15, .6, 1.7); k.l(tubeX(.32, .62, 10), s * 1.45, .8, -1.7); k.l(tubeX(.22, .46, 10), s * 1.15, .6, 1.7); k.d(bar([s * .5, 1.05, -1.5], [s * 1.3, .8, -1.7], .34)); k.d(bar([s * .3, .95, 1.4], [s * 1.05, .6, 1.7], .26)); }); k.end();
   const t = sub(g, 'v', 0, 1.65, -.6, q => { q.d(turn([[0, 0], [.7, 0], [.55, .35], [0, .35]], 12)); }), b = sub(t, 'v', 0, .65, .1, q => forkV(q, 2.9, .62)); return done(g, 6.5, t, b, mzl(b, 0, 0, 2.9, 'laser'));
 };
 // ---------- tier 2: robot. The walker of the marksman carries a new gun and a power pack ----------
@@ -34,7 +34,7 @@ A.beam_tank = () => {
   const t = sub(g, 'a', 0, 3.0, -1.2, q => { q.d(turn([[0, 0], [2.6, 0], [2.5, .4], [0, .4]], 16)); q.m(prism(sym([[2.5, 0], [2.7, 1.0], [1.7, 2.1], [0, 2.1]]), 4.6, .2), 0, .35, -.6); q.l(slab(2.4, 2.4, .35, .5), 0, 2.4, -1.2); }), b = sub(t, 'a', 0, 1.5, 1.5, q => lensA(q, 7.2, 1.35, 4)); return done(g, 15, t, b, mzl(b, 0, 0, 7.2, 'laser'));
 };
 V.beam_tank = () => {
-  const g = G(), k = new Kit(g, 'v'); mir(s => { for (const z of [-4.3, 3.9]) { k.k(side([[-3.0, .5], [-2.0, 0], [2.0, 0], [3.0, .6], [1.4, 2.4], [-1.4, 2.4]], 1.7, .1), s * 3.3, 0, z); k.m(side([[-2.6, 1.7], [2.7, 1.6], [1.5, 2.8], [-1.5, 2.8]], 1.95, .1), s * 3.3, 0, z); } });
+  const g = G(), k = new Kit(g, 'v'); mir(s => { for (const z of [-4.3, 3.9]) { k.k(side([[-3.0, .5], [-2.0, 0], [2.0, 0], [3.0, .6], [1.4, 2.4], [-1.4, 2.4]], 1.7, .1), s * 3.3, 0, z); k.m(side([[-2.6, 1.7], [2.7, 1.6], [1.5, 2.8], [-1.5, 2.8]], 1.95, .1), s * 3.3, 0, z); k.d(bar([s * .9, 2.0, z * .9], [s * 3.0, 1.6, z], 1.1, .8)); } });
   k.m(loft([{z: -7, w: 3, h: 1.6, y: 2.3, n: 3}, {z: -3, w: 5.0, h: 2.3, y: 2.3, n: 3}, {z: 3, w: 4.2, h: 2.0, y: 2.1, n: 3}, {z: 7.2, w: .8, h: .6, y: 1.5, n: 3}], 18)); k.l(side([[-6.8, 3.0], [-3.6, 3.3], [-7.2, 5.4], [-7.8, 5.4]], .3, .05), 1.4); k.l(side([[-6.8, 3.0], [-3.6, 3.3], [-7.2, 5.4], [-7.8, 5.4]], .3, .05), -1.4); k.end();
   const t = sub(g, 'v', 0, 3.3, -.8, q => { q.d(turn([[0, 0], [2.2, 0], [1.8, .6], [0, .6]], 14)); q.m(loft([{z: -2.8, w: 1.4, h: .9, y: 1.4, n: 3}, {z: -.6, w: 3.4, h: 1.7, y: 1.4, n: 3}, {z: 1.6, w: 2.4, h: 1.3, y: 1.4, n: 3}], 16)); }), b = sub(t, 'v', 0, 1.5, 1.2, q => forkV(q, 7.8, 1.3)); return done(g, 15, t, b, mzl(b, 0, 0, 7.8, 'laser'));
 };
@@ -64,7 +64,7 @@ V.laser_gunship = () => {
 const E = (id, cat, tier, label, a, v) => ({id, cat, tier, label, a: {...a, build: A[id]}, v: {...v, build: V[id]}});
 export const CATALOG = [
   E('laser_buggy', 'Vehicles', 1, 'Laser buggy', {name: 'Glint buggy', role: 'Quick four-wheeler with a two-ring lens gun. Precise, best against single targets.', stats: [1, 4, 3, 4]}, {name: 'Ember trike', role: 'Low racer with a small beam fork. Precise, best against single targets.', stats: [1, 5, 3, 5]}),
-  E('laser_bot', 'Robots', 2, 'Laser robot', {name: 'Prism walker', role: 'Lean walker with a long ring lens and a power pack on its back.', stats: [2, 2, 5, 2]}, {name: 'Tine strider', role: 'Stilt walker that carries a long beam fork.', stats: [1, 3, 5, 3]}),
+  E('laser_bot', 'Robots', 2, 'Laser robot', {name: 'Prism walker', role: 'Lean walker with a long ring lens and a power pack on its back.', stats: [2, 2, 5, 2]}, {name: 'Tine strider', role: 'Tall horn-backed walker that carries a long beam fork.', stats: [1, 3, 5, 3]}),
   E('beam_tank', 'Vehicles', 3, 'Beam tank', {name: 'Meridian beam tank', role: 'Heavy hull around one huge four-ring lens. Burns through big targets, slow against groups.', stats: [5, 1, 4, 1]}, {name: 'Pyre beam tank', role: 'Four track pods and one giant beam fork. Burns through big targets, slow against groups.', stats: [4, 2, 4, 2]}),
   E('laser_boat', 'Ships', 2, 'Laser boat', {name: 'Beacon laser boat', role: 'Steady hull with one ring-lens turret. Also hits aircraft.', stats: [3, 3, 4, 2]}, {name: 'Flare laser catamaran', role: 'Twin-hulled runner with a beam fork. Also hits aircraft.', stats: [2, 4, 4, 4]}),
   E('laser_gunship', 'Aircraft', 3, 'Laser gunship', {name: 'Zenith laser gunship', role: 'Two great fans and a lens for a nose. Hovers and burns one target at a time.', stats: [4, 2, 3, 3]}, {name: 'Scorch laser gunship', role: 'Four-fan wasp with a beam fork for a nose. Hovers and burns one target at a time.', stats: [3, 4, 3, 4]})

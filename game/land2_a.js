@@ -1,8 +1,8 @@
 // Aegis Union land units, round 3: engineers, hover and amphibious armour, radar/jammer and the Apex (T4) giants.
-// Owned by the land-units agent. All designs are original to Steel Horizon.
+// Owned by the land-units agent. All designs are original to Strategic Destruction.
 import * as THREE from 'three';
 import {P, G, toon, glass, loft, wing, fin, lathe, cyl, sph, cap, tor, barrel} from './lib.js';
-import {vloft, V3, muzzle, gc, at, merged, rod, hazard, plate, halfDome, walkLegs, aLeg, aTracks, aHull, aTurret, aWheels, M, L, D, ME, TR, M2, GL, HL, AMB} from './land_a.js';
+import {glaze, vloft, V3, muzzle, gc, at, merged, rod, hazard, plate, halfDome, walkLegs, aLeg, aTracks, aHull, aTurret, aWheels, M, L, D, ME, TR, M2, GL, HL, AMB} from './land_a.js';
 
 const GLS = () => glass(0x9fd8ff);
 const both = f => [-1, 1].flatMap(f);
@@ -12,7 +12,7 @@ const both = f => [-1, 1].flatMap(f);
 export function gunHouse(par, o) {
   const {w, l, h, x = 0, y = 0, z = 0, ry = 0, n = 2, gap = .5, cal = .2, blen = 5, pitch = 0, mat = M(), roof = L(), ears = true, glowRing = false} = o;
   const k = [w, l, h, n, gap, cal, blen, glowRing].join();
-  const tur = G(); tur.position.set(x, y, z); tur.rotation.y = ry; par.add(tur);
+  const tur = G(); tur.position.set(x, y, z); tur.rotation.order = 'YXZ'; tur.rotation.y = ry; par.add(tur);
   const bx = [...Array(n)].map((_, i) => (i - (n - 1) / 2) * gap), mw = gap * (n - 1) + cal * 5;
   P(tur, gc('ghr' + k, () => cyl(w * .43, w * .47, h * .24, 28)), D(), 0, h * .02);
   P(tur, gc('ghs' + k, () => loft([
@@ -41,9 +41,9 @@ export function cellBox(par, cx, cy, s, x, y, z, rx = 0, ry = 0, mat = M(), dept
 }
 // Twin light AA mount
 export function aaMount(par, s, x, y, z, ry = 0) {
-  const t = G(); t.position.set(x, y, z); t.rotation.y = ry; t.scale.setScalar(s); par.add(t);
+  const t = G(); t.position.set(x, y, z); t.rotation.order = 'YXZ'; t.rotation.y = ry; t.scale.setScalar(s); par.add(t);
   P(t, merged('aab', () => [at(cyl(.62, .72, .3, 18), 0, .1), at(loft([{z: -.55, w: .7, h: .5, n: 3.4}, {z: .4, w: .7, h: .56, n: 3.4}]), 0, .52)]), D());
-  P(t, merged('aas', () => both(q => [at(loft([{z: -.45, w: .2, h: .8, n: 4}, {z: .5, w: .2, h: .6, n: 4}]), q * .52, .55)])), L());
+  P(t, merged('aas', () => both(q => [at(loft([{z: -.45, w: .2, h: .8, n: 4}, {z: .5, w: .2, h: .6, n: 4}]), q * .46, .55)])), L());
   const bar = G(); bar.position.set(0, .6, .2); bar.rotation.x = -.45; t.add(bar); // tilts to the target, see sideBars() in play_models.js
   P(bar, merged('aag', () => both(q => [at(barrel(.075, 2, 10), q * .2), at(barrel(.12, .3, 10), q * .2, 0, 1.68)])), ME());
   return {t, bar, mz: muzzle(bar, 0, 0, 2.05)};
@@ -142,8 +142,8 @@ export function adv_builder_vehicle() {
   P(g, gc('avbl', () => loft([{z: -2.5, w: .2, h: 1.15, n: 4}, {z: 2.5, w: .2, h: 1.15, n: 4}]).rotateY(Math.PI / 2)), D(), 0, .74, 5.32, -.12);
   hazard(g, 4.6, .5, 0, .95, 5.42, 0, -.12);
   // cab, offset to the left front
-  P(g, loft([{z: 1.5, w: 1.9, h: 1.5, y: h.top + .7, n: 3.6}, {z: 2.9, w: 1.9, h: 1.5, y: h.top + .7, n: 3.6, tt: .1}, {z: 3.4, w: 1.8, h: .7, y: h.top + .32, n: 3.6}]), M(), 1.1);
-  P(g, loft([{z: 2.2, w: 1.94, h: .62, y: h.top + 1.0, n: 4}, {z: 2.96, w: 1.94, h: .62, y: h.top + 1.0, n: 4, tt: .1}, {z: 3.2, w: 1.84, h: .4, y: h.top + .84, n: 4}]), GLS(), 1.1);
+  const cab = P(g, loft([{z: 1.5, w: 1.9, h: 1.5, y: h.top + .7, n: 3.6}, {z: 2.9, w: 1.9, h: 1.5, y: h.top + .7, n: 3.6, tt: .1}, {z: 3.4, w: 1.8, h: .7, y: h.top + .32, n: 3.6}]), M(), 1.1);
+  glaze(g, cab, [h.top + 1.06, 3.15, .54, .84, 1.36, .52], [h.top + .92, 2.25, .85, .48]);
   P(g, cyl(.14, .14, .2, 12), AMB(), 1.1, h.top + 1.52, 1.9);
   // main crane: turntable, counterweight, boom
   const T = G(); T.position.set(0, h.top, -1.5); g.add(T);
@@ -174,7 +174,7 @@ export function hover_tank() {
   P(b, merged('htv', () => both(s => [0, 1, 2].map(i => at(loft([{z: -.16, w: .8, h: .1, n: 5}, {z: .16, w: .8, h: .1, n: 5}]), s * .8, top + .7, -2.2 - i * .42)))), D());
   headlights(b, 1.15, top + .22, 3.25);
   const F = both(s => [ductFan(b, .82, s * 1.0, top + 1.25, -3.75)]);
-  P(b, merged('htr', () => both(s => [at(fin([[-.6, 0], [.6, 0], [.6, -.45], [-.6, -.45]], .1), s * 1.0, top + 1.25, -4.12)])), D());
+  P(b, merged('htr', () => both(s => [at(fin([[-.88, .16], [.88, .16], [.8, -.4], [-.8, -.4]], .1), s * 1.0, top + 1.25, -4.1)])), D());
   P(b, merged('htg', () => both(s => [at(cap(.06, 1.2), s * 2.3, 1.05, 0, Math.PI / 2)])), GL());
   const T = aTurret(b, {w: 2.5, l: 2.9, h: .95, y: top + .66, z: .1, cal: .17, blen: 4.3, bustle: false});
   g.userData = {muzzle: T.mzs[0], turret: T.tur, barrel: T.bar, anim: t => {
@@ -197,7 +197,7 @@ export function heavy_hover_tank() {
   P(b, merged('hhg', () => both(s => [-.8, .8].map(z => at(cap(.09, 1.0), s * 3.72, top + .12, z + .35, Math.PI / 2)))), GL());
   headlights(b, 1.5, top + .35, 5.35);
   const F = [-1.55, 1.55].map(x => ductFan(b, 1.25, x, top + 1.75, -5.7));
-  P(b, merged('hhr', () => both(s => [at(fin([[-.95, 0], [.95, 0], [.95, -.6], [-.95, -.6]], .14), s * 1.55, top + 1.75, -6.3)])), D());
+  P(b, merged('hhr', () => both(s => [at(fin([[-1.32, .24], [1.32, .24], [1.2, -.6], [-1.2, -.6]], .14), s * 1.55, top + 1.75, -6.25)])), D());
   P(b, cyl(.05, .07, 3.2, 8), D(), 0, top + 2.5, -4.4);
   const T = gunHouse(b, {w: 4.0, l: 4.6, h: 1.55, y: top + 1.12, z: -.6, n: 2, gap: .95, cal: .27, blen: 6.6, glowRing: true});
   const m1 = cellBox(T.tur, 2, 2, .42, 2.35, 1.0, .6, -.12, 0, L(), 1.8), m2 = cellBox(T.tur, 2, 2, .42, -2.35, 1.0, .6, -.12, 0, L(), 1.8);
@@ -259,9 +259,8 @@ export function radar_vehicle() {
   aWheels(g, [-2.6, -1.1, 2.4], 1.5, .66, .6);
   P(g, loft([{z: -3.7, w: 2.3, h: .55, y: 1.12, n: 4}, {z: 3.6, w: 2.3, h: .55, y: 1.12, n: 4}]), D());
   P(g, merged('rvf', () => both(s => [at(loft([{z: -3.6, w: .75, h: .2, n: 4}, {z: .2, w: .75, h: .2, n: 4}]), s * 1.48, 1.6), at(loft([{z: 1.5, w: .75, h: .2, y: -.2, n: 4}, {z: 1.8, w: .78, h: .22, n: 4}, {z: 3.0, w: .78, h: .22, n: 4}, {z: 3.35, w: .75, h: .2, y: -.25, n: 4}]), s * 1.48, 1.55)])), L());
-  P(g, loft([{z: 1.5, w: 2.6, h: 1.6, y: 2.1, n: 3.8}, {z: 3.0, w: 2.6, h: 1.6, y: 2.1, n: 3.8, tt: .08}, {z: 3.6, w: 2.5, h: 1.0, y: 1.8, n: 3.8}, {z: 3.95, w: 2.2, h: .6, y: 1.6, n: 3.4}]), M());
-  P(g, loft([{z: 2.3, w: 2.64, h: .55, y: 2.46, n: 4}, {z: 3.05, w: 2.64, h: .55, y: 2.46, n: 4, tt: .08}, {z: 3.42, w: 2.52, h: .42, y: 2.24, n: 4}]), GLS());
-  plate(g, [[-1.02, .3], [1.02, .3], [1.1, -.3], [-1.1, -.3]], .1, GLS(), 0, 2.62, 3.34, -.8);
+  const cab = P(g, loft([{z: 1.5, w: 2.6, h: 1.6, y: 2.1, n: 3.8}, {z: 3.0, w: 2.6, h: 1.6, y: 2.1, n: 3.8, tt: .08}, {z: 3.6, w: 2.5, h: 1.0, y: 1.8, n: 3.8}, {z: 3.95, w: 2.2, h: .6, y: 1.6, n: 3.4}]), M());
+  glaze(g, cab, [2.6, 3.3, .72, .7, 1.9, .56], [2.36, 2.35, .86, .5]);
   headlights(g, .85, 1.6, 3.82);
   // electronics cabin
   P(g, loft([{z: -3.7, w: 2.5, h: 1.5, y: 2.25, n: 4.5}, {z: -3.5, w: 2.7, h: 1.7, y: 2.25, n: 4.5}, {z: .9, w: 2.7, h: 1.7, y: 2.25, n: 4.5}, {z: 1.1, w: 2.5, h: 1.5, y: 2.25, n: 4.5}]), L());
@@ -281,9 +280,8 @@ export function radar_vehicle() {
 
 export function jammer_vehicle() {
   const g = G(), h = aHull(g, {len: 7.4, W: 3.9, H: 1.0, rad: .56, n: 6, tw: .95});
-  P(g, loft([{z: 1.0, w: 2.6, h: 1.0, y: h.top + .4, n: 3.6}, {z: 2.0, w: 2.5, h: .95, y: h.top + .38, n: 3.6}, {z: 2.6, w: 2.2, h: .4, y: h.top + .12, n: 3.6}]), L());
-  P(g, loft([{z: 1.3, w: 2.64, h: .34, y: h.top + .55, n: 4}, {z: 2.05, w: 2.54, h: .34, y: h.top + .54, n: 4}, {z: 2.3, w: 2.3, h: .24, y: h.top + .4, n: 4}]), GLS());
-  plate(g, [[-.92, .26], [.92, .26], [.98, -.26], [-.98, -.26]], .1, GLS(), 0, h.top + .66, 2.33, -.85);
+  const cab = P(g, loft([{z: 1.0, w: 2.6, h: 1.0, y: h.top + .4, n: 3.6}, {z: 2.0, w: 2.5, h: .95, y: h.top + .38, n: 3.6}, {z: 2.6, w: 2.2, h: .4, y: h.top + .12, n: 3.6}]), L());
+  glaze(g, cab, [h.top + .59, 2.3, .75, .66, 1.75, .46], [h.top + .5, 1.6, .7, .34]);
   const z0 = -1.2, y0 = h.top;
   P(g, gc('jvb', () => lathe([[0, 0], [1.6, 0], [1.6, .25], [1.25, .5], [.7, .6], [0, .6]], 28)), D(), 0, y0, z0);
   // field coil: stacked discs with glowing gaps
@@ -298,9 +296,10 @@ export function jammer_vehicle() {
     P(p, gc('jvp', () => loft([{z: -.07, w: .95, h: 1.5, n: 5}, {z: .07, w: .95, h: 1.5, n: 5}])), L(), 0, .85, 1.62, -.16);
     P(p, merged('jvl', () => [-.45, 0, .45].map(y => at(cap(.045, .5, 8), 0, y, 0, 0, 0, Math.PI / 2))), GL(), 0, .86, 1.7, -.16);
   }
-  const ring = P(g, tor(1.15, .07, 36), GL(), 0, y0 + 3.4, z0, Math.PI / 2);
+  // antenna ring carried by four posts on the dome
+  P(g, merged('jvr', () => [0, 1, 2, 3].map(i => { const a = i * Math.PI / 2, x = Math.sin(a), z = Math.cos(a); return rod(V3(x * .5, 2.85, z * .5), V3(x * 1.05, 3.4, z * 1.05), .05, 8); })), ME(), 0, y0, z0); P(g, tor(1.05, .08, 36), GL(), 0, y0 + 3.4, z0, Math.PI / 2);
   P(g, merged('jva', () => both(s => [at(cyl(.025, .045, 3.0, 6), s * 1.4, 1.5, 0, 0, 0, s * -.12), at(sph(.09, 8, 6), s * 1.58, 3.0, 0)])), D(), 0, y0, 1.05);
-  g.userData = {turret: S, spin: .7, muzzle: muzzle(S, 0, 1.6, 0), anim: t => { S.rotation.y = t * .7; const k = (t * .5) % 1; ring.scale.setScalar(.45 + k * .9); ring.position.y = y0 + 3.25 + k * .5; }};
+  g.userData = {turret: S, spin: .7, muzzle: muzzle(S, 0, 1.6, 0), anim: t => { S.rotation.y = t * .7; }};
   return g;
 }
 
@@ -501,8 +500,8 @@ export function land_dreadnought() {
   // reactor stacks beside the tower, missile cells and AA
   P(g, merged('lds', () => both(s => [0, 1].map(i => at(cyl(.62, .82, 3.4, 20), s * 3.9, 9.3, -9.6 + i * 1.8, -.12)))), ME());
   P(g, merged('ldsg', () => both(s => [0, 1].map(i => at(cyl(.5, .5, .12, 18), s * 3.9, 10.98, -9.8 + i * 1.8, -.12)))), GL());
-  for (const s of [-1, 1]) { mzs.push(cellBox(g, 2, 3, .8, s * 5.7, 8.7, -1.0, -.5, s * .1, D(), 2.6)); const A = aaMount(g, 1.3, s * 4.6, 7.7, 1.9 + 9.4); turrets.push(A.t); mzs.push(A.mz); sway.push([A.t, 0, 1.1]); }
-  const A = aaMount(main.tur, 1.2, 0, 2.72, -1.6); turrets.push(A.t); mzs.push(A.mz); sway.push([A.t, 0, 1.2]);
+  for (const s of [-1, 1]) { mzs.push(cellBox(g, 2, 3, .8, s * 5.7, 8.7, -1.0, -.5, s * .1, D(), 2.6)); const A = aaMount(g, 1.75, s * 4.6, 7.6, 11.3); turrets.push(A.t); mzs.push(A.mz); sway.push([A.t, 0, 1.1]); }
+  const A = aaMount(main.tur, 1.75, 0, 2.6, -1.6); turrets.push(A.t); mzs.push(A.mz); sway.push([A.t, 0, 1.2]);
   P(g, merged('ldv', () => both(s => [0, 1, 2, 3].map(i => at(loft([{z: -.3, w: 2.2, h: .2, n: 5}, {z: .3, w: 2.2, h: .2, n: 5}]), s * 4.2, 7.72, -16.0 + i * .0 + (i - 0) * .75 - 0)))), D());
   g.userData = {muzzle: main.mzs[0], muzzles: mzs, turret: main.tur, turrets, barrel: main.bar, anim: t => {
     sway.forEach(([q, r, k], i) => { q.rotation.y = r + Math.sin(t * (.25 + k * .3) + i * 1.9) * k; }); rad.rotation.y = t;

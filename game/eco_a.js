@@ -60,7 +60,7 @@ export function solar_tracker() {
   for (const sx of [-1, 1]) P(yaw, loft([{z: 0, w: .45, h: .9, n: 4}, {z: 1.2, w: .35, h: .6, n: 4}]), M(), sx * .7, 3.4, 0, 0, sx * Math.PI / 2, 0);
   const tilt = G(); tilt.position.y = 3.4; yaw.add(tilt);
   P(tilt, cyl(.3, .3, 3.2, 12), ME(), 0, 0, 0, 0, 0, Math.PI / 2);
-  P(tilt, loft([{z: -2.6, w: .5, h: .3, n: 4}, {z: 2.6, w: .5, h: .3, n: 4}]), D(), 0, .3);
+  P(tilt, loft([{z: -2.0, w: .5, h: .3, n: 4}, {z: 2.0, w: .5, h: .3, n: 4}]), D(), 0, .3); for (const z of [-1.02, 1.02]) P(tilt, cyl(.1, .1, 5.2, 8), ME(), 0, .42, z, 0, 0, Math.PI / 2);
   const cellM = toon(AC.cell, {}), frame = M();
   const panelGeo = loft([{z: -.95, w: 1.8, h: .12, n: 6}, {z: .95, w: 1.8, h: .12, n: 6}], 20);
   const cellGeo = loft([{z: -.85, w: 1.66, h: .05, n: 8}, {z: .85, w: 1.66, h: .05, n: 8}], 20);
@@ -88,22 +88,22 @@ export function wind_turbine() {
   const g = G(), h = pad(g, 3, .45);
   P(g, lathe([[0, 0], [1.3, 0], [1.3, .5], [.9, .9], [0, .9]], 20), D(), 0, h);
   P(g, lathe([[.75, 0], [.68, 4], [.52, 9], [.42, 13.5], [0, 13.6]], 20), L(), 0, h + .8);
-  for (const y of [3, 7.5]) P(g, lathe([[.7, 0], [.74, .15], [.7, .3]], 20), M(), 0, h + y - (y > 5 ? 1 : 0));
+  for (const y of [3, 7.5]) P(g, lathe([[.7, 0], [.74, .15], [.7, .3]], 20), M(), 0, h + y - (y > 5 ? 1 : 0)).scale.set(y > 5 ? .9 : 1, 1, y > 5 ? .9 : 1);
   P(g, cap(.08, .3, 6), glow(0xff4a3a), .45, h + 12.5, .3, 0, 0, Math.PI / 2);
   const yaw = G(); yaw.position.y = h + 14.4; g.add(yaw);
   P(yaw, loft([{z: -2.2, w: .8, h: .8}, {z: -1.8, w: 1.4, h: 1.4}, {z: 1.0, w: 1.5, h: 1.5}, {z: 1.6, w: 1.2, h: 1.2}]), M());
   P(yaw, loft([{z: -1.6, w: 1.55, h: .3, y: .45, n: 4}, {z: .9, w: 1.6, h: .3, y: .45, n: 4}]), L());
-  P(yaw, cyl(.06, .06, .8, 6), D(), -.4, 1.1, -1.4);
+  P(yaw, cyl(.06, .06, 1.1, 6), D(), -.4, .95, -1.4);
   P(yaw, tor(.12, .04, 10), GL(), -.4, 1.5, -1.4);
-  const rotor = G(); rotor.position.z = 1.7; yaw.add(rotor);
+  const rotor = G(); rotor.position.z = 1.62; yaw.add(rotor);
   P(rotor, lathe([[0, 0], [.6, 0], [.55, .5], [.3, 1], [0, 1.2]], 18), L(), 0, 0, 0, Math.PI / 2);
-  const bladeGeo = wing([[-.28, 0], [-.42, 1.2], [-.3, 4.5], [-.08, 6.6], [.1, 6.6], [.25, 3.8], [.3, 1], [.22, 0]], .14);
-  for (let i = 0; i < 3; i++) { const b = P(rotor, bladeGeo, L(), 0, 0, .3); b.rotation.order = 'ZYX'; b.rotation.set(Math.PI / 2, .18, i / 3 * TAU); P(b, cyl(.05, .05, .3, 6), M(), 0, 0, 6.2, 0, 0, 0, false); }
+  const bladeGeo = wing([[-.28, 0], [-.46, 1.0], [-.32, 3.3], [-.09, 4.85], [.1, 4.85], [.27, 2.9], [.32, .85], [.22, 0]], .14); // half the footprint: neighbours never touch
+  for (let i = 0; i < 3; i++) { const b = P(rotor, bladeGeo, L(), 0, 0, .3); b.rotation.order = 'ZYX'; b.rotation.set(Math.PI / 2, .18, i / 3 * TAU); P(b, cyl(.05, .05, .3, 6), M(), 0, 0, 4.5, 0, 0, 0, false); }
   for (let i = 0; i < 3; i++) P(rotor, cyl(.28, .32, .5, 10), M(), Math.sin(i / 3 * TAU) * .45, Math.cos(i / 3 * TAU) * .45, .3, Math.PI / 2, 0, -i / 3 * TAU);
   const st = {yaw: 0, tgt: 0, str: .6, spin: 0, manual: false};
   const setWind = (dir, strength) => { st.manual = true; st.tgt = dir + Math.PI; st.str = strength; };
   let last = 0;
-  g.userData = {footprint: [6, 6], setWind, yaw, rotor, anim: t => {
+  g.userData = {footprint: [10, 10], setWind, yaw, rotor, anim: t => {
     const dt = Math.min(.1, Math.max(0, t - last)); last = t;
     if (!st.manual) { const w = windAt(t * 6, {dir: 0, strength: .7}); st.tgt = w.dir * 2.2 + Math.PI; st.str = w.strength; }
     st.yaw = angLerp(st.yaw, st.tgt, .25 * dt); yaw.rotation.y = st.yaw;
@@ -116,7 +116,7 @@ export function wind_turbine() {
 export function geothermal_plant() {
   const g = G();
   P(g, lathe([[0, 0], [5.4, 0], [5.0, .5], [3.5, .8], [1.5, .9], [0, .95]], 10), toon(AC.rock));
-  for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + .3; P(g, loft([{z: 0, w: .25, h: .06}, {z: 1.0, w: .12, h: .06}]), glow(AC.lava), Math.sin(a) * 4.0, .74, Math.cos(a) * 4.0, .19, a, 0, false); }
+  for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + .3; P(g, loft([{z: 0, w: .25, h: .06}, {z: 1.0, w: .12, h: .06}]), glow(AC.lava), Math.sin(a) * 4.0, .74, Math.cos(a) * 4.0, .19, a, 0, false).rotation.order = 'YXZ'; }
   P(g, lathe([[0, 0], [4.2, 0], [4.2, .4], [3.8, .6], [0, .6]], 8), L(), 0, .8, 0, 0, Math.PI / 8);
   // hyperboloid cooling tower
   P(g, lathe([[2.6, 0], [2.2, 1.6], [1.75, 3.6], [1.7, 4.6], [1.85, 5.6], [1.7, 5.6], [1.55, 4.6], [1.6, 3.6], [2.05, 1.6], [2.45, 0]], 28), L(), -1.4, 1.3, -.8);

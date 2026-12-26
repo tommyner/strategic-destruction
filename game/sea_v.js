@@ -31,9 +31,10 @@ export function hull(par, Lg, B, H) {
 }
 // rail turret: hex base, faceted house, slab rails with glowing coils
 export function turret(par, x, y, z, ry, s, nb, blen) {
-  const t = G(); t.position.set(x, y, z); t.rotation.y = ry; par.add(t);
+  const t = G(); t.position.set(x, y, z); t.rotation.order = 'YXZ'; t.rotation.y = ry; // 'YXZ': a rear turret keeps its turn after baking
+  par.add(t);
   P(t, cyl(1.15 * s, 1.25 * s, .3 * s, 6), D(), 0, .15 * s);
-  const hs = [{z: -1.5 * s, w: 1.7 * s, h: .7 * s, y: .6 * s, n: 3, tt: .45}, {z: -1.05 * s, w: 2.4 * s, h: 1.0 * s, y: .7 * s, n: 3, tt: .45}, {z: .9 * s, w: 1.9 * s, h: .85 * s, y: .65 * s, n: 3, tt: .45}, {z: 1.4 * s, w: .7 * s, h: .4 * s, y: .55 * s, n: 3}];
+  const hs = [{z: -1.5 * s, w: 1.7 * s, h: .85 * s, y: .525 * s, n: 3, tt: .45}, {z: -1.05 * s, w: 2.4 * s, h: 1.14 * s, y: .63 * s, n: 3, tt: .45}, {z: .9 * s, w: 1.9 * s, h: 1.0 * s, y: .575 * s, n: 3, tt: .45}, {z: 1.4 * s, w: .7 * s, h: .55 * s, y: .5 * s, n: 3}];
   P(t, loft(hs), GR()); band(t, hs, -.2 * s, AU(), 0, .12 * s, .04);
   P(t, cyl(.16 * s, .2 * s, .35 * s, 6), D(), .55 * s, 1.25 * s, -.8 * s); P(t, sph(.1 * s, 8, 6), GL(), .55 * s, 1.45 * s, -.8 * s);
   const bg = G(); bg.position.set(0, .68 * s, 1.0 * s); t.add(bg);
@@ -47,10 +48,10 @@ export function turret(par, x, y, z, ry, s, nb, blen) {
 }
 export function ciws(par, x, y, z, s = 1) {
   const c = G(); c.position.set(x, y, z); c.scale.setScalar(s); par.add(c);
-  P(c, cyl(.45, .55, .4, 6), GR(), 0, .2);
-  P(c, loft([{z: -.5, w: .7, h: .5, y: .65, n: 3, tt: .4}, {z: .4, w: .7, h: .5, y: .65, n: 3, tt: .4}, {z: .6, w: .3, h: .25, y: .62}]), M());
-  for (const sx of [-1, 1]) P(c, barrel(.05, .9), ME(), sx * .14, .62, .5);
-  mz(c, 0, .62, 1.45).userData.wt = ['flak', 'mg'];
+  // two meshes only: small loose parts would be left out on a big ship
+  P(c, loft([{z: -.85, w: .3, h: .3, y: .6}, {z: -.5, w: .8, h: .62, y: .62, n: 3, tt: .4}, {z: .4, w: .74, h: .58, y: .6, n: 3, tt: .4}, {z: .75, w: .3, h: .28, y: .58}]), M());
+  P(c, mg('vcwB', () => [[cyl(.45, .58, .46, 6), 0, .2], ...[-1, 1].map(s => [barrel(.07, 1.1, 8), s * .14, .6, .4])]), D());
+  mz(c, 0, .6, 1.6).userData.wt = ['flak', 'mg'];
   return c;
 }
 // faceted sensor pyramid with glowing panels
@@ -110,7 +111,6 @@ export function cruiser() {
   for (const sx of [-1, 1]) for (const z of [-2, .5]) slit(b, sx * 1.05, dy + 5.0, z, .9, .06, 0, 0, sx * .5);
   pyramid(b, 0, dy + 6.4, -.6, 1.1, 2.8, .2);
   const ring = sensorRing(b, 0, dy + 9.8, -.6, .9);
-  const ring2 = sensorRing(b, 0, dy + 3.75, -5.7, .6);
   // arrowhead stabiliser wings with floats: the only Vex ship that looks like a swept wing from above
   P(b, wing([[0, 6.0], [2.2, 4.4], [7.4, -6.2], [7.4, -9.6], [2.2, -7.6], [-2.2, -7.6], [-7.4, -9.6], [-7.4, -6.2], [-2.2, 4.4]], .5), GR(), 0, dy - .55);
   for (const sx of [-1, 1]) { outrigger(b, sx * 7.4, 8.5, .35, HULL()).position.z = -7.6; slit(b, sx * 5.0, dy - .22, -3.4, 5.6, .06, Math.PI / 2, 0, sx * .46); P(b, fin([[0, -7.4], [2.0, -9.4], [2.0, -10.2], [0, -9.6]], .16), M(), sx * 7.4, .8, 0, 0, 0, -sx * .2); }
@@ -119,12 +119,12 @@ export function cruiser() {
   vls(b, 0, dy, 7.6, 4, 4); vls(b, 0, dy, -8.0, 4, 2);
   for (const sx of [-1, 1]) {
     P(b, loft([{z: -3, w: .9, h: .8, n: 3, tt: .4}, {z: 2, w: .9, h: .8, n: 3, tt: .4}]), GR(), sx * 2.35, dy + .35);
-    ciws(b, sx * 2.4, dy + .7, 0, .8);
+    ciws(b, sx * 2.4, dy + .7, 0, 1.05);
     slit(b, sx * 2.4, dy + .1, -1, 4.2, .04);
   }
   P(b, tor(1.5, .05, 6), GL(), 0, dy + .12, -14.2, Math.PI / 2);
   g.userData = {muzzle: A.ms[0], muzzles: [...A.ms, ...X.ms], turret: A.t, barrel: A.bg, turrets: [A.t, X.t], anim: t => {
-    roll(b, t, .6); ring.rotation.y = t * 1.8; ring2.rotation.y = -t * 2.4; const a = Math.sin(t * .5) * .5; A.t.rotation.y = a; X.t.rotation.y = Math.PI - a;
+    roll(b, t, .6); ring.rotation.y = t * 1.8; const a = Math.sin(t * .5) * .5; A.t.rotation.y = a; X.t.rotation.y = Math.PI - a;
   }};
   return g;
 }
@@ -137,7 +137,7 @@ export function battleship() {
     P(b, loft([{z: -18, w: .3, h: .6, y: .4}, {z: -16, w: 1.5, h: 2.0, y: .4, tb: .5, tt: .3}, {z: 10, w: 1.5, h: 2.0, y: .4, tb: .5, tt: .3}, {z: 16, w: .1, h: .8, y: .5}]), HULL(), sx * 7.2);
     belt(b, [{z: -16, w: 1.5, h: 2.0, y: .4}, {z: 10, w: 1.5, h: 2.0, y: .4}], .1, .26, M(), .04).position.x = sx * 7.2;
     P(b, wing([[0, -12], [3.6, -13], [3.6, 6], [0, 8]].map(([x, z]) => [x * sx, z]), .3), GR(), sx * 3.6, 1.4);
-    for (const z of [-8, -2, 4]) ciws(b, sx * 6.4, 1.6, z, .9);
+    for (const z of [-8, -2, 4]) ciws(b, sx * 6.2, 1.5, z, 1.5);
     slit(b, sx * 6.6, 1.5, -2, 15, .05);
   }
   const l1 = [{z: -9, w: 5.6, h: 3.0, y: dy + 1.5, n: 3, tt: .45}, {z: 4.5, w: 6.0, h: 3.2, y: dy + 1.6, n: 3, tt: .45}, {z: 6.6, w: 3.4, h: 2.2, y: dy + 1.1, n: 3, tt: .5}, {z: 7.2, w: .6, h: .5, y: dy + .3}];
@@ -148,10 +148,7 @@ export function battleship() {
   P(b, loft(l3), M()); belt(b, l3, dy + 7.2, .22, WIN(), .04, .2);
   for (const sx of [-1, 1]) for (const z of [-3.5, -1, 1.5]) slit(b, sx * 1.55, dy + 4.8, z, 1.4, .07, 0, 0, sx * .45);
   pyramid(b, 0, dy + 8.4, -.6, 1.0, 2.8, .18);
-  const crown = sensorRing(b, 0, dy + 11.8, -.6, 1.1);
-  const crown2 = G(); crown2.position.set(0, dy + 10.4, -.6); b.add(crown2);
-  P(crown2, tor(.92, .07, 24), D(), 0, 0, 0, Math.PI / 2);
-  for (let i = 0; i < 3; i++) P(crown2, box(1.6, .5, .06), GL(), Math.sin(i * 2.09) * .9, 0, Math.cos(i * 2.09) * .9, 0, i * 2.09, 0);
+  const crown = sensorRing(b, 0, dy + 11.8, -.6, 1.35);
   const fun = [{z: -8.6, w: 2.0, h: 1.6, y: dy + 3.6, n: 3, tt: .3}, {z: -5.6, w: 2.4, h: 2.0, y: dy + 3.8, n: 3, tt: .3}];
   P(b, loft(fun), GR()); P(b, box(1.6, .06, 2.4), GL(), 0, dy + 4.82, -7.1);
   const A = turret(b, 0, dy, 15.0, 0, 1.35, 3, 6.4);
@@ -161,7 +158,7 @@ export function battleship() {
   vls(b, 0, dy, -10.0, 4, 2); vls(b, 0, dy, 12.2, 3, 2);
   P(b, tor(1.6, .06, 6), GL(), 0, dy + .12, -18.6, Math.PI / 2);
   g.userData = {muzzle: A.ms[1], muzzles: [...A.ms, ...B2.ms, ...X.ms], turret: A.t, barrel: A.bg, turrets: [A.t, B2.t, X.t], anim: t => {
-    roll(b, t, .5); crown.rotation.y = t * 1.5; crown2.rotation.y = -t * .8;
+    roll(b, t, .5); crown.rotation.y = t * 1.5;
     const a = Math.sin(t * .4) * .45; A.t.rotation.y = a; B2.t.rotation.y = a; X.t.rotation.y = Math.PI - a;
     const e = Math.max(0, Math.sin(t * .7)) * .18; A.bg.rotation.x = -e; B2.bg.rotation.x = -e; X.bg.rotation.x = -e;
   }};

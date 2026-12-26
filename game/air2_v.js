@@ -41,8 +41,8 @@ export function adv_builder_plane() {
   P(rg, cg('vabR', () => tor(2.35, .32, 32).rotateX(Math.PI / 2)), GR()); P(rg, cg('vabG', () => tor(2.02, .1, 32).rotateX(Math.PI / 2)), GL());
   for (const sx of [-1, 1]) P(b, box(1.0, .5, 1.4), GR(), sx * 3.0, .1, -3.4);
   const claws = G(); rg.add(claws);
-  P(claws, mg('vabC', () => seq(3).map(i => { const a = i * Math.PI * 2 / 3; return [vloft([{z: -1.9, w: .12, h: .14}, {z: -1.0, w: .34, h: .4}, {z: .3, w: .3, h: .5}]), Math.sin(a) * 1.75, 0, Math.cos(a) * 1.75, .5, a, 0, 'YXZ']; })), AU());
-  const orb = P(rg, sph(.34, 14, 10), HOT(), 0, -1.35, 0);
+  P(claws, mg('vabC', () => seq(3).map(i => { const a = i * Math.PI * 2 / 3; return [vloft([{z: -1.9, w: .12, h: .14}, {z: -1.0, w: .34, h: .4}, {z: .3, w: .3, h: .5}]), Math.sin(a) * 1.75, 0, Math.cos(a) * 1.75, .75, a, 0, 'YXZ']; })), AU());
+  const orb = P(rg, sph(.52, 14, 10), HOT(), 0, -1.2, 0);
   for (const sx of [-1, 1]) { P(b, box(.9, .6, 1.5), GR(), sx * 1.0, 1.0, 1.6); P(b, box(.5, .05, 1.0), GL(), sx * 1.0, 1.32, 1.6); }
   // nose emitter arm
   const arm = G(); arm.position.set(0, -.65, 4.6); b.add(arm); P(arm, sph(.32, 12, 8), D()); limb(arm, V3(0, 0, 0), V3(0, -.9, 1.5), .16, AU()); limb(arm, V3(0, -.9, 1.5), V3(0, -1.3, 3.0), .12, GR()); P(arm, sph(.2, 12, 8), D(), 0, -.9, 1.5); P(arm, sph(.17, 10, 8), GL(), 0, -1.35, 3.2); P(arm, tor(.27, .05, 16), GL(), 0, -1.27, 2.9);
@@ -97,7 +97,7 @@ export function sky_fortress() {
   for (const sx of [-1, 1]) { P(b, fin([[0, 2.4], [4.4, -2.4], [5.0, -4.2], [0, -3.0]], .26), GR(), sx * 1.5, dy + 1.4, -4.6, 0, 0, -sx * .55); P(b, fin([[3.8, -1.75], [4.42, -2.42], [5.02, -4.22], [4.1, -3.96]], .3), AU(), sx * 1.5, dy + 1.4, -4.6, 0, 0, -sx * .55); }
   // turrets: two dorsal triples, two wing twins, ventral lance
   const A = turret(b, 0, dy, 7.6, 0, 1.35, 3, 6.2), X = turret(b, 0, dy - .2, -10.4, Math.PI, 1.2, 3, 5.2), wt = [];
-  for (const sx of [-1, 1]) { P(b, cyl(1.5, 1.8, .7, 6), D(), sx * 6.0, .6, 3.2); const q = turret(b, sx * 6.0, .9, 3.2, sx * .3, 1.05, 2, 4.4); q.ry = sx * .3; wt.push(q); vls(b, sx * 6.0, .42, -2.6, 3, 5, .62); ciws(b, sx * 16.6, .4, -3.2 - 7.6, .9); }
+  for (const sx of [-1, 1]) { P(b, cyl(1.5, 1.8, .7, 6), D(), sx * 6.0, .6, 3.2); const q = turret(b, sx * 6.0, .9, 3.2, sx * .3, 1.05, 2, 4.4); q.ry = sx * .3; wt.push(q); vls(b, sx * 6.0, .42, -2.6, 3, 5, .62); ciws(b, sx * 16.6, .4, -10.8, 1.3); }
   // ventral reactor ring and plasma lance
   const re = G(); re.position.set(0, -2.0, -2.4); b.add(re);
   P(re, cg('vsfR', () => tor(3.2, .5, 36).rotateX(Math.PI / 2)), GR(), 0, -.2, 0); const halo = P(re, cg('vsfG', () => tor(2.6, .16, 36).rotateX(Math.PI / 2)), GL(), 0, -.5, 0); P(re, cg('vsfC', () => lathe([[0, -1.6], [.5, -1.4], [1.5, -.6], [2.3, .2], [2.3, .6], [0, .6]], 24)), D()); const core = P(re, sph(.7, 18, 12), HOT(), 0, -1.6, 0);

@@ -1,5 +1,6 @@
 // Aegis Union ROUND 3 defences and sensors (gatling tower ... apex turret). Shared helpers are reused by defense2_v.js.
 // Conventions: faces +z, y up, ground (or waterline) at y = 0. Negative barrel.rotation.x raises the gun.
+import {onto} from './art_kit.js';
 import * as THREE from 'three';
 import {P, G, toon, glow, loft, wing, lathe, cyl, sph, tor, barrel, outlineGeo, outlineMat} from './lib.js';
 import {C, V3, vloft, mz, halfDome, clamp01, ease, rbox, footing, octPad, rod, dish, curvedBar, noseGeo} from './defense_a.js';
@@ -83,7 +84,7 @@ export function doomsday_silo() {
   for (const x of [-1, 1]) { P(g, cyl(1.25, 1.4, .8, 20), CO2(), x * 8.9, 1.5, -10); P(g, sph(1.45, 22, 16), W(), x * 8.9, 2.9, -10); P(g, tor(1.46, .1, 28), M(), x * 8.9, 2.9, -10, H); rod(g, V3(x * 7.7, 2.2, -10), V3(x * 1.6, 1.7, -10), .16, ME()); }
   P(g, rbox(4.2, 2.0, 2.6, 4, .2), L(), -8.8, 2.1, 10); P(g, rbox(4.3, .4, 2.7, 5, .08), M(), -8.8, 3.1, 10); P(g, rbox(2.8, .4, .1, 4, .04), GL(), -8.8, 2.4, 11.3);
   P(g, rbox(3.6, 1.4, 2.4, 4, .15), CO2(), 8.8, 1.8, 10); for (let i = 0; i < 3; i++) P(g, cyl(.42, .42, .4, 16), D(), 7.7 + i * 1.1, 2.6, 10);
-  const lamps = []; for (const [x, z] of [[-11, -11], [11, -11], [-11, 11], [11, 11]]) { P(g, cyl(.14, .22, 3.2, 8), ME(), x * .98, 2.7, z * .98); lamps.push(P(g, sph(.36, 12, 8), RED(), x * .98, 4.5, z * .98)); }
+  const lamps = []; for (const [x, z] of [[-11, -11], [11, -11], [-11, 11], [11, 11]]) { P(g, cyl(.14, .22, 3.2, 8), ME(), x * .92, 2.7, z * .92); lamps.push(P(g, sph(.36, 12, 8), RED(), x * .92, 4.5, z * .92)); }
   for (const s of [-1, 1]) lamps.push(P(g, sph(.3, 12, 8), RED(), 0, 25.2, s * 10.1));
   // the missile: three stages, four boosters
   const mis = G(); g.add(mis);
@@ -181,7 +182,7 @@ export function continental_cannon() {
     P(tur, vloft([{z: 0, w: .4, h: 5.6, n: 4}, {z: 4.6, w: .4, h: 3.4, n: 4}]), L(), s * 4.95, 2.4, 0);
     P(tur, cyl(1.5, 1.5, .5, 28), L(), s * 4.85, 8.2, 0, 0, 0, H); P(tur, cyl(.7, .7, .7, 18), D(), s * 4.9, 8.2, 0, 0, 0, H);
     // powder houses and engine decks beside the breech pit
-    P(tur, rbox(2.6, 2.4, 3.2, 4, .2), L(), s * 5.0, 3.0, -5.6 + .4); P(tur, rbox(2.66, .4, 3.26, 5, .06), M(), s * 5.0, 4.0, -5.2); P(tur, rbox(.1, .4, 2.0, 4, .03), GL(), s * 6.32, 3.1, -5.2);
+    P(tur, rbox(2.6, 2.4, 3.2, 4, .2), L(), s * 5.0, 3.0, -5.6 + .4); P(tur, rbox(2.76, .4, 3.36, 4, .06), M(), s * 5.0, 4.06, -5.2); P(tur, rbox(.1, .4, 2.0, 4, .03), GL(), s * 6.32, 3.1, -5.2);
   }
   P(tur, rbox(4.4, 1.8, 2.6, 4, .2), L(), 0, 2.6, 5.8); P(tur, rbox(3.0, .5, .12, 4, .04), GL(), 0, 2.9, 7.12);
   // loading crane on the right rear
@@ -191,7 +192,7 @@ export function continental_cannon() {
   P(crane, cyl(.05, .05, 2.4, 6), D(), 0, 6.6, -4.6); const shell = P(crane, lathe([[0, 0], [.55, 0], [.55, 1.5], [.3, 2.3], [0, 2.6]], 16), toon(0xc9a24a), 0, 2.9, -4.6);
   // gun: breech, recoil cradle and a 45-unit built-up barrel (z -8 .. 37)
   const bar = G(); bar.position.set(0, 8.2, 0); tur.add(bar);
-  P(bar, cyl(1.1, 1.1, 5.8, 20), ME(), 0, 0, 0, 0, 0, H);
+  P(bar, cyl(1.1, 1.1, 6.6, 20), ME(), 0, 0, 0, 0, 0, H);
   P(bar, loft([{z: -4.2, w: 3.6, h: 3.4, n: 4}, {z: -3.6, w: 4.0, h: 3.8, n: 4}, {z: 5.2, w: 4.0, h: 3.8, n: 4}, {z: 7.0, w: 3.2, h: 3.0, n: 4}]), M());
   P(bar, loft([{z: -3.0, w: 3.0, h: .4, y: 1.95, n: 5}, {z: 4.8, w: 3.0, h: .4, y: 1.95, n: 5}]), L());
   const gun = G(); bar.add(gun);
@@ -228,7 +229,7 @@ export function laser_turret() {
   P(tur, rbox(.5, .4, .5, 4, .06), D(), .7, 2.3, -.4); P(tur, sph(.11, 10, 8), RED(), .7, 2.3, -.1);
   const bar = G(); bar.position.set(0, 1.15, .9); tur.add(bar);
   P(bar, sph(.75, 20, 14), L()); P(bar, cyl(.5, .62, 2.6, 20), ME(), 0, 0, 1.5, H);
-  const coils = []; for (let i = 0; i < 3; i++) coils.push(P(bar, tor(.66, .1, 24), GL(), 0, 0, .95 + i * .6));
+  const coils = []; for (let i = 0; i < 3; i++) coils.push(P(bar, tor(.62, .1, 24), GL(), 0, 0, .95 + i * .6));
   P(bar, lathe([[.5, 0], [.62, .1], [.78, .8], [.72, .95], [.55, .7], [0, .6]], 24), M(), 0, 0, 2.5, H);
   const lens = P(bar, sph(.5, 18, 12), GL(), 0, 0, 3.12); lens.scale.set(1, 1, .45);
   g.userData = {muzzle: mz(bar, 0, 0, 3.45), turret: tur, barrel: bar, footprint: [6, 6], anim: idle(tur, bar, .7, .9, -.06, .09, t => coils.forEach((c, i) => c.scale.setScalar(1 + .1 * Math.max(0, Math.sin(t * 6 - i)))))};
@@ -241,11 +242,11 @@ export function shield_generator() {
   P(g, lathe([[0, 0], [1.7, 0], [1.2, .8], [1.0, 2.0], [1.3, 2.5], [0, 2.5]], 28), L(), 0, 1.6);
   for (const y of [2.6, 3.2]) P(g, tor(1.12, .1, 28), GL(), 0, y, 0, H);
   const horn = vloft([{z: 0, w: .9, h: 1.0, y: 0, n: 3}, {z: 1.6, w: .75, h: .85, y: -.35, n: 3}, {z: 3.2, w: .6, h: .7, y: -.3, n: 3}, {z: 4.6, w: .45, h: .5, y: .25, n: 3}, {z: 5.4, w: .3, h: .3, y: .85, n: 3}]);
-  for (let i = 0; i < 4; i++) { const h = G(); h.rotation.y = i * H + PI / 4; g.add(h); P(h, horn, M(), 0, 1.4, 2.5); P(h, rbox(1.3, .7, 1.4, 4, .1), CO2(), 0, 1.5, 2.6); P(h, sph(.2, 12, 8), GL(), 0, 6.95, 1.62); P(h, rbox(.12, 1.6, .1, 4, .03), GL(), 0, 3.9, 3.23); }
+  for (let i = 0; i < 4; i++) { const h = G(); h.rotation.y = i * H + PI / 4; g.add(h); P(h, horn, M(), 0, 1.4, 2.5); P(h, rbox(1.3, .7, 1.4, 4, .1), CO2(), 0, 1.5, 2.6); P(h, sph(.2, 12, 8), GL(), 0, 6.95, 1.62); P(h, onto(h, [0, 3.9, 8], [0, 0, -1], .16, 1.9), GL()); }
   const orb = P(g, sph(1.25, 28, 18), GL(), 0, 5.3); P(g, lathe([[0, 0], [.95, 0], [1.0, .3], [.6, .5], [0, .5]], 24), D(), 0, 3.95);
   const shell = P(g, sph(1.75, 28, 18), toon(C.glow, {transparent: true, opacity: .28, depthWrite: false}), 0, 5.3);
   P(g, rbox(1.4, 1.3, .3, 4, .06), D(), 0, 1.2, 3.1); P(g, rbox(.8, .2, .1, 4, .03), GL(), 0, 1.5, 3.28);
-  const ring = G(); ring.position.y = 5.3; g.add(ring); P(ring, tor(2.0, .09, 40), L(), 0, 0, 0, H);
+  const ring = G(); ring.position.y = 5.3; g.add(ring); P(ring, tor(2.05, .11, 40), L(), 0, 0, 0, H);
   g.userData = {footprint: [8, 8], shieldRadius: 180, emitter: orb, anim: t => { orb.scale.setScalar(1 + .06 * Math.sin(t * 3)); shell.scale.setScalar(1 + .08 * Math.sin(t * 2.1)); ring.rotation.set(Math.sin(t * .8) * .25, 0, Math.cos(t * .8) * .25); }};
   return g;
 }
@@ -256,7 +257,7 @@ export function naval_mine_field() {
   const pos = [[-3.6, 2.6], [0, 3.9], [3.7, 2.2], [3.3, -2.8], [-.2, -3.9], [-3.8, -2.2]], dirs = [[0, 1, 0]];
   for (let i = 0; i < 5; i++) dirs.push([Math.cos(i * PI * .4), .45, Math.sin(i * PI * .4)]);
   pos.forEach(([x, z], k) => {
-    const m = G(); m.position.set(x, 0, z); m.rotation.y = k; g.add(m); ms.push(m);
+    const m = G(); m.position.set(x, 0, z); m.rotation.order = 'YXZ'; m.rotation.y = k; /* yaw first: else the bobbing turns mines upside down */ g.add(m); ms.push(m);
     P(m, ball, D()); P(m, band, M(), 0, 0, 0, H);
     for (const d of dirs) { const v = V3(...d).normalize(), h = P(m, horn, ME(), v.x * .9, v.y * .9, v.z * .9); h.quaternion.setFromUnitVectors(V3(0, 1, 0), v); P(m, tip, RED(), v.x * 1.1, v.y * 1.1, v.z * 1.1); }
     P(m, chain, ME(), 0, -1.8); P(m, wt, CO2(), 0, -3.3);
@@ -271,7 +272,7 @@ export function naval_mine_field() {
 export function radar_jammer() {
   const g = G();
   P(g, footing(6, 6, .9, .35), CO()); P(g, footing(6.08, 6.08, .28, 0), CO2());
-  P(g, rbox(3.8, 1.8, 3.4, 4, .2), L(), 0, 1.75); P(g, rbox(3.86, .4, 3.46, 5, .06), M(), 0, 2.45);
+  P(g, rbox(3.8, 1.8, 3.4, 4, .2), L(), 0, 1.75); P(g, rbox(3.96, .4, 3.56, 4, .06), M(), 0, 2.51);
   for (const s of [-1, 1]) for (let i = 0; i < 4; i++) P(g, rbox(.1, .9, .3, 4, .03), D(), s * 1.92, 1.6, -1.05 + i * .7);
   P(g, rbox(1.8, .3, .1, 4, .03), GL(), 0, 1.7, 1.73);
   const lts = []; for (const [x, z] of [[-2.4, -2.4], [2.4, -2.4], [2.4, 2.4], [-2.4, 2.4]]) { P(g, cyl(.05, .09, 3.6, 8), ME(), x, 2.6, z); for (const y of [3.0, 3.5, 4.0]) P(g, cyl(.26, .26, .08, 12), M(), x, y, z); lts.push(P(g, sph(.13, 10, 8), GL(), x, 4.5, z)); }
@@ -309,7 +310,7 @@ export function long_range_radar() {
 
 // small satellite, shared by the network's orbits
 function miniSat(par) {
-  P(par, rbox(.8, .8, 1.2, 4, .1), toon(C.foil)); P(par, rbox(.86, .2, 1.26, 5, .04), L(), 0, .3);
+  P(par, rbox(.8, .8, 1.2, 4, .1), toon(C.foil)); P(par, rbox(.9, .2, 1.3, 4, .04), L(), 0, .34);
   for (const s of [-1, 1]) { P(par, rbox(.6, .08, .12, 4, .02), ME(), s * .6); P(par, rbox(1.9, .08, .95, 6, .02), toon(C.panel), s * 1.8); P(par, rbox(.08, .12, .99, 6, .02), L(), s * 1.8); }
   P(par, dish(.4, .14, .05, 16), L(), 0, -.45, 0, PI); P(par, sph(.09, 8, 6), GL(), 0, .5, .3);
 }
@@ -325,15 +326,15 @@ export function orbital_network() {
   const dishes = [];
   for (let i = 0; i < 3; i++) {
     const a = i * PI * 2 / 3, q = G(); q.position.set(Math.sin(a) * 6.3, 2.0, Math.cos(a) * 6.3); g.add(q);
-    P(q, lathe([[0, 0], [1.2, 0], [.9, 1.0], [.9, 1.2], [0, 1.2]], 24), CO2()); const y = G(); y.position.y = 1.2; y.rotation.y = a; q.add(y);
+    P(q, lathe([[0, 0], [1.2, 0], [.9, 1.0], [.9, 1.2], [0, 1.2]], 24), CO2()); const y = G(); y.position.y = 1.2; y.rotation.order = 'YXZ'; y.rotation.y = a; q.add(y);
     P(y, cyl(.8, .85, .3, 20), ME(), 0, .15); for (const s of [-1, 1]) P(y, vloft([{z: 0, w: .3, h: 1.1, n: 4}, {z: 1.7, w: .28, h: .6, n: 4}]), M(), s * .62, .25);
     const p = G(); p.position.y = 1.7; p.rotation.x = -.85; y.add(p); P(p, cyl(.2, .2, 1.4, 12), ME(), 0, 0, 0, 0, 0, H); P(p, cyl(.5, .3, .6, 16), D(), 0, 0, .1, H); P(p, dish(2.3, .7, .16, 28), L(), 0, 0, .4, H); P(p, tor(2.32, .09, 36), M(), 0, 0, 1.14);
     for (let j = 0; j < 3; j++) { const b = j * PI * 2 / 3; rod(p, V3(Math.cos(b) * 2.1, Math.sin(b) * 2.1, 1.05), V3(0, 0, 2.5), .04, ME(), 6); } P(p, sph(.2, 10, 8), GL(), 0, 0, 2.55);
     dishes.push([y, p, a]);
   }
-  for (let i = 0; i < 3; i++) { const a = i * PI * 2 / 3 + PI / 3; const x = Math.sin(a) * 6.4, z = Math.cos(a) * 6.4; P(g, rbox(2.6, 1.6, 1.9, 4, .15), L(), x, 2.7, z, 0, a); P(g, rbox(2.66, .3, 1.96, 5, .05), M(), x, 3.4, z, 0, a); P(g, rbox(1.6, .3, 2.0, 4, .03), GL(), x, 2.8, z, 0, a); }
+  for (let i = 0; i < 3; i++) { const a = i * PI * 2 / 3 + PI / 3; const x = Math.sin(a) * 6.4, z = Math.cos(a) * 6.4; P(g, rbox(2.6, 1.6, 1.9, 4, .15), L(), x, 2.7, z, 0, a); P(g, rbox(2.74, .3, 2.04, 4, .05), M(), x, 3.4, z, 0, a); P(g, rbox(1.6, .3, 2.0, 4, .03), GL(), x, 2.8, z, 0, a); }
   // satellites on tilted orbits around the mast
-  const orbs = []; for (let i = 0; i < 3; i++) { const o = G(); o.position.y = 19.4; o.rotation.set(.35 * Math.cos(i * 2.1), 0, .35 * Math.sin(i * 2.1)); g.add(o); const r = G(); r.rotation.y = i * 2.1; o.add(r);
+  const orbs = []; for (let i = 0; i < 3; i++) { const o = G(); o.position.y = 19.4; o.rotation.set(.35 * Math.cos(i * 2.1), 0, .35 * Math.sin(i * 2.1)); g.add(o); const r = G(); r.rotation.order = 'YXZ'; r.rotation.y = i * 2.1; o.add(r);
     const tr = new THREE.Mesh(new THREE.TorusGeometry(5.2 + i * 1.3, .045, 6, 64), new THREE.MeshBasicMaterial({color: C.glow, transparent: true, opacity: .45, depthWrite: false})); tr.rotation.x = H; o.add(tr);
     const s = G(); s.position.x = 5.2 + i * 1.3; r.add(s); miniSat(s); orbs.push(r); }
   g.userData = {footprint: [20, 20], anim: t => { core.scale.setScalar(1 + .15 * Math.sin(t * 4)); orbs.forEach((o, i) => { o.rotation.y = i * 2.1 + t * (.5 - i * .1); }); dishes.forEach(([y, p, a], i) => { y.rotation.y = a + Math.sin(t * .4 + i) * .6; p.rotation.x = -.85 + Math.sin(t * .3 + i * 2) * .2; }); }};
@@ -349,11 +350,11 @@ export function apex_turret() {
   const minis = [];
   for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
     P(g, vloft([{z: 0, w: 2.6, h: 2.6, n: 4}, {z: .9, w: 2.3, h: 2.3, n: 4}]), CO(), x * 6.4, 1.1, z * 6.4); const m = G(); m.position.set(x * 6.4, 2.0, z * 6.4); g.add(m);
-    P(m, cyl(.8, .9, .2, 20), ME(), 0, .1); P(m, halfDome(.8), M(), 0, .2); for (const s of [-1, 1]) P(m, barrel(.09, 1.5, 8), D(), s * .24, .5, .55); m.rotation.y = Math.atan2(x, z); minis.push([m, Math.atan2(x, z)]);
+    P(m, cyl(.8, .9, .2, 20), ME(), 0, .1); P(m, halfDome(.8), M(), 0, .2); for (const s of [-1, 1]) P(m, barrel(.09, 1.5, 8), D(), s * .24, .5, .55); m.rotation.order = 'YXZ'; m.rotation.y = Math.atan2(x, z); minis.push([m, Math.atan2(x, z)]);
   }
   // raised keep with buttresses and gun slits
   P(g, lathe([[0, 0], [6.1, 0], [5.6, 3.2], [5.9, 3.5], [5.9, 4], [0, 4]], 8), CO(), 0, 3, 0, 0, OCT); P(g, collar(5.7, 6.0, .4, 8), M(), 0, 6.5, 0, 0, OCT);
-  for (let i = 0; i < 4; i++) { const b = G(); b.rotation.y = i * H; g.add(b); P(b, vloft([{z: 0, w: 1.6, h: 2.2, y: -6.3, n: 4}, {z: 5.2, w: 1.3, h: 1.0, y: -5.4, n: 4}]), M(), 0, 1.2, 0); P(b, rbox(.8, .24, .12, 4, .03), GL(), 0, 5.6, 5.95); const c = G(); c.rotation.y = PI / 4; b.add(c); P(c, rbox(2.4, .5, .3, 4, .05), D(), 0, 5.2, 5.28); }
+  for (let i = 0; i < 4; i++) { const b = G(); b.rotation.y = i * H; g.add(b); P(b, vloft([{z: 0, w: 1.6, h: 2.2, y: -6.3, n: 4}, {z: 5.2, w: 1.3, h: 1.0, y: -5.4, n: 4}]), M(), 0, 1.2, 0); P(b, onto(b, [0, 4.4, 12], [0, 0, -1], .45, 2.2), GL()); const c = G(); c.rotation.y = PI / 4; b.add(c); P(c, rbox(2.4, .5, .3, 4, .05), D(), 0, 5.2, 5.28); }
   const tur = G(); tur.position.y = 7; g.add(tur);
   P(tur, cyl(4.9, 5.2, .6, 40), ME(), 0, .3); P(tur, collar(4.6, 4.95, .12, 40), GL(), 0, .58);
   P(tur, loft([{z: -5.4, w: 6.0, h: 2.4, y: 2.2, n: 3.4}, {z: -4.8, w: 8.0, h: 3.4, y: 2.4, n: 3.4}, {z: 2.2, w: 8.4, h: 3.4, y: 2.4, n: 3.4}, {z: 4.2, w: 7.0, h: 2.6, y: 2.2, n: 3.4}, {z: 4.8, w: 5.4, h: 1.7, y: 2.0, n: 3.4}]), M());

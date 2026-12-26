@@ -141,7 +141,7 @@ export const DEFS_NEW = [
     let h = 4 + (top - 4) * min(sm(.12, lerp(.15, .4, ra), ea), sm(.12, lerp(.15, .4, rb), eb)); return h + .5 * sm(.02, .03, near(A * 4)) * sm(.02, .03, near(B * 4));
   },
   marks: [{t: 'lm_dish', u: .3, v: -.3, r: .3, h: [3, 60], s: 1.5}],
-  pal: plate(0x93a0a8, {rock: 0xb08a5a, rock2: 0x6e5a48}), water: {style: 'none'}, shade: {metalAll: true, rockSlope: .25, lineDark: .3},
+  pal: plate(0x93a0a8, {rock: 0xb08a5a, rock2: 0x4f5a63}), water: {style: 'none'}, shade: {metalAll: true, rockSlope: .25, lineDark: .3},
   sky: sky({top: 0x5a8ab8, horizon: 0xe8d8c0, fogCol: 0xd8ccb8, sunCol: 0xffe4c0, sunEl: .7, hemiGround: 0x7a7064, clouds: {n: 8, color: 0xfff4e8, y: .3}}), veg: works(0x7a828c, 0xb08a5a)},
 {...METAL, id: 'slagbreak_isles', name: 'Slagbreak Isles', biome: 'Plate islands', seed: 409, nodes: {perStart: 0, extra: 0, water: true},
   waterInfo: 'Coolant sea with plated floor, some bridges', weatherInfo: 'Steam and drizzle', weather: 'clear',
@@ -176,7 +176,7 @@ export const DEFS_NEW = [
   blurb: 'Four decks look at a foundry that sank long ago. Its walls lie just under the waves: hovercraft and floating guns can use them, deep ships have to go around or through the gates. No land road leads to anyone.',
   starts: S_FOUND, vents: 6, wind: {dir: 1.4, strength: .7}, energy: {solar: 1.1, wind: 1, tidal: 1.5}, flatR: 104, coreR: 72,
   height: decks({starts: S_FOUND, r0: .33, n: 5, rot: .3, rafts: [[.36, .36, .09, 5], [-.36, -.36, .09, 5], [-.36, .36, .09, 5], [.36, -.36, .09, 5]], sea: (h, u, v) => { const d = max(abs(u), abs(v)), gate = min(abs(u), abs(v)) > .075 ? 1 : 0; return max(h, lerp(-24, -2, sm(.03, .018, abs(d - .27)) * gate), lerp(-24, -11, sm(.17, .15, d))); }}),
-  pal: plate(0x93877c, {rock2: 0x54483f}), water: water({shallow: 0x7fa88c, deep: 0x24424a, foam: 0xfff2dc, depth: 16, wave: .24}), shade: {metalAll: true, rockSlope: .25, lineDark: .3},
+  pal: plate(0x93877c, {rock2: 0x4b4744}), water: water({shallow: 0x7fa88c, deep: 0x24424a, foam: 0xfff2dc, depth: 16, wave: .24}), shade: {metalAll: true, rockSlope: .25, lineDark: .3},
   sky: sky({top: 0x54608c, horizon: 0xf0c49a, fogCol: 0xd8b498, fog: [.8, 2.5], sunCol: 0xffd8a0, sunEl: .45, hemiGround: 0x5c5048, clouds: {n: 22, color: 0xf4d8c0, y: .2}}), veg: works(0x70645a, 0xe0803a, .7)},
 {...METAL, id: 'hammerfall', name: 'Hammerfall', biome: 'Cratered plate', seed: 419,
   waterInfo: 'None', weatherInfo: 'Dust', weather: 'clear',
@@ -189,7 +189,7 @@ export const DEFS_NEW = [
     return terrace(h, 3, .55);
   },
   marks: [{t: 'lm_lander', u: .1, v: -.1, r: .3, h: [2, 40], s: 1.5}],
-  pal: plate(0x9a938c, {rock: 0x7c746e, rock2: 0x5a5450}), water: {style: 'none'}, shade: {metalAll: true, rockSlope: .27, lineDark: .3},
+  pal: plate(0x9a938c, {rock: 0x7c746e, rock2: 0x4e4c4e}), water: {style: 'none'}, shade: {metalAll: true, rockSlope: .27, lineDark: .3},
   sky: sky({top: 0x54505c, horizon: 0xd8b898, fogCol: 0xc0a48c, sunCol: 0xffdcb4, sunEl: .5, sunAz: .8, hemiGround: 0x6a6058, clouds: {n: 6, color: 0xd8c0ac, y: .3}}), veg: works(0x746c66, 0x9a6a4a)},
 {...METAL, id: 'stairworks', name: 'The Stairworks', biome: 'Metal terraces', seed: 421,
   waterInfo: 'None', weatherInfo: 'Clear', weather: 'clear',
@@ -201,7 +201,7 @@ export const DEFS_NEW = [
     const a = abs(u * k * 3 - i - .5), b = abs(v * k * 3 - j - .5); if (q < .16) h += (1 - sm(.1, .16, w) < .5 ? 1 : 0) * 5 * sm(.3, .25, max(a, b)); return h;
   },
   marks: [{t: 'lm_beacon', u: .04, v: .04, r: .1, h: [20, 70], s: 1.6}],
-  pal: plate(0x98a2b0, {rock: 0xc8b878, rock2: 0x66707e}), water: {style: 'none'}, shade: {metalAll: true, rockSlope: .24, lineDark: .3},
+  pal: plate(0x98a2b0, {rock: 0xc8b878, rock2: 0x525c69}), water: {style: 'none'}, shade: {metalAll: true, rockSlope: .24, lineDark: .3},
   sky: sky({top: 0x3a78c0, horizon: 0xcfe0f0, sunEl: .8, hemiGround: 0x70767e, clouds: {n: 14, color: 0xffffff, y: .2}}), veg: works(0x74808e, 0xc8a84a)},
 {...METAL, id: 'halo_deck', name: 'Halo Deck', biome: 'Orbital deck', seed: 431, tags: ['fiction'],
   waterInfo: 'None', weatherInfo: 'Vacuum', weather: 'clear',
@@ -226,7 +226,7 @@ export const DEFS_NEW = [
     const q = u * 9 * N.k + v * 4 * N.k + N.fbm(u * 1.4, v * 1.4, 3) * 5, s = .5 + .5 * sin(q); return 6 + 20 * Math.pow(s, 1.6) * N.u01(u * 1.5 + 2, v * 1.5, 3) * 1.5 + N.fbm(u * 1.2, v * 1.2, 3) * 7;
   },
   marks: [{t: 'lm_ribs', u: 0, v: 0, r: .4, h: [2, 40], s: 1.6}],
-  pal: plate(0xb8805a, {rock: 0x8a5a40, rock2: 0x6a4634}), water: {style: 'none'}, shade: {metalAll: true, rockSlope: .3, lineDark: .25},
+  pal: plate(0xb8805a, {rock: 0x8a5a40, rock2: 0x5c4a46}), water: {style: 'none'}, shade: {metalAll: true, rockSlope: .3, lineDark: .25},
   sky: sky({top: 0x8a8a90, horizon: 0xf0c898, fogCol: 0xe0b88c, fog: [.6, 2.2], sunCol: 0xffe0b0, sunEl: .6, hemiGround: 0x8a6448, clouds: {n: 8, color: 0xf0d8b8, y: .3}}), veg: works(0x8a6a54, 0x5aa08a, .7)},
 {...METAL, id: 'gearheart', name: 'Gearheart', biome: 'Machine world', seed: 439,
   waterInfo: 'None', weatherInfo: 'Sparks and haze', weather: 'clear',
@@ -238,6 +238,6 @@ export const DEFS_NEW = [
     else h += 9 * sm(.17, .06, d); return h;
   },
   marks: [{t: 'lm_dish', u: 0, v: 0, r: .2, h: [2, 40], s: 1.6}],
-  pal: plate(0x9c9484, {rock: 0xc09a50, rock2: 0x6a5c44}), water: {style: 'none'}, shade: {metalAll: true, rockSlope: .25, lineDark: .3},
+  pal: plate(0x9c9484, {rock: 0xc09a50, rock2: 0x504e4b}), water: {style: 'none'}, shade: {metalAll: true, rockSlope: .25, lineDark: .3},
   sky: sky({top: 0x383440, horizon: 0xc89868, bottom: 0x504840, fogCol: 0xa88464, fog: [.7, 2.4], sunCol: 0xffd8a0, sunEl: .5, sunAz: 2.2, hemiGround: 0x645848, clouds: {n: 14, color: 0x9a8478, y: .2}}), veg: works(0x7c7464, 0xc09a50)},
 ];

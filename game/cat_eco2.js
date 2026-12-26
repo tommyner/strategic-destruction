@@ -27,7 +27,7 @@ export const CATALOG = [
     'Sunglider', `Up to ${I('adv_solar').e} energy/s, a quarter at night. Two slatted sails, wide as a glider, turn quickly toward the sun.`),
   entry('adv_wind_turbine', 'Energy', 'Advanced wind turbine',
     'Highland Twin', `Up to ${I('adv_wind_turbine').e} energy/s. Two counter-turning rotors on one tall tower; best on high ground, stops in storms.`,
-    'Stormcrown', `Up to ${I('adv_wind_turbine').e} energy/s. Three ducted rotors on a blade mast; turns into the wind faster.`),
+    'Stormcrown', `Up to ${I('adv_wind_turbine').e} energy/s. Three ringed rotors on a flared three-legged mast; turns into the wind faster.`),
   entry('apex_reactor', 'Energy', 'Apex reactor',
     'Citadel Reactor', `End game: ${fmt(I('apex_reactor').e)} energy/s. A star column inside three confinement rings. Devastating blast if destroyed.`,
     'Captive Sun', `End game: ${fmt(I('apex_reactor').e)} energy/s. A small star in the eye of a colossal upright ring. Devastating blast if destroyed.`),

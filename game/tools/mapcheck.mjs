@@ -1,10 +1,10 @@
-// Fairness check of every map and size. Run: node tools/simtest.mjs --script tools/mapcheck.mjs   (env IDS=a,b  SIZES=standard,large,huge)
+// Fairness check of every map and size. Run: node tools/simtest.mjs --script tools/mapcheck.mjs   (env IDS=a,b  SIZES=standard,large,huge  TEAMS=max|n: with extra start places)
 // For every start: flat room for factories, free deposits near it that can be built and reached, room for a shipyard on sea maps, and a way to every other start.
 const {M} = T, ids = process.env.IDS ? process.env.IDS.split(',') : M.MAPS.map(m => m.id), sizes = (process.env.SIZES || 'standard,large,huge').split(','); let bad = 0;
 for (const id of ids) for (const sz of sizes) {
   const err = [], meta = M.MAPS.find(m => m.id === id); let info = '';
   try {
-    const t0 = performance.now(), w = T.W.loadWorld(id, M, {size: sz}).world, ms = performance.now() - t0; T.seedRandom(1); if (w.metalKind !== meta.metal) err.push('fell back to a built-in map');
+    const t0 = performance.now(), w = T.W.loadWorld(id, M, {size: sz, teams: process.env.TEAMS === 'max' ? 12 : +process.env.TEAMS || 0}).world, ms = performance.now() - t0; T.seedRandom(1); if (w.metalKind !== meta.metal) err.push('fell back to a built-in map');
     const s = new T.S.Sim({...w, trees: []}, [{faction: 'a'}, {faction: 'v'}], {mode: 'commander', bonus: [1, 1]}), nav = s.nav, at = (L, x, z) => nav.areaAt(L, x, z), plate = w.metalKind === 'everywhere', H = 'naval_platform_t1';
     const touch = (L, p, R, min) => { const A = nav.area(L), out = new Set(); for (let z = p.z - R; z <= p.z + R; z += 8) for (let x = p.x - R; x <= p.x + R; x += 8) if (Math.abs(x) < w.size / 2 && Math.abs(z) < w.size / 2 && Math.hypot(x - p.x, z - p.z) < R) { const c = at(L, x, z); if (c && A.size[c] > min) out.add(c); } return out; };
     const rooms = [], home = [], seas = w.starts.map(p => touch('sea', p, meta.kind === 'sea' ? 330 : w.size * .42, 600)), land = w.starts.map(p => at('land', p.x, p.z)), hov = w.starts.map(p => at('hover', p.x, p.z)); let badN = 0, far = 0;

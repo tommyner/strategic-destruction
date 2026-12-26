@@ -57,7 +57,7 @@ export function buildWeather(def, size, ctx) {
   const wx = Math.sin(def.wind.dir) * def.wind.strength, wz = Math.cos(def.wind.dir) * def.wind.strength;
   if (w === 'rain') rain(3500, .45, 70);
   if (w === 'storm') rain(6000, .55, 95);
-  if (w === 'snow') pts(4000, {color: 0xffffff, vel: [wx * 6, -7, wz * 6], size: .55, wobble: 2, opacity: .95});
+  if (w === 'snow') pts(4000, {color: 0xffffff, vel: [wx * 6, -7, wz * 6], size: def.look?.wsize ?? .6, wobble: 2, opacity: .95});
   if (w === 'sand') { pts(5000, {color: 0xe2b77a, color2: 0xc9925a, vel: [wx * 45, -2, wz * 45], size: .45, wobble: 3, opacity: .7}); }
   if (w === 'ash') { pts(1800, {color: 0xff7a2e, color2: 0xffc04a, vel: [wx * 4, 6, wz * 4], size: .45, wobble: 2.5, opacity: 1, add: true}); pts(2500, {color: 0x55504c, vel: [wx * 5, -3, wz * 5], size: .4, wobble: 2, opacity: .8}); }
   if (w === 'spores') pts(1400, {color: def.sporeCol ?? 0xc6ff6a, color2: def.sporeCol2 ?? 0x7ffff0, vel: [wx * 2, .8, wz * 2], size: .55, wobble: 4, opacity: 1, add: true});
@@ -87,7 +87,9 @@ export function buildWeather(def, size, ctx) {
   return {
     group: g,
     get flash() { return flash; },
-    update(dt, t, focus) {
+    // camD: distance of the camera; seen from far above the box of rain or snow would show as a patch, so it fades out
+    update(dt, t, focus, camD = 0) {
+      const near = 1 - Math.max(0, Math.min(1, (camD - 260) / 160)); for (const p of g.children) if (p.isPoints || p.isLineSegments) { const u = p.material.uniforms.op; p.userData.op ??= u.value; u.value = p.userData.op * near; p.visible = near > .01; }
       for (const m of sys) { m.uniforms.t.value = t; m.uniforms.ctr.value.set(focus.x, focus.y + box[1] * .35, focus.z); }
       if (w === 'storm') {
         next -= dt; if (next < 0) { strike(focus); next = 2.5 + Math.random() * 5; }

@@ -6,7 +6,7 @@ import * as THREE from 'three';
 export const PRESETS = [['Blue', '#4f7fc4'], ['Sky', '#45b8f5'], ['Teal', '#0fa88a'], ['Green', '#458c12'], ['Lime', '#7ed62e'], ['Yellow', '#ffd500'],
   ['Orange', '#ee7a12'], ['Red', '#c63c3c'], ['Pink', '#ee6fb8'], ['Violet', '#7d45c8'], ['White', '#eef1f5'], ['Charcoal', '#3c424c']];
 export const DEFAULTS = {a: '#4f7fc4', v: '#c63c3c'};
-const NAMES = {a: 'Arganium', v: 'Cavexlion', x: 'the opponent'};
+const NAMES = {a: 'Argan', v: 'Cavex', x: 'the opponent'};
 // which paints of the models follow the choice, and which shade of it they are
 const SHADES = ['main', 'mid', 'deep', 'dusk', 'dusk2'];
 const ROLE = new Map([[0x4f7fc4, 'main'], [0x3f6aa8, 'mid'], [0x3b629d, 'deep'], [0x35496b, 'dusk'], [0x34435a, 'dusk'], [0x3c4a60, 'dusk'], [0x2a3546, 'dusk'], [0x465670, 'dusk2']].map(q => [q[0], [q[1], 'a']])

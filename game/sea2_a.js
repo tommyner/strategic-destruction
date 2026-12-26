@@ -82,7 +82,7 @@ export function builder_sub() {
   P(b, loft([{z: -5, w: 2.0, h: .3, y: 1.62, n: 5}, {z: 1, w: 2.2, h: .3, y: 1.62, n: 5}]), SUBD());
   P(b, mg('bsCr', () => [[box(.95, .7, 1.2), -.45, 0, -3.8], [box(.95, .7, 1.2), .55, 0, -3.8]]), YE(), 0, 2.1, 0);
   P(b, mg('bsCrT', () => [[box(1.02, .1, 1.27), -.45, .12, -3.8], [box(1.02, .1, 1.27), .55, .12, -3.8]]), D(), 0, 2.1, 0);
-  P(b, mg('bsPi', () => [[-.5, 0], [0, 0], [.5, 0], [-.25, .42], [.25, .42]].map(([x, y]) => [cyl(.22, .22, 2.3, 12), x, y, -1.8, Math.PI / 2])), ME(), 0, 1.98, 0);
+  P(b, mg('bsPi', () => [[-.5, 0], [0, 0], [.5, 0], [-.25, .42], [.25, .42]].map(([x, y]) => [cyl(.22, .22, 2.3, 12), x, y, -1.8, Math.PI / 2])), ME(), 0, 1.92, 0);
   // conning tower
   const sail = [{z: .2, w: .5, h: 1.6, y: 2.2, n: 3}, {z: .9, w: 1.4, h: 1.9, y: 2.3, n: 4}, {z: 2.4, w: 1.4, h: 1.9, y: 2.3, n: 4}, {z: 3.2, w: .7, h: 1.4, y: 2.1, n: 4}];
   P(b, loft(sail), L()); belt(b, sail, 2.7, .3, WIN(), .05, 1.6); band(b, sail, 1.0, M());
@@ -215,8 +215,8 @@ export function carrier() {
   // air defence on sponsons below the deck edge
   const sp = (x, z) => P(b, cg('cvSp', () => lathe([[0, -1.6], [.7, -1.4], [1.7, -.2], [1.7, .1], [0, .1]], 20)), HULL(), x, fy - .15, z);
   const aa = [];
-  for (const [x, z, ry] of [[6.1, 15.4, .3], [-6.9, 13.8, -.3], [7.6, -22.0, Math.PI - .4], [-7.9, -22.5, Math.PI + .4]]) { sp(x, z); const q = turret(b, x, fy - .05, z, ry, .72, 2, 2.4); q.t.userData.ry = ry; q.bg.rotation.x = -.35; aa.push(q); }
-  for (const [x, z] of [[9.9, -5.5], [-7.8, -15]]) { sp(x, z); ciws(b, x, fy - .05, z); }
+  for (const [x, z, ry] of [[6.1, 15.4, .3], [-6.9, 13.8, -.3], [7.6, -22.0, Math.PI - .4], [-7.9, -22.5, Math.PI + .4]]) { sp(x, z); const q = turret(b, x, fy - .05, z, ry, 1.0, 2, 2.8); q.t.userData.ry = ry; q.bg.rotation.x = -.35; aa.push(q); }
+  for (const [x, z] of [[9.9, -5.5], [-7.8, -15]]) { sp(x, z); ciws(b, x, fy - .05, z).scale.setScalar(1.7); }
   const cells = [];
   for (const [x, z] of [[10.0, 1.2], [-7.9, 4.6]]) {
     sp(x, z); const bx = G(); bx.position.set(x, fy, z); bx.rotation.y = Math.sign(x) * .7; b.add(bx);
@@ -248,8 +248,8 @@ export function flagship() {
   T(0, 3.8, 3.2, 1.7, y5);
   for (const sx of [-1, 1]) { arrayPanel(b, sx * 2.36, y4 + 1.05, .2, sx * Math.PI / 2, .85); P(b, cyl(.34, .34, .5, 14), LAMP(), sx * 3.7, y4 + .5, 3.8, Math.PI / 2); }
   const rf = G(); rf.position.set(0, y6, 1.7); b.add(rf);
-  P(rf, cyl(.95, 1.1, .7, 18), D(), 0, .3); P(rf, cap(.32, 5.6, 12), L(), 0, .95, 0, 0, 0, Math.PI / 2); P(rf, mg('fsRf', () => [-1, 1].map(s => [cyl(.4, .4, .3, 14), s * 3.05, .95, 0, 0, 0, Math.PI / 2])), GLA());
-  P(b, vloft([{z: 0, w: 1.6, h: 1.6}, {z: 4.0, w: .55, h: .55}]), D(), 0, y6 + 1.2, 1.7); mast(b, 0, y6 + 5.0, 1.7, 2.2, 4.8);
+  P(rf, mg('fsRl', () => [[cyl(.95, 1.15, 1.3, 18), 0, .4], [cap(.32, 5.6, 12), 0, .95, 0, 0, 0, Math.PI / 2]]), L()); P(rf, mg('fsRf', () => [-1, 1].map(s => [cyl(.4, .4, .3, 14), s * 3.05, .95, 0, 0, 0, Math.PI / 2])), GLA());
+  P(b, vloft([{z: 0, w: 1.6, h: 1.6}, {z: 5.4, w: .55, h: .55}]), D(), 0, y6 - .2, 1.7); mast(b, 0, y6 + 5.0, 1.7, 2.2, 4.8);
   const rad = radarBar(b, 0, y6 + 5.6, 1.7, 4.2);
   // twin raked funnels
   for (const z of [-3.9, -7.6]) {
@@ -268,9 +268,9 @@ export function flagship() {
   P(b, mg('fsSp', () => [-1, 1].flatMap(s => [8.6, -9.6].flatMap(z => [[lathe([[0, -4.4], [1.2, -4.0], [3.0, -1.2], [3.2, -.5], [3.2, .2], [0, .25]], 28), s * 6.9, dy, z]]))), HULL());
   P(b, mg('fsSr', () => [-1, 1].flatMap(s => [8.6, -9.6].map(z => [tor(3.2, .16, 32), s * 6.9, dy - .1, z, Math.PI / 2]))), M());
   for (const sx of [-1, 1]) for (const [z, ry] of [[8.6, .5], [-9.6, 2.5]]) sec.push(Object.assign(turret(b, sx * 7.2, dy + .2, z, sx * ry, 1.05, 2, 4.2), {ry: sx * ry}));
-  for (const sx of [-1, 1]) sec.push(Object.assign(turret(b, sx * 4.0, y2 - .02, 3.4, sx * 1.35, .68, 2, 2.8), {ry: sx * 1.35}));
+  for (const sx of [-1, 1]) sec.push(Object.assign(turret(b, sx * 3.2, y2 - .02, 8.1, sx * 1.35, 1.0, 2, 3.4), {ry: sx * 1.35}));
   for (const sx of [-1, 1]) { P(b, box(1.9, .22, 5.4), GLA(), sx * 3.3, y2 + .02, -6.9); vls(b, sx * 3.3, y2 + .05, -6.9, 3, 9, .56); }
-  for (const sx of [-1, 1]) { ciws(b, sx * 4.6, dy, 11.0); ciws(b, sx * 4.7, dy, -12.2); ciws(b, sx * 2.6, y3, -3.2).scale.setScalar(.85); lifeboat(b, sx * 4.95, dy + 1.9, -4.5); lifeboat(b, sx * 4.95, dy + 1.9, -7.4); }
+  for (const sx of [-1, 1]) { ciws(b, sx * 4.4, dy, 11.4).scale.setScalar(2.05); ciws(b, sx * 4.7, dy, -12.6).scale.setScalar(2.05); ciws(b, sx * 2.4, y3 - .2, -3.4).scale.setScalar(2.05); lifeboat(b, sx * 4.95, dy + 1.9, -4.5); lifeboat(b, sx * 4.95, dy + 1.9, -7.4); }
   P(b, tor(1.8, .1, 28), GLA(), 0, dy + .14, -29.6, Math.PI / 2, 0, 0).scale.set(1, .7, 1);
   P(b, mg('fsBol', () => seq(5).flatMap(i => [-1, 1].map(s => [cap(.14, .3, 8), s * (4.7 - i * .1), .2, -28 + i * 1.6]))), D(), 0, dy, 0);
   for (const sx of [-1, 1]) dcRack(b, sx * 3.4, dy, -29.6, toon(0x59626f), YE(), 1.4);

@@ -47,7 +47,7 @@ export function adv_builder_plane() {
   const arms = [-1, 1].map(sx => {
     const a = G(); a.position.set(sx * 1.0, -1.15, 3.4); b.add(a); P(a, sph(.38, 14, 10), D()); const e = V3(sx * .75, -1.0, 1.7), w = V3(sx * .25, -1.7, 3.6);
     limb(a, V3(0, 0, 0), e, .2, YE()); P(a, sph(.28, 14, 10), D(), e.x, e.y, e.z); limb(a, e, w, .15, L());
-    const h = G(); h.position.copy(w); h.rotation.x = .55; a.add(h); P(h, cg('abE', () => lathe([[0, 0], [.24, 0], [.28, .22], [.15, .65], [0, .66]], 14).rotateX(Math.PI / 2)), ME()); P(h, tor(.32, .055, 18), GLA(), 0, 0, .38); P(h, sph(.14, 10, 8), GLA(), 0, 0, .7);
+    const h = G(); h.position.copy(w); h.rotation.x = .55; h.scale.setScalar(1.35); a.add(h); P(h, cg('abE', () => lathe([[0, 0], [.24, 0], [.28, .22], [.15, .65], [0, .66]], 14).rotateX(Math.PI / 2)), ME()); P(h, tor(.32, .055, 18), GLA(), 0, 0, .38); P(h, sph(.14, 10, 8), GLA(), 0, 0, .7);
     return {a, tip: mz(h, 0, 0, .9)};
   });
   P(b, mg('abLm', () => [-.7, .7].map(x => [cyl(.2, .2, .1, 12), x, -.95, 6.05, Math.PI / 2])), glow(0xfff4c0));
@@ -114,7 +114,7 @@ export function sky_fortress() {
   const t1 = T(-7.6, 1.2, 4.6, 2.2, dy); belt(b, t1, dy + 1.1, .14, GLA(), .06);
   const t2 = T(-5.6, -.2, 3.6, 2.0, dy + 2.2); belt(b, t2, dy + 3.45, .42, GLA(), .06, -3.2); P(b, loft([{z: -4.2, w: 6.0, h: .2, y: dy + 4.3, n: 6}, {z: -.8, w: 6.0, h: .2, y: dy + 4.3, n: 6}]), M());
   T(-4.8, -1.2, 2.4, 1.4, dy + 4.3); P(b, vloft([{z: 0, w: 1.1, h: 1.1}, {z: 2.6, w: .4, h: .4}]), D(), 0, dy + 5.6, -3.0); const rad = radarBar(b, 0, dy + 8.1, -3.0, 3.2); P(b, NL(), glow(0xffffff), 0, dy + 9.1, -3.0);
-  for (const sx of [-1, 1]) { ciws(b, sx * 2.3, dy + 4.35, -3.2).scale.setScalar(.8); vls(b, sx * 1.55, dy + 2.18, -6.5, 2, 3, .5); }
+  for (const sx of [-1, 1]) { ciws(b, sx * 2.3, dy + 4.35, -3.0).scale.setScalar(1.2); vls(b, sx * 1.55, dy + 2.18, -6.5, 2, 3, .5); }
   // tail: twin fins, four main engines
   const noz = [];
   for (const sx of [-1, 1]) {
@@ -122,6 +122,7 @@ export function sky_fortress() {
     for (const y of [1.2, -.7]) { P(b, loft([{z: -19.6, w: 1.5, h: 1.5}, {z: -17.8, w: 1.9, h: 1.8}, {z: -14, w: 1.5, h: 1.3}]), ARM(), sx * 1.5, y); noz.push(nozzle(b, sx * 1.5, y, -19.5, .72, 1.1, ME(), AC.hot, D())); }
   }
   // belly: bay of bombs, ventral turret, landing lights
+  P(b, loft([{z: -10.4, w: 1.6, h: .5, y: -2.4, n: 4}, {z: -8.9, w: 3.3, h: .9, y: -2.5, n: 5}, {z: 1.7, w: 3.3, h: .9, y: -2.5, n: 5}, {z: 3.2, w: 1.6, h: .5, y: -2.6, n: 4}]), ARM()); // belly fairing round the bay
   const bombBay = bay(b, -2.98, -8.6, 1.4, 1.5, 1.1, D(), L(), M()), BB = toon(AC.bomb), BY = YE();
   for (const z of [-6.8, -3.6, -.4]) for (const sx of [-1, 1]) bomb(b, sx * .72, -3.42, z, 1.0, BB, BY);
   const vt = G(); vt.position.set(0, -2.75, 8.2); vt.rotation.z = Math.PI; b.add(vt); const V = turret(vt, 0, 0, 0, 0, 1.05, 2, 4.4);

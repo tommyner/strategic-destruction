@@ -1,4 +1,4 @@
-// Steel Horizon economy and tech data. Owned by the economy agent.
+// Strategic Destruction economy and tech data. Owned by the economy agent.
 // Pure data + pure functions (no three.js), so it ports straight to Godot (GDScript dictionaries / JSON).
 //
 // UNITS AND CONVENTIONS
@@ -17,7 +17,8 @@
 //                  flak laser rail plasma beam depth_charge interceptor doomsday. Targets: air / ground / sea / sub booleans.
 //  domain          land hover (land + water surface) amphib (land + sea floor, submerged under water) air sea sub.
 //  jammer {radius} hides friends inside it from enemy radar. shield {radius, hp, regen, energyUpkeep}.
-//  visionSweep / sweep {radius, period}  circle of real sight that crosses the whole map once per period (s).
+//  visionSweep / sweep {width, depth, pass, gap, sats}  spy satellites: strip of real sight on each pass, seconds over the map and below the horizon (play_orbit.js).
+//                  radius = half the width, period = about how often (s) a place is seen, for texts. With 4 strips per map.
 //  stockpile {m,e,buildTime}  each round is built before it can be fired (work units, at 100 build power).
 import {DMath as Math, sq} from './dmath.js'; // same bits in every browser
 export const GLOBAL = 99999;
@@ -341,14 +342,14 @@ export const DEFS = {
   long_range_radar: B({label: 'Long-range radar', group: 'sensor', tier: 3, cost: {m: 1800, e: 45000}, buildTime: 420, hp: 4000, sight: 200, radar: 700, upkeep: {e: 250}, footprint: [12, 12], counterJam: .5, note: 'Halves the radius of enemy jammers inside its range.'}),
   deep_sonar_array: B({label: 'Deep sonar array', group: 'sensor', tier: 3, domain: 'water_building', placement: 'water', cost: {m: 1700, e: 42000}, buildTime: 400, hp: 4000, sight: 160, sonar: 750, reveal: 520, upkeep: {e: 230}, footprint: [12, 12]}),
   orbital_network: B({label: 'Orbital network', group: 'sensor', tier: 4, cost: {m: 20000, e: 420000}, buildTime: 4000, hp: 22000, sight: 260, radar: GLOBAL, sonar: GLOBAL, upkeep: {e: 2000}, footprint: [20, 20],
-    visionSweep: {radius: 190, period: 26}, storage: {m: 0, e: 30000}, scan: {radius: 280, time: 22, cool: 28, e: 20000}, note: 'Whole-map radar and sonar. A satellite sweeps a wide circle of full sight over the map, and it can scan a place of your choice: that shows everything there, even under water and behind jammers.'}),
+    visionSweep: {radius: 260, period: 28, width: 520, depth: 240, pass: 10, gap: 4, sats: 2}, storage: {m: 0, e: 30000}, scan: {radius: 280, lead: 4, time: 22, cool: 28, e: 20000}, note: 'Whole-map radar and sonar. Two spy satellites cross the map in turn on crossing tracks and show the strip below them. You can aim one at a place: it flies past and shows everything there, even under water and behind jammers.'}),
   air_pad: B({label: 'Air repair pad', group: 'defence', tier: 1, range_class: 'area', cost: {m: 140, e: 1900}, buildTime: 30, hp: 1600, sight: 120, repairPower: 250, footprint: [20, 20], note: 'Four parking places. Aircraft land here and are repaired for a little energy; badly damaged ones come by themselves.'}),
   radar_tower: B({label: 'Radar tower', group: 'sensor', tier: 1, cost: {m: 55, e: 650}, buildTime: 12, hp: 200, sight: 120, radar: 240, upkeep: {e: 20}, footprint: [5, 5]}),
   coastal_sonar: B({label: 'Coastal sonar', group: 'sensor', tier: 1, placement: 'any', cost: {m: 110, e: 1500}, buildTime: 20, hp: 500, sight: 110, sonar: 280, reveal: 160, upkeep: {e: 25}, footprint: [7, 7]}),
   sonar_station: B({label: 'Sonar station', group: 'sensor', tier: 1, domain: 'water_building', placement: 'water', cost: {m: 70, e: 900}, buildTime: 14, hp: 300, sight: 120, sonar: 240, reveal: 120, upkeep: {e: 20}, footprint: [7, 7]}),
   advanced_radar: B({label: 'Advanced radar', group: 'sensor', tier: 2, cost: {m: 400, e: 12000}, buildTime: 90, hp: 1500, sight: 160, radar: 420, upkeep: {e: 80}, footprint: [11, 10]}),
   satellite_uplink: B({label: 'Satellite uplink', group: 'sensor', tier: 3, cost: {m: 4000, e: 80000}, buildTime: 900, hp: 5000, sight: 200, radar: GLOBAL, sonar: 0, upkeep: {e: 600}, footprint: [14, 14],
-    visionSweep: {radius: 130, period: 40}, storage: {m: 0, e: 12000}, scan: {radius: 180, time: 16, cool: 45, e: 8000}, note: 'Map-wide radar. Its satellite sweeps a circle of full sight over the map, and it can scan a place of your choice: that shows everything there, even under water and behind jammers.'}),
+    visionSweep: {radius: 240, period: 64, width: 480, depth: 240, pass: 11, gap: 5, sats: 1}, storage: {m: 0, e: 12000}, scan: {radius: 180, lead: 5, time: 16, cool: 45, e: 8000}, note: 'Map-wide radar. Its spy satellite crosses the map again and again and shows the strip below it, each pass next to the last one. You can aim it at a place: it flies past and shows everything there, even under water and behind jammers.'}),
 
   // ===== Economy =====
   metal_extractor: B({label: 'Metal extractor', group: 'eco', tier: 1, placement: 'node', cost: {m: 50, e: 350}, buildTime: 16, hp: 400, sight: 80, footprint: [6, 6],
@@ -359,7 +360,7 @@ export const DEFS = {
     income: {m: 2, e: 0}, upkeep: {e: 100}, convert: {e: 100, m: 2}, rule: 'convert', note: 'Turns 100 energy/s into 2 metal/s; switches itself off below 20% stored energy.'}),
   solar_tracker: B({label: 'Solar tracker', upgradeTo: 'adv_solar', group: 'eco', tier: 1, cost: {m: 90, e: 300}, buildTime: 28, hp: 500, sight: 70, footprint: [8, 8],
     income: {m: 0, e: 40}, trackSpeed: .1, rule: 'solar'}),
-  wind_turbine: B({label: 'Wind turbine', upgradeTo: 'adv_wind_turbine', group: 'eco', tier: 1, cost: {m: 50, e: 450}, buildTime: 16, hp: 250, sight: 90, footprint: [6, 6],
+  wind_turbine: B({label: 'Wind turbine', upgradeTo: 'adv_wind_turbine', group: 'eco', tier: 1, cost: {m: 50, e: 450}, buildTime: 16, hp: 250, sight: 90, footprint: [10, 10],
     income: {m: 0, e: 36}, yawSpeed: .25, hubHeight: 14, rule: 'wind'}),
   tidal_generator: B({label: 'Tidal generator', group: 'eco', tier: 1, domain: 'water_building', placement: 'water', cost: {m: 80, e: 600}, buildTime: 24, hp: 600, sight: 70, footprint: [8, 8],
     income: {m: 0, e: 26}, rule: 'tidal'}),
@@ -428,7 +429,7 @@ for (const d of Object.values(DEFS)) { if (d.radar == null) d.radar = 0; if (d.s
 //   by: 'data' = already inside stat(), the game needs no extra code · 'game' = the simulation applies the numbers.
 export const AREAS = {armour: 'Armour', attack: 'Attack', economy: 'Economy', building: 'Building', sensors: 'Sensors', signature: 'Signature'};
 export const FACTION = {
-  a: {name: 'Arganium', color: '#4f7fc4', motto: 'Hold', hp: 1.08, cost: 1.04, buildTime: 1.03, speed: .94, turn: .92, range: 1.04, seaRange: 1.0, seaHp: 1.04, dmg: 1.0, sight: 1.0, radar: 1.0, sonar: 1.0,
+  a: {name: 'Argan', color: '#4f7fc4', motto: 'Hold', hp: 1.08, cost: 1.04, buildTime: 1.03, speed: .94, turn: .92, range: 1.04, seaRange: 1.0, seaHp: 1.04, dmg: 1.0, sight: 1.0, radar: 1.0, sonar: 1.0,
     ecoHp: 1.08, ecoBuildTime: 1.0, storage: 1.0, stealth: 0, earlyAA: 1,
     summary: 'Rewards standing your ground: units that hold a position hit from further away and take less damage.',
     perks: [
@@ -439,7 +440,7 @@ export const FACTION = {
       {id: 'long_watch', area: 'sensors', name: 'Long Watch', by: 'data', radarMult: 1.25, sonarMult: 1.25, text: 'Radar and sonar reach 25% further.'},
       {id: 'early_dome', area: 'signature', name: 'Early Dome', by: 'data', shieldTier: 2, shieldHpMult: 1.2, shieldRegenMult: 1.25, shieldCostMult: .8, text: 'Shield generators unlock at tier 2, cost 20% less, hold 20% more and recharge 25% faster.'}
     ]},
-  v: {name: 'Cavexlion', color: '#c63c3c', motto: 'Strike', hp: .94, cost: .95, buildTime: .97, speed: 1.08, turn: 1.1, range: .96, seaRange: 1.0, seaHp: .98, // open water has no cover on the way in: a smaller gap for ships
+  v: {name: 'Cavex', color: '#c63c3c', motto: 'Strike', hp: .94, cost: .95, buildTime: .97, speed: 1.08, turn: 1.1, range: .96, seaRange: 1.0, seaHp: .98, // open water has no cover on the way in: a smaller gap for ships
      dmg: 1.0, sight: 1.0, radar: 1.0, sonar: 1.0,
     ecoHp: .93, ecoBuildTime: 1.0, storage: 1.0, stealth: 0, earlyAA: 1.35, // light hulls, so tier 1 anti-air makes up for it with harder hits at shorter reach
    

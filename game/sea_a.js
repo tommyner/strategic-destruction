@@ -37,9 +37,10 @@ export function deck(par, st, y, mat, z0 = -1e9, z1 = 1e9, th = .14) {
 
 // gun turret: barbette, sloped gun house, barrels with blast bags + muzzle brakes, rangefinder ears
 export function turret(par, x, y, z, ry, s, nb, blen) {
-  const t = G(); t.position.set(x, y, z); t.rotation.y = ry; par.add(t);
+  const t = G(); t.position.set(x, y, z); t.rotation.order = 'YXZ'; t.rotation.y = ry; // 'YXZ': a rear turret keeps its turn after baking
+  par.add(t);
   P(t, cyl(1.3 * s, 1.35 * s, .3 * s, 24), D(), 0, .15 * s);
-  P(t, loft([{z: -1.5 * s, w: 2.0 * s, h: .8 * s, y: .75 * s, n: 3.5}, {z: -1.2 * s, w: 2.6 * s, h: 1.1 * s, y: .8 * s, n: 3.5}, {z: .8 * s, w: 2.6 * s, h: 1.1 * s, y: .8 * s, n: 3.5}, {z: 1.55 * s, w: 2.1 * s, h: .6 * s, y: .62 * s, n: 3.5}]), L());
+  P(t, loft([{z: -1.5 * s, w: 2.0 * s, h: 1.0 * s, y: .65 * s, n: 3.5}, {z: -1.2 * s, w: 2.6 * s, h: 1.27 * s, y: .715 * s, n: 3.5}, {z: .8 * s, w: 2.6 * s, h: 1.27 * s, y: .715 * s, n: 3.5}, {z: 1.55 * s, w: 2.1 * s, h: .8 * s, y: .52 * s, n: 3.5}]), L());
   P(t, loft([{z: -1.3 * s, w: 2.2 * s, h: .12 * s, y: 1.37 * s, n: 6}, {z: .7 * s, w: 2.3 * s, h: .12 * s, y: 1.37 * s, n: 6}]), M());
   for (const sx of [-1, 1]) P(t, cap(.14 * s, .5 * s, 8), D(), sx * 1.35 * s, 1.0 * s, -.5 * s, 0, 0, Math.PI / 2);
   P(t, cyl(.18 * s, .2 * s, .3 * s, 10), D(), .5 * s, 1.45 * s, -.6 * s);
@@ -54,24 +55,21 @@ export function turret(par, x, y, z, ry, s, nb, blen) {
 }
 export function ciws(par, x, y, z) {
   const c = G(); c.position.set(x, y, z); par.add(c);
-  P(c, cyl(.45, .55, .5, 16), L(), 0, .25);
-  P(c, cap(.38, .45, 12), L(), 0, 1.0);
-  P(c, cyl(.22, .22, .5, 10), D(), 0, .6, .3, Math.PI / 2);
-  P(c, barrel(.06, .9), ME(), 0, .6, .5);
-  mz(c, 0, .6, 1.45).userData.wt = ['flak', 'mg'];
+  // two meshes only: small loose parts would be left out on a big ship
+  P(c, mg('cwA', () => [[cyl(.45, .52, .65, 16), 0, .325], [cap(.38, .45, 12), 0, 1.0]]), L());
+  P(c, mg('cwB', () => [[cyl(.56, .62, .2, 16), 0, .1], [cyl(.24, .24, .55, 12), 0, .7, .32, Math.PI / 2], [barrel(.1, 1.15, 8), 0, .7, .5]]), D());
+  mz(c, 0, .7, 1.75).userData.wt = ['flak', 'mg'];
   return c;
 }
 export function radarBar(par, x, y, z, w) {
   const r = G(); r.position.set(x, y, z); par.add(r);
-  P(r, cyl(.12, .16, .4, 10), D(), 0, .2);
-  P(r, loft([{z: -.08, w, h: .45, y: .55, n: 6}, {z: .08, w, h: .45, y: .55, n: 6}]), L());
+  P(r, mg('rbr' + w, () => [[cyl(.12, .16, .7, 10), 0, .05], [loft([{z: -.08, w, h: .45, y: .55, n: 6}, {z: .08, w, h: .45, y: .55, n: 6}])]]), L());
   P(r, loft([{z: -.12, w: w * .9, h: .12, y: .55, n: 6}, {z: -.06, w: w * .9, h: .12, y: .55, n: 6}]), D());
   return r;
 }
 export function mast(par, x, y, z, h, yard) {
-  P(par, vloft([{z: 0, w: .7, h: .7}, {z: h, w: .25, h: .25}]), D(), x, y, z);
-  P(par, cyl(.04, .04, yard, 6), D(), x, y + h * .7, z, 0, 0, Math.PI / 2);
-  for (const sx of [-1, 1]) limb(par, V3(x + sx * yard * .45, y + h * .7, z), V3(x + sx * .25, y + h * .25, z), .035, D());
+  const bw = yard * .45 - .25, bh = h * .45; // post, yard and its two braces in one mesh
+  P(par, mg(`mst${h}_${yard}`, () => [[vloft([{z: 0, w: .7, h: .7}, {z: h, w: .25, h: .25}])], [cyl(.05, .05, yard, 6), 0, h * .7, 0, 0, 0, Math.PI / 2], ...[-1, 1].map(s => [cyl(.04, .04, Math.hypot(bw, bh), 6), s * (bw / 2 + .25), h * .475, 0, 0, 0, -s * Math.atan2(bw, bh)])]), D(), x, y, z);
   P(par, NL(), glow(0xffffff), x, y + h + .1, z);
 }
 export const lifeboat = (par, x, y, z) => { P(par, cap(.35, 1.6, 10), ORG(), x, y, z, Math.PI / 2); P(par, box(.5, .15, 1.8), L(), x, y + .32, z); };
@@ -246,10 +244,9 @@ export function battleship() {
   P(b, loft(l4), L()); belt(b, l4, dy + 7.7, .4, WIN(), .05);
   P(b, box(5.6, .16, 1.4), M(), 0, dy + 6.85, 3.0);
   const rf = G(); rf.position.set(0, dy + 8.6, 1.6); b.add(rf);
-  P(rf, cyl(.7, .8, .6, 16), D());
-  P(rf, cap(.22, 4.0, 10), L(), 0, .45, 0, 0, 0, Math.PI / 2);
-  for (const sx of [-1, 1]) P(rf, cyl(.3, .3, .2, 12), D(), sx * 2.2, .45, 0, 0, 0, Math.PI / 2);
-  P(b, vloft([{z: 0, w: 1.3, h: 1.3}, {z: 3.0, w: .45, h: .45}]), D(), 0, dy + 9.2, 1.6);
+  P(rf, mg('bbRange', () => [[cyl(.75, .9, .9, 16), 0, 0], [cap(.24, 4.0, 10), 0, .3, 0, 0, 0, Math.PI / 2]]), L());
+  for (const sx of [-1, 1]) P(rf, cyl(.3, .3, .2, 12), D(), sx * 2.2, .3, 0, 0, 0, Math.PI / 2);
+  P(b, vloft([{z: 0, w: 1.3, h: 1.3}, {z: 4.2, w: .45, h: .45}]), D(), 0, dy + 8.1, 1.6);
   mast(b, 0, dy + 12.2, 1.6, 1.6, 3.6);
   const rad = radarBar(b, 0, dy + 12.6, 1.6, 3.2);
   const fun = G(); fun.position.set(0, dy + 2.6, -3.6); fun.rotation.x = -.12; b.add(fun);
@@ -261,16 +258,11 @@ export function battleship() {
   const B2 = turret(b, 0, dy + 1.4, 9.8, 0, 1.45, 3, 7.2);
   const X = turret(b, 0, dy, -14.8, Math.PI, 1.45, 3, 7.2);
   const sec = [];
-  for (const sx of [-1, 1]) for (const z of [7.4, -8.6]) sec.push(turret(b, sx * 3.5, dy, z, sx * Math.PI / 2, .55, 2, 2.4));
-  for (const sx of [-1, 1]) for (const z of [-1.5, 2.5]) {
-    const aa = G(); aa.position.set(sx * 3.0, dy + 2.6, z); aa.rotation.y = sx * .6; b.add(aa);
-    P(aa, cyl(.45, .5, .4, 12), D(), 0, .2);
-    for (const dx of [-.15, .15]) for (const dyy of [.55, .8]) P(aa, barrel(.05, 1.3), ME(), dx, dyy, 0, -.4);
-  }
-  ciws(b, 0, dy + 5.0, -1.8).scale.setScalar(.9);
+  for (const sx of [-1, 1]) for (const z of [7.4, -8.6]) sec.push(turret(b, sx * 3.3, dy, z, sx * Math.PI / 2, .8, 2, 2.6));
+  ciws(b, 0, dy + 4.7, -1.7).scale.setScalar(1.5);
   for (const sx of [-1, 1]) { lifeboat(b, sx * 3.0, dy + 2.9, -6.0); P(b, cyl(.3, .3, .5, 12), glow(0xfff4c0), sx * 2.7, dy + 7.0, 4.2, Math.PI / 2); }
   const crane = G(); crane.position.set(0, dy, -10.8); b.add(crane);
-  P(crane, cyl(.4, .5, 2.2, 12), D(), 0, 1.1); limb(crane, V3(0, 2.0, 0), V3(0, 3.6, -3.4), .14, D());
+  P(crane, mg('bbCrane', () => [[cyl(.4, .5, 2.2, 12), 0, 1.1], [cyl(.12, .2, 3.76, 8), 0, 2.8, -1.7, -1.13]]), D());
   g.userData = {muzzle: A.ms[1], muzzles: [...A.ms, ...B2.ms, ...X.ms, ...sec.flatMap(s => s.ms)], turret: A.t, barrel: A.bg, turrets: [A.t, B2.t, X.t, ...sec.map(s => s.t)], anim: t => {
     roll(b, t, .6); rad.rotation.y = t * 1.2;
     const a = Math.sin(t * .4) * .45; A.t.rotation.y = a; B2.t.rotation.y = a; X.t.rotation.y = Math.PI - a;
