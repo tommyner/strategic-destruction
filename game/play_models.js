@@ -162,6 +162,32 @@ export function bake(root, def) {
     mats: dyn.map(() => new THREE.Matrix4()), rest: null, hasPivot: tur.length > 0};
 }
 
+// ---------- instances that are cut off at a height ----------
+export function cutPatch(m) {
+  const prev = m.onBeforeCompile, key = m.customProgramCacheKey?.bind(m);
+  m.onBeforeCompile = function (s, r) {
+    prev?.call(m, s, r);
+    s.vertexShader = 'attribute vec2 aCut;\nvarying vec2 vCut;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvCut = vec2((modelMatrix * instanceMatrix * vec4(transformed, 1.)).y - aCut.x, aCut.y);');
+    s.fragmentShader = 'varying vec2 vCut;\n' + s.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vCut.x * vCut.y > 0.) discard;');
+  };
+  m.customProgramCacheKey = () => (key ? key() : '') + '|cut'; return m;
+}
+const cutMats = new Map(); let cutDepth = null;
+function cutMaterial(mat) { let m = cutMats.get(mat); if (!m) { m = mat.clone(); m.side = THREE.DoubleSide; cutPatch(m); cutMats.set(mat, m); } return m; }
+export class CutBatch {
+  constructor(scene, geo, mat, shadow = false) { this.scene = scene; this.src = geo; this.mat = mat; this.shadow = shadow; this.n = 0; this.cap = 0; this.m = null; }
+  grow() {
+    const cap = Math.max(8, this.cap * 2), g = new THREE.BufferGeometry(), old = this.m; for (const k in this.src.attributes) g.setAttribute(k, this.src.attributes[k]); g.setIndex(this.src.index); for (const q of this.src.groups) g.addGroup(q.start, q.count, q.materialIndex);
+    const cut = new THREE.InstancedBufferAttribute(new Float32Array(cap * 2), 2); cut.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aCut', cut);
+    const m = new THREE.InstancedMesh(g, this.mat, cap); m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); m.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    m.castShadow = this.shadow; m.receiveShadow = this.shadow; if (this.shadow) m.customDepthMaterial = cutDepth ||= cutPatch(new THREE.MeshDepthMaterial({depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide}));
+    if (this.order) m.renderOrder = this.order; if (old) { m.instanceMatrix.array.set(old.instanceMatrix.array); m.instanceColor.array.set(old.instanceColor.array); cut.array.set(this.cut.array); } this.dispose(); this.m = m; this.cut = cut; this.cap = cap; this.scene.add(m);
+  }
+  add(M, col, y = 1e9, sign = 1) { if (this.n >= this.cap) this.grow(); const i = this.n++; this.m.setMatrixAt(i, M); this.m.setColorAt(i, col); this.cut.array[i * 2] = y; this.cut.array[i * 2 + 1] = sign; }
+  end() { const m = this.m; if (!m) return; m.count = this.n; m.visible = this.n > 0; if (this.n) { m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = this.cut.needsUpdate = true; } }
+  dispose() { if (this.m) { this.scene.remove(this.m); this.m.geometry.deleteAttribute('aCut'); this.m.dispose(); this.m = null; } }
+}
+
 export class ModelBank {
   constructor(scene, catalogs, getDef, maxShade = 1200) { // maxShade: most contact shadows at once (units and buildings of both sides)
     this.scene = scene; this.getDef = getDef; this.cat = new Map(); this.protos = new Map(); this.ghosts = new Map();
@@ -226,7 +252,7 @@ export class ModelBank {
     for (const m of old) { this.scene.remove(m); m.dispose(); }
     p.cap = cap;
   }
-  begin() { this.nShade = 0; for (const p of this.protos.values()) { p.n = 0; p.shared = false; for (const m of p.meshes) m.userData.n = 0; } }
+  begin() { this.nShade = 0; for (const p of this.protos.values()) { p.n = 0; p.shared = false; if (p.cuts) for (const b of p.cuts) b.n = 0; for (const m of p.meshes) m.userData.n = 0; } }
   // body: matrix of the entity (includes scale); mats: node matrices from pose(); far: skip the ink outline
   add(p, body, mats, col, far = false, team = -1) {
     const row = rowOf(team, p.f); // whose paint: a team of the match, or the colour of the faction
@@ -241,10 +267,16 @@ export class ModelBank {
     }
   }
   end() {
+    for (const p of this.protos.values()) if (p.cuts) for (const b of p.cuts) b.end();
     this.shade.count = this.nShade; if (this.nShade) this.shade.instanceMatrix.needsUpdate = true;
     for (const p of this.protos.values()) for (const m of p.meshes) {
       m.count = m.userData.n; m.visible = m.count > 0; if (m.count) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
     }
+  }
+  // a model cut off at height y: sign 1 keeps what is below, -1 what is above. For construction and upgrades; all of one type are one draw call per part
+  addCut(p, body, col, team, y, sign) {
+    p.cuts ||= p.parts.filter(pt => !pt.ol).map(pt => { const b = new CutBatch(this.scene, pt.geo, cutMaterial(pt.mat), !pt.mat.transparent && !pt.mat.isMeshBasicMaterial); b.node = pt.node; b.team = !!pt.mat.paintRow; return b; });
+    const row = rowOf(team, p.f); for (const b of p.cuts) { tmpC.copy(col); if (b.team) tmpC.r += PACK * row; b.add(b.node >= 0 ? tmpA.multiplyMatrices(body, p.rest[b.node]) : body, tmpC, y, sign); }
   }
   ghost(id, f) {
     const key = id + '|' + f; let g = this.ghosts.get(key); if (g) return g;
@@ -255,7 +287,7 @@ export class ModelBank {
   }
   // end of the match: free what the models hold in graphics memory
   dispose() {
-    for (const p of this.protos.values()) { for (const m of p.meshes) { this.scene.remove(m); m.dispose(); } for (const pt of p.parts) pt.geo.dispose(); }
+    for (const p of this.protos.values()) { for (const m of p.meshes) { this.scene.remove(m); m.dispose(); } if (p.cuts) for (const b of p.cuts) b.dispose(true); p.cuts = null; for (const pt of p.parts) pt.geo.dispose(); }
     this.scene.remove(this.shade); this.shade.material.alphaMap?.dispose(); this.shade.material.dispose(); this.shade.geometry.dispose(); this.shade.dispose(); this.ghostOk.dispose(); this.ghostBad.dispose(); this.ghosts.clear();
   }
   ghostCopy(id, f) { const g = this.ghost(id, f), h = new THREE.Group(), n = g.userData.inner.clone(); h.add(n); h.userData.inner = n; return h; } // shares geometry and materials

@@ -35,7 +35,7 @@ export class View {
     // soft pads in the team colour under every unit: they lift it off the ground and say whose it is
     this.pads = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({alphaMap: padTex(), transparent: true, opacity: .46, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2}), this.maxRing);
     this.pads.frustumCulled = false; this.pads.count = 0; this.pads.renderOrder = 1; this.pads.setColorAt(0, WHITE); this.scene.add(this.pads);
-    this.sats = new Sats(this.scene); this.domes = new Map(); this.proj = new Map(); this.strikes = new Map(); this.pings = []; this.nanos = 0; this.maxNano = 44; this.rate = 1;
+    this.sats = new Sats(this.scene); this.domes = new Map(); this.proj = new Map(); this.strikes = new Map(); this.pings = []; this.nanos = 0; this.maxNano = 160; this.rate = 1;
     // trees (fallback map features)
     this.trees = treeMeshes((this.worldLoad.trees || []).map(t => ({...t, y: s.surf(t.x, t.z)}))); this.scene.add(this.trees.group);
     // fog of war plane following the terrain
@@ -222,7 +222,7 @@ export class View {
       E.set(f.pitch ?? f.lay[0], f.yaw || 0, f.roll ?? f.lay[1]); Q.setFromEuler(E); const y = f.lay[2] + p.yOff; S.set(p.s, p.s * .7, p.s);
       Mb.compose(tmpV.set(f.x, y, f.z), Q, S); bank.add(p, Mb, p.rest, WRECK, true, f.team ?? -1);
     }
-    bank.end();
+    bank.end(); this.fx.sprays = this.nanos;
     this.pads.count = np; this.pads.instanceMatrix.needsUpdate = true; if (this.pads.instanceColor) this.pads.instanceColor.needsUpdate = true;
     rings.count = nr; rings.instanceMatrix.needsUpdate = true; if (rings.instanceColor) rings.instanceColor.needsUpdate = true;
     if ((this.fogT -= dt) <= 0) { this.fogT = .08; this.updateFog(); }
@@ -362,7 +362,7 @@ export class View {
     // what is switched off carries a small power sign
     for (const [id, p] of this.screen) { if (!p.on || p.blip || p.cd > 750) continue; const e = s.ents.get(id); if (e?.off && (e.team === this.team || this.reveal)) this.powerMark(p.x, (p.y + p.gy) / 2, dpr); }
     // metal earned by kills and recycling floats up where it happened
-    this.floats = this.floats.filter(q => this.time - q.t < 1.6); for (const q of this.floats) { const k = (this.time - q.t) / 1.6; c.globalAlpha = 1 - k * k; this.label(q.x, q.z, q.text, '#bfe9ff', -14 - k * 26); c.globalAlpha = 1; }
+    this.floats = this.floats.filter(q => this.time - q.t < 1.6); for (const q of this.floats) { const k = (this.time - q.t) / 1.6; c.globalAlpha = 1 - k * k; this.label(q.x, q.z, q.text, q.col || '#bfe9ff', -14 - k * 26); c.globalAlpha = 1; }
     // ranges of what is selected or being placed
     if (ui?.place?.def) this.rangesOf(ui.place.def, ui.place.x, ui.place.z, true);
     this.incoming();
@@ -431,6 +431,7 @@ export class View {
         if (ev.k === 'msg') { if (ev.team === this.team || ev.team == null || ev.kind === 'bad') this.onMsg?.(ev.text, ev.kind); continue; }
         if (ev.k === 'over') { this.onOver?.(ev.winner); continue; }
         if (ev.k === 'built' && ev.team === this.team) { const bd = s.get(ev.id)?.def, first = !(this.known ||= new Set()).has(ev.type); this.known.add(ev.type); if (!bd || bd.wall || (!first && !bd.factory && bd.tier < 2)) continue; /* no message for every solar panel */ this.onMsg?.(`${s.get(ev.id)?.def.label || ev.type} complete`, 'good'); continue; }
+        if (ev.k === 'spent') { if (ev.team === this.team && !fast && this.floats.length < 24) this.floats.push({x: ev.x, z: ev.z, t: this.time, col: '#ffd75e', text: `-${ev.e.toLocaleString('en-US')} energy`}); continue; } // a big gun has fired
         if (ev.k === 'gain') { if (ev.team === this.team && !fast && this.floats.length < 24) this.floats.push({x: ev.x, z: ev.z, t: this.time, text: `+${Math.round(ev.m)} metal`}); continue; }
         if (ev.k === 'ambush') { const r = this.rs.get(ev.id); if (r) r.amb = this.time; continue; }
         if (ev.k === 'upgraded') { const e = s.get(ev.id); if (e && !fast && near(e) && seen(e.x, e.z)) { fx.setSide?.(e.f); fx.shockwave?.(new V3(e.x, e.y + 1, e.z), Math.min(2.4, e.def.size / 14), {}); fx.sparks?.(new V3(e.x, e.y + e.def.size * .35, e.z), 16); } continue; }

@@ -1,5 +1,26 @@
 # What changed
 
+## v0.9.1 (December 26, 2026)
+**Walls**
+- The wall tool stays active after each click or line until you right click (or press Esc). Click or drag as many walls as you like.
+- Every new wall or line joins the queue. Before, a new line without Shift cancelled the one in progress.
+- Several selected builders start at different parts of the line. A line can be up to 100 pieces long.
+
+**Less lag when a lot is being built and upgraded**
+- Buildings of the same type under construction are now drawn together. In a test with 35 sites, 20 upgrades and 70 builders the number of drawing calls fell from 1,527 to 440.
+- The first site of a new building type no longer freezes the picture for a moment.
+- All sites show the same blueprint look. Before, only the first 14 did.
+- Every builder shows its spray, also in very large groups.
+
+**Big guns cost more energy per shot, the biggest the most**
+- Rapid howitzer 1,800, rail artillery 2,800, plasma artillery 3,000, farreach cannon 8,000.
+- Continental 16,000, highspan 30,000, worldspan 70,000, Cataclysm 200,000.
+- Siege artillery 1,200 (was free), march gun 4,000, bombardment ship 6,000.
+- The cost floats up from the gun at every shot and stands in its info line. With too little energy a gun charges up first and fires later.
+
+**Models**
+- More loose parts attached on sonar vehicles, float planes, the laser buggy and the beam tank. Shots leave the barrel tip on two Cavex turrets.
+
 ## v0.9.0 (December 26, 2026)
 The game is now called **Strategic Destruction** (before: Steel Horizon) and the factions are **Argan** and **Cavex**. The installer replaces the old copy and keeps your settings.
 

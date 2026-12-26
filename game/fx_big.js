@@ -204,7 +204,7 @@ export function installBig(FX, {R, rdir, qFrom, at3, rgb}) {
     const pale = c.map(v => v * .45 + .55), deep = c.map(v => v * .62), h = (i, k) => { const q = Math.sin(i * 12.9898 + k * 78.233 + sd) * 43758.5453; return q - Math.floor(q); };
     return this.emit(o.dur ?? Infinity, (k, dt, e) => {
       area(A); const t = e.t, cs = Math.cos(A.yaw), sn = Math.sin(A.yaw), jets = multi ? J : 1, low = A.y0 == null ? A.y - Math.min(3, A.h * .4) : A.y0, near = this.camP ? Math.hypot(this.camP.x - A.x, this.camP.y - A.y, this.camP.z - A.z) : 100;
-      const all = Math.round((multi ? 38 : 48 + J * 12) * (.55 + .45 * this.quality) * (near > 700 ? .5 : 1)), fat = Math.min(1.7, Math.max(1, near / 190));
+      const all = Math.round((multi ? 38 : 48 + J * 12) * (.55 + .45 * this.quality) * (near > 700 ? .5 : 1) * (this.sprays > 14 ? Math.pow(14 / this.sprays, .62) : 1)), fat = Math.min(1.7, Math.max(1, near / 190));
       for (let i = 0; i < jets; i++) {
         if (multi) from(i, J, a); else at3(from, a); this.glow(a.x, a.y, a.z, (multi ? .8 : 1.15) + .18 * Math.sin(t * 11 + i * 2), color, .6);
         const L = Math.hypot(A.x - a.x, A.y - a.y, A.z - a.z) || 1, T = Math.min(1.5, Math.max(.45, L / 34)), cnt = Math.round(all * Math.min(1.8, Math.max(1, L / 30))), arc = Math.min(3.2, .5 + L * .055);

@@ -1550,7 +1550,7 @@ export class Sim {
       if (w.aoe > 3 && t !== e.spot && t.id !== e.forceTarget && this.ownBlast(e, w, t)) { e.wcd[i] = .4; e.wt[i] = 0; e.holdId = t.id; e.holdFT = this.t + 3; continue; }
       const tm = this.teams[e.team];
       if (dry) { if (this.human(e.team) && eps >= 300 && this.t > (tm.dryT || 0)) { tm.dryT = this.t + 25; this.msg(e.team, `${d.label} is short of energy: it gathers ${Math.round(eps)} for each shot, so it fires late`, 'warn'); } continue; }
-      if (eps) { tm.e -= rest; if (e.chg) e.chg[i] = 0; }
+      if (eps) { tm.e -= rest; if (e.chg) e.chg[i] = 0; if (eps >= 1000) this.emit({k: 'spent', team: e.team, x: e.x, z: e.z, e: eps}); }
       if (d.domain === 'sub' && w.surfaceOnly) e.surfT = 5;
       e.wcd[i] = w.reload * (0.94 + this.rnd() * .12);
       if (w.focus) { // a focused beam starts at half strength on a new target and burns up to 1.5 times as strong after `focus` seconds on it

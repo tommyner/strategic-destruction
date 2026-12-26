@@ -32,6 +32,7 @@ What changed in each version, in full: [CHANGELOG.md](CHANGELOG.md)
 | v0.8.4 | Seaplane base, submarine yards under water, more sonar, the Cataclysm cannon, satellite scan and a unit limit you choose |
 | v0.8.5 | The satellite scan works without extra energy storage, the computer uses it too |
 | v0.9.0 | New name Strategic Destruction, sandbox mode, maps with their own character, new Cavex commander, satellite passes, sorted build bar |
+| v0.9.1 | Many walls in one go, less lag with many construction sites, big guns cost energy by size |
 
 ## Play without installing
 In the `game` folder run `python3 -m http.server`, then open http://localhost:8000/#play (needs internet for three.js).

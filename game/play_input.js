@@ -359,7 +359,7 @@ export class Input {
   // wall segments every 4 m in straight runs, so neighbours always touch
   wallLine(d, g) {
     const sn = v => Math.round(v / 4) * 4, x0 = sn(d.gx), z0 = sn(d.gz), out = []; let x1 = sn(g.x), z1 = sn(g.z); const ax = Math.abs(x1 - x0) >= Math.abs(z1 - z0); if (ax ? Math.abs(z1 - z0) < Math.abs(x1 - x0) * .3 : Math.abs(x1 - x0) < Math.abs(z1 - z0) * .3) { if (ax) z1 = z0; else x1 = x0; } // nearly straight becomes straight
-    const add = (x, z) => { const r = this.sim.canPlace(this.team, this.place.id, x, z, 0); out.push({x, z, y: r.y ?? this.sim.wallY(x, z), ok: r.ok, reason: r.reason}); }; const run = (xa, za, xb, zb, from) => { const k = Math.max(Math.abs(xb - xa), Math.abs(zb - za)) / 4; for (let i = from; i <= k && out.length < 60; i++) add(xa + (xb - xa) * i / (k || 1), za + (zb - za) * i / (k || 1)); };
+    const add = (x, z) => { const r = this.sim.canPlace(this.team, this.place.id, x, z, 0); out.push({x, z, y: r.y ?? this.sim.wallY(x, z), ok: r.ok, reason: r.reason}); }; const run = (xa, za, xb, zb, from) => { const k = Math.max(Math.abs(xb - xa), Math.abs(zb - za)) / 4; for (let i = from; i <= k && out.length < 100; i++) add(xa + (xb - xa) * i / (k || 1), za + (zb - za) * i / (k || 1)); };
     if (ax) { run(x0, z0, x1, z0, 0); run(x1, z0, x1, z1, 1); } else { run(x0, z0, x0, z1, 0); run(x0, z1, x1, z1, 1); } // a slanted drag gives two straight runs with one corner
     return out;
   }
@@ -433,7 +433,12 @@ export class Input {
   placeWall(l, shift) {
     const id = this.place?.id, b = this.sel().filter(x => x.team === this.team && x.def.builder && s_can(this, x, id)).map(x => x.id), ok = l.filter(q => q.ok), z = l[l.length - 1]; if (!b.length) { this.cancel(); return; }
     if (!ok.length) { this.cb.onMsg?.(`Can't build here: ${l[0]?.reason || 'blocked'}`, 'warn'); return; }
-    const yaw = Math.abs(l[0].x - z.x) >= Math.abs(l[0].z - z.z) ? 0 : Math.PI / 2; ok.forEach((q, i) => this.sim.cmd(this.team, {k: 'order', ids: b, o: {type: 'build', id, x: q.x, z: q.z, yaw: q.yaw ?? yaw}, queue: shift || i > 0}));
+    // walls: the tool stays in the hand until a right click, and every further line joins the queue. Several builders start at different parts of the line
+    const wall = this.place.def?.wall, same = wall && this.sel().some(x => b.includes(x.id) && x.orders.length && x.orders.every(o => o.type === 'build' && o.id === id)), q0 = shift || same;
+    const yaw = Math.abs(l[0].x - z.x) >= Math.abs(l[0].z - z.z) ? 0 : Math.PI / 2, n = ok.length, put = (ids, q, queue) => this.sim.cmd(this.team, {k: 'order', ids, o: {type: 'build', id, x: q.x, z: q.z, yaw: q.yaw ?? yaw}, queue});
+    if (wall && b.length > 1 && n > 1) b.forEach((e, k) => { const at = Math.floor(k * n / b.length); for (let i = 0; i < n; i++) put([e], ok[(at + i) % n], q0 || i > 0); });
+    else ok.forEach((q, i) => put(b, q, q0 || i > 0));
+    if (wall) { this.place.at = null; this.cb.onFlash?.(z.x, z.z, '#7dff8a'); if (!this.wallTip) { this.wallTip = true; this.cb.onMsg?.('Keep clicking or dragging to add walls. Right click ends', 'info'); } return; }
     if (!shift) this.cancel();
   }
   startPlace(id) {
