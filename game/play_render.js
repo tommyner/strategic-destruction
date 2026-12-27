@@ -9,6 +9,8 @@ import {U as FOW, patchFogOfWar} from './play_fow.js';
 import {UpgradeShow, BuildShow} from './play_upgrade.js';
 import {Foundations} from './play_found.js';
 import {paint} from './play_paint.js';
+import {hookShadows, used} from './play_models.js';
+import {hullBar, hullBox, workBar} from './play_bars.js';
 
 const V3 = THREE.Vector3, tmpQ = new THREE.Quaternion(), tmpE = new THREE.Euler(0, 0, 0, 'YXZ'), tmpV = new V3(), tmpV2 = new V3(), Mb = new THREE.Matrix4(), Mp = new THREE.Matrix4(), Mr = new THREE.Matrix4(), Ms = new THREE.Matrix4();
 const Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), S = new V3(), Pv = new V3();
@@ -26,7 +28,7 @@ const deckV = new THREE.Vector3();
 export class View {
   constructor(o) {
     Object.assign(this, o); // renderer, scene, camera, sim, bank, fx, snd, team, overlay (canvas), worldLoad
-    const s = this.sim;
+    const s = this.sim; hookShadows(this.renderer);
     this.rs = new Map(); this.screen = new Map(); this.selected = new Set(); this.hover = 0; this.reveal = false; this.time = 0;
     // team / selection rings
     const rg = new THREE.RingGeometry(.89, 1, 40).rotateX(-Math.PI / 2);
@@ -151,6 +153,10 @@ export class View {
         if (r.liftT === undefined || (this.fN + e.id) % 3 === 0) { const b = s.hullOf(e.type, e.f, d.size), hv = d.domain === 'hover'; r.liftT = Math.min(d.size * .5, Math.max(0, s.rest(e.x, e.z, e.yaw, b.map(v => v * r.zm), {pitch: e.pitch, roll: e.roll}, 0, e.legs ? .55 : 1, hv) + (hv ? .5 : 0) - e.y)); r.lift ??= r.liftT; }
         r.lift += (r.liftT - r.lift) * Math.min(1, dt * this.rate * 10); Pv.y += r.lift;
       } else r.lift = undefined;
+      if (!Number.isFinite(Pv.x + Pv.y + Pv.z + r.ry + pitch + roll + S.x + S.y)) { // a broken number in the soft movement would hide the unit for good: start again from its place in the game
+        for (const k of ['sx', 'sy', 'sz', 'dk', 'lift', 'liftT', 'tw', 'trS', 'wx', 'wz']) r[k] = undefined; r.gear = r.up = r.bank = r.walk = r.way = 0; if (!Number.isFinite(r.walkT)) r.walkT = 0; r.fit = e.fit || 1; r.zm = 1; r.ry = e.yaw || 0; pitch = roll = 0;
+        this.pos(e, 1, Pv); Q.setFromEuler(E.set(0, r.ry, 0)); S.set(p.s * r.fit, p.s * r.fit * sy, p.s * r.fit); Pv.y += p.yOff * sy * r.fit;
+      }
       Mb.compose(Pv, Q, S); r.body.copy(Mb); r.bf = this.fN; r.e = e;
       const scr = this.project(e, alpha, p.h * r.fit * r.zm, w, h, false); this.screen.set(e.id, scr);
       const near = cd < 560, mg = 1.25 + Math.min(1.5, p.r * 3 / Math.max(20, cd)), inView = scr.front && Math.abs(scr.nx) < mg && Math.abs(scr.ny) < mg; scr.cd = cd; // well outside the picture: no model, no moving parts (their shadows may still reach in, hence the margin)
@@ -237,9 +243,7 @@ export class View {
       Mb.compose(tmpV.set(f.x, y, f.z), Q, S); bank.add(p, Mb, p.rest, WRECK, true, f.team ?? -1);
     }
     bank.end(); this.fx.sprays = this.nanos;
-    this.pads.count = np; this.pads.instanceMatrix.needsUpdate = true; if (this.pads.instanceColor) this.pads.instanceColor.needsUpdate = true;
-    for (const [m, n] of [[this.padsL, npL], [this.ringsL, nrL]]) { m.count = n; m.visible = n > 0; if (n) m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; }
-    rings.count = nr; rings.instanceMatrix.needsUpdate = true; if (rings.instanceColor) rings.instanceColor.needsUpdate = true;
+        for (const [m, n] of [[this.pads, np], [rings, nr], [this.padsL, npL], [this.ringsL, nrL]]) { m.count = n; m.visible = n > 0; used(m.instanceMatrix, n); used(m.instanceColor, n); }
     if ((this.fogT -= dt) <= 0) { this.fogT = .08; this.updateFog(); }
     this.flush();
     for (const [id, r] of this.rs) if (!s.ents.has(id)) { this.stopFx(r); this.rs.delete(id); }
@@ -322,23 +326,21 @@ export class View {
     bars.sort((a, b) => b[3] - a[3]); const used = [], ups = bars.filter(b => b[0].upgrade && b[0].def.kind === 'building' && !b[0].def.factory), many = ups.length > 4, lead = ups[0]?.[0]; // a whole block upgrading: one text for all, the others on pointing at them
     for (const [e, p, sel] of bars) {
       const id = e.id, bld = e.def.kind === 'building', hot = sel || id === this.hover, f = Math.max(0, e.hp / e.def.hp);
-      // calm rounded bars of one size class each: units 26 to 44 px wide, buildings 38 to 70 px. What was just lost stays pale for a moment
-      const bh = Math.max(3, Math.round((bld || e.def.commander ? 5 : 4) * dpr)), bw = Math.round(Math.max((bld ? 38 : 26) * dpr, Math.min((bld ? 70 : e.def.commander || e.def.tier > 3 ? 52 : 44) * dpr, p.r * (bld ? 1.35 : 1.15)))), x = Math.round(p.x - bw / 2), lift = bh + 1 + Math.min(16 * dpr, 4 * dpr + p.r * .22);
-      const prog = e.built < 1 ? e.built : e.def.factory && e.prod && !e.upgrade ? s.get(e.prod)?.built : null, ph = Math.max(2, Math.round(3 * dpr)), pad = Math.max(1, Math.round(dpr)), fh = bh + pad * 2 + (prog != null ? ph + pad : 0);
-      const y1 = Math.round(p.y - lift - (prog != null ? ph + pad : 0)); let y = y1, free = false; for (let k = 0; k < 4 && !free; k++) { free = !used.some(q => x < q[0] + q[2] && x + bw > q[0] && y - pad < q[1] + q[3] && y + fh > q[1]); if (!free) y -= bh + pad * 2 + 1; }
-      const hurt = f < .999, own = e.team === this.team; if (!free) y = y1; // no room: it stays above its unit and may touch another bar, but it is never left out
-      if ((free || hot || (hurt && (own || f < .75))) && (!e.upgrade || hot || hurt)) {
-        used.push([x - pad, y - pad, bw + pad * 2, fh]); const q = this.rs.get(id), now = this.time; if (q) { if (q.barT === undefined || now - q.barT > 1 || f > q.barF) q.barF = f; else if (f < q.barF) { q.barW = q.barL === f ? (q.barW || 0) + now - q.barT : 0; if (q.barW > .35) q.barF = Math.max(f, q.barF - (now - q.barT) * .9); } q.barL = f; q.barT = now; }
-        const tw = Math.max(3, Math.round(3.5 * dpr)), rad = Math.min(3 * dpr, fh / 2), X0 = x - pad - tw - pad; c.globalAlpha = hot ? 1 : .94;
-        c.fillStyle = 'rgba(7,10,15,.78)'; c.beginPath(); c.roundRect(X0, y - pad, bw + pad * 3 + tw, fh, rad); c.fill(); if (hot) { c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = Math.max(1, dpr * .75); c.stroke(); }
-        const base = f > .6 ? ['#46c878', '#7fe6a5'] : f > .3 ? ['#e9ad2f', '#ffd674'] : ['#dc4436', '#ff8a78'], part = (v, y, h, lo, hi) => { if (v <= 0) return; const w = Math.max(1, Math.round(bw * v)); c.fillStyle = lo; c.fillRect(x, y, w, h); c.fillStyle = hi; c.fillRect(x, y, w, Math.max(1, Math.round(h * .4))); };
-        c.fillStyle = 'rgba(255,255,255,.1)'; c.fillRect(x, y, bw, bh); if (q && q.barF > f + .005) { c.fillStyle = 'rgba(255,236,214,.8)'; c.fillRect(x, y, Math.round(bw * Math.min(1, q.barF)), bh); } part(f, y, bh, ...base);
-        if (bw > 34 * dpr) { c.fillStyle = 'rgba(7,10,15,.42)'; for (let i = 1; i < 4; i++) c.fillRect(x + Math.round(bw * i / 4), y, Math.max(1, Math.round(dpr * .75)), bh); } // quarters
-        c.fillStyle = paint.bright(e.team); c.beginPath(); c.roundRect(X0 + pad, y, tw, fh - pad * 2, Math.min(1.5 * dpr, tw / 2)); c.fill(); // whose it is
-        if (prog != null) { c.fillStyle = 'rgba(255,255,255,.1)'; c.fillRect(x, y + bh + pad, bw, ph); part(prog, y + bh + pad, ph, '#3fa9e8', '#8fd8ff'); }
-        c.globalAlpha = 1; if (hot) this.perkMark(e, X0 - 7 * dpr, y + bh / 2, dpr);
+      // armour plates for the hull, hazard tape for work (play_bars.js). A site shows its tape alone, unless it was shot at
+      const site = e.built < 1, big = bld || e.def.commander, now = this.time, v = e.f === 'v' ? 1 : 0, own = e.team === this.team, hurt = site ? e.hp < e.def.hp * e.built * .93 : f < .995, hull = !site || hurt, make = !site && !e.upgrade && e.def.factory && e.prod ? s.get(e.prod)?.built : null;
+      const h1 = Math.round((big ? 7 : 6) * dpr), bw = Math.round(Math.max((bld ? 42 : 27) * dpr, Math.min((bld ? 74 : e.def.commander || e.def.tier > 3 ? 54 : 42) * dpr, p.r * (bld ? 1.3 : 1.1)))), box = hullBox(bw, h1, dpr), h2 = Math.round((site ? bld ? 9 : 7 : 3) * dpr), gap = Math.round(2 * dpr), fh = (hull ? box.h : 0) + (site ? h2 + 4 * dpr : make != null ? h2 + gap : 0);
+      const x0 = Math.round(p.x - box.w / 2), y1 = Math.round(p.y - fh - Math.min(15 * dpr, 3 * dpr + p.r * .22)); let y = y1, free = false; for (let k = 0; k < 4 && !free; k++) { free = !used.some(q => x0 < q[0] + q[2] && x0 + box.w > q[0] && y < q[1] + q[3] && y + fh > q[1]); if (!free) y -= box.h + 1; }
+      if (!free) y = y1; // no room: it stays above its unit and may touch another bar, but a damaged unit always shows its own
+      if ((free || hot || site || (hurt && (own || f < .75))) && (!e.upgrade || hot || hurt)) {
+        used.push([x0, y, box.w, fh]); let yy = y;
+        if (hull) {
+          const q = this.rs.get(id); let lag = f, heat = 0; if (q) { if (q.barT === undefined || now - q.barT > 1 || f >= q.barF) { q.barF = f; q.barW = 0; } else { q.barW = q.barL === f ? q.barW + now - q.barT : 0; if (q.barW > .3) q.barF = Math.max(f, q.barF - (now - q.barT) * .8); } q.barL = f; q.barT = now; lag = q.barF; heat = 1.2 - q.barW; }
+          hullBar(c, {x: x0 + box.l, y: yy + box.t, w: bw, h: h1, v, team: paint.bright(e.team), f, lag, heat, hp: e.def.hp, u: dpr, hot, time: now}); if (hot) this.perkMark(e, x0 - 7 * dpr, yy + box.h / 2, dpr); yy += box.h + (site ? 2 * dpr : gap);
+        }
+        if (site) workBar(c, {x: Math.round(p.x - bw / 2), y: Math.round(yy + 2 * dpr), w: bw, h: h2, v, team: paint.bright(e.team), p: e.built, u: dpr, time: now, text: bld && bw > 40 * dpr || hot ? Math.floor(e.built * 100) + '%' : ''});
+        else if (make != null) workBar(c, {x: x0 + box.l, y: Math.round(yy), w: bw - Math.round(h1 * .5), h: h2, v, team: '', p: make, kind: 'make', u: dpr, time: now, slim: true});
       }
-      if (e.upgrade && (!many || e.def.factory || e.def.kind === 'unit' || id === this.hover || e === lead)) this.upLabel(e, p.x, y - 4 * dpr, dpr, used, p.cd > 900);
+      if (e.upgrade && (!many || e.def.factory || e.def.kind === 'unit' || id === this.hover || e === lead)) this.upLabel(e, p.x, y - 2 * dpr, dpr, used, p.cd > 900);
       if (sel && e.orders[0]?.type === 'assist' && e.team === this.team) { const t = e.orders[0].target; this.assistLink(e, p, w, h, dpr, !told.has(t)); told.add(t); }
       if (sel && e.def.mine) this.label(e.x, e.z, `${e.charges} mines left`, '#9fe6ff', 16);
       if (sel && e.sh !== undefined) this.label(e.x, e.z, e.shDown > 0 ? `Shield restarts in ${Math.ceil(e.shDown)} s` : `Shield ${Math.round(e.sh / e.def.shield.hp * 100)}%`, '#9fe6ff', 18);
@@ -414,10 +416,10 @@ export class View {
   upLabel(e, x, y, dpr, used, short) {
     const c = this.ctx, u = e.upgrade, own = e.team === this.team, left = u.rate > 1e-5 ? (1 - u.p) / u.rate : -1, sh = this.sim.teams[e.team].short, tm = left < 0 ? (own && this.sim.t - e.lastUp > 1 ? `waiting for ${sh || 'resources'}` : '') : left > 5999 ? '' : `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
     if (left >= 0 || e.lastUp === undefined) e.lastUp = this.sim.t;
-    const txt = `${short ? '' : 'Upgrade '}${Math.floor(u.p * 100)}%${tm && !short ? ' · ' + tm : ''}`, F = 12 * dpr, H = Math.round(18 * dpr); c.font = `700 ${F}px Orbitron,system-ui,sans-serif`; const W = Math.round(c.measureText(txt).width + 26 * dpr), X = Math.round(x - W / 2); let Y = Math.round(y - H);
+    const txt = `${Math.floor(u.p * 100)}%${tm && !short ? ' · ' + tm : ''}`, H = Math.round(16 * dpr), h = Math.round(10 * dpr); c.font = `700 ${Math.round(h * .92 + 1.5 * dpr)}px Orbitron,system-ui,sans-serif`; const w = Math.round((Math.max(short ? 44 : 78, (c.measureText(txt).width / dpr + 16)) * dpr) / 6) * 6, W = w + 24 * dpr, X = Math.round(x - W / 2); let Y = Math.round(y - H);
     for (let k = 0; k < 5 && used.some(q => X < q[0] + q[2] && X + W > q[0] && Y < q[1] + q[3] && Y + H > q[1]); k++) Y -= H + 2; used.push([X, Y, W, H]);
-    c.fillStyle = 'rgba(16,12,26,.88)'; c.fillRect(X, Y, W, H); c.fillStyle = 'rgba(213,140,255,.35)'; c.fillRect(X, Y, W * u.p, H); c.fillStyle = '#d58cff'; c.fillRect(X, Y + H - 2 * dpr, W * u.p, 2 * dpr);
-    this.chevrons(X + 11 * dpr, Y + H / 2, 4.5 * dpr, '#ffe28a', 2 * dpr); c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.fillText(txt, X + 20 * dpr, Y + H / 2 + .5 * dpr); c.textBaseline = 'alphabetic';
+    c.fillStyle = 'rgba(9,12,17,.88)'; c.beginPath(); c.moveTo(X + 10 * dpr, Y - 2 * dpr); c.lineTo(X + 20 * dpr, Y + H / 2); c.lineTo(X + 10 * dpr, Y + H + 2 * dpr); c.lineTo(X, Y + H / 2); c.fill(); c.strokeStyle = '#d58cff'; c.lineWidth = 1.2 * dpr; c.closePath(); c.stroke(); this.chevrons(X + 10 * dpr, Y + H / 2, 4 * dpr, '#ffe28a', 1.8 * dpr);
+    workBar(c, {x: X + 22 * dpr, y: Y + 3 * dpr, w, h, v: e.f === 'v' ? 1 : 0, team: paint.bright(e.team), p: u.p, kind: 'up', u: dpr, time: this.time, busy: left >= 0, text: txt});
   }
   chevrons(x, y, k, col, lw, c = this.ctx) { c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); for (const o of [-.55, .45]) { c.moveTo(x - k, y + (o + .5) * k); c.lineTo(x, y + (o - .5) * k); c.lineTo(x + k, y + (o + .5) * k); } c.stroke(); }
   powerMark(x, y, dpr) {

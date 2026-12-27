@@ -269,8 +269,13 @@ export default async function create(ctx) {
   // when the picture gets slow in a big battle: first thinner effects and no ink lines on small far units, then the shadow every 2nd or 3rd picture, last
   // a slightly coarser picture. It comes back by itself when there is room again
   const EASE = [[1, 0, 1, 1], [.75, 420, 2, 1], [.55, 260, 2, .88], [.4, 170, 3, .76]];
+  // called right before the picture is drawn (setDay switches the shadow on for every picture). A moving view always gets a fresh shadow
+  function thinShadow(cam) {
+    const Z = G?.ez, sh = G?.wl.render.sun?.shadow; if (!Z?.l || !sh?.map || !sh.autoUpdate) return; const p = cam.position, moved = !Z.c || Math.abs(p.x - Z.c[0]) + Math.abs(p.y - Z.c[1]) + Math.abs(p.z - Z.c[2]) > p.y * .02;
+    sh.autoUpdate = false; if (moved || Z.f % EASE[Z.l][2] === 0) { sh.needsUpdate = true; Z.c = [p.x, p.y, p.z]; }
+  }
   function ease(dt) {
-    const Z = G.ez ||= {l: 0, t: 0, n: 0, ok: 0, f: 0}; Z.f++; const sun = G.wl.render.sun; if (sun && Z.l && sun.shadow.map) { sun.shadow.autoUpdate = false; if (sun.intensity > 0 && Z.f % EASE[Z.l][2] === 0) sun.shadow.needsUpdate = true; }
+    const Z = G.ez ||= {l: 0, t: 0, n: 0, ok: 0, f: 0}; Z.f++;
     if (document.hidden || dt > .5) return; Z.t += dt; Z.n++; if (Z.t < 1.2) return; const ms = Z.t / Z.n * 1000; Z.t = Z.n = 0;
     let l = Z.l; if (ms > 25 && l < 3) { l++; Z.ok = 0; } else if (ms < 18.5 && l) { if (++Z.ok > 6 + (Z.fall || 0) * 6) { l--; Z.ok = 0; Z.fall = Math.min(5, (Z.fall || 0) + 1); } } else Z.ok = 0;
     if (l !== Z.l) { Z.l = l; if (G.fx) G.fx.quality = GFX[cfg.gfx][2] * EASE[l][0]; G.view.inkFar = EASE[l][1]; pixels(); }
@@ -510,7 +515,7 @@ export default async function create(ctx) {
     view.drawOverlay({scan: sp ? {x: sp.x, z: sp.z, r: scanW.radius} : null, box: input.box, mode: input.mode, place: input.place, nodes: input.spots(), wall: input.wall, hint: input.hint, strike: gp ? {x: gp.x, z: gp.z, aoe: strikeW.aoe, why: input.strikeWhy(gp.x, gp.z)} : null, cursorText: input.place ? input.placeText() ?? (input.place.ok ? (input.place.yieldF != null && getDef(input.place.id, sim.teams[G.team].faction)?.extractor ? `Yield ${Math.round(input.place.yieldF * 100)}%` : gridText(input.place)) : input.place.reason) : '', mx: input.mouse.x * ov.width / Math.max(1, ov.clientWidth), my: input.mouse.y * ov.height / Math.max(1, ov.clientHeight)});
     drawFlashes(dt);
     const off = G.fx?.shakeOffset?.(); if (off) camera.position.add(off);
-    renderer.render(scene, camera); if (off) camera.position.sub(off);
+    thinShadow(camera); renderer.render(scene, camera); if (off) camera.position.sub(off);
     if ((G.hudT -= dt) <= 0) { G.hudT = .25; updateHUD(); tag.textContent = `${fmtT(sim.t)} · Units ${sim.teams[G.team].units}/${sim.unitCap}${G.speed !== 1 ? ' · ×' + G.speed : ''}${G.ais.length > 1 ? ' · autoplay' : ''}${sim.teams[G.team].short ? ` · not enough ${sim.teams[G.team].short}: work is slower` : ''}`; }
     if ((G.sideT = (G.sideT || 0) - dt) <= 0) { G.sideT = .5; sidePanel(); }
     strikeAlerts();

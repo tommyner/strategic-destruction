@@ -4,7 +4,7 @@ import {DMath as Math, sq} from './dmath.js'; // same bits in every browser
 import {getDef, getPerk, metalYield, solarOutput, windOutput, sunAt, windAt, trackSun, trackWind, tidalOutput, GRID, isPlant, baseStorage, startRes} from './play_data.js';
 import {NavGrid, navCell} from './play_path.js';
 import {ROOF} from './play_roof.js';
-import {HULL} from './play_hull.js';
+import {HULL, BODY} from './play_hull.js';
 import {baySpot} from './factory_bays.js';
 import {satAt, satCount, satLink, satPick} from './play_orbit.js';
 import {lander, thinkLand, hosts, layer as airLayer, seaNear, deckOf, fits} from './play_land.js';
@@ -500,13 +500,13 @@ export class Sim {
     }
     for (const [k, {L, q, us}] of sets) {
       if (k === 'none') { this.order(us.map(e => e.id), {type, x, z}, queue); continue; }
-      let cx = 0, cz = 0, sum = 0, tx = x, tz = z; for (const e of us) { cx += e.x; cz += e.z; sum += sq(e.def.size + 2); } cx /= us.length; cz /= us.length;
+      let cx = 0, cz = 0, sum = 0, tx = x, tz = z; for (const e of us) { cx += e.x; cz += e.z; sum += sq(this.bodyOf(e).r * 2 + .4); } cx /= us.length; cz /= us.length;
       if (q && !q.exact) [tx, tz] = nav.center(q.T % nav.n, (q.T / nav.n) | 0);
       const dir = Math.atan2(tx - cx, tz - cz), R = Math.sqrt(sum) * .62 + 4; us.sort((a, b) => b.def.size - a.def.size || a.id - b.id); let slots;
       if (L === 'air') { const gap = Math.max(...us.map(e => e.def.size)) * .62 + 2; slots = us.map((e, i) => { const r = gap * Math.sqrt(i) * 1.15, a = i * 2.39996; return [tx + Math.cos(a) * r, tz + Math.sin(a) * r]; }); }
       else {
-        const taken = [], wet = us[0].layer; this.near(tx, tz, R + 30, o => { if (!mine.has(o) && o.def.kind === 'unit' && !o.def.air && o.built >= 1 && !o.orders.length && !o.goal && o.layer === wet && Math.hypot(o.x - tx, o.z - tz) < R + 30) taken.push({x: o.x, z: o.z, r: o.def.size * .45}); });
-        slots = nav.slots(L, tx, tz, us.map(e => e.def.size), taken, dir, us.map(e => us.length < 4 ? 0 : e.def.builder ? .8 : e.def.maxRange > 260 ? .55 : e.def.maxRange > 160 ? .25 : 0), s => this.margin({size: s, domain: us[0].def.domain})) || us.map(() => [tx, tz]);
+        const taken = [], wet = us[0].layer; this.near(tx, tz, R + 30, o => { if (!mine.has(o) && o.def.kind === 'unit' && !o.def.air && o.built >= 1 && !o.orders.length && !o.goal && o.layer === wet && Math.hypot(o.x - tx, o.z - tz) < R + 30) taken.push({x: o.x, z: o.z, r: this.bodyOf(o).r - .8}); });
+        slots = nav.slots(L, tx, tz, us.map(e => e.def.size), taken, dir, us.map(e => us.length < 4 ? 0 : e.def.builder ? .8 : e.def.maxRange > 260 ? .55 : e.def.maxRange > 160 ? .25 : 0), s => this.margin({size: s, domain: us[0].def.domain}), us.map(e => this.bodyOf(e).r)) || us.map(() => [tx, tz]);
       }
       const grp = us.length > 1 ? {v: Math.min(...us.map(e => e.def.speed)), t: -1, s: 0, c: 0, avg: 0} : null, sn = Math.sin(dir), cs = Math.cos(dir);
       // equal sizes swap places so that everyone keeps its position in the group and paths do not cross
@@ -534,7 +534,7 @@ export class Sim {
     for (const us of [land, air]) {
       if (us.length < 2) { if (us.length) this.orderGroup([us[0].id], type, x, z, queue); continue; }
       const last = queue && us[0].orders.length ? us[0].orders[us[0].orders.length - 1] : null, from = last && last.x != null ? {x: last.gx ?? last.x, z: last.gz ?? last.z} : null, A = us === air, fr = frame(us, form, x, z, from), {L, dir} = fr, R = Math.max(L.w, L.d) / 2 + 4, mine = new Set(us), taken = [], hoods = new Map(); // hoods: ground close to the goal by road, so nobody gets a place across a river or on top of a cliff
-      if (!A) this.near(fr.x, fr.z, R + 40, o => { if (!mine.has(o) && o.def.kind === 'unit' && !o.def.air && o.built >= 1 && !o.orders.length && !o.goal) taken.push([o.x, o.z, o.def.size * .45]); });
+      if (!A) this.near(fr.x, fr.z, R + 40, o => { if (!mine.has(o) && o.def.kind === 'unit' && !o.def.air && o.built >= 1 && !o.orders.length && !o.goal) taken.push([o.x, o.z, this.bodyOf(o).r - .8]); });
       const F = Math.hypot(fr.x - fr.cx, fr.z - fr.cz) > R * 1.2 + 50 ? this.body(us, L, fr, A) : null, grp = {v: Math.min(...us.map(e => e.def.speed)), t: -1, s: 0, c: 0, avg: 0};
       for (const {e, u, f} of L.l) {
         let [px, pz] = placeAt(fr.x, fr.z, dir, u, f); px = clamp(px, W.x0 + 8, W.x0 + W.size - 8); pz = clamp(pz, W.z0 + 8, W.z0 + W.size - 8);
@@ -1080,6 +1080,19 @@ export class Sim {
     }
     return false;
   }
+  // does the hull stand on this ground (middle x, z, size w by d)?
+  onSite(e, x, z, w, d, turn = false) { const B = this.bodyOf(e), s = Math.sin(e.yaw), c = Math.cos(e.yaw); if (turn) return Math.abs(e.x - x) < w / 2 + B.R + .4 && Math.abs(e.z - z) < d / 2 + B.R + .4; return Math.abs(e.x + s * B.m - x) < w / 2 + Math.abs(s) * B.l + Math.abs(c) * B.w + .4 && Math.abs(e.z + c * B.m - z) < d / 2 + Math.abs(c) * B.l + Math.abs(s) * B.w + .4; }
+  // the closest open place beside such a site, or null
+  outOf(e, x, z, w, d) {
+    const L = this.navLayer(e.def), nav = this.nav, id = nav.area(L).id, at = (a, b) => id[nav.cj(b) * nav.n + nav.ci(a)], own = at(e.x, e.z), R = this.bodyOf(e).R + 2; let best = null, bs = 1e9;
+    for (const s of [-1, 1]) for (const ax of [0, 1]) for (const k of [0, -.35, .35, -.7, .7]) {
+      const h = (ax ? d : w) / 2 + R, c = clamp((ax ? e.x - x : e.z - z) + k * ((ax ? w : d) + R), -(ax ? w : d) / 2 - R, (ax ? w : d) / 2 + R), px = x + (ax ? c : s * h), pz = z + (ax ? s * h : c); if (!this.inBounds(px, pz, 8) || !at(px, pz) || own > 0 && at(px, pz) !== own) continue;
+      let q = Math.hypot(px - e.x, pz - e.z); this.near(px, pz, R + 12, o => { if (o !== e && o.def.kind === 'unit' && !o.def.air && !o.goal && Math.hypot(o.x - px, o.z - pz) < R + this.bodyOf(o).R) q += 25; }); if (q < bs) { bs = q; best = [px, pz]; }
+    }
+    return best;
+  }
+  // what a builder has its tool on now: an entity, a wreck or a tree, or null
+  workAt(e) { if (!e.def.builder) return null; const o = e.nanoOn ? e.nanoF ? this.features.get(e.nanoF) : this.get(e.nanoT) : e.work ? this.get(e.work) : null; return o && o !== e ? o : null; }
   workOn(e, t) {
     const r = e.def.buildRange + t.def.size * .6; if (this.dist(e, t) <= r) e.stallT = 0;
     if (this.dist(e, t) > r) { e.goal = [t.x, t.z]; return; }
@@ -1112,19 +1125,17 @@ export class Sim {
     if (!res.ok) { if (this.human(e.team)) this.msg(e.team, `Can't build ${bd.label}: ${res.reason}`, 'warn'); done(); return; }
     // a site the other side began this very moment, before anyone could see it: only one of the two is built
     if (this.list.some(b => b.alive && b.def.kind === 'building' && b.team !== e.team && !b.def.mine && this.covers(b, res.x, res.z, bd, res.yaw ?? o.yaw ?? 0))) { if (this.human(e.team)) this.msg(e.team, `Can't build ${bd.label}: Another building stands here`, 'warn'); done(); return; }
+    // nobody gets walled in or covered: the builder steps off its site first, then idle friends on it are asked to leave
+    if (!bd.mine && !bd.under && !res.over && (o.out || 0) < 10) {
+      const [w, dd] = this.fp({yaw: res.yaw ?? o.yaw ?? 0}, bd); let wait = false; if (!d.air && this.onSite(e, res.x, res.z, w, dd, true)) { if (!o.op || this.t > o.opT) { o.op = this.outOf(e, res.x, res.z, w, dd); o.opT = this.t + 2.5; } if (o.op) { e.goal = o.op; wait = true; } }
+      this.near(res.x, res.z, Math.max(w, dd) * .75 + 20, u => { if (u === e || u.team !== e.team || u.def.kind !== 'unit' || u.def.air || u.built < 1 || u.leave || !this.onSite(u, res.x, res.z, w, dd)) return; if (!u.orders.length || u.work && u.orders[0].type !== 'build') { const p = this.outOf(u, res.x, res.z, w, dd); if (p) { u.orders.unshift({type: 'move', x: p[0], z: p[1], exit: true}); u.path = null; } } if ((o.out || 0) < 4) wait = true; });
+      if (wait) { o.out = (o.out || 0) + STEP; return; }
+    }
     if (res.over) { const old = this.get(res.over); if (!this.startUpgrade(res.over)) { done(); return; } o.type = 'repair'; o.target = old.id; return; }
     const b = this.spawn(e.team, o.id, res.x, res.z, 0); this.markBuilding(b, -1); b.yaw = res.yaw ?? o.yaw ?? 0; b.yieldF = res.yieldF;
     this.markBuilding(b, 1); this.wantY = o.py; this.level(b); this.wantY = null;
     o.eid = b.id; this.emit({k: 'start', id: b.id});
     if (bd.doomsday) this.msg(null, `Doomsday silo under construction by ${this.side(e.team)}`, 'alert');
-    // push own units out of the footprint
-    const [w, dd] = this.fp(b);
-    this.near(b.x, b.z, Math.max(w, dd), u => {
-      if (u.def.kind !== 'unit' || u.def.domain === 'air' || u === e) return;
-      if (Math.abs(u.x - b.x) * 2 < w + u.def.size && Math.abs(u.z - b.z) * 2 < dd + u.def.size && (!u.orders.length || u.work)) {
-        const a = Math.atan2(u.x - b.x, u.z - b.z); { const q = {type: 'move', x: b.x + Math.sin(a) * (w * .7 + u.def.size + 6), z: b.z + Math.cos(a) * (dd * .7 + u.def.size + 6)}; u.orders.unshift(q); u.path = null; }
-      }
-    });
     this.workOn(e, b);
   }
   // where a new unit of this kind leaves the factory: the gate, else the first open side, else the nearest open ground outside. null = walled in
@@ -1290,6 +1301,9 @@ export class Sim {
       if (s > .06) v = Math.min(v, Math.max(top * (s > 2 ? .12 : s > 1.2 ? .22 : .4), d.turn * Math.max(h, d.size * .5) / (2 * Math.sin(Math.min(s, 1.5708)))));
       if (s > .6 && e.wallT > this.t) v = 0;
     } else if (!g && (!d.turreted || e.face != null)) { const t = d.turreted ? null : e.spot || this.get(e.wt[d.mainW]), a = t ? Math.atan2(t.x - e.x, t.z - e.z) : e.face; if (a != null) { wy = clamp(wrapA(a - e.yaw) * 5, -d.turn, d.turn); if (!t && Math.abs(wrapA(a - e.yaw)) < .03) e.face = null; } } // a formation faces one way; hulls without a turret turn to face their target
+    if (ax === undefined && !g && d.builder) { // at work the hull faces the job; robots only turn their legs when the upper body alone would have to twist far
+      const o = this.workAt(e); if (o) { const a = wrapA(Math.atan2(o.x - e.x, o.z - e.z) - e.yaw), s = Math.abs(a), legs = e.legs && (d.armed || d.commander); if (s > (legs ? e.wkT ? .35 : .9 : e.wkT ? .03 : .15)) { e.wkT = true; wy = clamp(a * 5, -d.turn, d.turn); } else { e.wkT = false; wy = 0; } }
+    }
     e.w = (e.w || 0) + clamp(wy - (e.w || 0), -d.turn * 7 * dt, d.turn * 7 * dt); if (Math.abs(e.w) > 1e-4) {
       const y0 = e.yaw; let w = e.w; if (sea && e.shk > -.4) { const k0 = this.aground(e, e.x, e.z); e.yaw = y0 + w * dt; const k = this.aground(e, e.x, e.z); if (k > (e.stallT > 2 ? 1.5 : .3) && k > k0 + .0005) w *= .1; } // bow or stern would swing onto the ground: wait until the shore has pushed the hull clear
       e.yaw = wrapA(y0 + w * dt);
@@ -1357,7 +1371,7 @@ export class Sim {
       const h = Math.hypot(g[0] - e.x, g[1] - e.z), dy = wrapA(Math.atan2(g[0] - e.x, g[1] - e.z) - e.yaw); wy = hover && h < 2 ? 0 : clamp(dy * 4, -rate, rate); sp = d.speed * this.boosted(e);
       if (hover) sp = Math.min(sp, Math.sqrt(1.5 * d.speed * h)) * (Math.abs(dy) > 1 ? .3 : 1); else if (Math.abs(dy) > 1.2 && !(e.runOut > 0)) sp *= .75; // tighter turns
       if (slot) { const F = e.orders[0].F, along = (slot[0] - e.x) * Math.sin(F.yaw) + (slot[1] - e.z) * Math.cos(F.yaw); sp = Math.min(sp, Math.max(hover ? d.speed * .15 : d.speed * .55, F.sp + along * .6)); } else if (e.hang > 8) sp *= .7;
-    } else { const t = e.spot || this.get(e.wt[d.mainW]) || (e.work ? this.get(e.work) : null); if (t && !d.turreted) wy = clamp(wrapA(Math.atan2(t.x - e.x, t.z - e.z) - e.yaw) * 4, -rate, rate); }
+    } else { const t = e.spot || this.get(e.wt[d.mainW]) || this.workAt(e); if (t && (!d.turreted || d.builder)) wy = clamp(wrapA(Math.atan2(t.x - e.x, t.z - e.z) - e.yaw) * 4, -rate, rate); }
     if (e.bomb) wy = 0; e.w = (e.w || 0) + clamp(wy - (e.w || 0), -rate * 5 * dt, rate * 5 * dt); e.yaw = wrapA(e.yaw + e.w * dt); e.bank = clamp(e.w / d.turn * .9, -1, 1); // the bank follows the real turn
     e.speedNow = Math.max(0, e.speedNow + clamp(sp - e.speedNow, -d.speed * dt * (hover ? 1 : 1.5), d.speed * dt)); if (!hover) e.speedNow = Math.max(e.speedNow, d.speed * .55);
     // aircraft keep their distance: hovering ones drift apart, winged ones only shift a little
@@ -1377,15 +1391,15 @@ export class Sim {
     const nav = this.nav, tick = Math.round(this.t / STEP);
     for (const e of this.list) {
       if (!e.alive || e.def.kind !== 'unit' || e.built < 1 || e.def.air || e.leave) continue;
-      const d = e.def, r = d.size * .45, L = this.navLayer(d), going = !!e.goal && !e.upgrade, eSub = e.layer === 'sub', sn = Math.sin(e.yaw), cs = Math.cos(e.yaw), look = r + 5 + e.speedNow * .9, jam = going && e.stallT > 1.5; let px = 0, pz = 0, avo = 0, front = 1e9;
-      this.near(e.x, e.z, Math.max(look, r) + 18, o => {
+      const d = e.def, r = d.size * .45, L = this.navLayer(d), going = !!e.goal && !e.upgrade, eSub = e.layer === 'sub', sn = Math.sin(e.yaw), cs = Math.cos(e.yaw), look = r + 5 + e.speedNow * .9, jam = going && e.stallT > 1.5, B = this.bodyOf(e), far = B.R * B.z; let px = 0, pz = 0, avo = 0, front = 1e9;
+      this.near(e.x, e.z, Math.max(look, far) + (d.sea ? 34 : 24), o => {
         if (o === e || o.def.kind !== 'unit' || (o.def.air && (o.down !== 1 || o.dock?.host || o.layer !== e.layer)) || (o.layer === 'sub') !== eSub || o.built < 1 || (o.leave && !o.leave.out)) return; // units in a factory bay do not count
-        let dx = e.x - o.x, dz = e.z - o.z; const ro = o.def.size * .45, rr = r + ro, R = Math.max(d.sea && o.def.sea ? (d.size + o.def.size) * .56 + 2 : rr, look + ro), dd = dx * dx + dz * dz; if (dd > R * R) return;
+        let dx = e.x - o.x, dz = e.z - o.z; const ro = o.def.size * .45, rr = r + ro, C = this.bodyOf(o), R = Math.max(rr, look + ro, far + C.R * C.z + .5), dd = dx * dx + dz * dz; if (dd > R * R) return;
         let q = Math.sqrt(dd); if (q < .05) { dx = Math.sin(e.id * 2.4); dz = Math.cos(e.id * 2.4); q = 1; } const og = !!o.goal && !o.upgrade, mate = o.team === e.team || this.ally(o.team, e.team), os = o.def.size;
-        const rc = d.sea && o.def.sea ? this.shipR(e, dx / q, dz / q) + this.shipR(o, dx / q, dz / q) + .8 : rr; // long hulls: room by direction, so bows and sterns stay clear and ships may lie side by side
-        if (q < rc) {
-          const pen = rc - q; if (pen > .35 || going || og) { // small ones give way to large ones, parked ones to those that drive; in a jam friends squeeze past each other
-            const k = os / (os + d.size) * 2 * (going && !og && mate ? .35 : !going && og && mate ? 1.4 : 1) * (jam && mate ? .3 : 1) * (e.nanoOn && mate ? .4 : 1), sp = Math.min(9, pen * 3.2) * k / q; px += dx * sp; pz += dz * sp; }
+        // whole hulls keep clear of each other, not circles, so long ones may lie side by side. At rest there is room for the larger picture seen from high up; on the move they pass closer
+        const rest = !going && !og, pen = this.cross(e, rest ? B.z : jam ? 1 : 1.1, o, rest ? C.z : jam ? 1 : 1.1);
+        if (pen > .12) { // small ones give way to large ones, parked ones to those that drive; in a jam friends squeeze past each other
+          const k = os / (os + d.size) * 2 * (going && !og && mate ? .35 : !going && og && mate ? 1.4 : 1) * (jam && mate ? .3 : 1) * (e.nanoOn && mate ? .6 : 1), sp = Math.min(9, pen * 3.2) * k; let nx = this.pn[0], nz = this.pn[1]; if (Math.abs(nx * dx + nz * dz) < .05 * q) { const g = e.id > o.id ? .5 : -.5; nx += nz * g; nz -= nx * g; } px += nx * sp; pz += nz * sp;
         }
         if (!going || jam) return; const fx = -(dx * sn + dz * cs), lat = dz * sn - dx * cs, w = rr * .95 + .4; if (fx <= 0 || Math.abs(lat) >= w) return; // not in front
         const on = o.speedNow * Math.cos(o.yaw - e.yaw), k = (1 - Math.abs(lat) / w * .6) * Math.max(0, 1 - Math.max(0, fx - rr) / (look - r));
@@ -1394,9 +1408,9 @@ export class Sim {
       });
       e.front = front > 1e8 ? e.front < 1e8 && (e.frN = (e.frN || 0) + 1) < 8 ? Math.min(d.speed * 1.2, e.front + d.speed * .06) : 1e9 : (e.frN = 0, e.front < 1e8 ? e.front + (front - e.front) * (front < e.front ? .5 : .15) : front); avo = clamp(avo, -1, 1) * (nav.tight[L][nav.cj(e.z) * nav.n + nav.ci(e.x)] === 2 ? .4 : .95); e.avo = (e.avo || 0) + (avo - (e.avo || 0)) * Math.min(1, dt * 3); if (Math.abs(e.avo) < .01) e.avo = 0;
       // stay out of building walls (hull radius, not just the centre)
-      const cell = nav.cj(e.z) * nav.n + nav.ci(e.x); if (!eSub && !e.esc && (nav.tight[L][cell] || d.size > 16)) { if ((tick + e.id) % 2 === 0) { let wx = 0, wz = 0; this.near(e.x, e.z, r + 26, o => {
+      const cell = nav.cj(e.z) * nav.n + nav.ci(e.x); if (!eSub && !e.esc && (!going || nav.tight[L][cell] || d.size > 16)) { if ((tick + e.id) % 2 === 0) { let wx = 0, wz = 0; const ex = going ? d.size * .3 : Math.max(d.size * .3, Math.abs(sn) * B.l + Math.abs(cs) * B.w + .5), ez = going ? ex : Math.max(d.size * .3, Math.abs(cs) * B.l + Math.abs(sn) * B.w + .5), cx = going ? 0 : sn * B.m, cz = going ? 0 : cs * B.m; this.near(e.x, e.z, r + 26, o => { // standing: the whole hull stays out
         if (o.def.kind !== 'building' || o.def.mine || o.def.under || o.wet !== (e.layer === 'sea') && o.def.placement !== 'shore') return;
-        const [w, dd] = this.fp(o), bx = e.x - o.x, bz = e.z - o.z, ox = w / 2 + d.size * .3 - Math.abs(bx), oz = dd / 2 + d.size * .3 - Math.abs(bz); if (ox <= 0 || oz <= 0) return;
+        const [w, dd] = this.fp(o), bx = e.x + cx - o.x, bz = e.z + cz - o.z, ox = w / 2 + ex - Math.abs(bx), oz = dd / 2 + ez - Math.abs(bz); if (ox <= 0 || oz <= 0) return;
         const st = Math.min(6, Math.min(ox, oz) * 3), wp = going && e.path?.[0], al = Math.min(2, d.speed * .25), along = (c, half, to) => !wp ? 0 : (Math.abs(to) > half + d.size * .5 ? Math.sign(to) : Math.sign(c || 1)) * al; // out, and along the wall towards the next waypoint
         if (ox < oz) { wx += Math.sign(bx || 1) * st; wz += along(bz, dd / 2, wp ? wp[1] - o.z : 0); } else { wz += Math.sign(bz || 1) * st; wx += along(bx, w / 2, wp ? wp[0] - o.x : 0); }
       }); e.wx = wx; e.wz = wz; } px += e.wx || 0; pz += e.wz || 0; } else e.wx = e.wz = 0;
@@ -1413,6 +1427,18 @@ export class Sim {
   }
   // cruising depth of a submarine: tower and guns just below the surface
   diveY(e) { return -Math.max(3.5, (this.hullOf(e.type, e.f, e.def.size)[5] || 0) + .4); }
+  // The room a unit takes: {m: middle of the hull before its centre, l, w: half length and width, z: how much larger it is drawn from high up (zw in play_render.js), r: radius of its place in a group}
+  bodyOf(e) { return this.bodyD(e.def, e.type, e.f); }
+  bodyD(d, type, f) {
+    if (d.bd) return d.bd; const s = d.size, b = BODY[f]?.[type] || [-s * .5, s * .5, s * .28], l = (b[1] - b[0]) / 2, w = b[2], z = 1 + (.048 * ((d.tier || 1) - 1) + .32) * (d.air || d.sea ? 1 : clamp((26 - s) / 14, 0, 1));
+    return d.bd = {m: (b[0] + b[1]) / 2, l, w, z, r: d.air ? s * .5 + .8 : Math.max(s * .5 + .8, Math.hypot(l, w * .6) * z + .4), R: Math.hypot(l, w) + Math.abs(b[0] + b[1]) / 2};
+  }
+  // How deep two hulls, drawn ka and kb times as large, cut into each other: this.pn = the direction in which a leaves by the shortest way. 0: they are clear
+  cross(a, ka, b, kb) {
+    const A = this.bodyOf(a), B = this.bodyOf(b), sa = Math.sin(a.yaw), ca = Math.cos(a.yaw), sb = Math.sin(b.yaw), cb = Math.cos(b.yaw), dx = a.x + sa * A.m * ka - b.x - sb * B.m * kb, dz = a.z + ca * A.m * ka - b.z - cb * B.m * kb, al = A.l * ka, aw = A.w * ka, bl = B.l * kb, bw = B.w * kb, c = Math.abs(ca * cb + sa * sb), s = Math.abs(sa * cb - ca * sb), N = this.pn ||= [0, 0]; let best = 1e9;
+    for (let i = 0; i < 4; i++) { const ux = i === 0 ? sa : i === 1 ? ca : i === 2 ? sb : cb, uz = i === 0 ? ca : i === 1 ? -sa : i === 2 ? cb : -sb, q = dx * ux + dz * uz, p = (i === 0 ? al + bl * c + bw * s : i === 1 ? aw + bl * s + bw * c : i === 2 ? bl + al * c + aw * s : bw + al * s + aw * c) - Math.abs(q); if (p <= 0) return 0; if (p < best) { best = p; const g = q < 0 ? -1 : 1; N[0] = ux * g; N[1] = uz * g; } }
+    return best;
+  }
   // half the length of a ship's hull seen along the direction (x, z)
   shipR(e, x, z) { const s = Math.sin(e.yaw), c = Math.cos(e.yaw), h = this.hullOf(e.type, e.f, e.def.size), a = Math.abs(x * s + z * c), b = Math.abs(x * c - z * s); return a * e.def.size * .5 + b * Math.max(e.def.size * .12, h[3]); }
   // how far the keel would be in the sea floor at (x, z), in metres (0.5 m of water under the keel are kept)
@@ -1566,6 +1592,10 @@ export class Sim {
     // hulls without a turret turn towards wt[mainW] (move, fly): let a side weapon point them when the main gun has no target
     if (!d.turreted && !e.wt[d.mainW]) e.wt[d.mainW] = e.wt.find(id => id) || 0;
     // without a target the gun stays on the last one (a direction in the world, so a turning hull does not carry it away); only a vehicle that has driven for 20 s brings it to the front
+    if (!aimed && !led && d.builder && d.turreted) { // a commander without an enemy points its gun arm and upper body at the work
+      const o = this.workAt(e); if (o) { const v = d.turretSpeed * dt, a = clamp(wrapA(Math.atan2(o.x - e.x, o.z - e.z) - e.yaw), -1.75, 1.75); e.wk = true; e.aimed = true; e.driveT = 0; e.tr = wrapA(e.tr + clamp(wrapA(a - e.tr), -v, v)); e.tp += clamp(-e.tp, -1.4 * dt, 1.4 * dt); e.aimW = e.yaw + e.tr; e.aimP = 0; return; }
+      if (e.wk && e.speedNow > .5) e.wk = e.aimed = false; // done and on its way: look ahead again
+    }
     if (!aimed && d.turreted) {
       if (e.aimed && d.kind === 'unit' && e.speedNow > .5 && (e.driveT = (e.driveT || 0) + dt) > 20) e.aimed = false;
       if (e.aimed) { const v = d.turretSpeed * dt; e.tr = wrapA(e.tr + clamp(wrapA(e.aimW - e.yaw - e.tr), -v, v)); e.tp += clamp(e.aimP - e.tp, -1.4 * dt, 1.4 * dt); }

@@ -1,6 +1,6 @@
 // Vex Collective ROUND 3 defences and sensors: hex plinths, swept blades, gold trim, orange glow.
 // Conventions: faces +z, y up, ground (or waterline) at y = 0. Negative barrel.rotation.x raises the gun.
-import {onto} from './art_kit.js';
+import {onto, mzl} from './art_kit.js';
 import * as THREE from 'three';
 import {P, G, toon, glow, loft, wing, fin, lathe, cyl, sph, cap, tor, barrel} from './lib.js';
 import {V3, vloft, mz, clamp01, ease, rbox, rod, dish} from './defense_a.js';
@@ -219,8 +219,8 @@ export function orbital_network() {
 // ---------- APEX ----------
 export function apex_turret() {
   const g = G();
-  hexPad(g, 8.8, 1.3, 0, GR(), HEX, 0); hexPad(g, 7.2, 1.6, 1.2); const minis = [];
-  for (let i = 0; i < 6; i++) { const a = i * PI / 3 + PI / 3, o = G(); o.rotation.y = a; g.add(o); if (i % 2) { P(o, claw(2.9, 1.5, 1.9, .1, -.5), M(), 0, .9, 7.4); P(o, claw(2.8, .6, .4, .1, -.5, .92), AU(), 0, .9, 7.4); } else { P(o, hexL([[0, 0], [1.3, 0], [.9, .8], [0, .8]]), GR(), 0, 1.2, 7.2); const m = G(); m.position.set(0, 2.0, 7.2); o.add(m); P(m, pod(1.8, 1.3, .8, .4), M()); for (const s of [-1, 1]) P(m, barrel(.09, 1.6, 6), ME(), s * .25, .4, .6); P(m, sph(.12, 8, 6), GL(), 0, .85, 0); minis.push(m); } }
+  hexPad(g, 8.8, 1.3, 0, GR(), HEX, 0); hexPad(g, 7.2, 1.6, 1.2);
+  for (let i = 0; i < 6; i++) { const a = i * PI / 3 + PI / 3, o = G(); o.rotation.y = a; g.add(o); if (i % 2) { P(o, claw(2.9, 1.5, 1.9, .1, -.5), M(), 0, .9, 7.4); P(o, claw(2.8, .6, .4, .1, -.5, .92), AU(), 0, .9, 7.4); } else { P(o, claw(2.0, 1.9, 2.1, .1, -.4), GR(), 0, .9, 7.3); P(o, claw(1.9, .7, .4, .1, -.4, 1.02), AU(), 0, .9, 7.3); } }
   const tur = G(); tur.position.y = 2.8; g.add(tur);
   P(tur, cyl(4.6, 5.0, .6, 6), D(), 0, .3, 0, 0, HEX); P(tur, shell(12.4, 8.0, 2.8, 2.0), GR());
   P(tur, rise([{h: 0, w: 5, d: 6, z: .4, n: 4}, {h: 2.4, w: 3.6, d: 4.2, n: 4}, {h: 6, w: 2.2, d: 2.6, z: -1, n: 4}, {h: 9.4, w: 1, d: 1.2, z: -2.6, n: 4}, {h: 11, w: .2, d: .2, z: -3.6, n: 4}], 14), M(), 0, 2.4, -1.6); // the spire
@@ -234,8 +234,8 @@ export function apex_turret() {
   const bar = G(); bar.position.set(0, 2.1, 3.6); tur.add(bar); P(bar, rbox(5.4, 1.9, 2.6, 3, .2), GR(), 0, 0, .2); const muzzles = [], cores = [];
   // centre plasma lance flanked by two rail guns
   for (const s of [-1, 1]) { P(bar, blade(12.0, .42, 1.3), D(), s * .72, 0, 1.0); P(bar, loft([{z: 1.6, w: .16, h: .14, n: 3}, {z: 12.0, w: .12, h: .1, n: 3}]), AU(), s * .72, .66); const x = s * 2.3; for (const k of [-1, 1]) P(bar, blade(9.4, .22, .8), D(), x + k * .34, 0, 1.0); P(bar, barrel(.15, 8.6, 8), ME(), x, 0, 1.2); for (let i = 0; i < 4; i++) P(bar, tor(.66, .1, 6), i % 2 ? AU() : GL(), x, 0, 3.0 + i * 1.9); muzzles.push(mz(bar, x, 0, 10.6)); }
-  cores.push(P(bar, barrel(.24, 11.0, 10), GL(), 0, 0, 1.2)); const br = lathe([[.95, -.25], [1.35, -.25], [1.35, .25], [.95, .25], [.95, -.25]], 6).rotateX(H); for (let i = 0; i < 3; i++) P(bar, br, M(), 0, 0, 3.6 + i * 3.2).scale.set(1, .92, 1); muzzles.splice(1, 0, mz(bar, 0, 0, 13.2));
+  cores.push(P(bar, barrel(.24, 11.0, 10), GL(), 0, 0, 1.2)); const br = lathe([[.95, -.25], [1.35, -.25], [1.35, .25], [.95, .25], [.95, -.25]], 6).rotateX(H); for (let i = 0; i < 3; i++) P(bar, br, M(), 0, 0, 3.6 + i * 3.2).scale.set(1, .92, 1); muzzles.splice(1, 0, mz(bar, 0, 0, 13.2)); const orbM = [-1, 1].map(s => mzl(tur, s * 4.4, 3.4, -.6, 'missile')); orbM.push(mzl(tur, 0, 10.6, -2.0, 'laser')); // missiles leave the orbs on the shoulders, the laser the eye on top of the spire
   bar.rotation.x = -.09;
-  g.userData = {muzzle: muzzles[1], muzzles, turret: tur, barrel: bar, footprint: [16, 16], anim: idle(tur, bar, .45, .65, -.09, .06, t => { ring.rotation.set(t * 1.3, t * .9, 0); minis.forEach((m, i) => { m.rotation.y = Math.sin(t * 1.2 + i * 2) * .8; }); cores.forEach(c => { const k = 1 + .25 * Math.sin(t * 8); c.scale.set(k, k, 1); }); })};
+  g.userData = {muzzle: muzzles[1], muzzles: [...muzzles, ...orbM], turret: tur, barrel: bar, footprint: [16, 16], anim: idle(tur, bar, .45, .65, -.09, .06, t => { ring.rotation.set(t * 1.3, t * .9, 0); cores.forEach(c => { const k = 1 + .25 * Math.sin(t * 8); c.scale.set(k, k, 1); }); })};
   return g;
 }

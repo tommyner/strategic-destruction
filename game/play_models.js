@@ -173,6 +173,77 @@ export function bake(root, def) {
     mats: dyn.map(() => new THREE.Matrix4()), rest: null, hasPivot: tur.length > 0};
 }
 
+// ---------- one draw call per material ----------
+// All parts of a model that share a material are one geometry. Every point knows its moving node (aNode, 0 = the body), every instance knows where the
+// matrices of its nodes start in one small table for all models (aBase): three rows of numbers per node, sent once per picture.
+const NW = 128, NODES = {value: null}, NODE_VS = `
+#ifdef USE_INSTANCING
+attribute float aNode, aBase; uniform highp sampler2D uNodes; mat4 nIM;
+mat4 nodeIM() { if (aNode < .5 || aBase < .5) return instanceMatrix; int k = int(aNode + aBase - 1.5), y = k / ${NW}, x = (k - y * ${NW}) * 3;
+  vec4 a = texelFetch(uNodes, ivec2(x, y), 0), b = texelFetch(uNodes, ivec2(x + 1, y), 0), c = texelFetch(uNodes, ivec2(x + 2, y), 0);
+  return instanceMatrix * mat4(a.x, b.x, c.x, 0., a.y, b.y, c.y, 0., a.z, b.z, c.z, 0., a.w, b.w, c.w, 1.); }
+#define instanceMatrix nIM
+#ifdef NODE_COL
+#ifdef USE_INSTANCING_COLOR
+vec3 nIC; vec3 nodeIC() { vec3 c = vec3(instanceColor.r - floor(instanceColor.r / ${PACK}.) * ${PACK}., instanceColor.gb); NODE_DIM return c; }
+#define instanceColor nIC
+#endif
+#endif
+#endif
+`, noCompile = THREE.Material.prototype.onBeforeCompile;
+function nodePatch(m) {
+  const prev = m.onBeforeCompile, key = m.customProgramCacheKey?.bind(m), team = !!m.paintRow, lamp = !!m.isMeshBasicMaterial;
+  m.onBeforeCompile = function (s, r) {
+    if (prev !== noCompile) prev.call(m, s, r); s.uniforms.uNodes = NODES; // faction paint takes its team out of the red channel itself (play_paint.js)
+    const head = (team || m.isShaderMaterial || m.isMeshDepthMaterial ? '' : '#define NODE_COL\n') + NODE_VS.replace('NODE_DIM', lamp ? 'if (aBase > .5 && c.g < .8 && c.g < c.b * 1.4) c = c * c * c;' : ''); // lamps go out on wrecks and on switched-off buildings
+    s.vertexShader = s.vertexShader.replace(/void\s+main\s*\(\s*\)\s*\{/, q => head + q + '\n#ifdef USE_INSTANCING\nnIM = nodeIM();\n#if defined(NODE_COL) && defined(USE_INSTANCING_COLOR)\nnIC = nodeIC();\n#endif\n#endif\n');
+  };
+  m.customProgramCacheKey = () => (key ? key() : '') + '|node' + (team ? 't' : '') + (lamp ? 'l' : ''); m.needsUpdate = true; return m;
+}
+const nodeMats = new Map(), nodeOwn = new WeakSet();
+// shared materials get a second version for the match, materials that a model animates itself are extended in place
+function nodeMaterial(mat) {
+  if (mat.isShaderMaterial && !mat.uniforms?.t || !isFixed(mat) && !mat.isShaderMaterial && ![...shared.values()].includes(mat)) { if (!nodeOwn.has(mat)) { nodeOwn.add(mat); nodePatch(mat); } return mat; }
+  let m = nodeMats.get(mat); if (!m) { m = mat.clone(); if (mat.isShaderMaterial) m.uniforms = {...mat.uniforms}; nodePatch(m); nodeMats.set(mat, m); } return m;
+}
+// Shadows: one simplified body per model. Its material exists only while the shadow map is drawn, so the model costs nothing extra in the picture itself.
+const SHADOW = [THREE.FrontSide, THREE.BackSide, THREE.DoubleSide].map(side => { const m = new THREE.MeshBasicMaterial({side}); m.visible = false; return m; }); let nodeDepth = null;
+export function hookShadows(renderer) { const S = renderer.shadowMap; if (S.hooked) return; S.hooked = true; const f = S.render; S.render = function (...a) { for (const m of SHADOW) m.visible = true; try { f.apply(this, a); } finally { for (const m of SHADOW) m.visible = false; } }; }
+// joins parts. rest: node matrices to bake in (null = keep the node number per point), bare: places only, big: only the big pieces of each part
+function fuse(parts, {rest = null, bare = false, big = false} = {}) {
+  let nv = 0, ni = 0; const count = p => big ? Math.min(p.nb, p.geo.index.count) : p.geo.index.count; for (const p of parts) { nv += p.geo.attributes.position.count; ni += count(p); }
+  const col = !bare && !!parts[0].geo.attributes.color, P = new Float32Array(nv * 3), N = bare ? null : new Float32Array(nv * 3), C = col ? new Float32Array(nv * 3) : null, K = rest ? null : new Float32Array(nv), I = new (nv > 65535 ? Uint32Array : Uint16Array)(ni), nm = new THREE.Matrix3(); let v = 0, o = 0;
+  for (const p of parts) {
+    const A = p.geo.attributes, n = A.position.count, M = rest && p.node >= 0 ? rest[p.node] : null; P.set(A.position.array.subarray(0, n * 3), v * 3); if (N) N.set(A.normal.array.subarray(0, n * 3), v * 3); if (C && A.color) C.set(A.color.array.subarray(0, n * 3), v * 3); if (K) K.fill(p.node + 1, v, v + n);
+    if (M) { const e = M.elements, g = nm.getNormalMatrix(M).elements; for (let i = v * 3; i < (v + n) * 3; i += 3) { const x = P[i], y = P[i + 1], z = P[i + 2]; P[i] = e[0] * x + e[4] * y + e[8] * z + e[12]; P[i + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; P[i + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+      if (N) { const a = N[i], b = N[i + 1], c = N[i + 2], X = g[0] * a + g[3] * b + g[6] * c, Y = g[1] * a + g[4] * b + g[7] * c, Z = g[2] * a + g[5] * b + g[8] * c, l = Math.hypot(X, Y, Z) || 1; N[i] = X / l; N[i + 1] = Y / l; N[i + 2] = Z / l; } } }
+    const J = p.geo.index.array, c = count(p); for (let i = 0; i < c; i++) I[o++] = J[i] + v; v += n;
+  }
+  return geoOf(P, N, C, K, I);
+}
+function geoOf(P, N, C, K, I) { const g = new THREE.BufferGeometry(), at = (k, a, s) => a && g.setAttribute(k, new THREE.BufferAttribute(a, s)); at('position', P, 3); at('normal', N, 3); at('color', C, 3); at('aNode', K, 1); g.setIndex(new THREE.BufferAttribute(I, 1)); return g; }
+// welds points that lie closer together than a cell (same node, same colour, similar normal) and drops the triangles that vanish
+function weld(g, cell) {
+  const A = g.attributes, P = A.position.array, N = A.normal?.array, C = A.color?.array, K = A.aNode?.array, n = P.length / 3, size = 1 << Math.ceil(Math.log2(n * 2 + 2)), mask = size - 1, head = new Int32Array(size).fill(-1), to = new Int32Array(n), keep = new Int32Array(n), H = new Int32Array(n * 3), F = N || C ? new Int32Array(n) : null, q = 1 / cell; let m = 0;
+  for (let i = 0; i < n; i++) {
+    const x = Math.round(P[i * 3] * q), y = Math.round(P[i * 3 + 1] * q), z = Math.round(P[i * 3 + 2] * q), k = K ? K[i] : 0; let f = 0; if (N) f = (Math.round(N[i * 3] * 1.3) + 1) * 9 + (Math.round(N[i * 3 + 1] * 1.3) + 1) * 3 + Math.round(N[i * 3 + 2] * 1.3) + 1; if (C) f += 27 * ((C[i * 3] * 63 | 0) + 64 * (C[i * 3 + 1] * 63 | 0) + 4096 * (C[i * 3 + 2] * 63 | 0));
+    let h = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791) ^ Math.imul(k, 2654435) ^ Math.imul(f, 961748927)) & mask;
+    for (;;) { const v = head[h]; if (v < 0) { head[h] = m; keep[m] = i; H[m * 3] = x; H[m * 3 + 1] = y; H[m * 3 + 2] = z; if (F) F[m] = f; to[i] = m++; break; } if (H[v * 3] === x && H[v * 3 + 1] === y && H[v * 3 + 2] === z && (!K || K[keep[v]] === k) && (!F || F[v] === f)) { to[i] = v; break; } h = h + 1 & mask; }
+  }
+  const J = g.index.array, I = new (m > 65535 ? Uint32Array : Uint16Array)(J.length); let o = 0; const same = (a, b) => a === b || H[a * 3] === H[b * 3] && H[a * 3 + 1] === H[b * 3 + 1] && H[a * 3 + 2] === H[b * 3 + 2] && (!K || K[keep[a]] === K[keep[b]]);
+  for (let i = 0; i < J.length; i += 3) { const a = to[J[i]], b = to[J[i + 1]], c = to[J[i + 2]]; if (same(a, b) || same(b, c) || same(a, c)) continue; I[o++] = a; I[o++] = b; I[o++] = c; }
+  const pick = (S, w) => { if (!S) return null; const T = new Float32Array(m * w); for (let i = 0; i < m; i++) for (let k = 0; k < w; k++) T[i * w + k] = S[keep[i] * w + k]; return T; }; g.dispose(); return geoOf(pick(P, 3), pick(N, 3), pick(C, 3), pick(K, 1), I.slice(0, o));
+}
+const byMat = parts => { const g = new Map(); for (const p of parts) { let l = g.get(p.mat); if (!l) g.set(p.mat, l = []); l.push(p); } return g; };
+// everything the pictures of a model are drawn with, made when the first one appears
+function drawSet(p) {
+  const L = p.box.getSize(new THREE.Vector3()).length(), out = [], solid = new Map();
+  for (const [mat, l] of byMat(p.parts)) out.push({geo: fuse(l), mat: nodeMaterial(mat), ol: l[0].ol});
+  for (const q of p.parts) if (!q.ol && !q.mat.transparent && !q.mat.isMeshBasicMaterial && q.nb && q.geo.boundingSphere.radius > L * .075) { const s = q.mat.shadowSide ?? q.mat.side; let l = solid.get(s); if (!l) solid.set(s, l = []); l.push(q); } // lamps and tiny parts: nobody sees their shadow
+  for (const [side, l] of solid) out.push({geo: weld(fuse(l, {bare: true, big: true}), Math.min(.1 / p.s, L * .012)), mat: SHADOW[side], shadow: true});
+  return out;
+}
+
 // ---------- instances that are cut off at a height ----------
 export function cutPatch(m) {
   const prev = m.onBeforeCompile, key = m.customProgramCacheKey?.bind(m);
@@ -185,23 +256,25 @@ export function cutPatch(m) {
 }
 const cutMats = new Map(); let cutDepth = null;
 function cutMaterial(mat) { let m = cutMats.get(mat); if (!m) { m = mat.clone(); m.side = THREE.DoubleSide; cutPatch(m); cutMats.set(mat, m); } return m; }
+// send only the part of an instance buffer that is in use
+export function used(a, n) { a.clearUpdateRanges(); if (n > 0) { a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; } }
 export class CutBatch {
-  constructor(scene, geo, mat, shadow = false) { this.scene = scene; this.src = geo; this.mat = mat; this.shadow = shadow; this.n = 0; this.cap = 0; this.m = null; }
+  constructor(scene, geo, mat, shadow = false, receive = shadow) { this.scene = scene; this.src = geo; this.mat = mat; this.shadow = shadow; this.receive = receive; this.n = 0; this.cap = 0; this.m = null; }
   grow() {
     const cap = Math.max(8, this.cap * 2), g = new THREE.BufferGeometry(), old = this.m; for (const k in this.src.attributes) g.setAttribute(k, this.src.attributes[k]); g.setIndex(this.src.index); for (const q of this.src.groups) g.addGroup(q.start, q.count, q.materialIndex);
     const cut = new THREE.InstancedBufferAttribute(new Float32Array(cap * 2), 2); cut.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aCut', cut);
     const m = new THREE.InstancedMesh(g, this.mat, cap); m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); m.instanceColor.setUsage(THREE.DynamicDrawUsage);
-    m.castShadow = this.shadow; m.receiveShadow = this.shadow; if (this.shadow) m.customDepthMaterial = cutDepth ||= cutPatch(new THREE.MeshDepthMaterial({depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide}));
+    m.castShadow = this.shadow; m.receiveShadow = this.receive; m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; if (this.shadow) m.customDepthMaterial = cutDepth ||= cutPatch(new THREE.MeshDepthMaterial({depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide}));
     if (this.order) m.renderOrder = this.order; if (old) { m.instanceMatrix.array.set(old.instanceMatrix.array); m.instanceColor.array.set(old.instanceColor.array); cut.array.set(this.cut.array); } this.dispose(); this.m = m; this.cut = cut; this.cap = cap; this.scene.add(m);
   }
   add(M, col, y = 1e9, sign = 1) { if (this.n >= this.cap) this.grow(); const i = this.n++; this.m.setMatrixAt(i, M); this.m.setColorAt(i, col); this.cut.array[i * 2] = y; this.cut.array[i * 2 + 1] = sign; }
-  end() { const m = this.m; if (!m) return; m.count = this.n; m.visible = this.n > 0; if (this.n) { m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = this.cut.needsUpdate = true; } }
+  end() { const m = this.m; if (!m) return; m.count = this.n; m.visible = this.n > 0; used(m.instanceMatrix, this.n); used(m.instanceColor, this.n); used(this.cut, this.n); }
   dispose() { if (this.m) { this.scene.remove(this.m); this.m.geometry.deleteAttribute('aCut'); this.m.dispose(); this.m = null; } }
 }
 
 export class ModelBank {
   constructor(scene, catalogs, getDef, maxShade = 1200) { // maxShade: most contact shadows at once (units and buildings of both sides)
-    this.scene = scene; this.getDef = getDef; this.cat = new Map(); this.protos = new Map(); this.ghosts = new Map();
+    this.scene = scene; this.getDef = getDef; this.node = new Float32Array(NW * 8 * 12); this.nNode = 0; this.cat = new Map(); this.protos = new Map(); this.ghosts = new Map();
     for (const c of catalogs) for (const e of c || []) if (e?.id) this.cat.set(e.id, e);
     // soft contact shadows: one dark patch under every building and ground unit, so nothing seems to float
     this.shade = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color: 0x0a0e16, alphaMap: contactTex(), transparent: true, opacity: .42, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6}), this.maxShade = maxShade);
@@ -224,7 +297,7 @@ export class ModelBank {
     p.yOff = !wet && (def?.domain === 'land' || def?.domain === 'amphib' || def?.kind === 'building') && p.box.min.y < -.4 && p.box.min.y > -3 ? -p.box.min.y * p.s : 0;
     p.h = Math.max(1, p.box.max.y) * p.s; p.r = (def?.kind === 'building' ? Math.max(...def.footprint) * .5 : (p.ud.refLen || ext) * p.s * .5);
     p.contact = contactOf(p, def, wet);
-    p.meshes = []; p.cap = 0; p.n = 0; p.key = key;
+    p.meshes = []; p.cap = p.n = p.nInk = 0; p.key = key;
     this.pose(p, null); p.rest = p.mats.map(m => m.clone());
     this.protos.set(key, p); return p;
   }
@@ -249,46 +322,46 @@ export class ModelBank {
     for (let i = 0; i < p.dyn.length; i++) p.mats[i].copy(p.wm.get(p.dyn[i]));
     return p.mats;
   }
+  // room for n pictures of this model. All its meshes share the places, colours and node numbers of the instances
   ensure(p, n) {
     if (n <= p.cap) return;
-    const cap = Math.max(4, 1 << Math.ceil(Math.log2(n)));
-    const old = p.meshes, small = p.box.getSize(new THREE.Vector3()).length() * .075;
-    p.meshes = p.parts.map((pt, k) => {
-      const m = new THREE.InstancedMesh(pt.geo, pt.mat, cap); m.matrixAutoUpdate = false; m.frustumCulled = false; m.count = 0;
-      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.castShadow = !pt.ol && !pt.mat.transparent && !pt.mat.isMeshBasicMaterial && pt.geo.boundingSphere.radius > small; m.receiveShadow = !pt.ol; // lamps and tiny parts: nobody sees their shadow
-      if (m.castShadow && pt.nb < pt.geo.index.count) { if (!pt.nb) m.castShadow = false; else { m.onBeforeShadow = (r, o, c, sc, g) => g.setDrawRange(0, pt.nb); m.onAfterShadow = (r, o, c, sc, g) => g.setDrawRange(0, Infinity); } }
-      if (!pt.ol) { m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); m.instanceColor.setUsage(THREE.DynamicDrawUsage); }
-      if (old[k]) { m.instanceMatrix.array.set(old[k].instanceMatrix.array); if (m.instanceColor && old[k].instanceColor) m.instanceColor.array.set(old[k].instanceColor.array); m.userData.n = old[k].userData.n; } else m.userData.n = 0;
-      m.userData.node = pt.node; m.userData.glow = pt.mat.isMeshBasicMaterial; m.userData.team = !!pt.mat.paintRow; m.userData.ol = pt.ol; this.scene.add(m); return m;
+    const cap = Math.max(4, 1 << Math.ceil(Math.log2(n))), at = (k, w) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * w), w), o = p[k]; if (o) a.array.set(o.array); a.setUsage(THREE.DynamicDrawUsage); return p[k] = a; };
+    const IM = at('IM', 16), IC = at('IC', 3), IB = at('IB', 1), old = p.meshes; p.draw ||= drawSet(p);
+    p.meshes = p.draw.map(q => {
+      q.geo.setAttribute('aBase', IB); const m = new THREE.InstancedMesh(q.geo, q.mat, 0); m.instanceMatrix = IM; if (!q.ol && !q.shadow) m.instanceColor = IC;
+      m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.frustumCulled = false; m.count = 0; m.visible = false; m.receiveShadow = !q.ol && !q.shadow; m.castShadow = !!q.shadow; if (q.shadow) m.customDepthMaterial = nodeDepth ||= nodePatch(new THREE.MeshDepthMaterial({depthPacking: THREE.RGBADepthPacking}));
+      m.name = p.key + (q.ol ? ' ink' : q.shadow ? ' shadow' : ''); m.userData.ol = q.ol; this.scene.add(m); return m;
     });
     for (const m of old) { this.scene.remove(m); m.dispose(); }
     p.cap = cap;
   }
-  begin() { this.nShade = 0; for (const p of this.protos.values()) { p.n = 0; p.shared = false; if (p.cuts) for (const b of p.cuts) b.n = 0; for (const m of p.meshes) m.userData.n = 0; } }
+  // copies the node matrices of one picture into the table and returns where they start
+  nodesOf(p, mats) {
+    const n = mats.length; if (!n) return 1; const rest = mats === p.rest, one = p.shared && mats === p.mats; if (rest && p.bRest) return p.bRest; if (one && p.bOne) return p.bOne;
+    const b = this.nNode, need = b + n; if (need * 12 > this.node.length) { const a = new Float32Array(this.node.length * 2); a.set(this.node); this.node = a; }
+    const T = this.node; let o = b * 12; for (let i = 0; i < n; i++) { const e = mats[i].elements; T[o++] = e[0]; T[o++] = e[4]; T[o++] = e[8]; T[o++] = e[12]; T[o++] = e[1]; T[o++] = e[5]; T[o++] = e[9]; T[o++] = e[13]; T[o++] = e[2]; T[o++] = e[6]; T[o++] = e[10]; T[o++] = e[14]; }
+    this.nNode = need; if (rest) p.bRest = b + 1; else if (one) p.bOne = b + 1; return b + 1;
+  }
+  begin() { this.nShade = this.nNode = 0; for (const p of this.protos.values()) { p.n = p.nInk = p.bRest = p.bOne = 0; p.shared = false; if (p.cuts) for (const b of p.cuts) b.n = 0; } }
   // body: matrix of the entity (includes scale); mats: node matrices from pose(); far: skip the ink outline
   add(p, body, mats, col, far = false, team = -1) {
-    const row = rowOf(team, p.f); // whose paint: a team of the match, or the colour of the faction
-    this.ensure(p, p.n + 1); p.n++;
+    const i0 = p.n; if (i0 >= p.cap) this.ensure(p, i0 + 1); p.n++; let i = i0; const M = p.IM.array, C = p.IC.array, B = p.IB.array;
+    if (!far) { i = p.nInk++; if (i < i0) { M.copyWithin(i0 * 16, i * 16, i * 16 + 16); C.copyWithin(i0 * 3, i * 3, i * 3 + 3); B[i0] = B[i]; } } // those with ink lines stand first
     if (!far && p.contact && this.nShade < this.maxShade) this.shade.setMatrixAt(this.nShade++, tmpA.multiplyMatrices(body, p.contact));
-    const dim = col.g < .8 && col.g < col.b * 1.4;
-    for (const m of p.meshes) {
-      const u = m.userData; if (far && u.ol) continue; const i = u.n++;
-      if (u.node >= 0) { tmpA.multiplyMatrices(body, mats[u.node]); m.setMatrixAt(i, tmpA); } else m.setMatrixAt(i, body);
-      if (u.team) { tmpC.copy(col).r += PACK * row; m.setColorAt(i, tmpC); }
-      else if (m.instanceColor) m.setColorAt(i, dim && u.glow ? tmpC.copy(col).multiply(col).multiply(col) : col); // lamps go out on wrecks and on switched-off buildings
-    }
+    M.set(body.elements, i * 16); C[i * 3] = col.r + PACK * rowOf(team, p.f); C[i * 3 + 1] = col.g; C[i * 3 + 2] = col.b; B[i] = this.nodesOf(p, mats); // red also says whose paint: a team of the match, or the colour of the faction
   }
   end() {
     for (const p of this.protos.values()) if (p.cuts) for (const b of p.cuts) b.end();
-    this.shade.count = this.nShade; if (this.nShade) this.shade.instanceMatrix.needsUpdate = true;
-    for (const p of this.protos.values()) for (const m of p.meshes) {
-      m.count = m.userData.n; m.visible = m.count > 0; if (m.count) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
-    }
+    this.shade.count = this.nShade; used(this.shade.instanceMatrix, this.nShade);
+    if (this.nNode) { const rows = Math.ceil(this.node.length / 12 / NW); if (!this.nodeT || this.nodeT.image.data !== this.node) { this.nodeT?.dispose(); this.nodeT = new THREE.DataTexture(this.node, NW * 3, rows, THREE.RGBAFormat, THREE.FloatType); } this.nodeT.needsUpdate = true; NODES.value = this.nodeT; }
+    for (const p of this.protos.values()) if (p.cap) { used(p.IM, p.n); used(p.IC, p.n); used(p.IB, p.n); for (const m of p.meshes) { m.count = m.userData.ol ? p.nInk : p.n; m.visible = m.count > 0; } }
   }
   // a model cut off at height y: sign 1 keeps what is below, -1 what is above. For construction and upgrades; all of one type are one draw call per part
   addCut(p, body, col, team, y, sign) {
-    p.cuts ||= p.parts.filter(pt => !pt.ol).map(pt => { const b = new CutBatch(this.scene, pt.geo, cutMaterial(pt.mat), !pt.mat.transparent && !pt.mat.isMeshBasicMaterial); b.node = pt.node; b.team = !!pt.mat.paintRow; return b; });
-    const row = rowOf(team, p.f); for (const b of p.cuts) { tmpC.copy(col); if (b.team) tmpC.r += PACK * row; b.add(b.node >= 0 ? tmpA.multiplyMatrices(body, p.rest[b.node]) : body, tmpC, y, sign); }
+    p.cuts ||= (() => {
+      const S = p.parts.filter(q => !q.ol), solid = S.filter(q => !q.mat.transparent && !q.mat.isMeshBasicMaterial), L = [...byMat(S)].map(([mat, l]) => { const b = new CutBatch(this.scene, fuse(l, {rest: p.rest}), cutMaterial(mat), false, solid.includes(l[0])); b.team = !!mat.paintRow; return b; });
+      if (solid.length) L.push(new CutBatch(this.scene, weld(fuse(solid, {rest: p.rest, bare: true}), Math.min(.1 / p.s, p.r / p.s * .024)), SHADOW[THREE.DoubleSide], true)); return L; })();
+    const row = rowOf(team, p.f); for (const b of p.cuts) { tmpC.copy(col); if (b.team) tmpC.r += PACK * row; b.add(body, tmpC, y, sign); }
   }
   ghost(id, f) {
     const key = id + '|' + f; let g = this.ghosts.get(key); if (g) return g;
@@ -299,7 +372,8 @@ export class ModelBank {
   }
   // end of the match: free what the models hold in graphics memory
   dispose() {
-    for (const p of this.protos.values()) { for (const m of p.meshes) { this.scene.remove(m); m.dispose(); } if (p.cuts) for (const b of p.cuts) b.dispose(true); p.cuts = null; for (const pt of p.parts) pt.geo.dispose(); }
+    for (const p of this.protos.values()) { for (const m of p.meshes) { this.scene.remove(m); m.dispose(); } p.meshes = []; p.cap = 0; if (p.draw) for (const q of p.draw) q.geo.dispose(); p.draw = null; if (p.cuts) for (const b of p.cuts) { b.dispose(); b.src.dispose(); } p.cuts = null; for (const pt of p.parts) pt.geo.dispose(); }
+    this.nodeT?.dispose(); this.nodeT = null;
     this.scene.remove(this.shade); this.shade.material.alphaMap?.dispose(); this.shade.material.dispose(); this.shade.geometry.dispose(); this.shade.dispose(); this.ghostOk.dispose(); this.ghostBad.dispose(); this.ghosts.clear();
   }
   ghostCopy(id, f) { const g = this.ghost(id, f), h = new THREE.Group(), n = g.userData.inner.clone(); h.add(n); h.userData.inner = n; return h; } // shares geometry and materials

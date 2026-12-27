@@ -230,20 +230,20 @@ export class NavGrid {
     if (!out.length) out.push(cells[N - 1]); return out.map(k => this.center(k % n, (k / n) | 0));
   }
   // places for a group: sizes[] (large first) around cell T, all reachable on foot from it. taken: [{x,z,r}] occupied discs. dir: heading, back[i]: 0..1 how far to the rear
-  slots(L, tx, tz, sizes, taken = [], dir = 0, back = [], margin = null) {
+  slots(L, tx, tz, sizes, taken = [], dir = 0, back = [], margin = null, rooms = null) { // rooms: radius of the place of each one
     const n = this.n, o = this.open[L], tg = this.tight[L], c = this.cell, n2 = n * 2, f = c / 2, T = this.cj(tz) * n + this.ci(tx); if (!o[T]) return null;
     // candidate points: four per cell, spreading from the goal over open ground only
-    const seen = this.sl ||= new Int32Array(n * n), at = this.sp ||= new Int32Array(n2 * n2), q = [T], need = Math.min(9000, sizes.reduce((a, s) => a + sq(s + 2), 0) / (c * c) * 1.9 + 24 + taken.length * 2); seen.fill(0); at.fill(0); seen[T] = 1;
+    const seen = this.sl ||= new Int32Array(n * n), at = this.sp ||= new Int32Array(n2 * n2), q = [T], need = Math.min(9000, sizes.reduce((a, s, i) => a + sq(rooms ? rooms[i] * 2 + .4 : s + 2), 0) / (c * c) * 1.9 + 24 + taken.length * 2); seen.fill(0); at.fill(0); seen[T] = 1;
     for (let h = 0; h < q.length && q.length < need; h++) { const k = q[h], d = seen[k] + 1; for (let e = 0; e < 4; e++) { const m = k + this.D[e]; if (o[m] && !seen[m]) { seen[m] = d; q.push(m); } } }
     const N = q.length * 4, X = new Float32Array(N + 1), Z = new Float32Array(N + 1), S = new Float32Array(N + 1), A = new Float32Array(N + 1), room = new Float32Array(N + 1).fill(1e9), G = new Uint8Array(N + 1), K0 = new Uint8Array(N + 1), wide = margin ? this.room(L) : null, sn = Math.sin(dir), cs = Math.cos(dir), x0 = this.q.x0 + f / 2, z0 = this.q.z0 + f / 2; let p = 1;
     for (const k of q) { const i = k % n, j = (k / n) | 0, way = (seen[k] - 1) * c * .72; for (let u = 0; u < 2; u++) for (let v = 0; v < 2; v++) { const x = x0 + (i * 2 + u) * f, z = z0 + (j * 2 + v) * f; at[(j * 2 + v) * n2 + i * 2 + u] = p; X[p] = x; Z[p] = z; S[p] = Math.max(Math.hypot(x - tx, z - tz), way); A[p] = (x - tx) * sn + (z - tz) * cs; G[p] = tg[k]; K0[p] = margin ? wide[k] : 0; p++; } }
     if (sizes.length === 1 && !taken.length) return [[tx, tz]];
     // room[p]: free radius around a point. A new disc only changes the points close to it
     const put = (x, z, r, reach) => { const R = r + reach, i0 = Math.max(0, Math.ceil((x - R - x0) / f)), i1 = Math.min(n2 - 1, Math.floor((x + R - x0) / f)), j0 = Math.max(0, Math.ceil((z - R - z0) / f)), j1 = Math.min(n2 - 1, Math.floor((z + R - z0) / f)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = at[j * n2 + i]; if (k) { const w = Math.hypot(X[k] - x, Z[k] - z) - r; if (w < room[k]) room[k] = w; } } };
-    for (const t of taken) put(t.x, t.z, t.r, sizes[0] * .5 + 1);
+    for (const t of taken) put(t.x, t.z, t.r, rooms ? Math.max(...rooms) : sizes[0] * .5 + 1);
     const lists = new Map(), out = [];
     sizes.forEach((s, si) => {
-      const w = Math.round((back[si] || 0) * 4) / 4, r = s * .5 + .8; let l = lists.get(w), hit = 0; if (!l) { const K = new Float32Array(N + 1); for (let i = 1; i <= N; i++) K[i] = S[i] + A[i] * w * .9; lists.set(w, l = {from: new Map(), p: Uint32Array.from({length: N}, (_, i) => i + 1).sort((a, b) => K[a] - K[b])}); }
+      const w = Math.round((back[si] || 0) * 4) / 4, r = rooms ? rooms[si] : s * .5 + .8; let l = lists.get(w), hit = 0; if (!l) { const K = new Float32Array(N + 1); for (let i = 1; i <= N; i++) K[i] = S[i] + A[i] * w * .9; lists.set(w, l = {from: new Map(), p: Uint32Array.from({length: N}, (_, i) => i + 1).sort((a, b) => K[a] - K[b])}); }
       for (let pass = 0; pass < 3 && !hit; pass++) { const R = pass === 2 ? r * .6 : r, key = s * 4 + pass; let i = l.from.get(key) || 0; for (; i < N; i++) { const k = l.p[i]; if (room[k] >= R && !(pass === 0 && (margin && margin(s) ? K0[k] <= margin(s) : s > 7 && G[k] === 2))) { hit = k; break; } } l.from.set(key, i); } // what was too small for this size before still is
       if (hit) put(X[hit], Z[hit], r, r); out.push(hit ? [X[hit], Z[hit]] : [tx, tz]);
     });

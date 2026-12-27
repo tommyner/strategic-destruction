@@ -1,6 +1,6 @@
 // Aegis Union ROUND 3 defences and sensors (gatling tower ... apex turret). Shared helpers are reused by defense2_v.js.
 // Conventions: faces +z, y up, ground (or waterline) at y = 0. Negative barrel.rotation.x raises the gun.
-import {onto} from './art_kit.js';
+import {onto, mzl} from './art_kit.js';
 import * as THREE from 'three';
 import {P, G, toon, glow, loft, wing, lathe, cyl, sph, tor, barrel, outlineGeo, outlineMat} from './lib.js';
 import {C, V3, vloft, mz, halfDome, clamp01, ease, rbox, footing, octPad, rod, dish, curvedBar, noseGeo} from './defense_a.js';
@@ -346,11 +346,9 @@ export function apex_turret() {
   const g = G();
   P(g, footing(16, 16, 1.2, .5, 9), CO2()); P(g, footing(16.1, 16.1, .4, 0, 9), D());
   P(g, octPad(7.4, 2.0), CO(), 0, 1.1, 0, 0, OCT); P(g, collar(7.0, 7.44, .5, 8), M(), 0, 1.5, 0, 0, OCT);
-  // corner bastions with small twin guns
-  const minis = [];
+  // corner bastions: solid armour blocks, no guns
   for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-    P(g, vloft([{z: 0, w: 2.6, h: 2.6, n: 4}, {z: .9, w: 2.3, h: 2.3, n: 4}]), CO(), x * 6.4, 1.1, z * 6.4); const m = G(); m.position.set(x * 6.4, 2.0, z * 6.4); g.add(m);
-    P(m, cyl(.8, .9, .2, 20), ME(), 0, .1); P(m, halfDome(.8), M(), 0, .2); for (const s of [-1, 1]) P(m, barrel(.09, 1.5, 8), D(), s * .24, .5, .55); m.rotation.order = 'YXZ'; m.rotation.y = Math.atan2(x, z); minis.push([m, Math.atan2(x, z)]);
+    P(g, vloft([{z: 0, w: 2.6, h: 2.6, n: 4}, {z: 1.0, w: 2.3, h: 2.3, n: 4}, {z: 1.2, w: 2.0, h: 2.0, n: 4}]), CO(), x * 6.4, 1.1, z * 6.4); P(g, vloft([{z: 0, w: 1.7, h: 1.7, n: 4}, {z: .22, w: 1.5, h: 1.5, n: 4}]), M(), x * 6.4, 2.3, z * 6.4);
   }
   // raised keep with buttresses and gun slits
   P(g, lathe([[0, 0], [6.1, 0], [5.6, 3.2], [5.9, 3.5], [5.9, 4], [0, 4]], 8), CO(), 0, 3, 0, 0, OCT); P(g, collar(5.7, 6.0, .4, 8), M(), 0, 6.5, 0, 0, OCT);
@@ -368,8 +366,8 @@ export function apex_turret() {
   const bar = G(); bar.position.set(0, 2.3, 4.0); tur.add(bar);
   P(bar, rbox(6.0, 2.2, 1.8, 3.4, .2), L(), 0, 0, .3); const muzzles = [], bg = lathe([[0, 0], [.62, 0], [.62, 3.4], [.46, 4.0], [.4, 10.6], [0, 10.6]], 20).rotateX(H);
   for (const x of [-1.9, 0, 1.9]) { P(bar, bg, ME(), x, 0, .8); P(bar, barrel(.68, .7, 20), M(), x, 0, 3.0); P(bar, barrel(.58, .5, 20), GL(), x, 0, 7.2); P(bar, barrel(.62, 1.5, 20), D(), x, 0, 10.6); P(bar, cyl(.36, .36, .06, 16), GL(), x, 0, 12.12, H); muzzles.push(mz(bar, x, 0, 12.3)); }
-  bar.rotation.x = -.1;
-  g.userData = {muzzle: muzzles[1], muzzles, turret: tur, barrel: bar, footprint: [16, 16], anim: idle(tur, bar, .35, .6, -.1, .06, t => { rad.rotation.y = t * 2; minis.forEach(([m, a], i) => { m.rotation.y = a + Math.sin(t * .9 + i * 2) * .7; }); })};
+  bar.rotation.x = -.1; const podM = [-1, 1].map(s => mzl(tur, s * 2.7, 4.9, -1.0, 'missile')); podM.push(mzl(tur, 0, 4.6, .75, 'laser')); // missiles leave the pods on the turret roof, the laser the lamp of the cupola
+  g.userData = {muzzle: muzzles[1], muzzles: [...muzzles, ...podM], turret: tur, barrel: bar, footprint: [16, 16], anim: idle(tur, bar, .35, .6, -.1, .06, t => { rad.rotation.y = t * 2; })};
   return g;
 }
 

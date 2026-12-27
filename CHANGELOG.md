@@ -1,5 +1,23 @@
 # What changed
 
+## v0.9.3 (December 27, 2026)
+**New health and build bars**
+- Argan show slanted armour plates with a chevron shield, Cavex show pointed fangs behind a claw. Strong units and buildings have more plates.
+- A plate that is shot off glows like hot steel and cools down. Critical health pulses red.
+- Building sites show moving hazard tape with a welding spark and the percentage. Upgrades use the same tape in violet with the time left, factories a slim blue one for the unit they make.
+
+**Units**
+- Small and medium units no longer stand inside each other: the game now uses the real hull shape for spacing, parking and group places. The very largest units can still touch slightly.
+- Builders face what they build. Commanders turn the upper body and the building arm towards it.
+- A builder that stands on the building spot walks off first. Before, the rising building covered it and the unit seemed to disappear.
+
+**Models**
+- Apex turrets: the small spinning corner guns are gone, the corners are clean armour blocks. The missiles leave the pods on the turret roof.
+
+**Speed in big battles**
+- All moving parts of a model are drawn together. In a test battle with 144 units the drawing calls for units and their shadows fell from about 580 to about 120.
+- The automatic load control now really thins out shadow updates when the picture gets slow. That part had no effect in v0.9.2.
+
 ## v0.9.2 (December 26, 2026)
 **New**
 - Long-range AA battery (tier 3, both sides, own models): two heavy guided missiles per salvo, range 620, own radar. 600 energy per missile salvo. The enemy builds it too.
