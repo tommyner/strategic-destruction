@@ -54,8 +54,5 @@ export const CATALOG = [
     {name: 'Echo raft', role: 'Sonar range: medium. Twin floats, a turning ear trumpet and a deep sensor lance.', stats: [1, 0, 3, 0], fp: [6, 6]}),
   e('advanced_radar', SE, 2, 'Advanced radar',
     {name: 'Panorama radar dome', role: 'Radar range: long. Geodesic radome plus a large search antenna; sees far beyond the front line.', stats: [3, 0, 4, 0], fp: [11, 8]},
-    {name: 'Corona array', role: 'Radar range: long. Rotating phased-array panels under a floating halo ring.', stats: [2, 0, 4, 0], fp: [10, 10]}),
-  e('satellite_uplink', SE, 3, 'Satellite uplink',
-    {name: 'Skywatch uplink', role: 'End game. Large dish tracks its own satellite: radar coverage over the whole map.', stats: [4, 0, 5, 0], fp: [13, 13]},
-    {name: 'Starseer uplink', role: 'End game. Gold-rimmed dish linked to a stealth satellite: whole-map radar.', stats: [3, 0, 5, 0], fp: [14, 14]})
+    {name: 'Corona array', role: 'Radar range: long. Rotating phased-array panels under a floating halo ring.', stats: [2, 0, 4, 0], fp: [10, 10]})
 ];

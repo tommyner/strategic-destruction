@@ -82,7 +82,7 @@ export class Input {
     { const W = lift > this.camLift ? 9 : 3, e = Math.exp(-W * real), d = this.camLift - lift, u = (this.liftV + W * d) * real; this.liftV = (this.liftV - W * u) * e; this.camLift = lift + (d + u) * e; }
     cam.position.y = Math.max(cam.position.y + this.camLift, S.surf(cam.position.x, cam.position.z) + 2);
     cam.lookAt(c.x, this.camGround, c.z); cam.far = Math.max(2500, w.size * 3); cam.near = Math.max(.5, c.dist / 300); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-    Object.assign(a.was, c); this.view.camYaw = c.yaw; if (this.drag?.k === 'wall' && this.drag.block && !this.drag.moved && this.place) this.blockHold(this.drag); else if (this.place && this.mouse.in && !(this.drag?.block && this.wall)) this.updateGhost(dt); this.showGhosts(); this.hint.update();
+    Object.assign(a.was, c); this.view.camYaw = c.yaw; if (this.drag?.k === 'wall' && this.drag.block && !this.drag.moved && this.place) this.blockHold(this.drag); else if (this.place && this.mouse.in && !(this.drag?.block && this.wall) && !(this.drag?.row && this.wall?.length > 1)) this.updateGhost(dt); this.showGhosts(); this.hint.update();
   }
   // fly to a point (units, groups, the commander); jump() is for the minimap
   glide(x, z) { const w = this.sim.w; this.aim.glide = {x: Math.max(w.x0, Math.min(w.x0 + w.size, x)), z: Math.max(w.z0, Math.min(w.z0 + w.size, z))}; this.aim.px = null; }
@@ -283,14 +283,15 @@ export class Input {
   // free / taken metal nodes or vents, shown while a building that needs them is being placed
   spots() {
     const d = this.place?.def, W = this.sim.w; if (!d || (d.placement !== 'node' && d.placement !== 'vent') || (d.placement === 'node' && W.metalKind === 'everywhere')) return null;
-    return ((d.placement === 'node' ? W.nodes : W.vents) || []).map(n => ({x: n.x, z: n.z, free: !this.sim.list.some(e => e.alive && e.def.kind === 'building' && this.sim.knows(this.team, e) && Math.abs(e.x - n.x) < 5 && Math.abs(e.z - n.z) < 5 && !(e.team === this.team && e.def.upgradeTo === this.place.id))}));
+    return ((d.placement === 'node' ? (W.nodes || []).filter(n => this.sim.ground(n.x, n.z) < -.3 === !!d.under) : W.vents) || []).map(n => ({x: n.x, z: n.z, free: !this.sim.list.some(e => e.alive && e.def.kind === 'building' && this.sim.knows(this.team, e) && Math.abs(e.x - n.x) < 5 && Math.abs(e.z - n.z) < 5 && !(e.team === this.team && e.def.upgradeTo === this.place.id))}));
   }
   setMode(m) { if (m === 'patrol' && this.mode === 'patrol') m = null; this.route = null; this.stroke = null; this.mode = m; this.place = null; this.clearGhost(); this.cb.onMode?.(m); }
   doMode(p, queue) {
-    const s = this.sim, ids = this.sel().filter(x => x.team === this.team).map(x => x.id), g = this.pick(p.x, p.y), m = this.mode, help = e => e.def.builder || e.def.factory || e.built < 1 || e.upgrade, en = m === 'attack' || m === 'launch' ? this.target(p.x, p.y, 'foe') : m === 'move' ? null : this.target(p.x, p.y, 'own', m === 'assist' ? help : m === 'repair' ? e => e.hp < e.def.hp || e.built < 1 : m === 'reclaim' ? e => e.def.kind === 'building' : null);
+    const s = this.sim, ids = this.sel().filter(x => x.team === this.team).map(x => x.id), g = this.pick(p.x, p.y), m = this.mode, help = e => e.def.builder || e.def.factory || e.built < 1 || e.upgrade, en = m === 'attack' || m === 'launch' || m === 'super' ? this.target(p.x, p.y, 'foe') : m === 'move' ? null : this.target(p.x, p.y, 'own', m === 'assist' ? help : m === 'repair' ? e => e.hp < e.def.hp || e.built < 1 : m === 'reclaim' ? e => e.def.kind === 'building' : null);
     if (!queue) this.setMode(null);
     if (!ids.length) return;
     if (m === 'attack' && en) { s.cmd(this.team, {k: 'order', ids, o: {type: 'attack', target: en.id}, queue, ...this.form()}); this.hint.light(en); return; }
+    if (m === 'super') { const t = en && en.team !== this.team ? en : g; if (t) { s.cmd(this.team, {k: 'order', ids, o: {type: 'super', x: t.x, z: t.z}, queue}); this.cb.onFlash?.(t.x, t.z, '#ffb040'); } return; }
     if (m === 'scan') { if (g) this.scanAt(ids, g.x, g.z); return; }
     if (m === 'launch') { if (g) { const t = en && en.team !== this.team ? en : g; for (const id of ids) if (s.canLaunch(id) && s.cmd(this.team, {k: 'launch', id, x: t.x, z: t.z})) break; } } // one that cannot reach it leaves the shot to the next
     else if (m === 'attack') { if (g) s.cmd(this.team, {k: 'group', ids, type: 'fight', x: g.x, z: g.z, queue, ...this.form()}); }
@@ -356,16 +357,19 @@ export class Input {
     fs.forEach((f, i) => this.sim.cmd(this.team, {k: 'order', ids, o: {type: 'reclaim', fid: f.id}, queue: queue || i > 0}));
   }
   // ---------- building placement ----------
+  // may it stand here? Land builders stay out of the water; the switch is only on during the question, so a match stays in step
+  can(...a) { const s = this.sim; s.dryOnly = !!this.place?.dry; try { return s.canPlace(this.team, ...a); } finally { s.dryOnly = false; } }
+  can2(...a) { const s = this.sim; s.dryOnly = !!this.place?.dry; try { return s.snapSpot(this.team, ...a); } finally { s.dryOnly = false; } }
   // wall segments every 4 m in straight runs, so neighbours always touch
   wallLine(d, g) {
     const sn = v => Math.round(v / 4) * 4, x0 = sn(d.gx), z0 = sn(d.gz), out = []; let x1 = sn(g.x), z1 = sn(g.z); const ax = Math.abs(x1 - x0) >= Math.abs(z1 - z0); if (ax ? Math.abs(z1 - z0) < Math.abs(x1 - x0) * .3 : Math.abs(x1 - x0) < Math.abs(z1 - z0) * .3) { if (ax) z1 = z0; else x1 = x0; } // nearly straight becomes straight
-    const add = (x, z) => { const r = this.sim.canPlace(this.team, this.place.id, x, z, 0); out.push({x, z, y: r.y ?? this.sim.wallY(x, z), ok: r.ok, reason: r.reason}); }; const run = (xa, za, xb, zb, from) => { const k = Math.max(Math.abs(xb - xa), Math.abs(zb - za)) / 4; for (let i = from; i <= k && out.length < 100; i++) add(xa + (xb - xa) * i / (k || 1), za + (zb - za) * i / (k || 1)); };
+    const add = (x, z) => { const r = this.can( this.place.id, x, z, 0); out.push({x, z, y: r.y ?? this.sim.wallY(x, z), ok: r.ok, reason: r.reason}); }; const run = (xa, za, xb, zb, from) => { const k = Math.max(Math.abs(xb - xa), Math.abs(zb - za)) / 4; for (let i = from; i <= k && out.length < 100; i++) add(xa + (xb - xa) * i / (k || 1), za + (zb - za) * i / (k || 1)); };
     if (ax) { run(x0, z0, x1, z0, 0); run(x1, z0, x1, z1, 1); } else { run(x0, z0, x0, z1, 0); run(x0, z1, x1, z1, 1); } // a slanted drag gives two straight runs with one corner
     return out;
   }
   // a straight row of any building, side by side; deposits and vents: every free one along the line
   rowLine(d, g) {
-    const s = this.sim, pl = this.place, def = pl.def, dx = g.x - d.gx, dz = g.z - d.gz, out = [], [w, dd] = s.fp({yaw: d.yaw}, def), add = (x, z) => { const r = s.canPlace(this.team, pl.id, x, z, d.yaw); if (out.some(q => Math.abs(q.x - r.x) * 2 < w && Math.abs(q.z - r.z) * 2 < dd)) return; out.push({x: r.x ?? x, z: r.z ?? z, y: r.y ?? s.padHeight(def, x, z, d.yaw), w, d: dd, yaw: r.yaw ?? d.yaw, ok: r.ok, reason: r.reason}); };
+    const s = this.sim, pl = this.place, def = pl.def, dx = g.x - d.gx, dz = g.z - d.gz, out = [], [w, dd] = s.fp({yaw: d.yaw}, def), add = (x, z) => { const r = this.can(pl.id, x, z, d.yaw); if (out.some(q => Math.abs(q.x - r.x) * 2 < w && Math.abs(q.z - r.z) * 2 < dd)) return; out.push({x: r.x ?? x, z: r.z ?? z, y: r.y ?? s.padHeight(def, x, z, d.yaw), w, d: dd, yaw: r.yaw ?? d.yaw, ok: r.ok, reason: r.reason}); };
     const spots = def.placement === 'vent' ? s.w.vents : def.placement === 'node' && s.w.metalKind !== 'everywhere' ? s.w.nodes : null;
     if (spots) { const L = Math.hypot(dx, dz) || 1; spots.map(n => ({n, t: ((n.x - d.gx) * dx + (n.z - d.gz) * dz) / L, o: Math.abs((n.x - d.gx) * dz - (n.z - d.gz) * dx) / L})).filter(q => q.t > -14 && q.t < L + 14 && q.o < 16).sort((a, b) => a.t - b.t).slice(0, 20).forEach(q => add(q.n.x, q.n.z)); return out; }
     const ax = Math.abs(dx) >= Math.abs(dz), front = def.factory && Math.abs(ax ? Math.sin(d.yaw) : Math.cos(d.yaw)) > .5, pad = def.factory && def.upgradeTo ? s.grownW(def, this.team) : 0, step = pad ? pad + (front && !def.produces.every(p => this.bank.getDef(p, def.f)?.air) ? 14 : 1) : (ax ? w : dd) + (front ? 20 : def.factory ? 4 : 1), n = Math.min(19, Math.floor(Math.abs(ax ? dx : dz) / step + .35)), k = Math.sign(ax ? dx : dz) * step;
@@ -380,7 +384,7 @@ export class Input {
   cellAt(i, n, w, plate) { const k = Math.abs(i); return Math.sign(i) * (k * (w + 1) + this.groupOf(k, n).k * (plate ? w + 1 : 8)); }
   blockCell(d, i, j, nx, nz) {
     const s = this.sim, pl = this.place, key = [i, j, nx, nz].join(), now = performance.now(), hit = d.seen.get(key); if (hit && now - hit.t < 700) return hit.q; const [w, dd] = s.fp({yaw: d.yaw}, pl.def), plate = pl.def.extractor;
-    const x = d.gx + this.cellAt(i, nx, w, plate), z = d.gz + this.cellAt(j, nz, dd, plate), py = this.chunkY(d, i, j, nx, nz, w, dd, plate); s.wantY = py; const r = s.canPlace(this.team, pl.id, x, z, d.yaw); s.wantY = null; let ok = r.ok, reason = r.reason; if (ok && Math.abs((r.x ?? x) - x) + Math.abs((r.z ?? z) - z) > .1) { ok = false; reason = 'Another building stands here'; }
+    const x = d.gx + this.cellAt(i, nx, w, plate), z = d.gz + this.cellAt(j, nz, dd, plate), py = this.chunkY(d, i, j, nx, nz, w, dd, plate); s.wantY = py; const r = this.can(pl.id, x, z, d.yaw); s.wantY = null; let ok = r.ok, reason = r.reason; if (ok && Math.abs((r.x ?? x) - x) + Math.abs((r.z ?? z) - z) > .1) { ok = false; reason = 'Another building stands here'; }
     if (ok) { if (!d.plans || now - d.plansT > 700) { d.plans = s.plans(this.team); d.plansT = now; } if (d.plans.some(q => Math.abs(q.x - x) * 2 < q.w + w + 1.9 && Math.abs(q.z - z) * 2 < q.d + dd + 1.9)) { ok = false; reason = 'Already planned here'; } }
     const q = {i, j, x, z, y: r.y ?? s.padHeight(pl.def, x, z, d.yaw), w, d: dd, yaw: d.yaw, ok, reason, py}; d.seen.set(key, {t: now, q}); return q;
   }
@@ -418,9 +422,9 @@ export class Input {
     for (let k = 0; k < b.length; k++) { const at = Math.floor(k * n / b.length), q0 = way[at]; left.sort((p, q) => Math.hypot(p.x - q0.x, p.z - q0.z) - Math.hypot(q.x - q0.x, q.z - q0.z)); const e = left.shift(); for (let i = 0; i < n; i++) { const q = way[(at + i) % n]; s.cmd(this.team, {k: 'order', ids: [e.id], o: {type: 'build', id, x: q.x, z: q.z, yaw: q.yaw, grid: true, py: q.py}, queue: shift || i > 0}); } }
     this.cb.onFlash?.(way[0].x, way[0].z, '#7dff8a'); this.place.last = null; this.place.at = null; if (!shift) this.cancel();
   }
-  // a ghost model on every planned cell
+  // a ghost model on every planned cell of a row or block; the loose one at the cursor is hidden meanwhile, it lay across the last cell
   showGhosts() {
-    const L = this.drag?.block && this.place && this.wall?.length > 1 ? this.wall : [], P = this.copies ||= []; if (!L.length && !P.length) return; if (P.id !== this.place?.id || !L.length) { for (const g of P) this.scene.remove(g); P.length = 0; P.id = this.place?.id; }
+    const L = (this.drag?.block || this.drag?.row) && this.place && this.wall?.length > 1 ? this.wall : [], P = this.copies ||= []; if (!L.length && !P.length) return; if (P.id !== this.place?.id || !L.length) { for (const g of P) this.scene.remove(g); P.length = 0; P.id = this.place?.id; }
     if (this.ghost && L.length) { this.ghost.visible = false; this.frame.g.visible = false; } while (P.length > L.length) this.scene.remove(P.pop());
     L.forEach((q, i) => { if (!P[i]) { P[i] = this.bank.ghostCopy(this.place.id, this.sim.teams[this.team].faction); this.scene.add(P[i]); } const g = P[i]; g.position.set(q.x, q.y, q.z); g.rotation.y = q.yaw; if (g.userData.ok !== q.ok) { g.userData.ok = q.ok; this.bank.setGhostOk(g, q.ok); } });
   }
@@ -445,7 +449,7 @@ export class Input {
     this.mode = null; this.clearGhost(); const f = this.sim.teams[this.team].faction;
     const c = {x: this.sim.w.x0 + this.sim.w.size / 2, z: this.sim.w.z0 + this.sim.w.size / 2}, st = this.sim.w.starts[this.team];
     const def = this.bank.getDef(id, f), yaw = def.solar || def.wind || def.wall ? 0 : Math.round((def.factory ? this.aim.yaw : Math.atan2(c.x - st.x, c.z - st.z)) / (Math.PI / 2)) * Math.PI / 2; // factory doors face the camera
-    this.place = {id, def, yaw, ok: false}; this.ghost = this.bank.ghost(id, f); this.ghost.rotation.y = yaw; this.scene.add(this.ghost); this.frame = this.makeFrame(def); this.scene.add(this.frame.g); this.cb.onMode?.('place'); this.cb.onPlace?.(def);
+    this.place = {id, def, yaw, ok: false, dry: !this.sel().some(e => e.team === this.team && this.sim.wetOk(e) && (e.def.builds?.includes(id) || this.sim.sandbox === e.team))}; this.ghost = this.bank.ghost(id, f); this.ghost.rotation.y = yaw; this.scene.add(this.ghost); this.frame = this.makeFrame(def); this.scene.add(this.frame.g); this.cb.onMode?.('place'); this.cb.onPlace?.(def);
     if (this.mouse.in) this.updateGhost(); else this.ghost.visible = this.frame.g.visible = false;
   }
   clearGhost() { this.cb.onPlace?.(null); if (this.ghost) this.scene.remove(this.ghost); this.ghost = null; if (this.frame) { this.scene.remove(this.frame.g); this.frame.own.forEach(o => o.dispose()); this.frame = null; } }
@@ -469,7 +473,7 @@ export class Input {
     const pl = this.place, g = this.pick(this.mouse.x, this.mouse.y); if (!g || !this.ghost) return; this.ghost.visible = this.frame.g.visible = true;
     const now = performance.now(), sn = v => Math.round(v / 4) * 4;
     if (!dt || !pl.at || pl.atYaw !== pl.yaw || Math.abs(pl.at.x - g.x) + Math.abs(pl.at.z - g.z) > .6 || now - pl.atT > 250) {
-      let r = pl.def.wall ? this.sim.canPlace(this.team, pl.id, sn(g.x), sn(g.z), pl.yaw) : this.sim.snapSpot(this.team, pl.id, g.x, g.z, pl.yaw, pl.atYaw === pl.yaw ? pl.last : null);
+      let r = pl.def.wall ? this.can( pl.id, sn(g.x), sn(g.z), pl.yaw) : this.can2( pl.id, g.x, g.z, pl.yaw, pl.atYaw === pl.yaw ? pl.last : null);
       if (pl.def.factory && !pl.turned) r = this.sim.doorYaw(this.team, pl.id, r, pl.yaw); // the camera side is blocked: the door takes a free side
       pl.at = {x: g.x, z: g.z}; pl.atYaw = pl.yaw; pl.atT = now; pl.last = r.ok ? {x: r.x, z: r.z} : null; Object.assign(pl, {x: r.x ?? g.x, z: r.z ?? g.z, face: r.yaw ?? pl.yaw, ok: r.ok, reason: r.reason, yieldF: r.yieldF}); pl.y = r.y ?? this.sim.padHeight(pl.def, pl.x, pl.z, pl.face); this.bank.setGhostOk(this.ghost, r.ok);
     }

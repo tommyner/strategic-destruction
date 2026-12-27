@@ -1,5 +1,43 @@
 # What changed
 
+## v0.9.6 (December 27, 2026)
+**Multiplayer**
+- Rooms from 1v1 to 6v6 and free for all, on your own server. The host picks map, size, unit limit, teams and colours and fills empty places with computer players. Chat in the room and in the match.
+- Whoever loses the connection can come back for 60 seconds. After that the computer plays on for them.
+- A pause ends by itself after two minutes. The host sets the speed.
+- Needs the installed game and the server package. Everybody needs the same version of the game.
+
+**War at sea**
+- Only ships, submarines and the commander build in the water. Land builders can still found the first shipyard from the shore.
+- Underwater metal extractors in three tiers. Most guns, sensors and power plants now stand on dry land only.
+- The commander walks and builds under water.
+- Seaplane base rebuilt as a harbour with hangar, slipway and crane. It builds only seaplanes, each with one job: scout, fighter, submarine hunter, torpedo plane, missile bomber, wave skimmer.
+- Carrier: much stronger anti-air.
+
+**Commander**
+- Super attack: a burning bolt along the ground that hits every enemy in its line. It costs a lot of energy and fires only when you order it (button in the action bar, or L).
+
+**New**
+- Super fighter (tier 3) for both sides.
+- Solar tower and giant wind turbine (tier 3), energy storage tier 3 and 4.
+- Map Seven Anvils: seven metal islands, pure sea war.
+- Ramps from the islands into the water on all sea maps, so hover and amphibious units get everywhere.
+
+**Changed**
+- The same building always has the same size. All tiers of one line cover the same ground, and an upgrade no longer shrinks.
+- The tier 3 satellite uplink is gone. Only the tier 4 orbital network does satellite work.
+- Long-range anti-air has the radar to use its full range.
+- The computer opponent is stronger: it expands on the sea floor, attacks in groups, finishes a beaten side and builds anti-air earlier.
+- New ground on many maps: ragged rock instead of stripes, no dashed light lines on metal maps.
+
+**Fixed**
+- The letters on the build buttons always build what the button shows.
+- Rotors, dishes and drills keep moving at every zoom.
+- Order lines lie on the ground, under the units. The circle of a submarine lies under its hull.
+- "Play again" shows the loading screen. No loose ghost on a row of buildings. The frame on the minimap no longer jumps.
+- New pictures of both commanders in the menu.
+- The interface style (classic or modern) can be chosen before every match again, also in multiplayer.
+
 ## v0.9.5 (December 27, 2026)
 **New Windows setup**
 - The setup has its own steel window with cut corners instead of the grey Windows one. A reactor powers up on the first and last page.

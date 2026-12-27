@@ -4,6 +4,7 @@ import {deckOf} from './play_land.js';
 import {badge, icons} from './ui_glyphs.js';
 import {Sats} from './play_sat.js';
 import * as THREE from 'three';
+import {GroundLines} from './play_lines.js';
 import {treeMeshes} from './play_world.js';
 import {U as FOW, patchFogOfWar} from './play_fow.js';
 import {UpgradeShow, BuildShow} from './play_upgrade.js';
@@ -59,6 +60,7 @@ export class View {
     this.lastSnd = {};
   }
   dispose() {
+    this.lines?.dispose();
     FOW.on.value = 0; this.ups.dispose(); this.blds.dispose(); this.found.dispose(); this.sats.dispose();
     for (const m of this.domes.values()) this.fx.removeDome?.(m); this.domes.clear();
     for (const o of [this.rings, this.pads, this.fogMesh, this.trees.group]) { this.scene.remove(o); o.geometry?.dispose?.(); if (o.isInstancedMesh) o.dispose(); }
@@ -166,9 +168,9 @@ export class View {
       let mats = p.rest;
       if (k >= 1 && p.dyn.length && pw > .55) {
         const st = r.st = r.st || {}, t0 = s.get(e.wt?.[d.mainW]);
-        const step = near || p.legs; st.t = step ? this.time + (d.kind === 'unit' ? (e.id * 1.7) % 9 : 0) : undefined; st.walk = 0;
+        st.t = this.time + (d.kind === 'unit' ? (e.id * 1.7) % 9 : 0); /* at every zoom: rotors, dishes and drills never freeze */ st.walk = 0;
         if (e.down === 1 && !e.orders.length) { r.still ??= st.t; st.t = near ? r.still : undefined; } else r.still = undefined; // parked: propellers and jets stand still
-        if (p.legs) { const go = (r.way || 0) > dt * this.rate * .4 ? 1 : 0; r.walk += (go - r.walk) * Math.min(1, dt * 6); r.walkT += p.stride > .3 ? (r.way || 0) / (p.stride * ps) : dt * go; st.walk = r.walk; if (step && (go || r.walk > .05)) st.t = r.walkT; }
+        if (p.legs) { const go = (r.way || 0) > dt * this.rate * .4 ? 1 : 0; r.walk += (go - r.walk) * Math.min(1, dt * 6); r.walkT += p.stride > .3 ? (r.way || 0) / (p.stride * ps) : dt * go; st.walk = r.walk; if (go || r.walk > .05) st.t = r.walkT; }
         st.aim = false; st.hold = d.weapons.length > 0; st.fire = s.t - (e.lastFire ?? -9) < .7; if (d.unfold) st.unf = e.unf || 0; if (p.ud.recoil) { const q = s.t - (e.lastFire ?? -9); st.rec = q < .12 ? q / .12 : q < 2.6 ? (1 - (q - .12) / 2.48) ** 2 : 0; }
         if (d.armed && d.turreted && p.tur.length) {
           const T0 = p.tur[0]; r.tp += ((e.aimed ? e.tp : T0.elev || 0) - r.tp) * Math.min(1, dt * (e.aimed ? 9 : 1.5)); st.aim = true; st.tr = r.trS ?? e.tr; st.tp = r.tp; st.idle = false;
@@ -202,7 +204,7 @@ export class View {
       // team / selection rings
       if (nr + nrL < this.maxRing && np + npL < this.maxRing && (d.kind === 'unit' ? k >= 1 && !(e.leave && !e.leave.out) : this.selected.has(e.id)) && scr.on) {
         const sel = this.selected.has(e.id), rr = Math.max(2.5, p.r * r.zm * (d.kind === 'building' ? 1.15 : .75)) * (sel ? 1.1 : 1);
-        const gy = d.air ? s.surf(e.x, e.z) + .4 : d.domain === 'sub' || e.layer === 'sub' ? .3 : Math.max(e.y, d.domain === 'sea' ? 0 : -999) + .35;
+        const gy = d.air ? s.surf(e.x, e.z) + .4 : e.layer === 'sub' ? (r.keel = this.keel(e, Pv.y, p, ps)) : d.domain === 'sub' ? .3 : Math.max(e.y, d.domain === 'sea' ? 0 : -999) + .35;
         const half = d.kind === 'unit' && p.r > 6 ? Math.min(rr, Math.max(rr * .34, Math.max(Math.abs(p.box.min.x), p.box.max.x) * p.s * r.zm * 1.25 + .8)) : rr; // a long hull gets an oval ring
         const land = d.kind === 'unit' && !d.air && !d.sea && e.layer !== 'sub'; let rp = pitch, rl = roll, ry = gy; if (land && p.legs && e.pitch === undefined) { const g0 = s.surf(e.x + Math.sin(r.ry) * rr, e.z + Math.cos(r.ry) * rr), g1 = s.surf(e.x - Math.sin(r.ry) * rr, e.z - Math.cos(r.ry) * rr), g2 = s.surf(e.x + Math.cos(r.ry) * half, e.z - Math.sin(r.ry) * half), g3 = s.surf(e.x - Math.cos(r.ry) * half, e.z + Math.sin(r.ry) * half); rp = -Math.atan2(g0 - g1, 2 * rr); rl = Math.atan2(g2 - g3, 2 * half); ry = Math.max(gy, (g0 + g1) / 2 + .35, (g2 + g3) / 2 + .35); }
         E.set(land ? rp : 0, r.ry, land ? rl : 0); Ms.compose(tmpV.set(Pv.x, ry, Pv.z), Q.setFromEuler(E), S.set(half * (sel ? 1 : 1.5), 1, rr * (sel ? 1 : 1.4))); // both lie on the slope
@@ -311,7 +313,10 @@ export class View {
     this.fogTex.needsUpdate = true;
   }
   // ---------- 2D overlay: health bars, blips, drag box, waypoints ----------
+  // under the hull of something submerged, but not in the sea floor: its circle and its order line lie there
+  keel(e, y, p, ps) { return Math.max(this.sim.ground(e.x, e.z) + .35, e.def.domain === 'amphib' ? -1e9 : y + p.box.min.y * ps - .5); }
   drawOverlay(ui) {
+    this.lines ||= new GroundLines(this.scene, (x, z) => this.sim.surf(x, z)); this.lines.begin(); let busy = 0; for (const id of this.selected) if (this.sim.ents.get(id)?.orders.length) busy++;
     const c = this.ctx, w = this.overlay.width, h = this.overlay.height, s = this.sim; c.clearRect(0, 0, w, h);
     const dpr = this.overlay.width / Math.max(1, this.overlay.clientWidth);
     c.save(); c.scale(1, 1);
@@ -345,9 +350,9 @@ export class View {
       if (sel && e.def.mine) this.label(e.x, e.z, `${e.charges} mines left`, '#9fe6ff', 16);
       if (sel && e.sh !== undefined) this.label(e.x, e.z, e.shDown > 0 ? `Shield restarts in ${Math.ceil(e.shDown)} s` : `Shield ${Math.round(e.sh / e.def.shield.hp * 100)}%`, '#9fe6ff', 18);
       if (sel && e.def.kind === 'unit' && e.orders.length && e.team === this.team) {
-        const marks = []; c.strokeStyle = paint.bright(e.team) + 'b0'; c.lineWidth = 1.5 * dpr; c.setLineDash([5 * dpr, 4 * dpr]); c.beginPath(); c.moveTo(p.gx, p.gy);
-        for (const o of e.orders.slice(0, 40)) { if (o.type === 'assist' || o.type === 'patrol') continue; const tx = o.x ?? s.get(o.target)?.x ?? s.features.get(o.fid)?.x, tz = o.z ?? s.get(o.target)?.z ?? s.features.get(o.fid)?.z; if (tx == null) continue; tmpV.set(tx, Math.max(0, s.ground(tx, tz)), tz).project(this.camera); if (tmpV.z > 1) break; const lx = (tmpV.x * .5 + .5) * w, ly = (-tmpV.y * .5 + .5) * h; c.lineTo(lx, ly); marks.push([lx, ly, o.type]); }
-        c.stroke(); c.setLineDash([]);
+        const marks = [], way = [[e.x, e.z]]; // the line itself lies on the ground, under the units (play_lines.js)
+        for (const o of e.orders.slice(0, 40)) { if (o.type === 'assist' || o.type === 'patrol') continue; const tx = o.x ?? s.get(o.target)?.x ?? s.features.get(o.fid)?.x, tz = o.z ?? s.get(o.target)?.z ?? s.features.get(o.fid)?.z; if (tx == null) continue; way.push([tx, tz]); tmpV.set(tx, Math.max(0, s.ground(tx, tz)), tz).project(this.camera); if (tmpV.z > 1) break; const lx = (tmpV.x * .5 + .5) * w, ly = (-tmpV.y * .5 + .5) * h; const mk = `${lx | 0},${ly | 0}`; if (!told.has(mk)) { told.add(mk); marks.push([lx, ly, o.type]); } }
+        this.lines.add(way, paint.bright(e.team), busy > 6 ? Math.max(.4, .85 / Math.sqrt(busy / 6)) : .8, 1.6 * dpr, true, e.layer === 'sub' ? (q => (x, z) => Math.max(q, s.ground(x, z)))(this.rs.get(e.id)?.keel ?? -4) : null);
         for (const [lx, ly, ty] of marks) { c.fillStyle = ORDC[ty] || '#7dff8a'; if (ty === 'build') c.fillRect(lx - 3.5 * dpr, ly - 3.5 * dpr, 7 * dpr, 7 * dpr); else { c.beginPath(); c.arc(lx, ly, 3 * dpr, 0, 7); c.fill(); } }
       }
     }
@@ -355,7 +360,7 @@ export class View {
     for (const id of this.selected) {
       const e = s.ents.get(id); if (!e?.rally || e.rally.pts || !e.def.factory || e.team !== this.team) continue; const at = (x, z) => tmpV.set(x, Math.max(0, s.ground(x, z)), z).project(this.camera).z < 1 ? [(tmpV.x * .5 + .5) * w, (-tmpV.y * .5 + .5) * h] : null;
       const way = [e, ...(e.rally.via || []), e.rally]; for (let i = 1; i < way.length; i++) { const e = way[i - 1], q = way[i], a = at(e.x, e.z), b = at(q.x, q.z); let A = a, B = b; if (!a && !b) continue; if (!a || !b) { let lo = 0, hi = 1, m = null; for (let n = 0; n < 9; n++) { const u = (lo + hi) / 2, p = a ? at(e.x + (q.x - e.x) * u, e.z + (q.z - e.z) * u) : at(q.x + (e.x - q.x) * u, q.z + (e.z - q.z) * u); if (p) { m = p; lo = u; } else hi = u; } if (a) B = m || a; else A = m || b; } // one end behind the camera
-      for (const [lw, col] of [[3.6, 'rgba(8,10,14,.5)'], [1.8, 'rgba(255,210,74,.85)']]) { c.strokeStyle = col; c.lineWidth = lw * dpr; c.beginPath(); c.moveTo(...A); c.lineTo(...B); c.stroke(); }
+      this.lines.add([[e.x, e.z], [q.x, q.z]], '#141008', .5, 3.8 * dpr, false); this.lines.add([[e.x, e.z], [q.x, q.z]], '#ffd24a', .9, 2 * dpr, false);
       if (b && i < way.length - 1) { c.fillStyle = '#ffd24a'; c.beginPath(); c.arc(...b, 4 * dpr, 0, 7); c.fill(); } else if (b) { const [x, y] = b, u = dpr; c.lineWidth = 1.5 * u; c.strokeStyle = '#141008'; c.fillStyle = '#ffd24a'; c.beginPath(); c.arc(x, y, 3.5 * u, 0, 7); c.fill(); c.stroke(); c.beginPath(); c.moveTo(x, y - 3 * u); c.lineTo(x, y - 20 * u); c.lineTo(x + 12 * u, y - 15.5 * u); c.lineTo(x, y - 11 * u); c.fill(); c.stroke(); } } // a small flag of constant size
     }
     // class badges: above the health bar. Units of one kind that stand or fly close together share one badge with a number, so an
@@ -393,6 +398,7 @@ export class View {
     if (ui?.nodes) for (const n of ui.nodes) this.ring(n.x, n.z, n.free ? 9 : 5, n.free ? '#5fe07a' : 'rgba(255,90,74,.5)', null, n.free ? 2 : 1.2);
     // strategic strikes: target circle and countdown
     for (const q of s.strikes) if (q.doom || q.team === this.team || this.reveal) { const left = Math.max(0, q.hit - s.t); this.ring(q.x, q.z, q.aoe, '#ff3b2a', [12, 8], 2.5); this.ring(q.x, q.z, q.aoe * (left % 1), '#ff3b2a99', null, 1.5); this.label(q.x, q.z, `${q.doom ? 'DOOMSDAY' : 'Missile'} ${Math.ceil(left)} s`, '#ff8a7a'); }
+    if (ui?.sup) { const {e, at} = ui.sup, w = e.def.super; this.ring(e.x, e.z, w.range, '#ffb040', [14, 8], 2.5); if (at) { const far = Math.hypot(at.x - e.x, at.z - e.z) > w.range; this.ring(at.x, at.z, w.width + 3, '#ffdf90', null, 3); this.label(at.x, at.z, far ? `Walks closer first · ${w.energyPerShot.toLocaleString('en-US')} energy` : `Fire · ${w.energyPerShot.toLocaleString('en-US')} energy`, '#ffdf90'); } }
     if (ui?.scan) { this.ring(ui.scan.x, ui.scan.z, ui.scan.r, '#8cdcff', [12, 8], 2.5); this.label(ui.scan.x, ui.scan.z, 'Click to aim the satellite', '#bfeeff'); }
     if (ui?.strike) { this.ring(ui.strike.x, ui.strike.z, ui.strike.aoe, '#ff3b2a', [12, 8], 2.5); this.label(ui.strike.x, ui.strike.z, ui.strike.why || 'Click to launch', '#ff8a7a'); }
     this.sats.draw(this); // tracks, strips and targets of the own satellites
@@ -409,6 +415,7 @@ export class View {
     ui?.hint?.draw(this);
     if (ui?.box) { const b = ui.box; c.strokeStyle = '#7dff8a'; c.lineWidth = 1.5 * dpr; c.fillStyle = 'rgba(125,255,138,.1)'; c.fillRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0); c.strokeRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0); }
     if (ui?.cursorText) { c.font = `${12 * dpr}px Orbitron,system-ui,sans-serif`; c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 3; c.strokeText(ui.cursorText, ui.mx + 14 * dpr, ui.my + 20 * dpr); c.fillText(ui.cursorText, ui.mx + 14 * dpr, ui.my + 20 * dpr); }
+    this.lines.end(this.camera.position.distanceTo(this.focus || this.camera.position), w, h);
     c.restore();
   }
 
@@ -478,6 +485,7 @@ export class View {
   play(ev, near, seen) {
     const s = this.sim, fx = this.fx;
     if (ev.k === 'shot') this.shot(ev, near, seen);
+    else if (ev.k === 'super') this.superBolt(ev, near, seen);
     else if (ev.k === 'incoming') { if (ev.team === this.team) (this.inc ||= []).push({x: ev.x, z: ev.z, r: ev.r, T: ev.T, t1: s.t + ev.T, shot: ev.shot}); }
     else if (ev.k === 'shellcut') {
       if (this.inc) this.inc = this.inc.filter(q => q.shot !== ev.shot); const pr = this.proj.get(ev.shot), src = s.get(ev.src); if (!pr || pr.dead) return; const end = () => { if (pr.dead) return; pr.tick = () => false; this.proj.delete(ev.shot); fx.explode(pr.p.clone(), 1.6, {air: true}); };
@@ -508,6 +516,15 @@ export class View {
       else if (s.get(ev.id) == null && ev.domain && ev.domain.includes('building') && fx.buildingDestroy) fx.buildingDestroy(p, ev.size);
       else if (ev.size > 10 && fx.unitWreck) fx.unitWreck(p, sc * .8, {dur: 8}); else fx.explode(p.setY(p.y + 1), sc);
     } else if (ev.k === 'bigboom') { if (near(ev)) { const p = new V3(ev.x, ev.y + 2, ev.z); fx.areaBlast(p, ev.aoe * .8, Math.min(8, ev.aoe / 18)); } }
+  }
+  // the commander's super attack: a white-hot ball that runs along the ground and leaves a burning furrow; under water its light and steam break the surface
+  superBolt(ev, near, seen) {
+    if (!near(ev) || !(ev.team === this.team || seen(ev.x, ev.z) || seen(ev.x + ev.dx * ev.R * .5, ev.z + ev.dz * ev.R * .5))) return; const s = this.sim, fx = this.fx, e = s.get(ev.id), f = e?.f || 'a', T = ev.R / ev.v, k = .7 + ev.tier * .45, c = f === 'v' ? [0xfff0c8, 0xff8a28, 0xff4a10] : [0xf2fcff, 0x6cc8ff, 0x2a7cff], at = d => { const x = ev.x + ev.dx * d, z = ev.z + ev.dz * d, g = s.ground(x, z); return new V3(x, Math.max(g, g < -2 ? .2 : g) + 1.6 * k, z); };
+    fx.setSide?.(f); const m = e ? this.muzzle(e, e.def.superI) : at(4); fx.flash(m, 3 * k, 9 * k, 1, .22, c[0], 9); fx.light(m, 60 * k, c[1], 90, .5); fx.addShake(m, .5 * k); fx.snd?.plasma?.({p: m}); fx.snd?.rail?.({p: m}); let last = 0, lit = 0;
+    fx.emit(T, q => { const d = Math.min(ev.R, q * ev.R), p = at(Math.max(3, d)); for (let i = 0; i < 6; i++) { const b = at(Math.max(2, d - i * 3.2 * k)), z = 1 - i / 7; fx.glow(b.x, b.y, b.z, 9 * k * z, i ? c[2] : c[1], .75 * z); } fx.glow(p.x, p.y, p.z, 6.5 * k, c[0], 1); fx.glow(p.x, p.y + .5, p.z, 17 * k, c[1], .35);
+      while (last < d) { last += 5; const g = at(last), wet = s.ground(g.x, g.z) < -1; if (wet) { if (last % 10 === 0) fx.splash(g.clone().setY(0), .7 * k, false); } else { g.y = s.ground(g.x, g.z); fx.scorch(g, .9 * k, 14, 1); fx.sparks(g, 5, null, {speed: 16}); if (last % 15 === 0) fx.explode(g.clone().setY(g.y + 1), .55 * k); } }
+      if (d - lit > 18) { lit = d; fx.light(p, 34 * k, c[1], 60, .3); } });
+    fx.after(T, () => { const p = at(ev.R); s.ground(p.x, p.z) < -1 ? fx.splash(p.setY(0), 1.6 * k) : fx.explode(p, 1.1 * k); });
   }
   // a ship, submarine, floating building or aircraft that came down at sea starts to sink
   sink(ev, sc) {

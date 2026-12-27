@@ -1,0 +1,17 @@
+{
+  "name": "strategic-destruction-server",
+  "version": "1.0.0",
+  "description": "Multiplayer server for Strategic Destruction",
+  "private": true,
+  "type": "module",
+  "main": "server.mjs",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "ws": "8.23.4"
+  }
+}

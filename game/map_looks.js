@@ -29,7 +29,7 @@ frostspine: { // high mountains: snow-laden firs, rime on the meadows, frozen po
   veg: {0: [{k: 'frostfir', w: 3}, {k: 'spruce', w: 2, c: [0x2f6a54, 0x3a7a60]}], 1: 'frostfir', 4: [{k: 'boulder', w: 1}, {k: 'icespikes', w: 1, c: [0xffffff, 0xd8f0ff], s: .8}]},
   add: [{t: 'icespikes', n: 130, h: [2, 60], sl: .35, c: [0xffffff, 0xcdeaff], sc: [.5, 1]}, {t: 'snowbank', n: 420, h: [1, 70], sl: .3, sc: [.7, 1.6]}],
   pal: {grass1: 0xa9c6b4, grass2: 0x86aa98, dirt: 0x9a9890, sand: 0xc4ccd0}, shade: {snowLine: 24},
-  ground: {k: 'frost', a: 0xf2f9ff, b: 0xaedcf0, c: 0xb8cfe6, p: [.95, 1, 1, 0]},
+  ground: {k: 'frost', a: 0xf2f9ff, b: 0xaedcf0, c: 0xb8cfe6, p: [.5, .8, 1, 0]},
   sky: {top: 0x4a90d8, horizon: 0xe4f0fa, sunCol: 0xfff0e0, hemiSky: 0xe4f0ff}, wsize: .75,
   fx: [blowing(0xffffff), {t: 'mist', c: 0xeaf4ff, n: 16, w: 70, l: 90, y: 7, sp: 4, op: .2}, {t: 'birds', c: 0x2e3440, c2: 0x20242c, n: 5, flocks: 2, size: 1.8, y: 44, when: 'day'}]},
 verdant_maw: { // rainforest: kapok giants with buttress roots and lianas over dense lower wood, broad leaves, moss, mist and light shafts
@@ -197,10 +197,14 @@ drowned_foundry: { // sunken steelworks: chimneys, ladles of molten metal, old g
   veg: works([{k: 'stack', w: 2, c: [0x9a7a68, 0x8a6a5a]}, {k: 'crane', w: 1, c: [0xb87a40]}], [{k: 'ladle', w: 1, c: [0x8a6a54, 0x7a6458]}], [{k: 'gear', w: 1, c: [0xa87a50, 0x8a6a4a]}, {k: 'girders', w: 1, c: [0x9a6a4a]}, {k: 'pipes', w: 1, c: [0x9a7050]}]),
   add: [{t: 'stack', n: 14, sl: .05, c: [0x9a7a68], sc: [1, 1.4]}, {t: 'gear', n: 36, sl: .05, c: [0xa87a50, 0x8a6a4a], sc: [.9, 1.5]}],
   ground: {k: 'steel', a: 0xff8a30, b: 0x8a4e30, c: 0x3e3834, p: [1, 1.2, 54, .9]}, fx: [{t: 'smoke', c: 0x7a6a62, h: 28, size: 2.4, op: .5}, {t: 'motes', glow: true, c: 0xff8a2a, c2: 0xffc86a, n: 90, size: .5, y: 1, dy: 9}, {t: 'mist', c: 0xf0c098, n: 16, w: 80, l: 120, y: 8, sp: 3, op: .18}]},
+seven_anvils: { // forge islands: ladles, cranes and rivet heads in warm copper on blue steel, gulls and light haze
+  veg: works([{k: 'crane', w: 1, c: [0xc87848, 0xa86a50]}, {k: 'stack', w: 1, c: [0x7a8094]}], [{k: 'ladle', w: 2, c: [0x8a6450, 0x6a7084]}, {k: 'tank', w: 1, c: [0xc87848]}], [{k: 'rivethead', w: 2, c: [0x8a90a4, 0xc08458]}, {k: 'bollard', w: 1, c: [0x5a6278, 0xc87848]}]),
+  add: [{t: 'bollard', n: 70, sl: .05, c: [0x5a6278, 0xc87848], sc: [.9, 1.3]}, {t: 'rivethead', n: 70, sl: .05, c: [0x8a90a4, 0xc08458], sc: [.9, 1.4]}],
+  ground: {k: 'steel', a: 0xffb070, b: 0x5e6684, c: 0x94644c, p: [0, .9, 60, 0]}, fx: [gulls({flocks: 4}), {t: 'mist', c: 0xe8e4ec, n: 14, w: 80, l: 130, y: 6, sp: 2, op: .16}, {t: 'smoke', c: 0xd8d4da, h: 18}]},
 hammerfall: { // old battlefield: unexploded shells, twisted girders, soot
   veg: works([{k: 'girders', w: 2, c: [0x8a6a58, 0x6e6058], s: 1.2}, {k: 'pylon', w: 1}], [{k: 'dudshell', w: 1, c: [0xa8a070, 0x8a8a80], s: 1.25}], [{k: 'scrap', w: 1}, {k: 'girders', w: 1, c: [0x7a6a60]}, {k: 'dudshell', w: 1, c: [0xa8a070]}]),
   add: [{t: 'dudshell', n: 80, sl: .3, c: [0xa8a070, 0x8a8a80, 0xb08a5a], sc: [.8, 1.7]}, {t: 'girders', n: 90, sl: .3, c: [0x8a6a58, 0x6e6058], sc: [.8, 1.4]}],
-  ground: {k: 'steel', a: 0xff8a4a, b: 0x3c3632, c: 0x8a5a3e, p: [.25, 1.3, 90, 0]}, fx: [{t: 'devils', c: 0xb8a088, n: 2}, windy(0xd8c0a4, {op: .28}), {t: 'birds', c: 0x2a2624, c2: 0x1a1816, n: 6, flocks: 2, size: 1.7, y: 34, when: 'day'}]},
+  shade: {soft: 1}, ground: {k: 'steel', a: 0xff8a4a, b: 0x3c3632, c: 0x8a5a3e, p: [0, 1.3, 90, 0]}, fx: [{t: 'devils', c: 0xb8a088, n: 2}, windy(0xd8c0a4, {op: .28}), {t: 'birds', c: 0x2a2624, c2: 0x1a1816, n: 6, flocks: 2, size: 1.7, y: 34, when: 'day'}]},
 stairworks: { // ceremonial steel mountain: rows of white light pillars
   mark: {0: {k: 'lightpillar', s: 1.7, c: [0xfff0b8]}},
   veg: works([{k: 'lightpillar', w: 1, c: [0xfff0b8, 0xffe08a]}], [{k: 'hatch', w: 1, c: [0xe8d088]}, {k: 'tank', w: 1, c: [0xe8d088]}], [{k: 'lightpillar', w: 1, c: [0xfff0b8], s: .7}, {k: 'rivethead', w: 1, c: [0xd8b860]}]),

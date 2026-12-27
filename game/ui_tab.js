@@ -6,10 +6,10 @@ import {STYLES, createHUD, FACTIONS, DEFAULT_ORDERS} from './hud.js';
 export const kind = 'html';
 
 const BUILD_IDS = {
-  eco: ['metal_extractor', 'metal_maker', 'solar_tracker', 'wind_turbine', 'tidal_generator', 'energy_storage', 'metal_storage', 'adv_metal_extractor', 'adv_metal_maker', 'adv_solar', 'adv_wind_turbine', 'geothermal_plant', 'fusion_reactor', 'adv_energy_storage', 'adv_metal_storage', 'apex_extractor', 'adv_fusion', 'apex_reactor'],
+  eco: ['metal_extractor', 'metal_maker', 'solar_tracker', 'wind_turbine', 'tidal_generator', 'energy_storage', 'metal_storage', 'adv_metal_extractor', 'adv_metal_maker', 'adv_solar', 'adv_wind_turbine', 'geothermal_plant', 'fusion_reactor', 'adv_energy_storage', 'adv_metal_storage', 'apex_extractor', 'sea_extractor', 'adv_sea_extractor', 'apex_sea_extractor', 'solar_tower', 'giant_wind_turbine', 'grand_energy_storage', 'apex_energy_storage', 'adv_fusion', 'apex_reactor'],
   fac: ['bot_lab', 'tank_factory', 'airfield', 'sub_yard', 'naval_platform'].flatMap(f => [1, 2, 3, 4].map(t => `${f}_t${t}`)).concat(['seaplane_base_t1', 'seaplane_base_t2', 'seaplane_base_t3']).sort((a, b) => a.slice(-1) - b.slice(-1)),
   def: ['mg_turret', 'gatling_tower', 'cannon_turret', 'missile_turret', 'wall_segment', 'torpedo_launcher', 'depth_cannon', 'naval_mine_field', 'heavy_cannon_turret', 'laser_turret', 'mortar_battery', 'flak_battery', 'coastal_gun', 'heavy_depth_cannon', 'long_cannon', 'lone_howitzer', 'shield_generator', 'anti_missile', 'rail_artillery', 'rapid_howitzer', 'plasma_artillery', 'farreach_cannon', 'missile_silo', 'long_aa', 'apex_turret', 'continental_cannon', 'highspan_cannon', 'worldspan_cannon', 'cataclysm_cannon', 'doomsday_silo'],
-  sen: ['air_pad', 'radar_tower', 'coastal_sonar', 'sonar_station', 'sonar_buoy', 'advanced_radar', 'advanced_sonar', 'radar_jammer', 'long_range_radar', 'deep_sonar_array', 'satellite_uplink', 'orbital_network']
+  sen: ['air_pad', 'radar_tower', 'coastal_sonar', 'sonar_station', 'sonar_buoy', 'advanced_radar', 'advanced_sonar', 'radar_jammer', 'long_range_radar', 'deep_sonar_array', 'orbital_network']
 };
 // fallback numbers if economy.js is missing an id
 const FALL = {T: {1: [80, 900, 20], 2: [600, 9000, 90], 3: [4000, 60000, 400], 4: [24000, 400000, 1500]}};

@@ -124,13 +124,13 @@ export function lander(s, e, dt) {
   }
   const wish = !e.bomb && !(e.runOut > 0 && !ask) && s.t > (e.landT || 0) && (ask ? !g : !o && !g && !e.stay && !e.work && e.idleT > IDLE && !hit && !threat(s, e));
   if (!wish) { if (e.dock) e.dock = null; return false; } if (ask) e.runOut = 0;
-  if (!e.dock) { if (s.t < (e.dockQ || 0) || s.searchT === s.t) return false; s.searchT = s.t; e.dock = choose(s, e, ask); e.apT = 0; if (!e.dock) { e.dockQ = s.t + 3 + s.rnd(); if (o?.type === 'land') { e.orders.shift(); if (s.human(e.team)) s.msg(e.team, `${d.label}: no room to land there`, 'warn'); } return false; } }
+  if (!e.dock) { if (s.t < (e.dockQ || 0) || s.searchT === s.t) return false; s.searchT = s.t; e.dock = choose(s, e, ask); e.apT = e.apN = 0; if (!e.dock) { e.dockQ = s.t + 3 + s.rnd(); if (o?.type === 'land') { e.orders.shift(); if (s.human(e.team)) s.msg(e.team, `${d.label}: no room to land there`, 'warn'); } return false; } }
   if (!place(s, e.dock)) { e.dock = null; return false; }
   // the approach: height follows the distance; hovering ones settle straight down
-  const D = e.dock, H = Math.hypot(D.x - e.x, D.z - e.z), cap = hov ? 2.5 : Math.max(8, d.size * .5), host = D.host && s.get(D.host), v0 = host?.speedNow || 0; e.apT = (e.apT || 0) + dt; const still = hov || e.apT > 30 + Math.max(0, H - 150) / d.speed;
+  const D = e.dock, H = Math.hypot(D.x - e.x, D.z - e.z), cap = hov ? 2.5 : Math.max(8, d.size * .5), host = D.host && s.get(D.host), v0 = host?.speedNow || 0; e.apT = (e.apT || 0) + dt; e.apN = H < d.size + 30 || e.apN > 5 ? (e.apN || 0) + dt : 0; const still = hov || e.apN > 5 || e.apT > 30 + Math.max(0, H - 150) / d.speed; // never circles low round a place that it cannot turn in to
   const u = still ? clamp((H - 3) / (d.size + 14), 0, 1) : clamp((H - cap) / (d.alt * 2.4 + d.size), 0, 1), sp = still ? Math.min(d.speed, v0 + H * .9) * (Math.abs(wrap(Math.atan2(D.x - e.x, D.z - e.z) - e.yaw)) > .5 && H > 3 ? .12 : 1) : Math.max(v0 + 5, d.speed * (.32 + .68 * u)); steer(s, e, D.x, D.z, sp, d.speed * (hov ? .8 : .45), d.turn * (hov ? 1.5 : 1.8 - .8 * u), dt);
   const sn = Math.sin(e.yaw), cs = Math.cos(e.yaw), on = s.surf(e.x, e.z), far = clamp((H - cap) / 30, 0, 1); let top = on; for (const k of [.4, .8, 1.3]) { const q = Math.min(H, d.speed * k); top = Math.max(top, s.surf(e.x + sn * q, e.z + cs * q)); } const roof = H > cap + 22 ? s.roofAhead(e) : -1e9;
-  const want = Math.max(D.y + u * d.alt, top + (d.size * .15 + 5) * far, roof + d.size * .2 + 4); e.vy = clamp((e.vy || 0) + ((want - e.y) * 2.4 - (e.vy || 0) * 2.7) * dt, H < cap ? -6 : -14, 24); e.y = Math.max(e.y + e.vy * dt, Math.min(e.y + 30 * dt, on + far * (d.size * .15 + 1)), D.k === 'host' && H < 25 ? D.y : -1);
+  const want = Math.max(D.y + u * d.alt, top + (d.size * .15 + 5) * far, roof + d.size * .2 + 4); e.vy = clamp((e.vy || 0) + ((want - e.y) * 2.4 - (e.vy || 0) * 2.7) * dt, H < cap ? -6 : -14, 24); e.y = Math.max(e.y + e.vy * dt, Math.min(e.y + 60 * dt, on + far * (d.size * .15 + 1)), D.k === 'host' && H < 25 ? D.y : -1);
   if (H < cap && e.y - D.y < 1.2) { e.down = 1; e.vy = 0; e.slideO = [e.x - D.x, e.y - D.y, e.z - D.z]; D.sea = host?.def.kind === 'unit'; e.landed = o || true; e.landedT = s.t; s.emit({k: 'land', id: e.id, x: e.x, y: D.y, z: e.z}); e.hold = [D.x, D.z]; }
   return done(s, e, dt);
 }

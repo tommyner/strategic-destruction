@@ -21,7 +21,11 @@ class G:
         s.p.set_default_timeout(400000)
         s.p.on('console',lambda m:m.type in('error','warning') and '404' not in m.text and 'GPU stall' not in m.text and 'GL Driver' not in m.text and s.errs.append(m.type+': '+m.text[:300]));s.p.on('pageerror',lambda e:s.errs.append('PAGE '+str(e)[:400]))
     def open(s): s.p.goto(f'http://127.0.0.1:{s.port}/index.html#play');s.p.click('[data-go=setup]',timeout=400000);s.ev(HELP)
-    def pick(s,k,v): s.p.click(f'.pl-opt[data-k={k}][data-v="{v}"]')
+    def pick(s,k,v):
+        set_=k in('hud','gfx') # these live on the settings page of the menu
+        if set_: s.p.click('[data-go=main]');s.p.click('[data-go=settings]')
+        s.p.click(f'.pl-opt[data-k={k}][data-v="{v}"]')
+        if set_: s.p.click('[data-go=main]');s.p.click('[data-go=setup]')
     def start(s,**o):
         for k,v in o.items(): s.pick(k,v)
         s.p.click('.pl-start');s.p.wait_for_function("document.body.classList.contains('play-full')",timeout=400000);s.w(2000)

@@ -310,7 +310,7 @@ export function createHUD(root, styleId = 'classic', opts = {}) {
     const cols = PAGED[S.style], w = R.build?.querySelector('.bwrap'); if (!cols || !w) return 999; const fs = parseFloat(el.style.fontSize) || 13, gap = fs * .3, h = w.clientHeight - fs * .5 - 1;
     const rows = Math.max(1, Math.floor((h + gap) / (fs * 6.7 + gap))); R.build.style.setProperty('--ch', Math.min(fs * 9.2, Math.floor((h - gap * (rows - 1)) / rows)) + 'px'); return cols * Math.max(1, Math.min(rows, Math.floor(bkeys().length / cols)));
   }
-  function turnPage(d, wrap) { const n = Math.ceil(itemsOf(S.tab).length / (S.per || 999)), p = (S.page[S.tab] || 0) + d; if (n < 2) return; S.page[S.tab] = wrap ? (p + n) % n : Math.max(0, Math.min(n - 1, p)); renderBuild(); }
+  function turnPage(d, wrap) { const n = Math.ceil((S.count ?? itemsOf(S.tab).length) / (S.per || 999)), p = (S.page[S.tab] || 0) + d; if (n < 2) return; S.page[S.tab] = wrap ? (p + n) % n : Math.max(0, Math.min(n - 1, p)); renderBuild(); }
   function renderBuild() {
     if (!R.build) return;
     R.build.classList.toggle('mt', !S.build.length);
@@ -321,7 +321,7 @@ export function createHUD(root, styleId = 'classic', opts = {}) {
     });
     const base = itemsOf(S.tab), tiers = [...new Set(base.map(it => it.tier || 1))].sort(), only = tiers.includes(view.tier) ? view.tier : 0, all = sorted(base, S.tab).filter(it => !only || (it.tier || 1) === only), heads = new Set(all.map(it => it.g)).size > 1;
     { const n = R.build.querySelector('.tf'), h = tiers.length < 2 ? '' : `<button data-t="0" aria-pressed="${!only}" title="Show every tier">All</button>${tiers.map(t => `<button data-t="${t}" class="t${t}" aria-pressed="${only === t}" title="Show only tier ${t}">T${t}</button>`).join('')}<button data-by class="by" aria-pressed="${view.by === 'tier'}" title="Sort the list by tier or by kind">${view.by === 'tier' ? 'By tier' : 'By kind'}</button>`; if (n.dataset.h !== h) { n.dataset.h = h; n.innerHTML = h; n.hidden = !h; } }
-    const per = S.per = pageSize(), pages = Math.max(1, Math.ceil(all.length / per)), pg = S.page[S.tab] = Math.min(S.page[S.tab] || 0, pages - 1), items = all.slice(pg * per, pg * per + per);
+    const per = S.per = pageSize(), pages = Math.max(1, Math.ceil(all.length / per)), pg = S.page[S.tab] = Math.min(S.page[S.tab] || 0, pages - 1), items = S.shown = all.slice(pg * per, pg * per + per); S.count = all.length;
     const ks = bkeys(), html = items.map((it, i) => {
       const c = costOf(it.cost);
       const first = heads && it.g !== items[i - 1]?.g; return `${first ? `<div class="bg1"><h4 class="bh">${esc(it.g)}</h4>` : ''}<button class="bi${it.locked ? ' lk' : ''}" data-id="${esc(it.id)}" data-i="${i}" aria-label="${esc(it.label)}, ${fmt(c.m)} metal, ${fmt(c.e)} energy${it.locked ? ' (locked)' : ''}">
@@ -468,10 +468,10 @@ export function createHUD(root, styleId = 'classic', opts = {}) {
     const o = S.orders.find(x => (x.key || '').toUpperCase() === k); if (o) { e.preventDefault(); pickOrder(o.id); } else pressBuild(keyOf(e), e);
   }
   // the build button that carries this key; false when no button has it
-  function pressBuild(k, e) { const i = bkeys().indexOf(k), it = i < 0 || i >= S.per ? null : itemsOf(S.tab)[(S.page[S.tab] || 0) * S.per + i]; if (!it) return false; pickBuild(it.id, e, false); return true; }
+  function pressBuild(k, e) { const i = bkeys().indexOf(k), it = i < 0 || i >= S.per ? null : S.shown?.[i]; /* what the button shows, in the order it is drawn */ if (!it) return false; pickBuild(it.id, e, false); return true; }
   // next page of the build menu, then the next tab; false when there is nothing to turn
   function nextPage(d) {
-    if (!S.build.length) return false; const n = Math.ceil(itemsOf(S.tab).length / (S.per || 999)), p = (S.page[S.tab] || 0) + d; if (p >= 0 && p < n) { S.page[S.tab] = p; renderBuild(); return true; }
+    if (!S.build.length) return false; const n = Math.ceil((S.count ?? itemsOf(S.tab).length) / (S.per || 999)), p = (S.page[S.tab] || 0) + d; if (p >= 0 && p < n) { S.page[S.tab] = p; renderBuild(); return true; }
     const l = TABS.map(t => t[0]).filter(c => itemsOf(c).length), c = l[(l.indexOf(S.tab) + d + l.length) % l.length]; S.tab = c; S.page[c] = d > 0 ? 0 : Math.ceil(itemsOf(c).length / (S.per || 999)) - 1; renderBuild(); return true;
   }
   if (opts.hotkeys) addEventListener('keydown', onKey);

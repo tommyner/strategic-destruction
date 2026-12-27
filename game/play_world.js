@@ -108,7 +108,7 @@ function heightField(geo, S, base) {
         const px = -half + i * step, pz = -half + j * step, q = Math.hypot(Math.max(0, Math.abs(px - x) - hw), Math.max(0, Math.abs(pz - z) - hd)); if (q >= R) continue;
         const k = j * W + i, h = H[k]; let fix = false, low = 1e9; for (const b of near) if (Math.abs(px - b.x) < b.w / 2 + step * .999 * (b.m ?? 1) && Math.abs(pz - b.z) < b.d / 2 + step * .999 * (b.m ?? 1)) { if (b.y != null && q === 0 && !o.soft) low = Math.min(low, b.y); else fix = true; } if (fix) continue;
         let t = Math.max(o.cut && h < .3 ? h : y - q * sl, Math.min(y + q * sl, h)); if (o.cut && q === 0) t = h > .3 ? y : h;
-        t = Math.min(t, low); // ground shared by two pads follows the lower one, so it never rises through a floor (the higher one has a foundation)
+        if (low < 1e9) t = Math.min(t, low, h); // ground shared by two pads follows the lower one, so it never rises through a floor (the higher one has a foundation)
         const e = q / R; if (e > .55) { const f = (e - .55) / .45; t += (h - t) * f * f * (3 - 2 * f); } // cliffs stay cliffs further out
         if (Math.abs(t - h) > .005) { H[k] = t; pos.setY(k, t + base); any = true; }
       }

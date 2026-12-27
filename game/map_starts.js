@@ -6,7 +6,7 @@ import {DEFS_NEW} from './map_new.js';
 
 const DEFS = [...DEFS1, ...DEFS_NEW], RING = .72, CAP = {standard: 6, large: 8, huge: 12};
 // maps whose ground has no more good places than this (found with TEAMS=max tools/mapcheck.mjs)
-const LESS = {'thunderhead@standard': 5, 'gull_cliffs@standard': 5, 'gull_cliffs@large': 5};
+const LESS = {'seven_anvils@standard': 7, 'seven_anvils@large': 7, 'seven_anvils@huge': 7, 'thunderhead@standard': 5, 'gull_cliffs@standard': 5, 'gull_cliffs@large': 5};
 // most teams a map can hold at this size ('standard' | 'large' | 'huge'); its own start places always count
 export function maxTeams(mapId, mapSize) {
   const [id, at] = String(mapId).split('@'), size = CAP[at || mapSize] ? at || mapSize : 'standard', d = DEFS.find(q => q.id === id); if (!d) return 2;

@@ -8,7 +8,7 @@ const T1_BUILD = ['metal_extractor', 'metal_maker', 'solar_tracker', 'wind_turbi
   'bot_lab_t1', 'tank_factory_t1', 'airfield_t1', 'sub_yard_t1', 'naval_platform_t1',
   'mg_turret', 'cannon_turret', 'missile_turret', 'torpedo_launcher', 'radar_tower', 'sonar_station'];
 const T2_BUILD = ['adv_metal_extractor', 'geothermal_plant', 'fusion_reactor', 'heavy_cannon_turret', 'mortar_battery', 'flak_battery', 'long_cannon', 'advanced_radar'];
-const T3_BUILD = ['adv_fusion', 'plasma_artillery', 'missile_silo', 'satellite_uplink'];
+const T3_BUILD = ['adv_fusion', 'plasma_artillery', 'missile_silo'];
 export const BUILD_ALL = [...T1_BUILD, ...T2_BUILD, ...T3_BUILD];
 
 const U = (domain, tier, m, e, buildTime, hp, speed, sight, weapons, x = {}) => ({kind: 'unit', domain, tier, cost: {m, e}, buildTime, hp, speed, sight, weapons, ...x});
@@ -81,7 +81,6 @@ export const FALLBACK = {
   radar_tower: B(1, 55, 600, 1200, 320, 4, {radar: 1100, sight: 220, upkeep: {e: 5}}),
   sonar_station: B(1, 50, 500, 1100, 320, 5, {placement: 'water', sonar: 900, upkeep: {e: 5}}),
   advanced_radar: B(2, 300, 6000, 8000, 950, 8, {radar: 2400, sight: 260, upkeep: {e: 25}}),
-  satellite_uplink: B(3, 4000, 60000, 60000, 4200, 14, {radar: 99999, sonar: 99999, sight: 300, upkeep: {e: 150}}),
 
   metal_extractor: B(1, 50, 520, 1800, 450, 6, {placement: 'node', income: {m: 2}, upkeep: {e: 3}}),
   adv_metal_extractor: B(2, 620, 7000, 14000, 2300, 9, {placement: 'node', income: {m: 8}, upkeep: {e: 25}}),
@@ -235,12 +234,13 @@ export function getDef(id, f = 'a') {
   if (d.sweep) { const q = d.sweep, r = Math.min(300, num(q.radius, 200)); d.sweep = {radius: r, period: num(q.period, 60), width: num(q.width, r * 2), depth: num(q.depth, 240), pass: num(q.pass, 11), gap: num(q.gap, 5), sats: num(q.sats, 1)}; } // orbits: play_orbit.js
   d.wall = id.startsWith('wall'); d.mine = d.weapons.some(w => w.trigger === 'proximity') || id.includes('mine_field');
   d.silo = d.weapons.some(w => w.strategic); d.doomsday = d.weapons.some(w => w.doomsday); d.antiMissile = d.weapons.some(w => w.interceptor);
-  d.air = d.domain === 'air'; d.sea = d.domain === 'sea' || d.domain === 'sub';
+  d.air = d.domain === 'air'; d.sea = d.domain === 'sea' || d.domain === 'sub'; d.wetBuilder = d.builder && (d.sea || d.commander); // who may build in the water
   // the weapon the main turret belongs to (a machine gun listed first does not own a cannon turret)
   d.mainW = 0; if (d.weapons[0]?.type === 'mg') { const k = d.weapons.findIndex(w => /cannon|shell|plasma/.test(w.type)); if (k > 0) d.mainW = k; }
   d.turreted = !(d.domain === 'sub' || (d.air && id !== 'sky_fortress') || d.silo || (id === 'scout_car' && f === 'v'));
+  d.superI = d.weapons.findIndex(w => w.manual); d.super = d.superI >= 0 ? d.weapons[d.superI] : null; // fires only on an order
   d.turretSpeed = Math.max(.8, 3.6 - d.size * .09);
-  const direct = d.weapons.filter(w => !w.strategic && !w.interceptor && w.trigger !== 'proximity');
+  const direct = d.weapons.filter(w => !w.strategic && !w.interceptor && w.trigger !== 'proximity' && !w.manual);
   d.armed = direct.length > 0;
   d.maxRange = direct.reduce((a, w) => Math.max(a, w.range), 0);
   // how close it drives when attacking: main gun range, not the longest anti-air range

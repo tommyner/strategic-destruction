@@ -384,7 +384,7 @@ export default async function create(ctx) {
   }
   rulesEl.addEventListener('input', calc);
   function srcTable() {
-    const rows = [['solar_tracker', '25–100% (sun)', .55], ['adv_solar', '25–100% (sun)', .55], ['wind_turbine', '0–100% (wind, height)', .6], ['adv_wind_turbine', '0–100% (wind, height)', .6], ['tidal_generator', '80–100% (tide)', .9],
+    const rows = [['solar_tracker', '25–100% (sun)', .55], ['adv_solar', '25–100% (sun)', .55], ['solar_tower', '25–100% (sun)', .55], ['wind_turbine', '0–100% (wind, height)', .6], ['adv_wind_turbine', '0–100% (wind, height)', .6], ['giant_wind_turbine', '0–100% (wind, height)', .6], ['tidal_generator', '80–100% (tide)', .9],
       ['geothermal_plant', '100% (vent only)', 1], ['fusion_reactor', '100% anywhere', 1], ['adv_fusion', '100% anywhere', 1], ['apex_reactor', '100% anywhere', 1]];
     let h = '<table class="mul"><tr><th>Source</th><th>Tier</th><th class="n">Peak e/s</th><th>Availability</th><th class="n">Metal</th><th class="n">Build s @300 BP</th><th class="n">Metal per steady e/s</th></tr>';
     for (const [id, av, avg] of rows) { const d = E.DEFS[id]; h += `<tr><td>${chip(id)}</td><td>T${d.tier}</td><td class="n">${fmt(d.income.e)}</td><td>${av}</td><td class="n">${fmt(d.cost.m)}</td><td class="n">${fmt(d.buildTime / 300)}</td><td class="n">${(d.cost.m / (d.income.e * avg)).toFixed(1)}</td></tr>`; }

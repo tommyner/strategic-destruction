@@ -45,6 +45,17 @@ const near = f => abs(f - Math.round(f)); // distance to the next whole number, 
 const S_BRACK = P4(.66), S_STORM = [[-.68, -.62], [.68, .62], [-.68, .62], [.68, -.62]], S_LANTERN = [[-.72, -.6], [.72, .6], [-.74, .5], [.74, -.5], [0, -.76], [0, .76]], S_DEEP = [[-.68, .1], [.68, -.1]], S_SHIVER = [[0, -.72], [0, .72], [-.72, 0], [.72, 0]], S_EMBER = P4(.68);
 
 const S_ANCHOR = [[-.62, -.5], [.62, .5]], S_RAFT = P4(.62), S_FOUND = [[-.68, 0], [.68, 0], [0, -.68], [0, .68]];
+// seven steel islands with straight, uneven outlines, each its own shape: corners round the middle in units of the island's radius, long shore bays are harbours
+const ANVILS = [
+  [.70, -.08, .29, [[-1, -.35], [-.35, -.95], [.5, -.9], [1, -.2], [.55, .1], [.95, .7], [.1, .98], [-.75, .7]]],
+  [-.72, .10, .30, [[-.95, -.7], [.25, -.98], [.95, -.5], [.8, .45], [.3, .55], [.2, 1], [-.65, .9], [-1, .2]]],
+  [.36, .67, .27, [[-.9, -.5], [0, -.95], [.95, -.45], [1, .55], [.35, .5], [-.1, 1], [-.95, .5]]],
+  [-.22, -.74, .28, [[-1, -.1], [-.55, -.85], [.6, -.9], [1.02, .15], [.45, .9], [-.05, .5], [-.7, .85]]],
+  [-.31, .73, .28, [[-.85, -.75], [.7, -.9], [.98, 0], [.6, .85], [-.2, .95], [-.45, .4], [-1, .35]]],
+  [.40, -.65, .27, [[-.95, -.55], [-.2, -.6], [.15, -1], [.95, -.6], [.85, .6], [-.1, .98], [-.9, .5]]],
+  [-.66, -.42, .25, [[-.9, .15], [-.75, -.8], [.35, -.95], [.98, -.2], [.65, .85], [-.35, .95]]]];
+// metres (in units of the radius) into a shape with corners p, negative outside
+const inShape = (x, z, p) => { let d = 9, on = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [ax, az] = p[j], [bx, bz] = p[i], ex = bx - ax, ez = bz - az, t = clamp(((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez), 0, 1); d = min(d, hyp(x - ax - ex * t, z - az - ez * t)); if ((az > z) !== (bz > z) && x < ax + (z - az) / ez * ex) on = !on; } return on ? d : -d; };
 export const DEFS_NEW = [
 // ---------- sea ----------
 {...SEA, id: 'brackwater_ring', name: 'Brackwater Ring', biome: 'Broken atoll', seed: 307, metal: 'nodes',
@@ -178,6 +189,18 @@ export const DEFS_NEW = [
   height: decks({starts: S_FOUND, r0: .33, n: 5, rot: .3, rafts: [[.36, .36, .09, 5], [-.36, -.36, .09, 5], [-.36, .36, .09, 5], [.36, -.36, .09, 5]], sea: (h, u, v) => { const d = max(abs(u), abs(v)), gate = min(abs(u), abs(v)) > .075 ? 1 : 0; return max(h, lerp(-24, -2, sm(.03, .018, abs(d - .27)) * gate), lerp(-24, -11, sm(.17, .15, d))); }}),
   pal: plate(0x93877c, {rock2: 0x4b4744}), water: water({shallow: 0x7fa88c, deep: 0x24424a, foam: 0xfff2dc, depth: 16, wave: .24}), shade: {metalAll: true, rockSlope: .25, lineDark: .3},
   sky: sky({top: 0x54608c, horizon: 0xf0c49a, fogCol: 0xd8b498, fog: [.8, 2.5], sunCol: 0xffd8a0, sunEl: .45, hemiGround: 0x5c5048, clouds: {n: 22, color: 0xf4d8c0, y: .2}}), veg: works(0x70645a, 0xe0803a, .7)},
+{...METAL, id: 'seven_anvils', name: 'Seven Anvils', biome: 'Steel islands, open sea', seed: 547, size: 780, nodes: {perStart: 0, extra: 0, water: true}, seaWar: true,
+  waterInfo: 'Wide open sea with a steel floor', weatherInfo: 'Calm air, strong tide', weather: 'clear',
+  blurb: 'Seven forge islands stand in a loose ring round an open sea, no two cut alike. Ramps lead from every deck down to the sea floor, and all of it, above and below the waves, is metal. Hardly any wind and no steam vents: live from the sun and the tide, and win with ships.',
+  starts: ANVILS.map(a => [a[0], a[1]]), vents: 0, wind: {dir: 1.9, strength: .3}, energy: {solar: 1, wind: .4, tidal: 1.8}, flatR: 92, coreR: 66,
+  height(u, v, N) {
+    const k = N.k, U = u * k, V = v * k, g = Math.pow(k, .4), d0 = hyp(u, v); let h = -19 + N.fbm(U * 1.1, V * 1.1, 3) * 6 - 7 * sm(.5, .15, d0) + 5 * sm(.86, 1, max(abs(u), abs(v))); // deepest in the middle of the ring
+    for (const [x, z, r, p] of ANVILS) { const R = r * g, a = (U - x * k) / R, b = (V - z * k) / R; if (abs(a) > 1.3 || abs(b) > 1.3) continue; const q = inShape(a, b, p) * R; h = lerp(h, 6, sm(-.02, .01, q)); }
+    return h;
+  },
+  marks: [{t: 'lm_beacon', u: -.02, v: .74, r: .9, h: [2, 40], s: 1.4}],
+  pal: plate(0x8b8f98, {rock2: 0x474c58, seabed: 0x4a5866}), water: water({shallow: 0x54a4c0, deep: 0x16365e, foam: 0xf0f6ff, depth: 15, wave: .22}), shade: {metalAll: true, rockSlope: .25, lineDark: .3},
+  sky: sky({top: 0x4668a4, horizon: 0xe6d2c4, fogCol: 0xc6c4cc, fog: [.8, 2.6], sunCol: 0xffecd0, sunEl: .7, hemiGround: 0x50566a, clouds: {n: 16, color: 0xf8ece4, y: .2}}), veg: works(0x6a7080, 0xc87848, .7)},
 {...METAL, id: 'hammerfall', name: 'Hammerfall', biome: 'Cratered plate', seed: 419,
   waterInfo: 'None', weatherInfo: 'Dust', weather: 'clear',
   blurb: 'A dead steel plain, beaten full of craters by old bombardments. Rims give cover and firing positions, bowls hide whole armies. All ground is metal.',

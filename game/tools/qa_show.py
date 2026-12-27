@@ -19,7 +19,7 @@ with game(out,(1200,720)) as g:
     row(['commander_t1','commander_t2','commander_t3','commander_t4','apex_walker','land_dreadnought'],L,120,'giants',34)
     row(['builder_plane','fighter','bomber','light_gunship','radar_plane','strike_fighter','medium_gunship','adv_builder_plane','heavy_bomber','heavy_gunship','stealth_bomber','sky_fortress'],L,190,'air',36)
     row(['mg_turret','cannon_turret','missile_turret','gatling_tower','heavy_cannon_turret','mortar_battery','flak_battery','laser_turret','long_cannon','plasma_artillery','anti_missile','shield_generator'],L,120,'def1',22)
-    row(['missile_silo','rail_artillery','rapid_howitzer','continental_cannon','apex_turret','doomsday_silo','radar_tower','advanced_radar','radar_jammer','satellite_uplink','long_range_radar','orbital_network'],L,170,'def2',32)
+    row(['missile_silo','rail_artillery','rapid_howitzer','continental_cannon','apex_turret','doomsday_silo','radar_tower','advanced_radar','radar_jammer','long_range_radar','orbital_network'],L,170,'def2',32)
     row(['metal_maker','solar_tracker','wind_turbine','energy_storage','metal_storage','adv_metal_maker','adv_solar','adv_wind_turbine','fusion_reactor','adv_fusion','apex_reactor','adv_energy_storage'],L,130,'eco',26)
     if W:
         row(['builder_boat','patrol_boat','destroyer','cruiser','battleship','carrier','flagship'],W,190,'ships',48,cols=4)

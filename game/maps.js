@@ -16,6 +16,7 @@ import {terrainMaterial, waterMaterial, vegU, dayU, sunU, glintU, daylight} from
 import {instanceKit, tiledKit} from './map_veg.js';
 import {MARK} from './map_landmarks.js';
 import {groundReach} from './map_reach.js';
+import {cutRamps, rampMask} from './map_ramps.js';
 import {moreStarts, maxTeams} from './map_starts.js';
 import {buildNodeMarkers} from './map_nodes.js';
 import {buildSurround} from './map_surround.js';
@@ -140,6 +141,9 @@ export function buildMap(id, opts = {}) {
   vents.forEach(v => pad(v, 10, 22)); vents.forEach(v => { v.y = hAt(v.x, v.z); });
   if (nodes.length) { const tri = (x, z) => { const fx = clamp((x + half) / step, 0, N - 1e-4), fz = clamp((z + half) / step, 0, N - 1e-4), i = Math.floor(fx), j = Math.floor(fz), a = fx - i, b = fz - j, k = j * W + i; return a + b <= 1 ? H[k] + (H[k + 1] - H[k]) * a + (H[k + W] - H[k]) * b : H[k + W + 1] + (H[k + W] - H[k + W + 1]) * (1 - a) + (H[k + 1] - H[k + W + 1]) * (1 - b); }; // the match's own ground height
     const r2 = groundReach({steep: .96, hAt: tri, half, level, starts, coast: hasWater && nc.water}); for (let i = nodes.length; i--;) { const n = nodes[i]; if (hAt(n.x, n.z) > level - 1.2 && !r2.at(n.x, n.z)) nodes.splice(i, 1); } } // levelling the ground can cut one off
+  // ways down into the water for hovercraft and amphibious units, where the shore has none (not into lava)
+  const ramps = hasWater && def.water.style !== 'lava' ? cutRamps({H, hAt, level, size: S, starts, metal: !!def.shade?.metalAll, keep: [...starts.map(s => ({x: s.x, z: s.z, r: 54})), ...nodes.map(n => ({x: n.x, z: n.z, r: 13})), ...vents.map(v => ({x: v.x, z: v.z, r: 11}))],
+    visit: (x0, z0, r, fn) => patch(x0, z0, r, k => fn(k, -half + (k % W) * step, -half + ((k / W) | 0) * step))}) : [];
   const metalBase = BASE_METAL[def.metal] ?? .06;
   const metalAt = (x, z) => { let m = metalBase; for (const n of nodes) { const d = Math.hypot(x - n.x, z - n.z); if (d < 8) m = Math.max(m, clamp(n.amount) * sm(8, 3.5, d)); } return +m.toFixed(3); };
 
@@ -154,7 +158,7 @@ export function buildMap(id, opts = {}) {
     return [clamp(lush), 0, def.special ? def.special(u, v, hr, noise) : 0, def.sandMask ? def.sandMask(u, v, hr, noise) : 0];
   };
   const pos = geo.attributes.position, mask = new Float32Array(pos.count * 4);
-  for (let k = 0; k < pos.count; k++) { const h = H[k]; pos.setY(k, h); mask.set(maskAt(-half + (k % W) * step, -half + Math.floor(k / W) * step, h), k * 4); }
+  for (let k = 0; k < pos.count; k++) { const h = H[k]; pos.setY(k, h); mask.set(maskAt(-half + (k % W) * step, -half + Math.floor(k / W) * step, h), k * 4); if (ramps.length) { const q = rampMask(ramps, -half + (k % W) * step, -half + Math.floor(k / W) * step); if (def.shade?.metalAll) mask[k * 4 + 3] = q; else if (q > .1) { mask[k * 4 + 3] = Math.max(mask[k * 4 + 3], q); mask[k * 4 + 2] = -q; } } } // z below 0: gravel way, see map_shaders.js
   for (const n of nodes) patch(n.x, n.z, 12, (k, d) => { mask[k * 4 + 1] = Math.max(mask[k * 4 + 1], sm(11.5, 5, d)); });
   geo.setAttribute('aMask', new THREE.BufferAttribute(mask, 4)); geo.computeVertexNormals();
   // land beyond the border: see map_outside.js. recipeOut is only the plain recipe there; the plants below still draw their random numbers from it
@@ -188,7 +192,7 @@ export function buildMap(id, opts = {}) {
   }
   if (o.surround) { sur = buildSurround({S, N, H, W, K, hAt, heightOut, normalAt, mask: maskAt, tmat, level, hasWater, waterDef: {...def.water, wind: def.wind}, style, field}); root.add(sur.group); }
   // ---------- vegetation ----------
-  const zones = [...starts.map(s => ({x: s.x, z: s.z, big: 78, mid: 46, low: 16})), ...nodes.map(n => ({x: n.x, z: n.z, big: 19, mid: 15.5, low: 12.5})), ...vents.map(v => ({x: v.x, z: v.z, big: 18, mid: 15, low: 12}))];
+  const zones = [...starts.map(s => ({x: s.x, z: s.z, big: 78, mid: 46, low: 16})), ...nodes.map(n => ({x: n.x, z: n.z, big: 19, mid: 15.5, low: 12.5})), ...vents.map(v => ({x: v.x, z: v.z, big: 18, mid: 15, low: 12})), ...ramps.flatMap(r => Array.from({length: Math.ceil((r.b - r.a + 24) / 16)}, (_, i) => ({x: r.x + r.dx * (r.a - 16 + i * 16), z: r.z + r.dz * (r.a - 16 + i * 16), big: r.hw + 8, mid: r.hw + 5, low: r.hw + 1})))];
   // landmarks first: the nearest suitable spot to where the map wants them, kept clear of trees
   const lms = [];
   const more = (def.marks || []).flatMap((m, i) => [m, ...(K >= 2 ? [{...m, u: -m.v, v: m.u, r: .25}] : []), ...(K >= 3 ? [{...m, u: m.v * .9 + .1, v: -m.u * .9 - .1, r: .3}] : [])]);
@@ -334,6 +338,7 @@ export function buildMap(id, opts = {}) {
   const wth = o.weather ? buildWeather(def, S, {height: hAt, snd: o.snd}) : null; if (wth) root.add(wth.group);
   if (o.weather && def.fx?.length) { amb = buildAmbience(def.fx, {hAt, level, hasWater, half, wind: def.wind, emitters}); root.add(amb.group); }
   const sunTint = new THREE.Color(0xffffff).lerp(new THREE.Color(sk.sunCol), .7); sunTint.multiplyScalar(1 / Math.max(sunTint.r, sunTint.g, sunTint.b)); // the day cycle keeps the warmth of this map's sun
+  for (const g of lod) { const q = g.children[0]?.geometry; if (q) { if (!q.boundingBox) q.computeBoundingBox(); const b = q.boundingBox; g.userData.tall = Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z) > 4.5; } }
   const inks = [], shades = [], vegTiles = [];
   for (const grp of [veg, vegOut]) for (const kind of grp.children) for (const tile of (kind.children.length && kind.children[0].isGroup ? kind.children : [kind])) {
     const ls = tile.children.filter(m => m.userData.outline), b = tile.children[0]?.boundingSphere; if (b) vegTiles.push([b, tile]); if (b && ls.length) inks.push([b, ls]); for (const m of tile.children) if (m.castShadow) shades.push(m);
@@ -393,7 +398,7 @@ export function buildMap(id, opts = {}) {
       } if (skyG) skyG.userData.dome.position.copy(inv);
       // small plants and the thin ink lines of trees are skipped where they would be smaller than a pixel
       lodTiles(inv, fog.far); for (const [b, g] of vegTiles) g.visible = b.center.distanceTo(inv) - b.radius < fog.far; // nothing is drawn behind the haze
-      for (const g of lod) { const b = g.children[0]?.boundingSphere; if (b) g.visible = b.center.distanceTo(inv) - b.radius < Q.cover; }
+      for (const g of lod) { const b = g.children[0]?.boundingSphere; if (b) g.visible = b.center.distanceTo(inv) - b.radius < Q.cover * (g.userData.tall ? 2.4 : 1.2); }
       for (const [b, ls] of inks) { const v = b.center.distanceTo(inv) - b.radius < Q.ink; for (const l of ls) l.visible = v; }
       if (skyG) { skyG.userData.mat.uniforms.time.value = t; if (skyG.userData.clouds) for (const c of skyG.userData.clouds) c.rotation.y = t * .004; }
       marks?.update(t); amb?.update(dt, t, focus, cam.d, dayU.value.w, sunU.value);

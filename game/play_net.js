@@ -1,0 +1,157 @@
+// Network client for multiplayer matches: no drawing, no game rules. Runs in the browser and in Node (tests).
+// How it works together with the simulation: see MULTIPLAYER.md and server/README.md. All names and chat lines come from other people: show them with textContent, never as HTML.
+export const PROTOCOL = 1, PORT = 27500, TURN_TICKS = 2, HASH_TICKS = 20;
+export class NetError extends Error { constructor(code, text, more) { super(text); this.name = 'NetError'; this.code = code; Object.assign(this, more); } }
+
+// 'myserver' · '100.64.1.2' · 'myserver.tail1234.ts.net:27500' · '[fd7a::1]:27500' · 'ws://…' · 'wss://…' -> a WebSocket address
+export function parseAddress(s) {
+  const bad = () => { throw new NetError('address', 'That is not a server address. Examples: myserver, 100.64.1.2, myserver.tail1234.ts.net:27500'); };
+  s = String(s ?? '').trim(); if (!s || s.length > 300 || /\s/.test(s)) bad(); const full = /^(wss?|https?):\/\//i.exec(s); if (!full && s.includes('://')) bad();
+  if (!full && /^[0-9a-f:]+$/i.test(s) && s.split(':').length > 2) s = `[${s}]`; let u; try { u = new URL(full ? s.replace(/^http/i, 'ws') : 'ws://' + s); } catch { bad(); }
+  if (!u.hostname || u.username || u.password || (!full && (u.pathname !== '/' || u.search))) bad(); u.hash = '';
+  if (!full && !/:\d+$/.test(s)) u.port = PORT; return u.href;
+}
+// '3v3', '1v3', '2v2v2', 'ffa 5' -> how many players each side has
+export function parseLayout(s) { const f = /^\s*ffa\s*(\d+)\s*$/i.exec(s), l = f ? Array(Math.min(12, +f[1])).fill(1) : String(s).split(/v/i).map(Number); return l.length >= 2 && l.every(n => Number.isInteger(n) && n > 0) && l.reduce((a, b) => a + b, 0) <= 12 ? l : null; }
+// the teams of the simulation, in order: the places that a human or an AI has
+export const matchTeams = settings => settings.slots.map((s, slot) => ({...s, slot})).filter(s => s.kind === 'human' || s.kind === 'ai').map((s, team) => ({...s, team}));
+
+// the simulation of a network match, built the same way on every computer. k: {Sim, DIFFICULTY, startPlaces}. The world must be loaded with {teams: match.teams.length}
+export function matchSim(k, world, {settings: s, teams}) {
+  const at = k.startPlaces(world, teams); return new k.Sim(world, teams.map((t, i) => ({faction: t.faction, name: t.name || `Computer ${i + 1}`, side: t.side, start: at[i], bonus: t.kind === 'ai' ? k.DIFFICULTY[t.difficulty]?.bonus ?? 1 : 1})), {mode: s.mode, seed: s.seed, unitCap: s.unitCap, friendlyFire: s.friendlyFire});
+}
+
+export class Net {
+  #on = new Map(); #ws = null; #WS = null; #url = ''; #opts = {}; #gen = 0; #tries = 0; #retryT = null; #tick = null; #quiet = 0; #out = []; #flushing = false; #sent = []; #seq = 0; #turns = new Map(); #recv = 0; #done = 0; #told = 0; #toldAt = 0; #hashes = []; #loaded = false; #isOut = false; #won; #first = null; #chatN = 0; #downAt = 0;
+  constructor() { this.#reset(); }
+  #reset() { this.state = 'closed'; this.id = null; this.token = null; this.server = ''; this.rooms = []; this.room = null; this.match = null; this.play = null; this.rtt = null; this.players = []; this.name = ''; }
+  // ---------- events ----------
+  on(ev, fn) { let l = this.#on.get(ev); if (!l) this.#on.set(ev, l = new Set()); l.add(fn); return () => l.delete(fn); }
+  off(ev, fn) { this.#on.get(ev)?.delete(fn); }
+  #emit(ev, data) { for (const fn of [...(this.#on.get(ev) || [])]) try { fn(data); } catch (e) { console.error(e); } }
+  // ---------- connection ----------
+  // opts: {name, password, version (of the game), session (net.session of an earlier run, to come back into a match), WebSocket}. Resolves when the server has let us in, rejects with a NetError {code, message}.
+  connect(url, opts = {}) {
+    this.close(); this.#opts = {...opts}; this.#tries = 0; this.token = opts.session?.token || null; this.name = opts.name || '';
+    return new Promise((ok, no) => { try { this.#url = parseAddress(url); this.#WS = opts.WebSocket || globalThis.WebSocket; if (!this.#WS) throw new NetError('websocket', 'This program has no WebSocket'); } catch (e) { no(e); return; } this.#first = {ok, no}; this.#open(); });
+  }
+  get session() { return this.token ? {url: this.#url, token: this.token, id: this.id} : null; } // keep it (it lets anyone take your place) to come back after a restart of the game
+  get online() { return this.state === 'online'; }
+  get isHost() { return !!this.room && this.room.host === this.id; }
+  get slot() { return this.room?.clients.find(c => c.id === this.id)?.slot ?? null; }
+  get speedNow() { return this.play?.speed ?? 1; }
+  get paused() { return !!this.play?.paused; }
+  #set(state, more = {}) { this.state = state; this.#emit('connection', {state, ...more}); }
+  #open() {
+    const gen = ++this.#gen; let ws; this.#set(this.#first ? 'connecting' : 'reconnecting', {attempt: this.#tries}); if (gen !== this.#gen) return;
+    try { ws = new this.#WS(this.#url); } catch { this.#fail(new NetError('address', 'This address cannot be opened from here')); return; }
+    this.#ws = ws; this.#quiet = 0; const mine = () => gen === this.#gen;
+    ws.onopen = () => { if (mine()) ws.send(JSON.stringify({t: 'hello', v: PROTOCOL, version: this.#opts.version, name: this.#opts.name, password: this.#opts.password, resume: this.token || undefined, seed: this.match?.settings.seed, have: this.#recv})); };
+    ws.onmessage = e => { if (mine()) { this.#quiet = 0; let m; try { m = JSON.parse(e.data); } catch { return; } this.#take(m); } };
+    ws.onclose = () => { if (mine()) this.#lost(); }; ws.onerror = () => {};
+    clearInterval(this.#tick); this.#tick = setInterval(() => this.#beat(), 1000); this.#tick.unref?.();
+  }
+  // Counts seconds in which nothing came. It counts its own calls and not the clock, so a long block of the program (loading a map) is not taken for a lost connection.
+  #n = 0;
+  #beat() {
+    if (++this.#quiet > (this.state === 'online' ? 14 : 9)) { this.#drop(); this.#lost(); return; } if (this.state !== 'online') return;
+    if (++this.#n % 2 === 0) this.#raw({t: 'ping', c: performance.now(), rtt: this.rtt ?? undefined}); this.#progress(true);
+  }
+  #drop() { this.#gen++; const ws = this.#ws; this.#ws = null; clearInterval(this.#tick); clearTimeout(this.#retryT); if (ws) { ws.onopen = ws.onmessage = ws.onclose = null; ws.onerror = () => {}; try { ws.close(); } catch { /* was never open */ } } }
+  #lost() {
+    this.#drop(); if (this.#first) { this.#fail(new NetError('unreachable', 'No answer from the server. Is the address right, is the server running, and is Tailscale on?')); return; }
+    this.#downAt ||= performance.now(); if (performance.now() - this.#downAt > 10 * 60e3) { this.#fail(new NetError('unreachable', 'The connection is lost')); return; }
+    const wait = Math.min(5000, 300 * 2 ** this.#tries) * (.75 + Math.random() / 2); this.#tries++; this.#set('reconnecting', {attempt: this.#tries, wait}); this.#retryT = setTimeout(() => this.#open(), wait);
+  }
+  #fail(e) { this.#drop(); const f = this.#first; this.#first = null; this.#set('closed', {code: e.code, text: e.message}); if (f) f.no(e); else this.#emit('error', {code: e.code, text: e.message, fatal: true}); }
+  close() { this.#drop(); const was = this.state !== 'closed', f = this.#first; this.#first = null; this.#endMatch(); this.#sent = []; this.#seq = 0; this.#chatN = 0; this.#downAt = 0; this.#reset(); f?.no(new NetError('closed', 'Closed')); if (was) this.#emit('connection', {state: 'closed', code: 'closed'}); }
+  #raw(m) { if (this.state !== 'online' || this.#ws?.readyState !== 1) return false; this.#ws.send(JSON.stringify(m)); return true; }
+  #endMatch() { this.match = null; this.play = null; this.#turns.clear(); this.#recv = this.#done = this.#told = 0; this.#hashes = []; this.#out = []; this.#loaded = this.#isOut = false; this.#won = undefined; }
+  // ---------- messages from the server ----------
+  #take(m) {
+    if (typeof m === 'number') { this.#turn(m, null); return; } if (Array.isArray(m)) { this.#turn(m[0], m[1]); return; }
+    switch (m.t) {
+      case 'welcome': {
+        this.id = m.id; this.token = m.token; this.name = m.name; this.server = m.server; this.rooms = m.rooms; this.#tries = 0; this.#downAt = 0; const lost = !m.resumed && this.room; if (!m.resumed) { this.#seq = 0; this.#sent = []; } else { if (m.seq > this.#seq) this.#seq = m.seq; this.#ack(m.seq); } this.#set('online', {id: m.id, server: m.server, resumed: m.resumed}); const f = this.#first; this.#first = null;
+        for (const p of this.#sent) this.#ws?.send(p.s); if (lost) { this.room = null; this.#endMatch(); this.#emit('left', {reason: 'gone'}); } this.#emit('rooms', this.rooms); f?.ok(this); if (this.match) { if (this.#loaded) this.#raw({t: 'loaded'}); if (this.#isOut) this.#raw({t: 'out'}); if (this.#won !== undefined) this.#raw({t: 'over', winner: this.#won}); } this.#told = 0; break;
+      }
+      case 'rooms': this.rooms = m.rooms; this.#emit('rooms', m.rooms); break;
+      case 'joined': this.room = m.room; if (this.match && (m.room.phase === 'lobby' || m.room.phase === 'countdown')) this.#endMatch(); this.#emit('joined', m.room); this.#emit('room', m.room); for (const l of m.log) this.#chat(l); break;
+      case 'room': { const was = this.room?.phase; this.room = m.room; if (m.room.phase === 'lobby' && was === 'ended') this.#endMatch(); this.#emit('room', m.room); break; }
+      case 'left': this.room = null; this.#chatN = 0; this.#endMatch(); this.#emit('left', {reason: m.reason}); break;
+      case 'chat': this.#chat(m); break;
+      case 'count': this.#emit('countdown', {seconds: m.s}); break;
+      case 'match': this.#endMatch(); this.match = {settings: m.settings, team: m.team, slot: m.slot, side: m.side, spectator: m.team === null, turn: m.turn, running: m.running, teams: matchTeams(m.settings)}; this.#emit('match', this.match); break;
+      case 'state': { const {t, ...s} = m; this.play = s; this.#emit('state', s); break; }
+      case 'hist': { if (m.from > this.#recv) { this.#drop(); this.#lost(); break; } for (const [n, c] of m.c) if (n >= this.#recv) this.#turns.set(n, c); this.#recv = Math.max(this.#recv, m.to); this.#emit('turns', this.#recv); break; }
+      case 'lat': this.players = m.l.map(([id, rtt, behind]) => ({id, rtt, behind})); this.#emit('latency', {rtt: this.rtt, players: this.players}); break;
+      case 'pong': { const r = performance.now() - m.c; this.rtt = Math.round(this.rtt === null ? r : this.rtt * .7 + r * .3); this.#ack(m.s); break; }
+      case 'desync': this.#emit('desync', {tick: m.tick, ids: m.ids, sure: m.sure, me: m.ids.includes(this.id)}); break;
+      case 'over': this.#emit('over', {winner: m.winner, reason: m.reason, turns: m.turns, seconds: m.seconds}); break;
+      case 'bye': break; // the server stops or restarts: we try to come back
+      case 'error': if (m.fatal) this.#fail(new NetError(m.code, m.text, {need: m.need})); else this.#emit('error', {code: m.code, text: m.text, action: m.re, fatal: false}); break;
+    }
+  }
+  #chat(l) { if (l.n <= this.#chatN) return; this.#chatN = l.n; this.#emit('chat', {from: l.from || null, name: l.name || '', text: l.text, to: l.to, system: !!l.system, at: l.at, me: l.from === this.id}); }
+  #turn(n, c) { if (n < this.#recv) return; if (n > this.#recv) { this.#drop(); this.#lost(); return; } if (c) this.#turns.set(n, c); this.#recv++; this.#emit('turns', this.#recv); }
+  #ack(s) { while (this.#sent.length && this.#sent[0].n <= s) this.#sent.shift(); }
+  // ---------- lobby. What is not allowed comes back as an 'error' event {code, text, action} ----------
+  listRooms() { return this.#raw({t: 'rooms'}); }
+  createRoom({name, settings, options} = {}) { return this.#raw({t: 'create', name, settings, options}); }
+  joinRoom(id, {watch = false} = {}) { return this.#raw({t: 'join', id, watch}); }
+  leaveRoom() { return this.#raw({t: 'leave'}); }
+  chat(text, to = 'all') { return this.#raw({t: 'chat', text, to}); }
+  setMe(set) { return this.#raw({t: 'me', set}); } // {name, faction, side, color, start}
+  takeSlot(i) { return this.#raw({t: 'take', i}); }
+  watch() { return this.#raw({t: 'watch'}); }
+  setReady(on = true) { return this.#raw({t: 'ready', on}); }
+  setSettings(set) { return this.#raw({t: 'set', set}); } // host: {map, mapSize, mode, friendlyFire, unitCap, reveal}
+  setOptions(set) { return this.#raw({t: 'options', set}); } // host: {onLeave: 'ai' | 'resign', leaveLevel, waitLimit, spectators, pauses, pauseLimit}
+  setLayout(l) { const sides = typeof l === 'string' ? parseLayout(l) : l; return !!sides && this.#raw({t: 'layout', sides}); } // host: '2v2', '1v3', 'ffa 4', [2, 2]
+  setSlotCount(n) { return this.#raw({t: 'slots', n}); }
+  setSlot(i, set) { return this.#raw({t: 'slot', i, set}); } // host: {kind: 'ai' | 'open' | 'closed', difficulty, name, faction, side, color, start}
+  movePlayer(id, slot) { return this.#raw({t: 'move', id, slot}); }
+  kick(id) { return this.#raw({t: 'kick', id}); }
+  giveHost(id) { return this.#raw({t: 'host', id}); }
+  start() { return this.#raw({t: 'start'}); }
+  cancelStart() { return this.#raw({t: 'cancel'}); }
+  endMatch() { return this.#raw({t: 'end'}); }
+  backToLobby() { return this.#raw({t: 'lobby'}); }
+  // ---------- match ----------
+  loading(pct) { return this.#raw({t: 'loading', pct: Math.max(0, Math.min(100, Math.round(pct)))}); }
+  loaded() { this.#loaded = true; return this.#raw({t: 'loaded'}); }
+  // a command for the own team. It comes back through take() on every computer at the same tick, so do not run it here
+  send(c) { if (!this.match || this.match.spectator || this.#out.length + this.#sent.length > 5000) return false; this.#out.push(c); if (!this.#flushing) { this.#flushing = true; queueMicrotask(() => { this.#flushing = false; this.#flush(); }); } return true; }
+  #flush() { while (this.#out.length) { const l = []; let size = 0; while (this.#out.length && l.length < 200) { const s = JSON.stringify(this.#out[0]); if (s === undefined || s.length > 88e3) { this.#out.shift(); continue; } if (l.length && size + s.length > 48e3) break; size += s.length; l.push(s); this.#out.shift(); } if (!l.length) return; const n = ++this.#seq, s = `{"t":"c","s":${n},"c":[${l.join()}]}`; this.#sent.push({n, s}); if (this.state === 'online' && this.#ws?.readyState === 1) this.#ws.send(s); } }
+  ready(tick) { return Math.floor(tick / TURN_TICKS) < this.#recv; } // may the step from `tick` to tick + 1 be made?
+  behind(tick) { return Math.max(0, this.#recv * TURN_TICKS - tick); } // steps that are waiting to be made
+  // the commands to run before the step from `tick`: [[team, c], ...]
+  take(tick) { if (tick % TURN_TICKS) return []; const n = tick / TURN_TICKS, c = this.#turns.get(n); if (n >= this.#recv) return []; if (c) this.#turns.delete(n); this.#done = Math.max(this.#done, n + 1); this.#progress(); return c || []; }
+  hash(tick, h) { this.#hashes.push([tick, h >>> 0]); if (this.#hashes.length > 1900) this.#progress(true); }
+  #progress(force = false) { if (!this.match || (this.#done === this.#told && !this.#hashes.length)) return; const now = performance.now(); if (!force && now - this.#toldAt < 400) return; if (this.#raw({t: 'p', n: this.#done, h: this.#hashes.length ? this.#hashes : undefined})) { this.#told = this.#done; this.#toldAt = now; this.#hashes = []; } }
+  // how fast to run: 1 = normal match speed, a little more when steps pile up, far more after a break. Multiply it with speedNow
+  pace(tick) { const b = this.behind(tick) / Math.max(1, this.speedNow); return b > 60 ? 50 : b > 5 ? 1 + (b - 5) * .06 : b < 1.5 ? .92 : 1; }
+  pause(on = !this.paused) { return this.#raw({t: 'pause', on}); }
+  speed(x) { return this.#raw({t: 'speed', x}); }
+  resign() { return this.#raw({t: 'resign'}); }
+  out() { if (this.#isOut) return; this.#isOut = true; this.#raw({t: 'out'}); } // the own team is defeated: nobody waits for us any more
+  over(winner) { if (this.#won !== undefined) return; this.#progress(true); this.#won = winner; this.#raw({t: 'over', winner}); } // winner: side, or -1
+  resync() { return this.#raw({t: 'resync'}); } // after a 'desync' for us: the server sends 'match' and the whole match again
+}
+
+// One step of a network match, the same on every computer: orders, computer players, simulation, hash. Returns false when the next turn has not come yet.
+// ais: array of AI players, sorted by team (it is changed here when a computer player takes over). k: {AI, STEP} from play_ai.js and play_sim.js
+export function stepNet(net, sim, ais, k) {
+  const t = sim.tick; if (sim.over || !net.ready(t)) return false;
+  for (const [team, c] of net.take(t)) {
+    const i = ais.findIndex(a => a.team === team);
+    if (c.k === 'ai') { if (i < 0) { ais.push(new k.AI(sim, team, c.difficulty)); ais.sort((a, b) => a.team - b.team); } }
+    else if (c.k === 'human') { if (i >= 0) ais.splice(i, 1); sim.careful?.delete(team); if (sim.teams[team]) sim.teams[team].cpu = false; }
+    else if (c.k === 'resign') resignTeam(sim, team); else sim.cmd(team, c);
+  }
+  for (const a of ais) a.update(k.STEP); sim.step(k.STEP);
+  if (sim.tick % HASH_TICKS === 0) { const l = sim.sums?.at(-1); net.hash(sim.tick, l && l[0] === sim.tick ? l[1] : sim.stateHash()); }
+  const me = net.match?.team; if (me != null && sim.teams[me] && !sim.teams[me].alive) net.out();
+  if (sim.over) { const w = sim.over.winner; net.over(sim.over.side ?? (w < 0 ? -1 : sim.teams[w]?.side ?? net.match?.teams[w]?.side ?? -1)); } return true;
+}
+function resignTeam(sim, team) { if (typeof sim.resign === 'function') { sim.resign(team); return; } if (!sim.teams[team]?.alive) return; for (const e of [...sim.list]) if (e.alive && e.team === team && (sim.mode !== 'commander' || e.def.commander)) sim.kill(e, false, true); }

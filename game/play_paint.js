@@ -47,10 +47,10 @@ export function apart(first, wish) {
 }
 
 // ---------- shader ----------
-const ROWS = 6, FAC = {a: 4, v: 5}; // rows 0-3: teams of the running match, 4 and 5: the two factions (tabs, portraits, single meshes)
+const TEAMS = 12, ROWS = TEAMS + 2, FAC = {a: TEAMS, v: TEAMS + 1}; // rows 0-11: teams of the running match, the last two: the two factions (tabs, portraits, single meshes)
 const table = Object.fromEntries(SHADES.map(s => [s, {value: Array.from({length: ROWS}, () => new THREE.Color())}]));
 export const PACK = 8; // instanced meshes carry their team in the red channel of the instance colour: red + 8 × row
-export const rowOf = (t, f) => t >= 0 && t < 4 ? t : FAC[f] ?? 4;
+export const rowOf = (t, f) => t >= 0 && t < TEAMS ? t : FAC[f] ?? FAC.a;
 // called from onBeforeCompile in lib.js; m.paintRow is a uniform of this material alone
 export function paintShader(s, m) {
   s.uniforms.uPaint = table[m.userData.paint[0]]; s.uniforms.uPaintRow = m.paintRow;
@@ -66,15 +66,15 @@ export function initPaint(m, role) { m.userData.paint = role; m.paintRow = {valu
 
 // ---------- state ----------
 const HEX = /^#[0-9a-f]{6}$/i, picks = {a: null, v: null, x: null}; // null = default. x: the opponent when both sides play the same faction
-let teams = [], you = 'a', rows = [], fns = new Set(), saveT = 0;
+let teams = [], fixed = null, you = 'a', rows = [], fns = new Set(), saveT = 0;  // fixed: a network match, where the lobby has given every team its colour
 try { const o = JSON.parse(localStorage.getItem('sh-paint') || '{}'); for (const k in picks) if (HEX.test(o?.[k])) picks[k] = o[k].toLowerCase(); } catch (e) { /* no storage */ }
 const pickOf = k => picks[k] || DEFAULTS[k] || pickOf(you), keyOf = i => i > 0 && teams.slice(0, i).includes(teams[i]) ? 'x' : teams[i];
 function apply() {
-  const foe = you === 'a' ? 'v' : 'a', own = fitPaint(pickOf(you)), R = []; R[FAC[you]] = own; R[FAC[foe]] = apart(own, pickOf(foe));
-  for (let i = 0; i < 4; i++) { const k = teams[i] ? keyOf(i) : null; R[i] = !k ? R[4 + (i & 1)] : k === 'x' ? apart(R[FAC[teams[i]]], pickOf('x')) : R[FAC[k]]; }
+  const foe = you === 'a' ? 'v' : 'a', own = fitPaint(fixed ? fixed.own : pickOf(you)), R = []; R[FAC[you]] = own; R[FAC[foe]] = apart(own, pickOf(foe));
+  for (let i = 0; i < TEAMS; i++) { if (fixed?.list[i]) { R[i] = fitPaint(fixed.list[i]); continue; } const k = teams[i] ? keyOf(i) : null; R[i] = !k ? R[TEAMS + (i & 1)] : k === 'x' ? apart(R[FAC[teams[i]]], pickOf('x')) : R[FAC[k]]; }
   rows = R.map(shadesOf); for (const s of SHADES) rows.forEach((q, i) => table[s].value[i].set(q[s]));
 }
-const row = t => rows[typeof t === 'number' ? (t >= 0 && t < 4 ? t : 4) : FAC[t] ?? 4];
+const row = t => rows[typeof t === 'number' ? (t >= 0 && t < TEAMS ? t : FAC.a) : FAC[t] ?? FAC.a];
 function changed(quiet) { apply(); if (quiet) return; for (const f of [...fns]) try { f(); } catch (e) { console.error('paint listener', e); } }
 function save() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem('sh-paint', JSON.stringify(picks)); } catch (e) { /* no storage */ } }, 150); }
 export const paint = {
@@ -85,8 +85,9 @@ export const paint = {
   // key: 'a' | 'v' | 'x', hex or null for the default
   set(k, hex, quiet) { if (!(k in picks) || hex && !HEX.test(hex)) return; picks[k] = hex ? hex.toLowerCase() : null; save(); changed(quiet); },
   // factions of the match by team number and the side of the player, whose own colour is never shifted
-  match(list, own = list[0]) { teams = [...list]; you = own; changed(); },
-  you(f) { if (f === you || !FAC[f]) return; you = f; changed(); },
+  // colours: one hex per team (network match), with the colour of the player's own team, instead of the choices of this player
+  match(list, own = list[0], colours = null, ownHex = null) { teams = [...list]; fixed = colours && {list: colours, own: ownHex || colours[0]}; you = own; changed(); },
+  you(f) { if (f === you && !fixed || !FAC[f]) return; fixed = null; you = f; changed(); },
   onChange(fn) { fns.add(fn); return () => fns.delete(fn); },
   shifted: k => { const f = k === 'x' ? 1 : k; return (k !== you) && row(f).main !== fitPaint(pickOf(k)); },
   picker

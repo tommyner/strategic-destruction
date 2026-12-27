@@ -19,8 +19,9 @@ export function daylight(el, az) {
 export const sunU = {value: new THREE.Vector3(.4, .8, .4)}; // direction to the sun, follows the game's day cycle
 const WDEPTH = 'float wK(float d, float D){ return clamp((1. - exp(-1.7 * max(d, 0.) / D)) / .83, 0., 1.); }'; // depth in metres to 0..1 water colour
 const NOISE = `
-float mh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float mn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+float mh(vec2 p){ vec3 q = fract(p.xyx * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+// smooth noise on a turned and bent lattice, so no patch ever shows the squares underneath
+float mn(vec2 p){ p = vec2(p.x * .84 + p.y * .54, p.y * .84 - p.x * .54); p += .3 * sin(p.yx * vec2(2.1, 1.7) + vec2(1.3, 4.1)); vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(mh(i), mh(i + vec2(1., 0.)), f.x), mix(mh(i + vec2(0., 1.)), mh(i + vec2(1., 1.)), f.x), f.y); }
 `;
 
@@ -34,11 +35,11 @@ export function terrainMaterial(pal, sh) {
     tRock: {value: C(pal.rock)}, tRock2: {value: C(pal.rock2)}, tSnow: {value: C(pal.snow)}, tSea: {value: C(pal.seabed)},
     tMetal: {value: C(pal.metal ?? 0x8a96a4)}, tSpec: {value: C(pal.special ?? 0xff6a1a)},
     tP: {value: new THREE.Vector4(sh.water, sh.sandH, sh.snowLine, sh.rockSlope)},
-    tQ: {value: new THREE.Vector4(sh.metalAll ? 1 : 0, sh.strata ?? .22, sh.glow ?? 0, 0)},
+    tQ: {value: new THREE.Vector4(sh.metalAll ? sh.soft ? 2 : 1 : 0, sh.strata ?? .22, sh.glow ?? 0, 0)},
     tR: {value: new THREE.Vector4(sh.specKind ?? 0, sh.snowAll ? 1 : 0, sh.lineDark ?? .3, sh.detail ?? 1)},
-    tWS: {value: C(sh.wet?.shallow ?? 0)}, tWD: {value: C(sh.wet?.deep ?? 0)}, tW: {value: new THREE.Vector4(sh.wet ? sh.wet.depth ?? 9 : 0, sh.wet?.murk ?? .9, 0, 0)}, uDay: dayU, ...groundUniforms(sh.ground, sh.wind)
+    tWS: {value: C(sh.wet?.shallow ?? 0)}, tWD: {value: C(sh.wet?.deep ?? 0)}, tW: {value: new THREE.Vector4(sh.wet ? sh.wet.depth ?? 9 : 0, sh.wet?.murk ?? .9, 0, 0)}, uDay: dayU, uSun: sunU, ...groundUniforms(sh.ground, sh.wind)
   };
-  m.userData.u = u;
+  m.userData.u = u; if (sh.ground?.k === 'hull') m.defines = {...m.defines, HEX: 1};
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader
@@ -47,27 +48,24 @@ export function terrainMaterial(pal, sh) {
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform vec3 tG1, tG2, tDirt, tSand, tRock, tRock2, tSnow, tSea, tMetal, tSpec;
-uniform vec3 tWS, tWD; uniform vec4 tP, tQ, tR, tW, uDay; varying vec4 vMask; varying vec3 vWP; varying vec3 vWN;
+uniform vec3 tWS, tWD; uniform vec4 tP, tQ, tR, tW, uDay; uniform vec3 uSun; varying vec4 vMask; varying vec3 vWP; varying vec3 vWN;
 ${NOISE}
 ${WDEPTH}
 ${groundHelp(sh.ground)}
 float eL(float f){ float w = fwidth(f) * 1.3 + 1e-4; return 1. - smoothstep(0., w, abs(f - .5)); }
 float S(float x){ return clamp((x - .5) / max(fwidth(x), 1e-4) + .5, 0., 1.); } // edge that stays smooth at every zoom
-vec3 plate(vec2 p, float h, float w, out float ln){
-  vec2 c = p / 9.; vec2 g = abs(fract(c) - .5); float id = mh(floor(c)), aa = w / 9. + .004, far = 1. - smoothstep(1., 3.5, w), m = max(g.x, g.y);
-  ln = smoothstep(.47 - aa, .47 + aa, m) * mix(.35, 1., far);
-  vec3 col = mix(tMetal, tMetal * .9, step(.5, id)); col = mix(col, mix(tMetal, tRock, .3), step(.93, id));
-  float bolt = smoothstep(.4 - aa, .4 + aa, min(g.x, g.y)) * (1. - smoothstep(.44 - aa, .44 + aa, m));
-  col = mix(col, tMetal * 1.2, bolt * far);
-  float st = abs(fract((p.x + p.y) * .09) - .5) * 2.; float strip = smoothstep(.499 - w * .2, .501 + w * .2, st) * (1. - smoothstep(.0, .2, abs(h - tP.x - .8) - 1.4));
-  col = mix(col, vec3(.8, .6, .16), strip * .7);
-  return col;
+// deck of uneven panels: 46 m blocks, pushed sideways row by row and cut three times at uneven places. ln: thin seams, worn away in places
+vec3 plate(vec2 p, float w, out float ln){
+  vec2 b = p / 46.; b.x += mh(vec2(floor(b.y), 3.)); vec2 i = floor(b), f = fract(b), lo = vec2(0.), hi = vec2(1.); float id = mh(i), tn = step(.5, mh(i + 17.));
+  for (int k = 0; k < 3; k++) { float r = mh(vec2(id * 97.3, float(k) + 5.)); bool up = mod(float(k) + tn, 2.) < .5; vec2 c = mix(lo, hi, .3 + .4 * r); if (up) { if (f.x < c.x) hi.x = c.x; else { lo.x = c.x; id += .37; } } else { if (f.y < c.y) hi.y = c.y; else { lo.y = c.y; id += .61; } } id = fract(id * 7.13 + r); }
+  vec2 g = min(f - lo, hi - f); float d = min(g.x, g.y) * 46.; ln = (1. - smoothstep(.1, .14 + w, d)) * clamp(.4 / w, 0., 1.) * (1. - .75 * smoothstep(.42, .62, mn(p * .023 + 70.)));
+  return tMetal * (.95 + .07 * id);
 }
 // steel walls between two decks: upright panels with thin seams, one tone. q: metres along the wall and up
 vec3 steel(vec2 q, float w){
-  vec2 c = q / vec2(6., 4.5), g = .5 - abs(fract(c) - .5), aa = vec2(w) / vec2(6., 4.5) + .004; float far = 1. - smoothstep(.7, 2.2, w);
+  vec2 c = q / vec2(11., 6.5), g = .5 - abs(fract(c) - .5), aa = vec2(w) / vec2(11., 6.5) + .004; float far = 1. - smoothstep(.7, 2.2, w);
   float ln = max(1. - smoothstep(.012, .012 + aa.x, g.x), 1. - smoothstep(.016, .016 + aa.y, g.y));
-  return tRock2 * (.97 + .06 * mh(floor(c) + 9.) * far) * (1. - .28 * ln * far);
+  return tRock2 * (1.08 + .06 * mh(floor(c) + 9.) * far) * (1. - .17 * ln * far);
 }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 float crackK = 0., faceK = 0.; vec3 faceN = vec3(0., 1., 0.), gEm = vec3(0.); // glowing cracks and other light in the ground, reused by the emissive part
@@ -80,43 +78,55 @@ float crackK = 0., faceK = 0.; vec3 faceN = vec3(0., 1., 0.), gEm = vec3(0.); //
 #endif
   float line = 0., wall = 0.; vec3 col, wallC = vec3(0.);
   if (tQ.x > .5) {
-    faceN = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); vec3 fn = faceN * mat3(viewMatrix); float fs = 1. - abs(fn.y), hl = length(nn.xz), ax = hl < .03 ? 1. : smoothstep(.975, .995, max(abs(nn.x), abs(nn.z)) / hl); // ax: walls that follow the grid
+    faceN = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); vec3 fn = faceN * mat3(viewMatrix); float fs = 1. - abs(fn.y), hl = length(nn.xz), ax = tQ.x > 1.5 ? 0. : hl < .03 ? 1. : smoothstep(.975, .995, max(abs(nn.x), abs(nn.z)) / hl); // ax: walls that follow the grid
     wall = smoothstep(tP.w - .015, tP.w + .015, fs) * ax; faceK = max(wall, 1. - smoothstep(.0015, .008, fs)); wall = max(wall, S((slope - tP.w) / .06 + .5) * (1. - ax));
-    wallC = steel(vec2(abs(fn.x) > abs(fn.z) ? p.y : p.x, h), fw);
-    float pl; col = plate(p, h, fw, pl); col *= 1. - pl * .35;
+    if (tQ.x > 1.5) wallC = tRock2 * (.86 + .26 * mn(p * .12 + h * .16) + .12 * n2); else wallC = steel(vec2(abs(fn.x) > abs(fn.z) ? p.y : p.x, h), fw);
+    float pl = 0.;
+#ifdef HEX
+    col = tMetal;
+#else
+    col = plate(p, fw, pl); if (tQ.x > 1.5) pl *= .4 * smoothstep(.45, .6, mn(p * .03 + 11.)); col *= 1. - pl * .24; // battered land: only scraps of the seams are left
+#endif
+    if (vMask.w > .2) { // ramp: darker worn tread plates between two painted edges
+      float m = vMask.w, aw = fwidth(m) + .004, in1 = smoothstep(.5 - aw, .5 + aw, m), wear = smoothstep(.3, .62, mn(p * .11 + 27.) * .6 + n2 * .4);
+      col = mix(col, mix(tMetal * .66, tMetal * .84, wear), in1); pl *= 1. - in1 * .6;
+      col *= 1. - .13 * in1 * smoothstep(.25, .75, abs(fract(h * 1.1) - .5) * 2.) * nearK; // low treads across the way, only up close
+      float ed = in1 * (1. - smoothstep(.565 - aw, .565 + aw, m)); col = mix(col, mix(vec3(.74, .5, .13), tMetal * .8, wear * .55), ed); }
     pl *= 1. - wall;
     float sea = (tP.x - .6 - h) / 1.2 + .5; col = mix(col, tSea * (1. - pl * .3), S(sea)); line += eL(sea);
   } else {
     float lush = clamp(vMask.x + (n1 - .5) * .55, 0., 1.);
-    float fG = (lush - .32) / .12 + .5 + (n2 - .5) * .9;
+    float fG = (lush - .32) / .12 + .5 + (n2 - .5) * 1.7 + (n3 - .5) * .7; // ragged edge, fine tongues of grass
     col = mix(tDirt, tG2, S(fG)); line += eL(fG) * .6;
     float fG1 = (lush - .64) / .1 + .5 + (n2 - .5) * 1.2;
     col = mix(col, tG1, S(fG1)); line += eL(fG1) * .35;
     float fS = max((tP.x + tP.y - h) / 1.1 + .5 + (n2 - .5) * 1.4, (vMask.w - .5) * 3. + .5 + (n2 - .5) * .8);
-    col = mix(col, tSand, S(fS)); line += eL(fS) * .7;
+    col = mix(col, tSand, S(fS)); line = line * (1. - S(fS)) + eL(fS) * .7;
     float fSea = (tP.x - 1.2 - h) / 1.6 + .5 + (n1 - .5) * .8;
     col = mix(col, tSea, S(fSea));
     float fSn = (h - tP.z) / 3. + .5 + (n1 - .5) * 2.4 - slope * 3. + tR.y * 9.;
-    col = mix(col, tSnow, S(fSn)); line += eL(fSn) * .8;
+    col = mix(col, tSnow, S(fSn)); line = line * (1. - S(fSn)) + eL(fSn) * .8;
   }
-  float fR = (slope - tP.w) / .07 + .5 + (n2 - .5) * 1.1;
+  float fR = (slope - tP.w) / .07 + .5 + (n2 - .5) * 1.5 + (tQ.x < .5 ? (mn(p * .07 + 90.) - .5) * 2.6 * (1. - smoothstep(tP.w + .06, tP.w + .16, slope)) + (n3 - .5) * .6 : 0.); // gentle rock breaks up into outcrops, steep walls stay whole
   // rock layers: uneven beds instead of regular stripes
   float bd = mn(vec2(h * tQ.y * 2.1 + n1 * 1.6 + n2 * .35, 4.3)), bw = fwidth(h) * tQ.y * 2.1;
   float bands = smoothstep(.42 - bw, .58 + bw, bd) * .6;
 #ifndef LOWQ
   bands += smoothstep(.7, .85, mn(vec2(h * tQ.y * 5.3 + n1 * 2., 9.1))) * .25 * (1. - smoothstep(.2, .6, bw));
 #endif
+  bands *= mix(.25, 1., smoothstep(tP.w + .02, tP.w + .2, slope)) * (.45 + .55 * smoothstep(.35, .6, mn(p * .05 + h * .06 + 31.))); // on gentle ground and here and there the layers are hidden, no contour lines
   vec3 rc = mix(tRock, tRock2, bands); rc *= .94 + .1 * n2;
-  if (tQ.x < .5) { col = mix(col, rc, S(fR)); line += eL(fR); }
+  if (tQ.x < .5 && fR > 0.) { float rk = abs(mn(p * .11 + h * .07 + 50.) - mn(p * .11 + h * .07 + 81.)); rc *= 1. - .2 * (1. - smoothstep(.008, .02 + fw * .03, rk)) * (1. - smoothstep(.6, 2., fw)); rc *= 1. + .16 * (smoothstep(.45, .55, mn(p * .09 + n2 * .8 + 12.)) - .5); if (tR.y < .5) rc = mix(rc, tG2, smoothstep(.5, .62, mn(p * .13 + 66.) * .7 + n2 * .3) * .5 * (1. - smoothstep(tP.w + .02, tP.w + .14, slope)) * smoothstep(1.5, 3., h - tP.x)); } // clefts, worn faces and moss instead of flat grey
+  if (tQ.x < .5) { col = mix(col, rc, S(fR)); line = line * (1. - S(fR)) + eL(fR); }
   // snow dusting on gentle rock above the snow line
-  if (tQ.x < .5) { float fRs = (h - tP.z - 6.) / 3. + .5 - slope * 2.5 + (n3 - .5) * 1.5; col = mix(col, tSnow, S(fRs) * S(fR)); }
+  if (tQ.x < .5) { float fRs = (h - tP.z - 6.) / 3. + .5 - slope * 2.5 + (n3 - .5) * 1.5; col = mix(col, tSnow, S(fRs) * S(fR)); line *= 1. - .9 * S(fRs + .4); }
   if (tW.x > .5) col = mix(col, tSea, smoothstep(.1, 1.8, tP.x - h) * .85); // everything under water, cliffs too, turns to sea floor
   // metal node patch
   float fM = vMask.y * 1.6 - .3 + (n3 - .5) * .5;
 #ifdef LOWQ
   col = mix(col, tMetal, S(fM)); line += eL(fM);
 #else
-  { float pl; vec3 mc = plate(p, 99., fw, pl); mc = mix(tMetal, mc, .55) * (1. - pl * .22); col = mix(col, mc, S(fM)); line += eL(fM); }
+  { float pl; vec3 mc = plate(p, fw, pl); mc = mix(tMetal, mc, .55) * (1. - pl * .22); col = mix(col, mc, S(fM)); line += eL(fM); }
 #endif
   // special: 1 lava cracks, 2 glowing veins, 3 path/scorch
   float fX = vMask.z + (n2 - .5) * .5;
@@ -124,11 +134,14 @@ float crackK = 0., faceK = 0.; vec3 faceN = vec3(0., 1., 0.), gEm = vec3(0.); //
   if (tR.x > 2.5) { col = mix(col, tSpec, fXs * .85); line += fXl * .5; }
   else if (tR.x > .5) { crackK = fXs * (1. - smoothstep(.016, .026 + fw * .025, cr)); col = mix(col, tSpec, crackK); }
   ${groundCode(sh.ground)}
+  if (vMask.z < -.15 && tQ.x < .5) { // gravel way down to the water, paler than the ground around it, nothing glows on it
+    float k = smoothstep(.34, .5, -vMask.z + (n2 - .5) * .25); gEm *= 1. - k; crackK *= 1. - k; col = mix(col, max(tSand * 1.25 + .03, vec3(.21, .19, .17)) * (.9 + .2 * n3), k * .85); }
   if (wall > 0.) { col = mix(col, wallC, wall); gEm *= 1. - wall; if (tW.x > .5) col = mix(col, tSea, smoothstep(.1, 1.8, tP.x - h) * .85); } // steel walls stay clean
   // damp strip where the water laps, so the shore reads clearly
   float wl = h - tP.x; col *= 1. - .2 * smoothstep(-.6, 0., wl) * (1. - smoothstep(.25, .7 + n2 * .5, wl)) * step(.5, tW.x);
   col *= .95 + .07 * n3 + (n1 - .5) * .08 * tR.w;
-  col *= 1. - clamp(line, 0., 1.) * tR.z;
+  if (tQ.x < .5) col *= 1. + .11 * (smoothstep(.42, .58, mn(p * .075 + n2 * .7 + 140.)) - .5); // brushed tones, so no meadow or beach is one flat colour
+  col *= 1. - clamp(line, 0., 1.) * tR.z * mix(1., .4, smoothstep(.4, 1.6, fw)); // thinner looking ink from far away
   diffuseColor.rgb *= col;
 }`)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (faceK > 0.) normal = normalize(mix(normal, faceN, faceK));')
@@ -142,7 +155,7 @@ totalEmissiveRadiance += tSpec * crackK * tQ.z * (.75 + .25 * sin(tQ.w * 2. + vW
   vec3 wc = mix(tWS, tWD, k) * uDay.rgb; outgoingLight = mix(outgoingLight, wc, smoothstep(0., tW.x * .75, wd) * tW.y); }
 #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'terrain-v6' + (sh.ground?.k ?? '');
+  m.customProgramCacheKey = () => 'terrain-v9' + (sh.ground?.k ?? '');
   return m;
 }
 
@@ -230,7 +243,7 @@ void main(){
 #ifndef LOWQ
     // a few soft crests, running with the wind
     float along = dot(p, uWind) + n1 * 26., across = dot(p, vec2(-uWind.y, uWind.x));
-    float c = mn(vec2(along * .46 - t * .55, across * .1)) * .55 + mn(vec2(along * .09 - t * .2 + 5., across * .035 + 9.)) * .45;
+    float c = mn(vec2(along * .6 - t * .7, across * .09)) * .55 + mn(vec2(along * .09 - t * .2 + 5., across * .035 + 9.)) * .45;
     crest = smoothstep(.71 - rough * .05, .82, c) * (.06 + .09 * rough) * openW * (1. - smoothstep(.5, 1.7, fw)) * (1. - swamp);
     // rivers: faint streaks carried along the course, two overlapping phases so nothing stretches
     if (flow > .01) {

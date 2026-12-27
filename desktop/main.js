@@ -1,4 +1,4 @@
-// Strategic Destruction desktop shell: serves the bundled game files to one window. No network access.
+// Strategic Destruction desktop shell: serves the bundled game files to one window. The only network access is WebSocket (ws:, wss:) to the multiplayer server the player types in.
 const {app, BrowserWindow, Menu, protocol, session} = require('electron'), path = require('path'), fs = require('fs');
 const ROOT = path.join(__dirname, 'site'), TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp'};
 protocol.registerSchemesAsPrivileged([{scheme: 'game', privileges: {standard: true, secure: true, supportFetchAPI: true}}]);
@@ -11,7 +11,7 @@ app.whenReady().then(() => {
     if (!f.startsWith(ROOT + path.sep)) return new Response('', {status: 403});
     try { return new Response(await fs.promises.readFile(f), {headers: {'content-type': TYPES[path.extname(f)] || 'application/octet-stream'}}); } catch { return new Response('', {status: 404}); }
   });
-  session.defaultSession.webRequest.onBeforeRequest((d, cb) => cb({cancel: /^(https?|wss?|ftp):/.test(d.url)}));
+  session.defaultSession.webRequest.onBeforeRequest((d, cb) => cb({cancel: /^(https?|ftp):/.test(d.url)}));
   session.defaultSession.setPermissionRequestHandler((_, p, cb) => cb(p === 'fullscreen' || p === 'pointerLock'));
   Menu.setApplicationMenu(null);
   const w = new BrowserWindow({width: 1600, height: 900, minWidth: 1024, minHeight: 640, show: false, backgroundColor: '#0c1117', title: 'Strategic Destruction', autoHideMenuBar: true, webPreferences: {autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false}});

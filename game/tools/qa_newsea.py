@@ -22,7 +22,7 @@ with game('/tmp/newsea_'+fac,(1280,760)) as g:
     g.ev("window.sb=S.list.find(e=>e.type=='seaplane_base_t1');S.cmd(0,{k:'make',id:sb.id,unit:'float_fighter'});0");g.p.wait_for_function("S.get(sb.prod)?.built>.5",timeout=90000);g.ev("A.camera(sb.x,sb.z,55);0");g.w(600);g.shot('base')
     g.p.wait_for_function("S.list.some(e=>e.type=='float_fighter'&&e.built>=1&&!e.leave)",timeout=120000);ok(True,'seaplane fighter flies')
     # satellite scan with key L and mouse
-    g.ev("""(()=>{const h=S.w.starts[0],r=S.findSpot(0,'satellite_uplink',h.x,h.z,500);window.up=S.spawn(0,'satellite_uplink',r.x,r.z,1);S.level(up);const q=S.w.starts[1];window.en=S.spawn(1,'tank_factory_t1',q.x+50,q.z,1);S.level(en);S.updateVision();A.select([up.id]);A.camera(en.x,en.z,190)})()""");g.w(1500)
+    g.ev("""(()=>{const h=S.w.starts[0],r=S.findSpot(0,'orbital_network',h.x,h.z,500);window.up=S.spawn(0,'orbital_network',r.x,r.z,1);S.level(up);const q=S.w.starts[1];window.en=S.spawn(1,'tank_factory_t1',q.x+50,q.z,1);S.level(en);S.updateVision();A.select([up.id]);A.camera(en.x,en.z,190)})()""");g.w(1500)
     ok(g.ev("document.body.innerText.includes('Satellite scan')"),'scan button shown');g.p.keyboard.press('l');g.w(300);ok(g.ev("I.mode")=='scan','L starts scan mode')
     e=g.ev("[en.x,en.z]");p=g.ev(f"px({e[0]},{e[1]})");m.move(p[0],p[1]);g.w(500);g.shot('aim');m.click(p[0],p[1]);g.w(1600);ok(g.ev("!!up.scanA"),'scan runs');ok(g.ev("S.detect(0,en)")==2,'enemy factory seen');g.shot('scan')
     print(bad or 'ALL OK')

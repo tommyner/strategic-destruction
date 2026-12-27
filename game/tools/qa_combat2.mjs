@@ -7,8 +7,8 @@ if (part.includes('air')) for (const f of F) {
     const d = D.getDef(id, f); if (only && !only.includes(id)) continue; if (!d?.armed || d.kind !== 'unit') continue;
     for (const med of d.sea ? ['sea'] : d.air || d.domain === 'hover' || d.domain === 'amphib' ? ['land', 'sea'] : ['land']) for (const [k, tid] of Object.entries(med === 'sea' ? {ship: 'destroyer', sub: 'attack_sub', air: 'medium_gunship', plane: 'bomber'} : {land: 'heavy_tank', air: 'medium_gunship', plane: 'bomber', building: 'metal_storage'})) for (const ord of ['attack', 'fight', 'guard']) {
       const s = W[med]; for (const e of [...s.list]) s.kill(e, true); s.list = []; s.pending = []; s.features.clear(); s.events = [];
-      const me = s.spawn(0, id, 0, 0, 1), far = d.maxRange * 1.35 + 40, t = s.spawn(1, tid, ord === 'guard' ? Math.min(90, d.fightRange) : far, 0, 1); inert(t); me.layer = s.layerOf(me); t.layer = s.layerOf(t);
-      const layer = t.layer; if (!d.weapons.some(w => !w.stock && s.canHit(w, layer) && s.usable(me, w))) continue;
+      const me = s.spawn(0, id, 0, 0, 1), far = d.maxRange * 1.35 + 40, t = s.spawn(1, tid, ord === 'guard' ? Math.min(90, d.fightRange) : far, 0, 1); inert(t); if (t.def.air) t.stay = true; /* an idle aircraft lands and takes off again: not what is tested here */ me.layer = s.layerOf(me); t.layer = s.layerOf(t);
+      const layer = t.layer; if (!d.weapons.some(w => !w.stock && s.canHit(w, layer) && s.usable(me, w) && !(w.structures && ord !== 'attack' && k !== 'building'))) continue;
       if (ord === 'guard' && d.weapons.every(w => (w.minRange || 0) > hyp(me, t) || !s.canHit(w, layer))) continue;
       let ward = null; if (ord === 'guard') { ward = s.spawn(0, med === 'sea' ? 'builder_boat' : 'builder_vehicle', -20, 25, 1); s.order([me.id], {type: 'guard', target: ward.id}); } else s.order([me.id], ord === 'attack' ? {type: 'attack', target: t.id} : {type: 'fight', x: far * 1.6, z: 0});
       let dmg = 0, first = -1; const t0 = s.t, da = S.Sim.prototype.damage; s.damage = function (e, x, tm, src, ty) { if (e === t && src === me.id) { dmg += x; if (first < 0) first = this.t - t0; } da.call(this, e, 0, tm, src, ty); };
