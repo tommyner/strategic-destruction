@@ -3,13 +3,14 @@
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c])), P = f => new URL('./ui/' + f, import.meta.url).href, DESK = location.protocol === 'game:';
 const CSS = `
 .pl-setup.mn{display:block;padding:0;overflow:auto;background:#120c0a}
-.mn-bg{position:absolute;inset:0;background:center/cover url(${P('bg.jpg')})}.mn[data-at=setup] .mn-bg,.mn[data-at=settings] .mn-bg{background-image:url(${P('dim.jpg')})}
+.mn-bg{position:absolute;inset:0;overflow:hidden;background:center/cover url(${P('bg.jpg')})}.mn[data-at=setup] .mn-bg,.mn[data-at=settings] .mn-bg{background-image:url(${P('dim.jpg')})}
+.mn-sc{position:absolute;width:1920px;height:1080px;transform-origin:0 0}.mn-sc i{position:absolute;width:1922px;height:1082px;left:-1px;top:-1px;background:url(${P('bg.jpg')}) 0 0/100% 100%}.mn-sc i:nth-child(n+2)::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0d0807f2,#0d0807f2 50%,#0d080700)}.mn-sc i:nth-child(n+4)::after{background:#0d080766}
 .mn-st{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:0 0;color:#ffeedd;font-family:Orbitron,system-ui,sans-serif}
 .mn *{box-sizing:border-box}.mn button{font:800 20px/1.15 Orbitron,system-ui,sans-serif;letter-spacing:.04em;color:#ffeedd;background:none;border:0;padding:0;cursor:pointer;margin:0;min-width:0}
 .mn .b,.mn .g,.mn .c{display:grid;place-items:center;text-align:center;border-style:solid;border-color:transparent;text-shadow:0 2px 3px #000d;filter:drop-shadow(0 6px 7px #000a);transition:filter .12s}
 .mn .b{border-width:30px 46px;border-image:url(${P('btn.webp')}) 30 46 fill}.mn .b.hot,.mn .b:hover:not(:disabled){border-image-source:url(${P('hot.webp')});color:#ffb066}
 .mn .g{border-width:46px 64px;border-image:url(${P('big.webp')}) 46 64 fill;font-size:38px;color:#ffb066}
-.mn .c{border-width:18px 24px;border-image:url(${P('chip.webp')}) 20 26 fill;font-size:18px}.mn .c.on{border-image-source:url(${P('chipon.webp')});color:#ffb066}
+.mn .c{border-width:18px 24px;border-image:url(${P('chip.webp')}) 20 26 fill;font-size:18px}.mn .c.on{border-image-source:url(${P('chipon.webp')});color:#ffb066}.mn .c.s.on{border-image-source:url(${P('chip.webp')});color:#ffb84d;filter:brightness(1.25) drop-shadow(0 0 5px #ff9a4acc)}
 .mn .b:hover:not(:disabled),.mn .g:hover:not(:disabled),.mn .c:hover{filter:brightness(1.3) drop-shadow(0 6px 7px #000a)}.mn button:active:not(:disabled){transform:translateY(2px)}
 .mn .b>span,.mn .g>span,.mn .c>span{margin:-26px -36px;display:block}.mn .c>span{margin:-14px -20px}.mn small{display:block;font-weight:600;font-size:14px;letter-spacing:.02em;color:#d0bfb1}
 .mn button:disabled{cursor:default;color:#a08f84}.mn button:focus-visible,.mn input:focus-visible{outline:3px solid #ffd9a8;outline-offset:2px}
@@ -28,7 +29,7 @@ const CSS = `
 .mn .pnt{margin:0;gap:12px;font-size:16px}.mn .pnt legend{font-weight:600;margin-bottom:9px;color:#ffeedd}.mn .pnt legend b{color:#ffeedd}.mn .pnt .sw{gap:9px}.mn .pnt .sw button,.mn .pnt .sw input{width:44px;height:44px}.mn .pnt .sw label{height:44px;min-width:80px;font-size:14px;background:#2a1c15;box-shadow:inset 0 0 0 1px #8a6a52}.mn .pnt .sw button.rs{font-size:14px;width:auto}
 .mn .ld{position:absolute;inset:0;display:grid;place-items:center;background:#0c0705b8;font-size:40px;font-weight:800;color:#ffb066;letter-spacing:.08em}
 body.in-menu header{display:none}body.in-menu #panel{display:none}body.in-menu #view,body.in-menu #overlays,body.in-menu #pages,body.in-menu #load{top:0!important;left:0!important}
-@media (prefers-reduced-motion:no-preference){.mn[data-at=main] .mn-bg::after{content:"";position:absolute;left:52%;top:58%;width:9%;aspect-ratio:1;border-radius:50%;background:radial-gradient(#ff7a2a66,#ff5a1000 65%);animation:mnf 2.3s infinite alternate ease-in-out}@keyframes mnf{0%{opacity:.35}40%{opacity:.9}60%{opacity:.55}100%{opacity:1}}}
+@media (prefers-reduced-motion:no-preference){.mn .mn-sc u{position:absolute;left:52%;top:58%;width:9%;aspect-ratio:1;border-radius:50%;background:radial-gradient(#ff7a2a66,#ff5a1000 65%);animation:mnf 2.3s infinite alternate ease-in-out}@keyframes mnf{0%{opacity:.35}40%{opacity:.9}60%{opacity:.55}100%{opacity:1}}}
 `;
 const EMB = {
   a: '<circle cx="50" cy="50" r="44" fill="none" stroke="#dfe9f6" stroke-width="8"/><path d="M24 72V46a26 26 0 0 1 52 0v26H63V46a13 13 0 0 0-26 0v26z" fill="#dfe9f6"/><circle cx="50" cy="50" r="8" fill="#5fd0ff"/>',
@@ -37,7 +38,7 @@ const EMB = {
 export function menu(el, api) {
   if (!document.getElementById('mn-css')) { const s = document.createElement('style'); s.id = 'mn-css'; s.textContent = CSS; document.head.appendChild(s); }
   const {cfg} = api; let at = 'main', sand = false, kind = 'all', scroll = 0; el.classList.add('mn');
-  const btn = (k, v, t, on, o = '') => `<button class="pl-opt c ${on ? 'on' : ''}" data-k="${k}" data-v="${esc(v)}" aria-pressed="${!!on}" ${o}><span>${t}</span></button>`, pan = (x, y, w, h, t, body) => `<section class="p" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px" aria-label="${t}"><div class="in"><h2>${t}</h2>${body}</div></section>`;
+  const btn = (k, v, t, on, o = '') => `<button class="pl-opt c ${k === 'unitCap' ? 's ' : ''}${on ? 'on' : ''}" data-k="${k}" data-v="${esc(v)}" aria-pressed="${!!on}" ${o}><span>${t}</span></button>`, pan = (x, y, w, h, t, body) => `<section class="p" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px" aria-label="${t}"><div class="in"><h2>${t}</h2>${body}</div></section>`;
   const head = t => `<div class="hd"></div><img src="${P('small.webp')}" alt="Strategic Destruction" style="position:absolute;left:84px;top:36px;width:328px;height:72px"><h1 style="position:absolute;left:560px;top:49px;font-size:36px">${t}</h1><button class="b" data-go="main" style="position:absolute;left:1610px;top:36px;width:236px;height:72px"><span>Back</span></button>`;
   const SHOWN = {main() {
     const B = [['setup', 'Single player', 1], ['net', 'Multiplayer<small>Coming later</small>', 0, 1], ['sandbox', 'Sandbox'], ['look', 'Maps and units'], ['settings', 'Settings'], ['exit', DESK ? 'Exit' : document.fullscreenElement ? 'Leave full screen' : 'Full screen']];
@@ -49,7 +50,7 @@ export function menu(el, api) {
       pan(30, 622, 620, 428, 'Colours', '<div data-paint></div>') +
       pan(664, 140, 1226, 520, 'Map', `<div style="display:grid;grid-template-columns:1fr 470px;gap:20px;flex:1;min-height:0"><div style="display:flex;flex-direction:column;gap:12px;min-height:0"><div class="big" style="${pic(m)}"><div><b>${esc(m.name)}</b><span>${esc(m.biome || '')} · ${esc(api.METALS[m.metal] || m.metal)}. ${esc(m.blurb || '')}</span></div></div>
         <div class="row" style="grid-template-columns:repeat(${Object.keys(api.SIZES).length},1fr);flex:none;height:62px">${Object.entries(api.SIZES).map(([k, q]) => btn('mapSize', k, `${esc(q.label)}<small>${api.sideOf(m, k)} m</small>`, cfg.mapSize === k)).join('')}</div></div>
-        <div style="display:flex;flex-direction:column;gap:10px;min-height:0;margin-top:-44px"><div class="row" style="grid-template-columns:.7fr .9fr .9fr 1.1fr 1fr;gap:5px;flex:none;height:44px">${Object.entries(api.KINDS).map(([k, t]) => `<button class="c ${kind === k ? 'on' : ''}" data-mk="${k}" aria-pressed="${kind === k}" style="font-size:14px"><span>${k === 'sea' ? 'Sea' : k === 'metal' ? 'Metal' : t}</span></button>`).join('')}</div>
+        <div style="display:flex;flex-direction:column;gap:10px;min-height:0;margin-top:-44px"><div class="row" style="grid-template-columns:.7fr .9fr .9fr 1.1fr 1fr;gap:5px;flex:none;height:44px">${Object.entries(api.KINDS).map(([k, t]) => `<button class="c s ${kind === k ? 'on' : ''}" data-mk="${k}" aria-pressed="${kind === k}" style="font-size:14px"><span>${k === 'sea' ? 'Sea' : k === 'metal' ? 'Metal' : t}</span></button>`).join('')}</div>
         <div class="ml">${api.MAPS.filter(x => kind === 'all' || (kind === 'sea' && x.seaWar) || kindOf(x) === kind).map(x => `<button class="pl-opt ${cfg.map === x.id ? 'on' : ''}" data-k="map" data-v="${esc(x.id)}" aria-pressed="${cfg.map === x.id}" style="${pic(x)}"><b>${esc(x.name)}</b></button>`).join('')}</div></div></div>`) +
       pan(664, 672, 600, 272, 'AI difficulty', `<div class="row" style="grid-template-columns:repeat(3,1fr)">${Object.entries(api.DIFFICULTY).map(([k, d]) => btn('difficulty', k, d.label, cfg.difficulty === k)).join('')}</div><p>${esc(D.info)}.${sand ? ' The enemy sleeps until you wake it.' : ''}</p>`) +
       pan(1278, 672, 612, 378, 'Unit limit and goal', `<div class="row" style="grid-template-columns:repeat(5,1fr);flex:none;height:94px;gap:8px 10px">${api.CAPS.map(n => btn('unitCap', n, n, cfg.unitCap === n)).join('')}</div><div class="row" style="grid-template-columns:1fr 1fr;flex:none;height:46px">${Object.keys(api.MODES).map(k => btn('mode', k, k === 'commander' ? 'Commander kill' : 'Last base standing', cfg.mode === k, 'style="font-size:16px"')).join('')}</div>
@@ -61,14 +62,18 @@ export function menu(el, api) {
       pan(970, 140, 920, 330, 'Interface style', `<div class="row" style="grid-template-columns:repeat(${api.STYLES.length},1fr);flex:none;height:66px">${api.STYLES.map(s => btn('hud', s.id, esc(s.name), cfg.hud === s.id)).join('')}</div><p>${esc((api.STYLES.find(s => s.id === cfg.hud) || {}).blurb || '')}</p>`) +
       pan(30, 490, 1860, 420, 'Sound', [['master', 'Overall'], ['effects', 'Battle'], ['units', 'Units and engines'], ['interface', 'Interface'], ['ambience', 'Surroundings']].map(([k, n]) => { const v = api.volume(k); return `<label class="vl">${n}<input type="range" min="0" max="1" step=".05" data-vol="${k}" value="${v}"><span>${Math.round(v * 100)}%</span></label>`; }).join(''));
   }};
-  const fit = () => { const w = el.clientWidth || 1, h = el.clientHeight || 1, k = Math.max(.42, Math.min(w / 1920, h / 1080)), st = el.querySelector('.mn-st'); if (st) { st.style.left = Math.max(0, (w - 1920 * k) / 2) + 'px'; st.style.top = Math.max(0, (h - 1080 * k) / 2) + 'px'; st.style.transform = `scale(${k})`; } };
+  const fit = () => { const w = el.clientWidth || 1, h = el.clientHeight || 1, k = Math.max(.42, Math.min(w / 1920, h / 1080)), ss = el.querySelectorAll('.mn-st,.mn-sc'); for (const st of ss) { st.style.left = Math.max(0, (w - 1920 * k) / 2) + 'px'; st.style.top = Math.max(0, (h - 1080 * k) / 2) + 'px'; st.style.transform = `scale(${k})`; } };
   function draw() {
     const a = document.activeElement, key = el.contains(a) && a.dataset ? ['k', 'v', 'mk', 'c'].filter(q => a.dataset[q] !== undefined).map(q => `[data-${q}="${CSS_esc(a.dataset[q])}"]`).join('') : ''; scroll = el.querySelector('.ml')?.scrollTop ?? scroll;
-    el.dataset.at = at; el.innerHTML = `<div class="mn-bg"></div><div class="mn-st" role="dialog" aria-label="${at === 'main' ? 'Main menu' : at === 'settings' ? 'Settings' : 'Match setup'}">${SHOWN[at]()}</div>`; fit(); const q = el.querySelector('.ml'); if (q) { q.scrollTop = scroll; if (!scroll) q.querySelector('.on')?.scrollIntoView({block: 'nearest'}); }
+    el.dataset.at = at; el.innerHTML = `<div class="mn-bg">${at === 'main' ? '<div class="mn-sc"><i></i><i style="left:-1921px;transform:scaleX(-1)"></i><i style="left:1919px"></i><i style="top:-1081px;transform:scaleY(-1)"></i><i style="top:1079px;transform:scaleY(-1)"></i><u></u></div>' : ''}</div><div class="mn-st" role="dialog" aria-label="${at === 'main' ? 'Main menu' : at === 'settings' ? 'Settings' : 'Match setup'}">${SHOWN[at]()}</div>`; fit(); const q = el.querySelector('.ml'); if (q) { q.scrollTop = scroll; if (!scroll) q.querySelector('.on')?.scrollIntoView({block: 'nearest'}); }
     const p = el.querySelector('[data-paint]'); if (p) api.paintBox(p); if (key) el.querySelector(key)?.focus({preventScroll: true});
   }
   const CSS_esc = s => String(s).replace(/["\\]/g, '\\$&');
-  const go = (n, s = false) => { at = n; sand = s; scroll = 0; draw(); };
+  const go = (n, s = false) => { const was = at; at = n; sand = s; scroll = 0; draw(); el.querySelector(n === 'main' ? `[data-go=${was === 'settings' ? 'settings' : 'setup'}]` : n === 'setup' ? '.pl-start,.pl-sand' : '[data-go=main]')?.focus({preventScroll: true}); }; // keyboard goes on from here
+  const step = (dx, dy) => { // arrow keys: nearest button in that direction
+    const l = [...el.querySelectorAll('button:not(:disabled),input')], a = l.includes(document.activeElement) ? document.activeElement : null; if (!a) { l[0]?.focus(); return; } const c = b => { const q = b.getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; }, [x, y] = c(a); let best = null, m = 1e9;
+    for (const b of l) { const [u, v] = c(b), f = (u - x) * dx + (v - y) * dy, o = Math.abs((u - x) * dy) + Math.abs((v - y) * dx); if (b !== a && f > 4 && o < f * 2 + 30 && f + o * 2 < m) { m = f + o * 2; best = b; } } best?.focus();
+  };
   el.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || b.disabled) return; const g = b.dataset.go;
     if (g === 'setup') go('setup'); else if (g === 'sandbox') go('setup', true); else if (g === 'settings' || g === 'main') go(g); else if (g === 'look') location.hash = 'units';
@@ -78,7 +83,7 @@ export function menu(el, api) {
   });
   el.addEventListener('change', e => { const c = e.target.dataset.c; if (c) api.set(c, e.target.checked); });
   el.addEventListener('input', e => { const k = e.target.dataset.vol; if (k) { api.volume(k, +e.target.value); e.target.nextElementSibling.textContent = Math.round(e.target.value * 100) + '%'; } });
-  addEventListener('keydown', e => { if (e.key === 'Escape' && !el.hidden && at !== 'main' && el.offsetParent) go('main'); }); document.addEventListener('fullscreenchange', () => { if (at === 'main' && !el.hidden) draw(); });
+  addEventListener('keydown', e => { if (el.hidden || !el.offsetParent || el.querySelector('.ld[role=status]')) return; /* a match is loading: Escape would bring the buttons back */ if (e.key === 'Escape' && at !== 'main') go('main'); const d = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[e.key]; if (d && !(document.activeElement?.type === 'range' && d[0])) { e.preventDefault(); step(...d); } }); document.addEventListener('fullscreenchange', () => { if (at === 'main' && !el.hidden) draw(); });
   new ResizeObserver(fit).observe(el);
   return {draw, go, fit, progress(k) { const q = el.querySelector('.ld'); if (q) q.textContent = `Preparing units and buildings… ${Math.round(k * 100)}%`; }, loading() { el.insertAdjacentHTML('beforeend', '<div class="ld" role="status">Loading map…</div>'); for (const b of el.querySelectorAll('button')) b.disabled = true; }, fail(t) { draw(); el.insertAdjacentHTML('beforeend', `<div class="ld" role="alert" style="font-size:22px;letter-spacing:0">${esc(t)}</div>`); setTimeout(() => el.querySelector('.ld')?.remove(), 5000); }};
 }

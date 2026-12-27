@@ -9,12 +9,12 @@ const METAL = {nodes: 'Metal nodes', scarce: 'Very few nodes', rich: 'Rich: many
 export default async function create(ctx) {
   const {renderer, panel, overlay, snd} = ctx;
   panel.innerHTML = `<h2>Maps (${MAPS.length})</h2><style>
-.mp{display:block;width:100%;font:inherit;color:var(--ink);text-align:left;background:#0f151c;border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin-bottom:6px;cursor:pointer}
-.mp:hover{border-color:#4a6580}.mp.on{border-color:var(--acc);background:#2a2614}.mp:focus-visible{outline:2px solid #5fb0ff}
-.mp b{display:block;font-size:14px}.mp .m{display:flex;flex-wrap:wrap;gap:4px 8px;font-size:11px;color:var(--acc);margin:2px 0}.mp .m i{font-style:normal;color:#9fb3c6}
+.mp{display:block;width:100%;font:inherit;color:var(--ink);text-align:left;background:#1f150f;border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin-bottom:6px;cursor:pointer}
+.mp:hover{border-color:#d08a52}.mp.on{border-color:var(--acc);background:#452712}.mp:focus-visible{outline:2px solid #ffd9a8}
+.mp b{display:block;font-size:14px}.mp .m{display:flex;flex-wrap:wrap;gap:4px 8px;font-size:11px;color:var(--acc);margin:2px 0}.mp .m i{font-style:normal;color:#cdb39f}
 .mp p{margin:3px 0 0;font-size:12px;color:var(--dim);line-height:1.35}
 .mopt{display:flex;gap:14px;margin:0 2px 10px;color:var(--dim);font-size:13px}.mopt label{display:flex;gap:6px;align-items:center}
-.mleg{position:absolute;left:14px;top:12px;background:#0c1117d9;border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:12px;color:#c9d6e2;max-width:min(320px,60%)}
+.mleg{position:absolute;left:14px;top:12px;background:#140d09e6;border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:12px;color:#f0dfd0;max-width:min(320px,60%)}
 .mleg strong{display:block;font-size:16px;color:var(--ink)}.mleg .sub{color:var(--dim);margin:2px 0 6px}
 .mleg ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:3px}.mleg li{display:flex;gap:8px;align-items:center}
 .mleg .sw{width:14px;height:14px;border-radius:50%;flex:none;border:2px solid #14161b}

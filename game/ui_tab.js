@@ -293,12 +293,12 @@ function vnoise(x, y) { const xi = Math.floor(x), yi = Math.floor(y), xf = x - x
 function fbm(x, y) { let s = 0, a = .5, f = 1; for (let i = 0; i < 5; i++) { s += a * vnoise(x * f + i * 17.3, y * f); f *= 2; a *= .5; } return s; }
 
 const TAB_CSS = `
-.uit-page{background:#0b1015}
+.uit-page{background:#120c0a}
 .uit-wrap{position:relative;width:100%;height:100%;min-height:100%;display:flex}
 .uit-page{height:100%}
 .uit-stage{position:relative;flex:1;min-height:100%;overflow:hidden;background:#1a2a1a}
-.uit-stage.fixed{flex:none;min-height:0;box-shadow:0 0 0 1px #2a3a4b}
+.uit-stage.fixed{flex:none;min-height:0;box-shadow:0 0 0 1px #5e4635}
 .uit-bg{position:absolute;inset:0;width:100%;height:100%;display:block}
 .uit-sw{display:inline-block;width:.8em;height:.8em;border-radius:50%;margin-right:.5em;vertical-align:-1px;border:1px solid #0008}
-.uit-help{font-size:12.5px;color:#b9c6d3;margin:4px 2px;line-height:1.5}
+.uit-help{font-size:12.5px;color:#e6d3c3;margin:4px 2px;line-height:1.5}
 `;

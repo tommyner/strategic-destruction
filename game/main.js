@@ -12,11 +12,11 @@ const TABS = [
   ['maps', 'Maps', () => import('./maps_tab.js').then(m => ({create: m.default, kind: m.kind}))],
   ['economy', 'Economy & tech', () => import('./economy_tab.js').then(m => ({create: m.default, kind: m.kind}))],
   ['ui', 'Interface styles', () => import('./ui_tab.js').then(m => ({create: m.default, kind: m.kind}))],
-  ['play', 'Playtest', () => import('./play_tab.js').then(m => ({create: m.default, kind: m.kind}))]
+  ['play', 'Main menu', () => import('./play_tab.js').then(m => ({create: m.default, kind: m.kind}))]
 ];
 {
 const $ = id => document.getElementById(id);
-$('tabs').innerHTML = TABS.map(([id, n]) => `<button class="tab" data-t="${id}">${n}</button>`).join('');
+$('tabs').innerHTML = TABS.map(([id, n]) => `<button class="tab${id === 'play' ? ' back' : ''}" data-t="${id}"><span>${n}</span></button>`).join('');
 const view = $('view'), renderer = new THREE.WebGLRenderer({antialias: true});
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 view.appendChild(renderer.domElement);

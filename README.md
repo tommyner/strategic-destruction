@@ -32,6 +32,7 @@ What changed in each version, in full: [CHANGELOG.md](CHANGELOG.md)
 | v0.8.4 | Seaplane base, submarine yards under water, more sonar, the Cataclysm cannon, satellite scan and a unit limit you choose |
 | v0.8.5 | The satellite scan works without extra energy storage, the computer uses it too |
 | v0.9.0 | New name Strategic Destruction, sandbox mode, maps with their own character, new Cavex commander, satellite passes, sorted build bar |
+| v0.9.5 | Windows setup in steel and energy style, all preview pages in the style of the main menu |
 | v0.9.4 | New main menu and setup screens with map pictures, builder planes help without pauses, clean health bars, calmer fights |
 | v0.9.3 | New health and build bars, units keep apart, builders face their work, much lighter drawing in big battles |
 | v0.9.2 | Long-range AA, real shells and wider blasts, smoother units, new health bars, equal factories, natural dunes, faster big battles |

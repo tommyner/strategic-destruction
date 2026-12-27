@@ -6,7 +6,7 @@
 <title>Strategic Destruction</title>
 <meta name="claude:search" content="Interactive 3D preview for a cel-shaded real-time strategy game. One tab shows two factions side by side, Argan and Cavex, with their commander, tank, robot, fighter jet, gunship, warship, submarine and artillery. The other tab is a small battlefield where you trigger machine guns, tank shells, artillery, missiles, bombs, flak and torpedoes with explosions and sound.">
 <style>
-:root{color-scheme:dark;--bg:#0c1117;--pan:#121a23;--line:#2a3a4b;--ink:#e2eaf2;--dim:#8ea0b2;--acc:#ffcf5a}
+:root{color-scheme:dark;--bg:#120c0a;--pan:#1c1410;--line:#5e4635;--ink:#ffeedd;--dim:#c9b3a2;--acc:#ffb066;scrollbar-color:#a8653a #1a100c}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:14px/1.45 Orbitron,"Segoe UI",system-ui,sans-serif}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -15,44 +15,45 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 </head>
 <body data-kind="3d">
 <style>
-header{position:absolute;top:0;left:0;right:0;height:48px;display:flex;align-items:center;gap:8px;padding:0 12px;background:#0f161e;border-bottom:1px solid var(--line);z-index:6;overflow-x:auto}
-header h1{font-size:15px;margin:0 8px 0 0;white-space:nowrap}
-#tabs{display:flex;gap:6px}
-.tab{font:inherit;color:var(--ink);background:#17212c;border:1px solid var(--line);border-radius:6px;padding:7px 12px;cursor:pointer;min-height:36px;white-space:nowrap}
-.tab.on{background:#23364a;border-color:#5fb0ff}
-.tab:focus-visible,.cat:focus-visible,.act:focus-visible{outline:2px solid #5fb0ff}
-#panel{position:absolute;top:48px;left:0;bottom:0;width:330px;overflow:auto;background:var(--pan);border-right:1px solid var(--line);padding:12px;z-index:5}
-#panel h2{font-size:13px;color:var(--dim);font-weight:600;margin:14px 2px 8px}
-#panel h3{font-size:12px;color:#c9d6e2;font-weight:600;margin:12px 2px 6px}
+header{position:absolute;top:0;left:0;right:0;height:64px;display:flex;align-items:center;gap:14px;padding:0 6px;border-style:solid;border-width:10px 26px;border-image:url(ui/head.webp) 34 44 fill;background:#120c0a;z-index:6;overflow-x:auto;scrollbar-width:none}
+header h1{margin:0;flex:none;height:40px}header h1 img{display:block;height:40px}
+#tabs{display:flex;gap:6px;flex:1}
+.tab{font:700 13px/1.1 Orbitron,system-ui,sans-serif;letter-spacing:.03em;color:var(--ink);background:none;border-style:solid;border-color:transparent;border-width:13px 18px;border-image:url(ui/chip.webp) 20 26 fill;padding:0;cursor:pointer;height:40px;white-space:nowrap;text-shadow:0 1px 2px #000}
+.tab>span{display:block;margin:-6px -6px}.tab:hover{filter:brightness(1.3)}.tab.on{color:var(--acc);filter:brightness(1.25) drop-shadow(0 0 7px #ff8a3a)}.tab.back{margin-left:auto;color:var(--acc)}
+.tab:focus-visible,.cat:focus-visible,.act:focus-visible{outline:2px solid #ffd9a8}
+#panel{position:absolute;top:64px;left:0;bottom:0;width:350px;overflow:auto;border-style:solid;border-width:34px 30px;border-image:url(ui/panel.webp) 62 fill;background:#140d09;padding:0 4px;z-index:5}
+#panel h2{font-size:16px;color:var(--acc);text-shadow:0 1px 2px #000;letter-spacing:.04em;font-weight:600;margin:14px 2px 8px}
+#panel h3{font-size:13px;color:#ffd9b0;font-weight:600;margin:12px 2px 6px}
 #panel>div>h2:first-child{margin-top:0}
 .cats{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.cat,.act{font:inherit;color:var(--ink);text-align:left;background:#0f151c;border:1px solid var(--line);border-radius:6px;padding:8px 10px;cursor:pointer;min-height:40px}
+.cat,.act{font:inherit;color:var(--ink);text-align:left;background:linear-gradient(#2a1d15e6,#1a110ce6);border:1px solid var(--line);border-radius:6px;padding:8px 10px;cursor:pointer;min-height:40px}
 .cat small{color:var(--acc);font-size:11px}
-.cat:hover,.act:hover{border-color:#4a6580}.cat.on,.act.on{border-color:var(--acc);background:#2a2614}
-.side{border-left:3px solid var(--c);background:#0f151c;border-radius:4px;padding:8px 10px;margin-bottom:8px}
+.cat:hover,.act:hover{border-color:#d08a52}.cat.on,.act.on{border-color:var(--acc);background:linear-gradient(#4a2a14,#2a170c);box-shadow:0 0 12px #ff9a4a33}
+.side{border-left:3px solid var(--c);background:linear-gradient(#2a1d15e6,#1a110ce6);border-radius:4px;padding:8px 10px;margin-bottom:8px}
 .side b{display:block;color:var(--c);font-size:15px}.side i{font-style:normal;color:var(--dim);font-size:12px}
 .side ul{margin:6px 0;padding-left:18px}.side li{font-size:13px}.side li.p::marker{content:"+  ";color:#7fd88a}.side li.m::marker{content:"–  ";color:#ff8a7a}
-.side small{color:#b9c6d3;font-size:12px}
+.side small{color:#ead9cb;font-size:12px}
 .acts{display:grid;gap:6px}.act b{display:block}.act span{display:block;font-size:12px;color:var(--dim)}
 label.snd{display:flex;gap:8px;align-items:center;margin-top:10px;color:var(--dim)}
-#view,#pages,#overlays,#load{position:absolute;top:48px;left:330px;right:0;bottom:0}
+#view,#pages,#overlays,#load{position:absolute;top:64px;left:350px;right:0;bottom:0}
 #overlays{pointer-events:none;z-index:3}.ov{position:absolute;inset:0}.ov>*{pointer-events:auto}
 #pages{z-index:4;overflow:auto;background:var(--bg)}body[data-kind="3d"] #pages{display:none}
 body[data-kind="html"] #view{visibility:hidden}
 .page{min-height:100%}.soon{display:grid;place-items:center;height:60vh;color:var(--dim)}
-.lab{position:absolute;bottom:14px;width:min(300px,42%);background:#0c1117d9;border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:13px}
+.lab{position:absolute;bottom:14px;width:min(350px,44%);border-style:solid;border-width:30px;border-image:url(ui/panel.webp) 62 fill;filter:drop-shadow(0 6px 10px #000a);padding:0;font-size:13px}
 .lab[data-s=a]{left:14px}.lab[data-s=v]{right:14px}
-.lab strong{display:block;font-size:17px;margin:2px 0}.lab span{display:block;color:#b9c6d3;margin-bottom:6px}.lab .sz{color:var(--dim);font-size:12px}
+.lab>*{position:relative}.lab b{font-size:13px}.lab strong{display:block;font-size:17px;margin:2px 0}.lab span{display:block;color:#ead9cb;margin-bottom:6px}.lab .sz{color:var(--dim);font-size:12px}
 .st{display:grid;grid-template-columns:62px 1fr;align-items:center;gap:8px;font-size:12px;color:var(--dim)}.st em{font-style:normal}
-.bar{height:7px;background:#05080b;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%}
-.hint{position:absolute;top:10px;right:14px;font-size:12px;color:#26323d;background:#ffffffcc;padding:5px 9px;border-radius:4px;pointer-events:none}
+.bar{height:8px;background:#0a0605;border:1px solid #5e4635;border-radius:2px;overflow:hidden}.bar i{display:block;height:100%}
+.hint{position:absolute;top:10px;right:14px;font-size:12px;color:#ffeedd;background:#140d09cc;border:1px solid var(--line);padding:5px 9px;border-radius:4px;pointer-events:none}
 #load{display:grid;place-items:center;color:var(--dim);z-index:2}
 [hidden]{display:none!important}
-@media(max-width:760px){#panel{width:100%;bottom:auto;height:36%}#view,#pages,#overlays,#load{top:calc(48px + 36%);left:0}.lab{bottom:8px;padding:7px 9px}.lab span{display:none}header h1{display:none}}
+@media(max-width:760px){#panel{position:absolute;top:64px;left:0;bottom:0;width:350px;overflow:auto;border-style:solid;border-width:34px 30px;border-image:url(ui/panel.webp) 62 fill;background:#140d09;padding:0 4px;z-index:5}
+input[type=checkbox],input[type=range]{accent-color:#ff9a4a}select{font:inherit;color:var(--ink);background:#2a1c15;border:1px solid #8a6a52;border-radius:4px;padding:4px 6px}
 </style>
-<header><h1>Preview</h1><div id="tabs"></div></header>
+<header><h1><img src="ui/small.webp" alt="Strategic Destruction"></h1><div id="tabs"></div></header>
 <aside id="panel"></aside>
-<div id="load">Loading 3D preview…</div>
+<div id="load">Loading…</div>
 <div id="view"></div>
 <div id="pages"></div>
 <div id="overlays"></div>

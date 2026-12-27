@@ -1,5 +1,20 @@
 # What changed
 
+## v0.9.5 (December 27, 2026)
+**New Windows setup**
+- The setup has its own steel window with cut corners instead of the grey Windows one. A reactor powers up on the first and last page.
+- While the game installs, the coils of a rail gun light up one after another.
+- "Play now" starts the game directly from the last page.
+- Removing the game has the same look: the reactor goes dark. Your settings stay.
+- New steel icon for the setup and the shortcuts.
+- The rest is unchanged: no administrator rights, same folder, an older version is replaced.
+
+**All preview pages in the style of the main menu**
+- Units, maps, economy, effects and interface pages: scorched metal header, steel buttons and warm colours, the same as the main menu.
+- The pause window and the end-of-match window have the same steel frame.
+- The menu works with the keyboard: arrow keys, Enter and Escape.
+- Fixed: pressing Escape while a match was loading could leave a broken screen.
+
 ## v0.9.4 (December 27, 2026)
 **New main menu and match setup**
 - Main menu: a battlefield at dawn with the title in giant steel letters. Single player, sandbox, maps and units, settings, exit.

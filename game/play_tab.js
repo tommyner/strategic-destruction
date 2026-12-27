@@ -37,10 +37,10 @@ body.play-full #panel{display:none}body.play-full #view,body.play-full #overlays
 .pl-card h3{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#8ea0b2;margin:0 0 8px}
 .pl-btn:focus-visible{outline:2px solid #5fb0ff}
 .pl-modal{position:absolute;inset:0;display:grid;grid-template-rows:minmax(0,1fr);place-items:center;background:#000a;pointer-events:auto;z-index:20}
-.pl-modal .pl-card{border-radius:4px;border:2px solid #8a6a52;background:linear-gradient(#241814f2,#130c0af2);color:#ffeedd;width:min(460px,92%);text-align:center;max-height:calc(100% - 16px);overflow:auto}
-.pl-foot{position:sticky;bottom:-22px;margin:0 -24px -22px;padding:6px 24px 12px;background:#130c0a}
-.pl-btn{font:inherit;color:#e2eaf2;background:#17212c;border:1px solid #2a3a4b;border-radius:8px;padding:10px 16px;cursor:pointer;margin:4px;min-height:44px}
-.pl-btn.pri{background:#ffcf5a;color:#14161b;border-color:#ffcf5a;font-weight:700}
+.pl-modal .pl-card{border-style:solid;border-width:40px 36px;border-radius:0;border-image:url(${new URL('./ui/panel.webp', import.meta.url).href}) 62 fill;background:none;box-shadow:none;padding:0;color:#ffeedd;width:min(460px,92%);text-align:center;max-height:calc(100% - 16px);overflow:auto}
+.pl-foot{padding:6px 0 0}.pl-modal h2{color:#ffb066;letter-spacing:.05em}.pl-modal select,.pl-modal fieldset{border-color:#8a6a52!important;color:#ffeedd!important}.pl-modal select{background:#2a1c15!important}.pl-modal input{accent-color:#ff9a4a}
+.pl-btn{font:800 15px/1.1 Orbitron,system-ui,sans-serif;letter-spacing:.03em;color:#ffeedd;text-shadow:0 1px 2px #000;background:none;border-style:solid;border-color:transparent;border-width:16px 24px;border-image:url(${new URL('./ui/chip.webp', import.meta.url).href}) 20 26 fill;padding:0;cursor:pointer;margin:4px;height:48px;min-width:130px}
+.pl-btn:hover{filter:brightness(1.3)}.pl-btn.pri{border-image-source:url(${new URL('./ui/chipon.webp', import.meta.url).href});color:#ffb066;min-width:220px}
 .pl-stats{display:grid;grid-template-columns:auto 1fr 1fr;gap:4px 14px;text-align:left;margin:12px 0;font-size:13px}
 .pl-tag{position:static;align-self:flex-end;background:#0c1117cc;border:1px solid #2a3a4b;border-radius:6px;padding:4px 10px;font-size:12px;pointer-events:none;z-index:6;white-space:nowrap}
 .pl-side{position:absolute;right:10px;top:84px;display:flex;flex-direction:column;gap:6px;align-items:flex-end;z-index:7;pointer-events:none;max-width:250px}.pl-side[hidden]{display:none}
@@ -60,7 +60,7 @@ body.play-full #panel{display:none}body.play-full #view,body.play-full #overlays
 .pl-idle:hover{filter:brightness(1.15)}.pl-idle kbd,.pl-hint kbd{font:600 11px Orbitron,monospace;background:#223040;border-radius:3px;padding:1px 5px;margin-left:4px}
 .pl-hint{background:#0c1117e6;border:1px solid #2a3a4b;border-left:3px solid #ffcf5a;border-radius:6px;padding:8px 10px;font-size:12px;pointer-events:auto;width:236px}
 .pl-hint b{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}.pl-hint button{font:inherit;color:#8ea0b2;background:none;border:0;cursor:pointer;padding:4px 6px}
-.pl-hint button:hover{color:#fff}.pl-hint li{margin:3px 0;list-style:none;color:#c9d6e2}.pl-hint li.ok{color:#6f8193;text-decoration:line-through}.pl-hint ul{margin:0;padding:0}
+.pl-hint button:hover{color:#fff}.pl-hint li{margin:3px 0;list-style:none;color:#f0dfd0}.pl-hint li.ok{color:#6f8193;text-decoration:line-through}.pl-hint ul{margin:0;padding:0}
 @media(max-width:900px){.pl-hint{display:none}}
 .pl-tip{position:absolute;left:50%;top:74px;transform:translateX(-50%);background:#0c1117dd;border:1px solid #ffcf5a;border-radius:6px;padding:6px 14px;font-size:13px;z-index:7;pointer-events:none;white-space:nowrap}
 .pl-fb{position:absolute;inset:0;pointer-events:none}.pl-fb>*{pointer-events:auto;position:absolute;background:#0c1117dd;border:1px solid #2a3a4b;border-radius:6px;padding:6px 8px;font-size:12px}
@@ -240,11 +240,11 @@ export default async function create(ctx) {
   function setPause(v) {
     if (!G || (G.over && !G.free)) return; G.paused = v; modal?.remove(); modal = null; if (!v) return;
     modal = document.createElement('div'); modal.className = 'pl-modal';
-    modal.innerHTML = `<div class="pl-card" role="dialog" aria-label="Paused"><h2>Paused</h2><p style="color:#8ea0b2">Game time ${fmtT(G.sim.t)} · speed ×${G.speed}</p>
-      <button class="pl-btn pri" data-a="resume">Resume</button><label style="display:flex;align-items:center;gap:8px;margin:8px 0;color:#c9d6e2">Game speed <select data-speed style="font:inherit;font-size:16px;padding:6px;background:#17212c;color:#e2eaf2;border:1px solid #2a3a4b;border-radius:6px">${SPEEDS.map(v => `<option value="${v}" ${v === G.speed ? "selected" : ""}>${v}×</option>`).join("")}</select></label>
-      <label style="display:flex;align-items:center;gap:8px;margin:8px 0;color:#c9d6e2">Graphics <select data-gfx style="font:inherit;font-size:16px;padding:6px;background:#17212c;color:#e2eaf2;border:1px solid #2a3a4b;border-radius:6px">${Object.entries(GFX).map(([k, q]) => `<option value="${k}" ${k === cfg.gfx ? 'selected' : ''}>${q[0]}</option>`).join('')}</select></label>
-      <fieldset style="border:1px solid #2a3a4b;border-radius:6px;margin:8px 0;padding:6px 10px;color:#c9d6e2"><legend>Sound</legend>${[['master', 'Overall'], ['effects', 'Battle'], ['units', 'Units and engines'], ['interface', 'Interface'], ['ambience', 'Surroundings']].map(([k, n]) => `<label style="display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;margin:3px 0">${n}<input type="range" min="0" max="1" step=".05" data-vol="${k}" value="${snd.getVolume?.(k) ?? 1}" style="width:170px"></label>`).join('')}</fieldset>
-      <label style="display:flex;align-items:center;gap:8px;margin:8px 0;color:#c9d6e2">Unit badges (J) <select data-icons style="font:inherit;font-size:16px;padding:6px;background:#17212c;color:#e2eaf2;border:1px solid #2a3a4b;border-radius:6px">${icons.MODES.map(k => `<option value="${k}" ${k === icons.mode ? 'selected' : ''}>${ICON_LABEL[k]}</option>`).join('')}</select></label>
+    modal.innerHTML = `<div class="pl-card" role="dialog" aria-label="Paused"><h2>Paused</h2><p style="color:#e6d3c3">Game time ${fmtT(G.sim.t)} · speed ×${G.speed}</p>
+      <button class="pl-btn pri" data-a="resume">Resume</button><label style="display:flex;align-items:center;gap:8px;margin:8px 0;color:#f0dfd0">Game speed <select data-speed style="font:inherit;font-size:16px;padding:6px;background:#17212c;color:#e2eaf2;border:1px solid #2a3a4b;border-radius:6px">${SPEEDS.map(v => `<option value="${v}" ${v === G.speed ? "selected" : ""}>${v}×</option>`).join("")}</select></label>
+      <label style="display:flex;align-items:center;gap:8px;margin:8px 0;color:#f0dfd0">Graphics <select data-gfx style="font:inherit;font-size:16px;padding:6px;background:#17212c;color:#e2eaf2;border:1px solid #2a3a4b;border-radius:6px">${Object.entries(GFX).map(([k, q]) => `<option value="${k}" ${k === cfg.gfx ? 'selected' : ''}>${q[0]}</option>`).join('')}</select></label>
+      <fieldset style="border:1px solid #2a3a4b;border-radius:6px;margin:8px 0;padding:6px 10px;color:#f0dfd0"><legend>Sound</legend>${[['master', 'Overall'], ['effects', 'Battle'], ['units', 'Units and engines'], ['interface', 'Interface'], ['ambience', 'Surroundings']].map(([k, n]) => `<label style="display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;margin:3px 0">${n}<input type="range" min="0" max="1" step=".05" data-vol="${k}" value="${snd.getVolume?.(k) ?? 1}" style="width:170px"></label>`).join('')}</fieldset>
+      <label style="display:flex;align-items:center;gap:8px;margin:8px 0;color:#f0dfd0">Unit badges (J) <select data-icons style="font:inherit;font-size:16px;padding:6px;background:#17212c;color:#e2eaf2;border:1px solid #2a3a4b;border-radius:6px">${icons.MODES.map(k => `<option value="${k}" ${k === icons.mode ? 'selected' : ''}>${ICON_LABEL[k]}</option>`).join('')}</select></label>
       <div data-paint></div>
       <div class="pl-foot"><button class="pl-btn" data-a="reveal">${G.view.reveal ? 'Hide' : 'Reveal'} map</button><button class="pl-btn" data-a="quit">Exit to menu</button></div></div>`;
     modal.onclick = e => { const a = e.target.closest('button')?.dataset.a; if (!a) return;
@@ -259,10 +259,10 @@ export default async function create(ctx) {
     if (!G || G.over || G.free) return; G.input.dropDrag(); G.input.cancel(); G.over = true; G.speed = 1; markSpeed(); modal?.remove();
     const win = w === G.team, st = G.sim.stats();
     modal = document.createElement('div'); modal.className = 'pl-modal';
-    modal.innerHTML = `<div class="pl-card" role="dialog" aria-label="Game over"><h2>${G.ais.length > 1 ? `${FACTIONS[G.sim.teams[w]?.faction]?.name || 'Nobody'} wins` : win ? 'Victory' : w === -1 ? 'Draw' : 'Defeat'}</h2><p style="color:#8ea0b2">${w === -1 ? 'Both sides fell at the same moment.' : G.ais.length > 1 ? 'The other side has been destroyed.' : win ? 'The enemy has been destroyed.' : 'Your forces have been destroyed.'} Game time ${fmtT(st.t)}.</p>
+    modal.innerHTML = `<div class="pl-card" role="dialog" aria-label="Game over"><h2>${G.ais.length > 1 ? `${FACTIONS[G.sim.teams[w]?.faction]?.name || 'Nobody'} wins` : win ? 'Victory' : w === -1 ? 'Draw' : 'Defeat'}</h2><p style="color:#e6d3c3">${w === -1 ? 'Both sides fell at the same moment.' : G.ais.length > 1 ? 'The other side has been destroyed.' : win ? 'The enemy has been destroyed.' : 'Your forces have been destroyed.'} Game time ${fmtT(st.t)}.</p>
       <div class="pl-stats"><b></b><b>You</b><b>AI</b>${[['Kills', 'kills'], ['Losses', 'losses'], ['Units left', 'units'], ['Buildings left', 'buildings'], ['Tech tier', 'tech']].map(([n, k]) => `<span>${n}</span><span>${st.teams[0][k]}</span><span>${st.teams[1][k]}</span>`).join('')}</div>
       <button class="pl-btn pri" data-a="again">Play again</button><button class="pl-btn" data-a="watch">Keep watching</button><button class="pl-btn" data-a="quit">Exit to menu</button></div>`;
-    modal.onclick = e => { const a = e.target.closest('button')?.dataset.a; if (a === 'again') start(); else if (a === 'quit') stop(); else if (a === 'watch') { modal.remove(); modal = null; G.over = false; G.free = G.sim.free = true; } };
+    modal.onclick = e => { const a = e.target.closest('button')?.dataset.a; if (a === 'again') start().catch(failed); else if (a === 'quit') stop(); else if (a === 'watch') { modal.remove(); modal = null; G.over = false; G.free = G.sim.free = true; } };
     root.appendChild(modal);
   }
   function upgradeSel() {

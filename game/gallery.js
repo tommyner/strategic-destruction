@@ -12,12 +12,12 @@ const STAT = ['Armour', 'Speed', 'Range', 'Agility'];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const num = n => n >= 10000 ? Math.round(n / 1000) + 'k' : n >= 1000 ? (n / 1000).toFixed(1).replace('.0', '') + 'k' : String(Math.round(n));
 const CSS = `<style>
-.gl-bar{position:sticky;top:-12px;z-index:2;background:var(--pan);padding:8px 0 6px;display:grid;gap:6px}
-.gl-bar input{font:inherit;color:var(--ink);background:#0f151c;border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:38px;width:100%}
+.gl-bar{position:sticky;top:0;z-index:2;background:#1c1410;padding:8px 0 6px;display:grid;gap:6px}
+.gl-bar input{font:inherit;color:var(--ink);background:#1f150f;border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:38px;width:100%}
 .gl-row{display:flex;gap:6px}.gl-row .cat{flex:1;text-align:center;padding:6px 4px;min-height:34px}
 .cat[hidden],.gl-sec[hidden]{display:none}.gl-none{color:var(--dim);margin:14px 2px}
 .gl-paint{margin:6px 0 2px}.gl-paint summary{cursor:pointer;color:var(--dim);padding:6px 2px}
-.gl-bar input:focus-visible{outline:2px solid #5fb0ff}
+.gl-bar input:focus-visible{outline:2px solid #ffd9a8}
 </style>`;
 // catalog order inside a category: by tier, then as listed
 function sorted(catalog) { const order = [...new Set(catalog.map(c => c.cat))]; return order.map(c => [c, catalog.filter(i => i.cat === c).map((i, k) => [i, k]).sort((a, b) => (a[0].tier || 0) - (b[0].tier || 0) || a[1] - b[1]).map(q => q[0])]); }
@@ -30,14 +30,14 @@ export function gallery(catalog, {sides = false, title = 'Unit type'} = {}) {
       secs.map(([c, l]) => `<div class="gl-sec"><h3>${esc(c)}</h3><div class="cats">` + l.map(i => `<button class="cat" data-id="${esc(i.id)}" data-tr="${i.tier || 0}">${esc(i.label)}${i.tier ? ` <small>T${i.tier}</small>` : ''}</button>`).join('') + '</div></div>').join('') + '<p class="gl-none" hidden>Nothing matches.</p>' +
       (sides ? '<h2>The two factions</h2>' + ['a', 'v'].map(k => { const s = SIDES[k]; return `<div class="side" style="--c:${s.col}"><b>${s.name}</b><i>${s.tag}</i><ul>${s.perks.map(p => `<li class="p">${esc(p.name + ': ' + p.text)}</li>`).join('')}</ul><small>${esc(s.summary)}</small></div>`; }).join('') : '');
     overlay.innerHTML = '<div class="lab" data-s="a"></div><div class="lab" data-s="v"></div><div class="hint">Drag to turn · scroll to zoom · arrow keys for the next one</div>';
-    const scene = new THREE.Scene(); scene.background = new THREE.Color(0xa9dcff); scene.fog = new THREE.Fog(0xa9dcff, 120, 400);
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x667755, 1.2)); // same light as in a match
+    const scene = new THREE.Scene(); { const c = document.createElement('canvas'); c.width = 4; c.height = 256; const q = c.getContext('2d'), g = q.createLinearGradient(0, 0, 0, 256); for (const [k, h] of [[0, '#1d2338'], [.07, '#4a3148'], [.13, '#a04e36'], [.18, '#ee9a52'], [.24, '#8f5535'], [1, '#6b442c']]) g.addColorStop(k, h); q.fillStyle = g; q.fillRect(0, 0, 4, 256); scene.background = new THREE.CanvasTexture(c); scene.background.colorSpace = THREE.SRGBColorSpace; } scene.fog = new THREE.Fog(0x8f5535, 40, 190); // dusk over the wasteland, as in the main menu
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x7a6250, 1.25)); // same light as in a match
     const d = new THREE.DirectionalLight(0xfff4e0, 2.4); d.position.set(-40, 80, 40); d.castShadow = true;
     d.shadow.mapSize.set(2048, 2048); Object.assign(d.shadow.camera, {left: -24, right: 24, top: 24, bottom: -24, near: 5, far: 220}); d.shadow.bias = -.0004; d.shadow.normalBias = .12;
     scene.add(d);
-    P(scene, new THREE.CircleGeometry(80, 48).rotateX(-Math.PI / 2), toonSoft(0x8fd36a), 0, 0, 0, 0, 0, 0, false).receiveShadow = true;
+    P(scene, new THREE.CircleGeometry(400, 64).rotateX(-Math.PI / 2), toonSoft(0x86604a), 0, 0, 0, 0, 0, 0, false).receiveShadow = true;
     for (const [x, c] of [[-8.5, 0x4f7fc4], [8.5, 0xc63c3c]]) {
-      P(scene, lathe([[0, 0], [6.2, 0], [6.2, .35], [5.6, .6], [0, .6]], 40), toon(0xe9edf2), x, 0);
+      P(scene, lathe([[0, 0], [6.2, 0], [6.2, .35], [5.6, .6], [0, .6]], 40), toon(0x6a625c), x, 0);
       P(scene, lathe([[6.25, .1], [6.25, .3], [6.0, .3], [6.0, .1]], 40), toon(c), x, 0);
     }
     const cam = new THREE.PerspectiveCamera(38, 1, .5, 900); cam.position.set(0, 11, 31);

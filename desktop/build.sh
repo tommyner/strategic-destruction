@@ -15,5 +15,5 @@ cp "$C/three/build/three.module.js" "$S/three/build/"; cp -r "$C/three/examples/
 sed -i "s#https://cdn.jsdelivr.net/npm/three@$THREE/#./three/#g" "$S/index.html"
 if grep -q "cdn.jsdelivr" "$S/index.html"; then echo "index.html still loads from the web"; exit 1; fi
 find "$W/locales" -name '*.pak' ! -name 'en-US.pak' ! -name 'nb.pak' -delete
-makensis -V2 "-DVERSION=$VERSION" "-DSRC=$W" "-DOUT=$O/Strategic-Destruction-Setup.exe" desktop/setup.nsi
+makensis -V2 "-DVERSION=$VERSION" "-DSRC=$W" "-DART=$ROOT/desktop/setup_art" "-DOUT=$O/Strategic-Destruction-Setup.exe" desktop/setup.nsi
 rm -rf "$O/w"; ls -la "$O"
