@@ -8,12 +8,21 @@ It passes the orders between the players. It does not run the game itself, so it
 
 The script makes a password on the first run, starts the server and shows its address. The server starts again by itself after a restart of the machine.
 
+## Update an installed server
+Version 1.1.0 (protocol 2) can save and resume matches. Older servers still work for normal matches; the game then says that the server needs an update to resume saved matches. Running matches end with the update.
+1. Replace `server.mjs`, `room.mjs`, `rules.mjs`, `package.json` and `package-lock.json` in the server's folder with the new ones. Keep your `.env`.
+2. In that folder: `docker compose up -d --build`
+3. Check: `docker compose logs --tail 20` says "is ready".
+
 ## Settings
 In the file `.env`, then run `sh install.sh` again.
 - `SERVER_NAME`: name that the players see.
 - `SERVER_PASSWORD`: password to come in.
 - `PORT`: 27500 unless you change it.
 - `HOST`: leave it out. Then only your Tailscale network reaches the server. `HOST=0.0.0.0` opens it to every network the machine is in: only for a rented server with a firewall, and never without a password.
+
+- `AUTOSAVE`: seconds between automatic saves on the players' computers, 300 unless you change it, 0 for none.
+- `SAVE_MEMORY_MB`: most memory for saved matches that are being resumed, 96 unless you change it. They are never written to the server's disk and are dropped when the room closes. One save has at most 12 MB.
 
 ## Everyday commands
 - What is going on: `docker compose logs --tail 50`

@@ -1,7 +1,7 @@
 // A running network match on the screen of play_tab.js: steps the simulation in turns from the server, sends the player's orders there,
 // and shows what only a match between people needs: chat, players, waiting and connection messages, give up, the end. All foreign text goes through textContent.
 import * as THREE from 'three';
-import {stepNet} from './play_net.js';
+import {stepNet, OLD_SERVER} from './play_net.js';
 import {line} from './play_lobby.js';
 import {paint} from './play_paint.js';
 
@@ -13,7 +13,7 @@ const CSS = `
 .pl-stats.nt{grid-template-columns:minmax(0,1fr) repeat(4,auto);gap:4px 14px}.pl-stats.nt span:nth-child(5n+1){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pl-root[data-net=guest] .pl-speed button[data-v],.pl-root[data-net] .pl-speed button:is([data-v="6"],[data-v="8"]){display:none}
 `;
-// o: {net, m (net.match of this start), sim, ais, k: {AI, STEP}, root, side, view, input(), hud, G(), fmt, leave(): out of the match and back to the menu}
+// o: {snapshot(c): takes the picture for a save, a promise, saved: Set of save ids that are here already, net, m (net.match of this start), sim, ais, k: {AI, STEP}, root, side, view, input(), hud, G(), fmt, leave(): out of the match and back to the menu}
 export function netMatch(o) {
   if (!document.getElementById('nt-css')) { const s = document.createElement('style'); s.id = 'nt-css'; s.textContent = CSS; document.head.appendChild(s); }
   const {net, m, sim, ais, k, root, hud} = o, team = m.team, teams = m.teams, el = (c, p = root) => { const d = document.createElement('div'); d.className = c; p.appendChild(d); return d; }, offs = [], on = (e, f) => offs.push(net.on(e, f));
@@ -39,6 +39,10 @@ export function netMatch(o) {
     if (B.length) ok = order(team, {k: 'order', ids: B, o: {type: work ? 'assist' : 'repair', target: e.id}, queue: c.queue}) || ok; if (rest.length) ok = order(team, {k: 'order', ids: rest, o: {type: 'guard', target: e.id}, queue: c.queue}) || ok; return ok;
   }
 
+  // ---------- saves: every computer takes the picture at the same tick, wherever it is just now. The host asks for one, the server for one every five minutes
+  let waitSave = null; const seenSaves = o.saved || new Set();
+  on('save', c => { if (!live() || c.sim !== sim || drift || seenSaves.has(c.id) || (c.auto && net.behind(sim.tick) > 1200)) return; seenSaves.add(c.id); const w = c.auto ? null : waitSave; if (w) waitSave = null; o.snapshot(c).then(ok => w?.(ok)); });
+  function save(name) { if (!net.isHost || !net.canSave) { hud.message(net.canSave ? 'Only the host can save the match' : OLD_SERVER, 'warn'); return Promise.resolve(false); } return new Promise(ok => { waitSave = ok; if (!net.saveMatch(name)) ok(false); setTimeout(() => { if (waitSave === ok) waitSave = null; ok(false); }, 12000); }); }
   // ---------- time ----------
   function run(budget) { // real time since the last call -> steps, as many as the turns that have come allow
     const now = performance.now(), dt = Math.min(1.2, (now - last) / 1000), G = o.G(); last = now; if (!live() || !G) return; const b = net.behind(sim.tick), far = b > 60 * Math.max(1, net.speedNow); G.speed = net.speedNow; G.paused = net.paused || !!net.play?.waiting?.length || net.play?.phase === 'loading';
@@ -102,6 +106,7 @@ export function netMatch(o) {
   return {
     get ended() { return !!ended; }, get modal() { return !!modal; }, team,
     step() { frameAt = performance.now(); run(45); if (team !== null && !ended && !wasOut && !sim.teams[team].alive) { wasOut = true; const all = !sim.teams.some(t => t.alive && t.side === m.side); hud.message(all ? 'You are out of the match. You can keep watching' : 'You are out, but your friends fight on', 'warn'); if (all) o.view.setReveal(true); } },
+    save, get mayHost() { return net.isHost && !ended; },
     slow() { status(); players(); const a = hud.minimapCanvas?.getBoundingClientRect(), b = root.getBoundingClientRect(), x = a && a.width && a.left - b.left < b.width * .3 && a.top - b.top < b.height * .6 ? Math.round(a.right - b.left + 24) : 14; if (chat.dataset.x !== String(x)) { chat.dataset.x = x; chat.style.left = x + 'px'; } }, // beside a minimap in the left column, never on it
     names, hash: () => sim.stateHash(),
     speed(v) { if (net.isHost) net.speed(v); else hud.message('Only the host can change the speed', 'info'); },

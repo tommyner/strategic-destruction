@@ -447,7 +447,7 @@ export class Input {
   }
   startPlace(id) {
     this.mode = null; this.clearGhost(); const f = this.sim.teams[this.team].faction;
-    const c = {x: this.sim.w.x0 + this.sim.w.size / 2, z: this.sim.w.z0 + this.sim.w.size / 2}, st = this.sim.w.starts[this.team];
+    const c = {x: this.sim.w.x0 + this.sim.w.size / 2, z: this.sim.w.z0 + this.sim.w.size / 2}, st = this.sim.teams[this.team].home;
     const def = this.bank.getDef(id, f), yaw = def.solar || def.wind || def.wall ? 0 : Math.round((def.factory ? this.aim.yaw : Math.atan2(c.x - st.x, c.z - st.z)) / (Math.PI / 2)) * Math.PI / 2; // factory doors face the camera
     this.place = {id, def, yaw, ok: false, dry: !this.sel().some(e => e.team === this.team && this.sim.wetOk(e) && (e.def.builds?.includes(id) || this.sim.sandbox === e.team))}; this.ghost = this.bank.ghost(id, f); this.ghost.rotation.y = yaw; this.scene.add(this.ghost); this.frame = this.makeFrame(def); this.scene.add(this.frame.g); this.cb.onMode?.('place'); this.cb.onPlace?.(def);
     if (this.mouse.in) this.updateGhost(); else this.ghost.visible = this.frame.g.visible = false;

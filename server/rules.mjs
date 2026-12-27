@@ -1,6 +1,7 @@
 // Everything a client sends goes through these checks. They return a clean copy or null / throw a Refusal with a text for the player.
 import os from 'node:os';
-export const PROTOCOL = 1, MAX_SLOTS = 12, LEVELS = ['beginner', 'easy', 'normal', 'hard', 'expert', 'brutal'], SIZES = ['standard', 'large', 'huge'], MODES = ['commander', 'annihilation'];
+// WIRE: the greeting, the same since the first release, so old and new games get in. PROTOCOL: what this server can do; 2 = saved matches
+export const WIRE = 1, PROTOCOL = 2, SAVE_MAX = 12e6, SAVE_CHUNK = 60000, MAX_SLOTS = 12, LEVELS = ['beginner', 'easy', 'normal', 'hard', 'expert', 'brutal'], SIZES = ['standard', 'large', 'huge'], MODES = ['commander', 'annihilation'];
 export class Refusal extends Error { constructor(code, text, more) { super(text); this.code = code; this.more = more; } }
 export const int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
 const obj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -25,8 +26,17 @@ const LOOK = {faction: one(['a', 'v']), side: v => int(v, 0, MAX_SLOTS - 1), col
 export const cleanMe = p => patch({}, p, LOOK);
 export const cleanSlot = p => { const q = patch({}, p, {...LOOK, kind: one(['ai', 'open', 'closed']), difficulty: one(LEVELS), name: v => typeof v === 'string'}); if ('name' in q) q.name = text(q.name, 24); return q; };
 
+// What a host says about a saved match. The bytes of it come later, in parts; the server only checks their size and SHA-256
+export function cleanSave(q) {
+  const bad = (ok, what) => { if (!ok) throw new Refusal('bad', `This save cannot be used (${what})`); }; bad(obj(q), 'form'); bad(typeof q.id === 'string' && /^[a-z0-9]{4,40}$/i.test(q.id), 'id'); bad(int(q.tick, 2, 2 ** 31) && q.tick % 2 === 0, 'time'); bad(int(q.hash, 0, 2 ** 32 - 1), 'state');
+  bad(int(q.size, 1, SAVE_MAX), 'size'); bad(typeof q.sum === 'string' && /^[0-9a-f]{64}$/.test(q.sum), 'sum'); bad(Array.isArray(q.teams) && q.teams.length >= 2 && q.teams.length <= MAX_SLOTS, 'teams');
+  const teams = q.teams.map(t => { bad(obj(t) && LOOK.faction(t.faction) && LOOK.side(t.side) && LOOK.color(t.color) && LOOK.start(t.start) && (t.ai === null || LEVELS.includes(t.ai)) && bool(t.alive), 'team'); return {name: text(t.name, 24), faction: t.faction, side: t.side, color: t.color, start: t.start, ai: t.ai, alive: t.alive}; }); bad(new Set(teams.map(t => t.side)).size >= 2, 'sides');
+  bad(Array.isArray(q.ais) && q.ais.length <= teams.length && q.ais.every(a => Array.isArray(a) && int(a[0], 0, teams.length - 1) && LEVELS.includes(a[1])) && new Set(q.ais.map(a => a[0])).size === q.ais.length, 'computer players'); const settings = patchSettings(defaults(), q.settings);
+  return {settings, save: {id: q.id, name: text(q.name, 60) || 'Saved match', tick: q.tick, hash: q.hash, size: q.size, sum: q.sum, teams, ais: q.ais.map(a => [a[0], a[1]])}};
+}
+
 // A match command as the simulation gets it: small, flat, plain data. What it means is checked by Sim.checkCmd on every computer in the same way.
-const RESERVED = new Set(['ai', 'human', 'resign']), BADKEY = new Set(['__proto__', 'constructor', 'prototype']);
+const RESERVED = new Set(['ai', 'human', 'resign', 'save']), BADKEY = new Set(['__proto__', 'constructor', 'prototype']);
 export function cleanCommand(c) {
   if (!obj(c) || typeof c.k !== 'string' || !/^[a-z][A-Za-z0-9_]{0,23}$/.test(c.k) || RESERVED.has(c.k)) return null;
   let left = 14000;

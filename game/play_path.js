@@ -6,7 +6,7 @@ export const navCell = size => Math.max(6, size / 336);
 const HUG = .7, NARROW = 7; // extra cost next to a wall; for very large units in a cell without room on every side
 
 // Way from every cell to one goal, worked out only as far as somebody asks (Dijkstra from the goal, resumable). A whole group shares one.
-class Field {
+export class Field {
   constructor(nav, L, big, T) {
     const N = nav.n * nav.n; this.nav = nav; this.L = L; this.big = big; this.T = T; this.ver = nav.ver; this.g = new Float32Array(N).fill(1e9); this.to = new Int32Array(N).fill(-1); this.done = new Uint8Array(N);
     this.room = big ? nav.room(L) : null; this.hk = []; this.hc = []; this.g[T] = 0; this.push(T, 0);

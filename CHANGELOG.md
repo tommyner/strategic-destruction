@@ -1,5 +1,21 @@
 # What changed
 
+## v0.9.7 (December 27, 2026)
+**Save and load**
+- Single player: "Save game" in the pause menu, "Load game" in the main menu, automatic save every five minutes (the last two are kept).
+- Multiplayer: the host can save the match, and it is saved for everybody every five minutes. Load it later on the server and play on with the same people. Whoever lacks the save gets it from the host, and the computer can take an empty seat.
+- Coming back into a match after a lost connection goes much faster.
+
+**Multiplayer**
+- Smoother on Wi-Fi and other uneven connections: the game notices when data comes in bunches and keeps a little more in hand.
+- "Back" on the multiplayer screens can be clicked with the mouse again.
+
+**Computer players**
+- With three or more teams a computer player could walk to another team's start place and hardly build. Fixed.
+
+**Server**
+- Version 1.1.0. Needed to resume saved matches; normal matches still work on the old one. How to update: server/README.md.
+
 ## v0.9.6 (December 27, 2026)
 **Multiplayer**
 - Rooms from 1v1 to 6v6 and free for all, on your own server. The host picks map, size, unit limit, teams and colours and fills empty places with computer players. Chat in the room and in the match.

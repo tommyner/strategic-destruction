@@ -81,7 +81,7 @@ function fallbackMap(id) {
   const fog = new THREE.Fog(0x9fd6ff, S * .9, S * 3);
   return {
     meta, render: {group, sun, hemi, update() { hf.refresh(); }, dispose() { group.traverse(o => o.geometry?.dispose?.()); group.removeFromParent(); }, apply(scene) { scene.fog = fog; scene.background = new THREE.Color(0x9fd6ff); }},
-    world: {size: S, x0: -half, z0: -half, height, metalAt, metalKind: meta.metal, nodes, vents, starts, wind: {dir: .7, strength: .6}, trees, hasWater: true, flatten: hf.flatten, step: hf.step},
+    world: {size: S, x0: -half, z0: -half, height, metalAt, metalKind: meta.metal, nodes, vents, starts, wind: {dir: .7, strength: .6}, trees, hasWater: true, flatten: hf.flatten, dumpGround: hf.dumpGround, loadGround: hf.loadGround, step: hf.step},
     trees
   };
 }
@@ -90,7 +90,7 @@ function fallbackMap(id) {
 // geo: PlaneGeometry-style vertices in rows (W x W) with world size S centred on 0; base: y offset (water level) subtracted for the sim.
 function heightField(geo, S, base) {
   const pos = geo.attributes.position, W = Math.round(Math.sqrt(pos.count)), N = W - 1, half = S / 2, step = S / N, H = new Float32Array(W * W);
-  for (let k = 0; k < H.length; k++) H[k] = pos.getY(k) - base;
+  for (let k = 0; k < H.length; k++) H[k] = pos.getY(k) - base; const H0 = H.slice(); // H0: the untouched land, a saved match keeps only what differs
   const hf = {dirty: false,
     height(x, z) {
       const fx = Math.max(0, Math.min(N - 1e-4, (x + half) / step)), fz = Math.max(0, Math.min(N - 1e-4, (z + half) / step)), i = Math.floor(fx), j = Math.floor(fz), a = fx - i, b = fz - j, k = j * W + i;
@@ -98,6 +98,8 @@ function heightField(geo, S, base) {
       return a + b <= 1 ? H[k] + (H[k + 1] - H[k]) * a + (H[k + W] - H[k]) * b : H[k + W + 1] + (H[k + W] - H[k + W + 1]) * (1 - a) + (H[k + 1] - H[k + W + 1]) * (1 - b);
     },
     step,
+    dumpGround() { let n = 0; for (let k = 0; k < H.length; k++) if (H[k] !== H0[k]) n++; const at = new Uint32Array(n), y = new Float32Array(n); n = 0; for (let k = 0; k < H.length; k++) if (H[k] !== H0[k]) { at[n] = k; y[n++] = H[k]; } return {at, y}; },
+    loadGround(at, y) { for (let i = 0; i < at.length; i++) { H[at[i]] = y[i]; pos.setY(at[i], y[i] + base); } hf.dirty = true; },
     // Level a w x d pad at height y. Around it the ground is only cut or filled as far as an even embankment needs, so nothing
     // sinks that was not in the way. keep: [{x, z, w, d, y?}] ground that must not change (free deposits; other buildings: y = their floor).
     // o.soft: never touch theirs. o.cut: only take away what stands above y (quays); o.wet: under water. Returns the changed area or null.
@@ -152,7 +154,7 @@ export function loadWorld(mapId, mod, opts = {}) {
       const height = hf ? hf.height : (x, z) => m.height(x, z) - base, veg = m.trees && m.hideTree ? {trees: m.trees.map(t => ({x: t.x, z: t.z, r: t.r, s: t.s ?? 1, e: t.e, m: t.m || 0, v: 0})), hide: i => m.hideTree(i), burn: i => m.burnTree?.(i), clear: (x, z, w, d) => m.clearArea?.(x, z, w, d)} : vegetation(m.group, base);
       return {
         meta, render: {group: m.group, sun: m.sun, hemi: m.hemi, update: (dt, t, f) => { hf?.refresh(); m.update?.(dt, t, f); }, dispose: () => m.dispose?.(), apply: s => m.apply?.(s), light: m.light, raw: m},
-        world: {size: S, x0: -half, z0: -half, height, metalAt: (x, z) => m.metalAt(x, z), metalKind: meta?.metal || 'nodes', nodes: m.nodes || [], vents: m.vents || [], starts: m.starts, wind: m.wind || {dir: .6, strength: .6}, trees: veg.trees, hasWater: hasW, flatten: hf ? hf.flatten : null, step: hf?.step || 4},
+        world: {size: S, x0: -half, z0: -half, height, metalAt: (x, z) => m.metalAt(x, z), metalKind: meta?.metal || 'nodes', nodes: m.nodes || [], vents: m.vents || [], starts: m.starts, wind: m.wind || {dir: .6, strength: .6}, trees: veg.trees, hasWater: hasW, flatten: hf ? hf.flatten : null, dumpGround: hf?.dumpGround, loadGround: hf?.loadGround, step: hf?.step || 4},
         trees: [], veg
       };
     } catch (e) { console.warn('maps.js buildMap failed, using built-in map:', e); }

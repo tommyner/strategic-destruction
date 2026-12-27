@@ -34,8 +34,9 @@ export class AI {
   constructor(sim, team, diff = 'normal') {
     rnd = sim.rnd;
     this.sim = sim; sim.careful?.add(team); sim.teams[team].cpu = true; this.team = team; this.D = scaled(DIFFICULTY[diff] || DIFFICULTY.normal, sim.unitCap); this.t = rnd(); this.waves = 0; this.squads = []; this.noSpot = new Map();
-    const s = sim.w.starts[team]; this.home = {x: s.x, z: s.z}; this.sites = [this.home];
-    const e = sim.w.starts.find((_, i) => i !== team && i < sim.teams.length) || {x: -s.x, z: -s.z}; this.enemyHome = {x: e.x, z: e.z};
+    const s = sim.teams[team].home; this.home = {x: s.x, z: s.z}; this.sites = [this.home];
+    const e = sim.foes(team).filter(t => t.alive).map(t => t.home).reduce((a, h) => !a || Math.hypot(h.x - s.x, h.z - s.z) < Math.hypot(a.x - s.x, a.z - s.z) ? h : a, null) || {x: -s.x, z: -s.z}; // the places the match gave the teams, not starts[team]: with 3 or more teams those differ
+    this.enemyHome = {x: e.x, z: e.z};
     const dx = this.enemyHome.x - s.x, dz = this.enemyHome.z - s.z, L = Math.hypot(dx, dz) || 1; this.fwd = [dx / L, dz / L]; this.far = L;
     this.lastAttack = -999; this.airSeen = 0; this.navalSeen = 0; this.siloSeen = false;
     // which kinds of units can reach the enemy base at all

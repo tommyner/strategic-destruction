@@ -15,10 +15,14 @@ import {ModelBank} from './play_models.js';
 import {menu} from './play_menu.js';
 import {lobby} from './play_lobby.js';
 import {netMatch} from './play_netmatch.js';
-import {matchSim} from './play_net.js';
+import {matchSim, matchAIs, resumeSim} from './play_net.js';
+import {describe} from './play_netsave.js';
 import {startPlaces} from './map_starts.js';
 import {colourOf} from './play_lobby.js';
 import {paint} from './play_paint.js';
+import {freeze, thaw, squeeze, unsqueeze, store} from './play_save.js';
+import {Field} from './play_path.js';
+import {gameVersion} from './play_lobby.js';
 import {loadWorld, FALLBACK_MAPS} from './play_world.js';
 import {GRID, isPlant, solarOutput, getDef, getPerk, factionInfo, setEconomy, clearDefCache, ecoReady} from './play_data.js';
 
@@ -152,8 +156,8 @@ export default async function create(ctx) {
   let G = null, shown = false, W = 1, H = 1;
 
   // ---------- setup screen ----------
-  const LB = lobby({cfg, STYLES, FACTIONS, DIFFICULTY, MODES, CAPS, MAPS: MAPLIST, SIZES: MAPSIZES, METALS, sideOf: mapSide, snd, play: () => netStart()});
-  const MN = menu(setupEl, {lobby: LB, cfg, FACTIONS, DIFFICULTY, MODES, CAPS, UNIT_CAP, STYLES, GFX, MAPS: MAPLIST, SIZES: MAPSIZES, KINDS: MAPKINDS, METALS, sideOf: mapSide, perks: factionInfo, paintBox: el => paintBox(el),
+  const LB = lobby({store, cfg, STYLES, FACTIONS, DIFFICULTY, MODES, CAPS, MAPS: MAPLIST, SIZES: MAPSIZES, METALS, sideOf: mapSide, snd, play: () => netStart()});
+  const MN = menu(setupEl, {lobby: LB, saves: () => store.list(), dropSave: id => store.remove(id), version: gameVersion, clock: t => fmtT(t), load: id => loadMatch(id).catch(e => { failed(e); MN.fail(/save/.test(e?.message) ? e.message : 'This save cannot be loaded. It may come from another version of the game.'); }), cfg, FACTIONS, DIFFICULTY, MODES, CAPS, UNIT_CAP, STYLES, GFX, MAPS: MAPLIST, SIZES: MAPSIZES, KINDS: MAPKINDS, METALS, sideOf: mapSide, perks: factionInfo, paintBox: el => paintBox(el),
     set(k, v) { cfg[k] = v; if (k === 'faction') { paint.you(v); hudPaint(); } saveCfg(); }, volume(k, v) { if (v === undefined) return vols[k] ?? snd.getVolume?.(k) ?? 1; snd.setVolume?.(k, v); vols[k] = v; cfg.vol = {...vols}; saveCfg(); },
     start(sandbox) { snd.init?.(); if (sandbox) mine = {autoplay: cfg.autoplay, reveal: cfg.reveal}; start(sandbox ? {autoplay: false, sandbox: true} : {sandbox: false}).catch(failed); }});
   const renderSetup = () => { paint.you(cfg.faction); MN.draw(); }, inMenu = () => document.body.classList.toggle('in-menu', shown);
@@ -175,19 +179,46 @@ export default async function create(ctx) {
     catch (e) { failed(e); net.leaveRoom(); } finally { netBusy = false; }
   }
   // ---------- game ----------
-  function failed(e) { console.error('match did not start', e); if (G) stop(); else { scene.clear(); scene.fog = null; scene.background = null; back(); setupEl.hidden = false; renderSetup(); } MN.fail('The match could not be started. Try again or pick another map.'); }
+  function failed(e) { console.error('match did not start', e); if (G) stop(); else { scene.clear(); scene.fog = null; scene.background = null; back(); setupEl.hidden = false; renderSetup(); } MN.fail(/save[d ]/i.test(e?.message) ? e.message : 'The match could not be started. Try again or pick another map.'); }
   function back() { if (mine) { Object.assign(cfg, mine); mine = null; saveCfg(); } }
-  async function start({net, m, ...o} = {}) {
+  // ---------- saved matches (play_save.js) ----------
+  const saveKit = () => ({ids: Object.keys(eco?.DEFS || {}), getDef, classes: {Field}});
+  // auto: 'auto' replaces the oldest of two automatic saves. The state is taken at once, packing and writing go on beside the match
+  async function saveMatch(name, auto = false) {
+    const N = G; if (N?.net) return N.net.save(String(name || '')); if (!N || N.over) return false;
+    try {
+      const raw = freeze(N.sim, N.ais, saveKit()), c = N.input.cam, view = {cam: {x: c.x, z: c.z, dist: c.dist, yaw: c.yaw, pitch: c.pitch}, groups: N.input.groups, forms: [...N.input.forms], groupForm: N.input.groupForm, mem: [...N.view.mem], sleep: N.sleep, speed: N.speed, reveal: N.view.reveal, hint: hintDone};
+      const olds = auto ? (await store.list()).filter(q => q.auto && q.kind !== 'net') : [], info = {id: auto && olds.length > 1 ? olds[olds.length - 1].id : 's' + Date.now(), name: String(name || '').trim().slice(0, 60) || cfg.map, auto, when: Date.now(), map: cfg.map, mapName: N.wl.meta?.name || cfg.map, t: N.sim.t, faction: cfg.faction, units: N.sim.teams[N.team].units, version: await gameVersion(), cfg: Object.fromEntries(['faction', 'map', 'mapSize', 'difficulty', 'mode', 'autoplay', 'reveal', 'friendlyFire', 'unitCap', 'sandbox'].map(k => [k, cfg[k]])), view};
+      const bytes = await squeeze(raw); info.bytes = bytes.length; await store.put(info, bytes); if (G === N) N.hud.message(auto ? 'Saved automatically' : `Saved: ${info.name}`, auto ? 'info' : 'good'); return true;
+    } catch (e) { console.warn('save failed', e); if (G === N) N.hud.message(/quota/i.test(e?.name || '') ? 'No room for another save. Delete an old one first' : 'The match could not be saved', 'warn'); return false; }
+  }
+  // a network match: the picture is taken inside the step that brought the order to save, the same one on every computer
+  async function netSnapshot(N, m, c) {
+    try {
+      const raw = freeze(N.sim, c.ais, saveKit()), q = N.input.cam, name = c.name || (N.wl.meta?.name || cfg.map) + ' ' + fmtT(N.sim.t);
+      const info = describe(m, N.sim, c.ais, {id: c.id, name: c.auto ? `Automatic save, ${N.wl.meta?.name || cfg.map}` : name, auto: c.auto, mapName: N.wl.meta?.name || cfg.map, version: '', view: {cam: {x: q.x, z: q.z, dist: q.dist, yaw: q.yaw, pitch: q.pitch}, groups: structuredClone(N.input.groups), forms: [...N.input.forms], groupForm: {...N.input.groupForm}, mem: structuredClone([...N.view.mem]), hint: hintDone}});
+      info.version = await gameVersion(); await LB.share.keep(info, raw); if (G === N) N.hud.message(c.auto ? 'Saved automatically' : `Saved: ${info.name}`, c.auto ? 'info' : 'good'); return true;
+    } catch (e) { console.warn('save failed', e); if (G === N) N.hud.message('The match could not be saved', 'warn'); return false; }
+  }
+  async function loadMatch(id) {
+    { const q = await store.info(id); if (q?.kind === 'net') { MN.go('net'); LB.openSave(q); return; } }
+    const info = await store.info(id), bytes = await store.get(id); if (!info || !bytes) throw new Error('This save is gone'); mine ||= Object.fromEntries(Object.keys(info.cfg).map(k => [k, cfg[k]]));
+    const load = {info, raw: await unsqueeze(bytes)}; return start({...info.cfg, load});
+  }
+  async function start({net, m, load, ...o} = {}) {
     if (net) { const s = m.settings, T = m.teams[m.team ?? 0]; mine ||= Object.fromEntries(['faction', 'map', 'mapSize', 'mode', 'friendlyFire', 'unitCap', 'autoplay', 'reveal'].map(k => [k, cfg[k]])); o = {faction: T.faction, map: s.map, mapSize: s.mapSize, mode: s.mode, friendlyFire: s.friendlyFire, unitCap: s.unitCap, autoplay: false, reveal: s.reveal || m.team === null, sandbox: false}; }
     Object.assign(cfg, o); saveCfg(); stop(true); if (net) setupEl.hidden = false;
     if (setupEl.hidden) { setupEl.hidden = false; renderSetup(); } /* "Play again": without this the screen stays empty while the map loads */ MN.loading();
     await new Promise(r => setTimeout(r, 30));
+    const pic = net ? await LB.share.forMatch(m) : null, here = net ? new Set((await store.list().catch(() => [])).map(q => q.id)) : null; // pic: the state this network match starts from, when it does not start at zero
     const wl = loadWorld(cfg.map, maps, {snd, size: cfg.mapSize, teams: net ? m.teams.length : undefined});
     scene.add(wl.render.group); wl.render.apply?.(scene);
     if (!scene.background) scene.background = new THREE.Color(0x9fd6ff);
     const enemy = cfg.faction === 'a' ? 'v' : 'a', team = net ? m.team ?? 0 : 0;
     const D = DIFFICULTY[cfg.difficulty] || DIFFICULTY.normal;
     const sim = net ? matchSim({Sim, DIFFICULTY, startPlaces}, wl.world, m) : new Sim(wl.world, [{faction: cfg.faction, name: 'You'}, {faction: enemy, name: 'AI'}], {mode: cfg.mode, friendlyFire: cfg.friendlyFire, unitCap: cfg.unitCap, sandbox: cfg.sandbox ? team : -1, bonus: [cfg.autoplay ? D.bonus : 1, D.bonus]});
+    // a saved match: the computer players are made first, then everything takes the state of the save, before anything is drawn
+    let ais = null; if (load || pic) { if (pic) { ais = resumeSim({AI, thaw, kit: saveKit()}, sim, pic.raw, pic.save, m.teams, !pic.skip); pic.raw = null; if (pic.skip) net.skip(sim.tick / 2); } else { ais = [new AI(sim, 1, cfg.difficulty)]; if (cfg.autoplay) ais.push(new AI(sim, 0, cfg.difficulty)); thaw(load.raw, sim, ais, saveKit()); } const left = new Set(); for (const f of sim.features.values()) if (f.kind === 'tree') left.add(f.ti); const V = wl.veg || null; if (V) { (wl.world.trees || []).forEach((_, i) => { if (!left.has(i)) V.hide(i); }); for (const e of sim.list) if (e.def.kind === 'building' && !e.def.mine) { const [w, d] = sim.fp(e); V.clear?.(e.x, e.z, w + 3, d + 3); } } }
     if (net) { const C = m.teams.map(t => colourOf(t.color)); paint.match(m.teams.map(t => t.faction), cfg.faction, C, C[team]); } else paint.match([cfg.faction, enemy]);
     const bank = new ModelBank(scene, [uc?.CATALOG, sc?.CATALOG], getDef, sim.unitCap * 2 + 900);
     const fx = fxM?.FX ? new fxM.FX(scene, (x, z) => sim.ground(x, z), snd, {waterLevel: 0, isWater: (x, z) => wl.world.hasWater !== false && sim.ground(x, z) < 0, quality: .7}) : null;
@@ -204,25 +235,28 @@ export default async function create(ctx) {
     { const m = hud.message; hud.message = (t, k) => m(t, k, sim.t); } // messages carry the game clock
     // models and pictures of the own side are made ready before the match, so the build bar is complete from the first click and nothing pops in later
     if (hud.preload) { const own = [...bank.cat.keys()].filter(id => getDef(id, cfg.faction)).sort((a, b) => getDef(a, cfg.faction).tier - getDef(b, cfg.faction).tier).map(id => [id, cfg.faction]), n0 = performance.now(); await hud.preload(own, (i, n) => { MN.progress(i / n); if (net && performance.now() - (api.netT || 0) > 700) { api.netT = performance.now(); net.loading(i / n * 95); } }); api.loadMs = Math.round(performance.now() - n0); }
-    const ais = net ? m.teams.filter(t => t.kind === 'ai').map(t => new AI(sim, t.team, t.difficulty)) : [new AI(sim, 1, cfg.difficulty)]; if (cfg.autoplay) ais.push(new AI(sim, 0, cfg.difficulty));
+    ais ||= net ? matchAIs({AI}, sim, m.teams) : [new AI(sim, 1, cfg.difficulty)]; if (!load && cfg.autoplay) ais.push(new AI(sim, 0, cfg.difficulty));
     G = {auto: !!cfg.autoplay, sleep: !!cfg.sandbox, sim, wl, bank, fx, view, hud, ais, team, acc: 0, speed: 1, paused: false, hudT: 0, selSig: '', mm: null, warm, warmT: 3, flashes: [], fps: 0, frames: 0, fpsT: 0, sunI: wl.render.sun?.intensity ?? 2.4, hemiI: wl.render.hemi?.intensity ?? 1.2, over: false};
     const input = new Input({dom: renderer.domElement, overlay: ov, camera, view, sim, team, bank, scene, paused: () => G?.paused || G?.over,
       cb: {onPause: () => setPause(!G.paused), onSelect: () => { G.selSig = ''; updateHUD(true); }, onMode: m => { G.mode = m; updateHUD(true); }, onMsg: (t, k) => { hud.message(t, k); if (k === 'warn') G.audio?.ui('error'); },
         onUpgrade: () => upgradeSel(), onSpeed: d => setSpeed(d), onOrderKey: k => orderKey(k), onDestroy: () => destroySel(), onBuildKey: (k, e) => !!hud.pressBuild?.(k, e), onBuildTab: d => !!hud.nextPage?.(d), onBadges: () => hud.message('Unit badges: ' + ICON_LABEL[icons.next()], 'info'),
         onPlace: d => { const raw = wl.render.raw; raw?.highlightNodes?.(d?.placement === 'node'); raw?.highlightVents?.(d?.placement === 'vent'); }, onFlash: (x, z, c) => G.flashes.push({x, z, c, t: 0})}});
     if (net) {
-      input.jump(sim.teams[team].home.x, sim.teams[team].home.z); const N = G; N.net = netMatch({net, m, sim, ais, k: {AI, STEP}, root, side, view, hud, input: () => N.input, G: () => G === N ? N : null, fmt: fmtT, active: () => shown, closeMenu: () => { modal?.remove(); modal = null; }, leave: () => stop(), sound: k => N.audio?.ui(k), voice: w => N.audio?.over(w),
+      input.jump(sim.teams[team].home.x, sim.teams[team].home.z); const N = G; N.net = netMatch({saved: here, snapshot: c => netSnapshot(N, m, c), net, m, sim, ais, k: {AI, STEP}, root, side, view, hud, input: () => N.input, G: () => G === N ? N : null, fmt: fmtT, active: () => shown, closeMenu: () => { modal?.remove(); modal = null; }, leave: () => stop(), sound: k => N.audio?.ui(k), voice: w => N.audio?.over(w),
         watch: t => { N.team = view.team = input.team = t; N.selSig = ''; input.setSelection([]); updateHUD(true); }});
     }
+    { const v = pic?.info?.view; if (v && pic.info.me === m.team && m.team !== null) try { Object.assign(input.cam, v.cam); Object.assign(input.groups, v.groups); Object.assign(input.groupForm, v.groupForm); for (const [k, f] of v.forms) input.forms.set(k, f); for (const [k, q] of v.mem) view.mem.set(k, q); } catch (e) { console.warn('view of the save', e); } }
+    if (load) { const v = load.info.view, c = input.cam; Object.assign(c, v.cam); input.jump?.(v.cam.x, v.cam.z); Object.assign(input.groups, v.groups); Object.assign(input.groupForm, v.groupForm); for (const [k, f] of v.forms) input.forms.set(k, f); for (const [k, q] of v.mem) view.mem.set(k, q); G.sleep = v.sleep; if (v.reveal) view.setReveal(true); G.speed = SPEEDS.includes(v.speed) ? v.speed : 1; }
+    G.saveAt = (load ? sim.t : 0) + 300;
     setGfx(cfg.gfx);
-    sandbar(); G.input = input; input.active = shown; root.dataset.hud = cfg.hud; side.hidden = false; startHints();
+    sandbar(); G.input = input; input.active = shown; root.dataset.hud = cfg.hud; side.hidden = false; startHints(); if (load || pic) hintDone = (load || pic).info?.view?.hint || 0;
     view.onMsg = (t, k) => { hud.message(t, k === 'warn' ? 'warn' : k); if (k === 'warn' && REFUSED.test(t)) G.audio?.ui('error'); };
     view.onOver = w => gameOver(w); markSpeed();
     for (const k in vols) snd.setVolume?.(k, vols[k]);
     try { G.audio = createGameAudio({snd, sim, view, team, meta: wl.meta, autoplay: cfg.autoplay}); } catch (e) { console.warn('match audio off', e); }
     hud.onMinimap?.((x, y, e) => input.mini(x, y, e, hud.minimapCanvas?.clientWidth || 200));
     G.mm = minimap(sim, view, input, wl.render.raw); hud.setMinimap(G.mm);
-    if (net) hud.message(`${m.teams.length} players on ${wl.meta?.name || cfg.map}. Enter: chat`, 'info'); else hud.message(`${FACTIONS[cfg.faction].name} vs ${FACTIONS[enemy].name} AI (${D.label}) on ${wl.meta?.name || cfg.map}`, 'info');
+    if (net) hud.message(`${m.teams.length} players on ${wl.meta?.name || cfg.map}. Enter: chat`, 'info'); else if (load) hud.message(`Loaded: ${load.info.name}`, 'good'); else hud.message(`${FACTIONS[cfg.faction].name} vs ${FACTIONS[enemy].name} AI (${D.label}) on ${wl.meta?.name || cfg.map}`, 'info');
     setupEl.hidden = true; document.body.classList.add('play-full'); tag.hidden = false;
     updateHUD(true);
     return api.debug();
@@ -234,7 +268,7 @@ export default async function create(ctx) {
     G.wl.render.dispose?.(); scene.clear(); scene.fog = null; scene.background = null;
     modal?.remove(); modal = null; G = null; pixels(); document.body.classList.remove('play-full'); tag.hidden = true; side.hidden = true; sand.hidden = true; hint.hidden = true; tip.hidden = true;
     const c = ov.getContext('2d'); c.clearRect(0, 0, ov.width, ov.height);
-    if (!silent) { back(); setupEl.hidden = false; renderSetup(); }
+    if (!silent) { back(); setupEl.hidden = false; setupEl.dataset.at === 'load' ? MN.go('main') : renderSetup(); }
   }
   // graphics level, also during a match. The render scale only applies while the playtest is on screen
   function setGfx(k) { if (!GFX[k]) return; cfg.gfx = k; saveCfg(); if (!G) return; G.wl.render.raw?.setQuality?.(k); if (G.fx) G.fx.quality = GFX[k][2]; G.ez = null; G.view.inkFar = 0; pixels(); }
@@ -265,9 +299,10 @@ export default async function create(ctx) {
       <fieldset style="border:1px solid #2a3a4b;border-radius:6px;margin:8px 0;padding:6px 10px;color:#f0dfd0"><legend>Sound</legend>${[['master', 'Overall'], ['effects', 'Battle'], ['units', 'Units and engines'], ['interface', 'Interface'], ['ambience', 'Surroundings']].map(([k, n]) => `<label style="display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;margin:3px 0">${n}<input type="range" min="0" max="1" step=".05" data-vol="${k}" value="${snd.getVolume?.(k) ?? 1}" style="width:170px"></label>`).join('')}</fieldset>
       <label style="display:flex;align-items:center;gap:8px;margin:8px 0;color:#f0dfd0">Unit badges (J) <select data-icons style="font:inherit;font-size:16px;padding:6px;background:#17212c;color:#e2eaf2;border:1px solid #2a3a4b;border-radius:6px">${icons.MODES.map(k => `<option value="${k}" ${k === icons.mode ? 'selected' : ''}>${ICON_LABEL[k]}</option>`).join('')}</select></label>
       <div data-paint></div>
-      <div class="pl-foot">${N ? N.menu() : `<button class="pl-btn" data-a="reveal">${G.view.reveal ? 'Hide' : 'Reveal'} map</button><button class="pl-btn" data-a="quit">Exit to menu</button>`}</div></div>`;
+      <div class="pl-foot">${N && !N.mayHost ? '' : `<form data-save style="display:flex;gap:8px;width:100%"><input name="name" maxlength="60" autocomplete="off" aria-label="Name of the save" value="${esc((G.wl.meta?.name || cfg.map) + ' ' + fmtT(G.sim.t))}" style="flex:1;min-width:0;font:inherit;font-size:16px;padding:8px;background:#120c0a;color:#f3e4d6;border:1px solid #8a6b52;border-radius:4px"><button class="pl-btn" type="submit">Save game</button></form>`}${N ? N.menu() : `<button class="pl-btn" data-a="reveal">${G.view.reveal ? 'Hide' : 'Reveal'} map</button><button class="pl-btn" data-a="quit">Exit to menu</button>`}</div></div>`;
     modal.onclick = e => { const nb = e.target.closest('[data-n]'); if (nb && N) { if (N.menuClick(nb.dataset.n, nb)) { modal?.remove(); modal = null; } return; } const a = e.target.closest('button')?.dataset.a; if (!a) return;
       if (a === 'resume') setPause(false); else if (a === 'quit') stop(); else if (a === 'reveal') { G.view.setReveal(!G.view.reveal); setPause(true); } };
+    const sf = modal.querySelector('[data-save]'); if (sf) sf.onsubmit = async e => { e.preventDefault(); const b = sf.querySelector('button'); b.disabled = true; b.textContent = 'Saving…'; const ok = await saveMatch(sf.elements.name.value); b.textContent = ok ? 'Saved' : 'Not saved'; setTimeout(() => { b.disabled = false; b.textContent = 'Save game'; }, 1500); };
     for (const r of modal.querySelectorAll('[data-vol]')) r.oninput = () => { snd.setVolume?.(r.dataset.vol, +r.value); vols[r.dataset.vol] = +r.value; cfg.vol = {...vols}; saveCfg(); };
     modal.querySelector('[data-icons]').onchange = e => icons.set(e.target.value);
     modal.querySelector('[data-speed]').onchange = e => pickSpeed(+e.target.value); modal.querySelector('[data-gfx]').onchange = e => setGfx(e.target.value); if (!N) paintBox(modal.querySelector('[data-paint]'));
@@ -490,7 +525,7 @@ export default async function create(ctx) {
     const off = G.fx?.shakeOffset?.(); if (off) camera.position.add(off);
     thinShadow(camera); renderer.render(scene, camera); if (off) camera.position.sub(off);
     if ((G.hudT -= dt) <= 0) { G.hudT = .25; updateHUD(); tag.textContent = `${fmtT(sim.t)} · Units ${sim.teams[G.team].units}/${sim.unitCap}${G.speed !== 1 ? ' · ×' + G.speed : ''}${G.auto ? ' · autoplay' : ''}${sim.teams[G.team].short ? ` · not enough ${sim.teams[G.team].short}: work is slower` : ''}`; }
-    if ((G.sideT = (G.sideT || 0) - dt) <= 0) { G.sideT = .5; sidePanel(); G.net?.slow(); }
+    if ((G.sideT = (G.sideT || 0) - dt) <= 0) { G.sideT = .5; sidePanel(); G.net?.slow(); if (!G.net && !G.over && !G.free && sim.t > G.saveAt) { G.saveAt = sim.t + 300; saveMatch(`Automatic save, ${G.wl.meta?.name || cfg.map}`, true); } }
     strikeAlerts();
     if ((G.warmT -= dt) <= 0) { G.warmT = .3; while (G.warm.length) { const [id, f] = G.warm.shift(); if (!G.bank.protos.has(id + '|' + f)) { G.bank.proto(id, f); break; } if (f === G.sim.teams[G.team].faction && !G.bank.proto(id, f).flat) { G.view.blds.warm(id, f); break; } } }
     ease(dt);
@@ -523,7 +558,7 @@ export default async function create(ctx) {
     sim: () => G?.sim, view: () => G?.view, input: () => G?.input,
     hudStyle: id => { if (G && G.hud.setStyle) { G.hud.setStyle(id); cfg.hud = id; root.dataset.hud = id; updateHUD(true); } },
     debug: () => G ? {...G.sim.stats(), fps: +G.fps.toFixed(1), speed: G.speed, protos: G.bank.protos.size, fallbackModels: [...G.bank.protos.values()].filter(p => p.src === 'fallback').map(p => p.key), fx: G.fx?.stats?.(), map: G.wl.meta?.id, economy: ecoReady() ? 'economy.js' : 'fallback'} : {running: false},
-    lobby: () => LB, net: () => G?.net,
+    lobby: () => LB, net: () => G?.net, save: saveMatch, load: id => loadMatch(id), saves: () => store.list(),
     fast: n => { if (!G || G.net) return null; const steps = Math.round(n / STEP); stepSim(steps); const ev = G.sim.events; G.sim.events = []; G.view.events(ev, true); updateHUD(true); return api.debug(); },
     camera: (x, z, dist) => { if (G) { if (x != null) G.input.jump(x, z); if (dist) G.input.cam.dist = dist; } },
     focusFight: () => { if (!G) return; const s = G.sim; const shooters = s.list.filter(e => e.alive && e.def.kind === 'unit' && e.wt?.some(Boolean)); const e = shooters[0] || s.list.find(x => x.alive && x.team === 1) || s.list[0]; if (e) { G.input.jump(e.x, e.z); G.input.cam.dist = 200; } return e?.type; },

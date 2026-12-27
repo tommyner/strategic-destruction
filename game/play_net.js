@@ -1,6 +1,7 @@
 // Network client for multiplayer matches: no drawing, no game rules. Runs in the browser and in Node (tests).
 // How it works together with the simulation: see MULTIPLAYER.md and server/README.md. All names and chat lines come from other people: show them with textContent, never as HTML.
-export const PROTOCOL = 1, PORT = 27500, TURN_TICKS = 2, HASH_TICKS = 20;
+// WIRE is said in the greeting and stays 1, so that old servers let us in. PROTOCOL: what both sides can do (net.proto: what the server can); 2 = saved matches
+export const WIRE = 1, PROTOCOL = 2, OLD_SERVER = 'The server needs an update to save and resume matches', PORT = 27500, TURN_TICKS = 2, HASH_TICKS = 20;
 export class NetError extends Error { constructor(code, text, more) { super(text); this.name = 'NetError'; this.code = code; Object.assign(this, more); } }
 
 // 'myserver' · '100.64.1.2' · 'myserver.tail1234.ts.net:27500' · '[fd7a::1]:27500' · 'ws://…' · 'wss://…' -> a WebSocket address
@@ -24,7 +25,7 @@ export function matchSim(k, world, {settings: s, teams}) {
 export class Net {
   #on = new Map(); #ws = null; #WS = null; #url = ''; #opts = {}; #gen = 0; #tries = 0; #retryT = null; #tick = null; #quiet = 0; #out = []; #flushing = false; #sent = []; #seq = 0; #turns = new Map(); #recv = 0; #done = 0; #told = 0; #toldAt = 0; #hashes = []; #loaded = false; #isOut = false; #won; #first = null; #chatN = 0; #downAt = 0;
   constructor() { this.#reset(); }
-  #reset() { this.state = 'closed'; this.id = null; this.token = null; this.server = ''; this.rooms = []; this.room = null; this.match = null; this.play = null; this.rtt = null; this.players = []; this.name = ''; }
+  #reset() { this.state = 'closed'; this.id = null; this.token = null; this.server = ''; this.rooms = []; this.room = null; this.match = null; this.play = null; this.rtt = null; this.players = []; this.name = ''; this.proto = 1; this.drift = false; }
   // ---------- events ----------
   on(ev, fn) { let l = this.#on.get(ev); if (!l) this.#on.set(ev, l = new Set()); l.add(fn); return () => l.delete(fn); }
   off(ev, fn) { this.#on.get(ev)?.delete(fn); }
@@ -40,19 +41,20 @@ export class Net {
   get isHost() { return !!this.room && this.room.host === this.id; }
   get slot() { return this.room?.clients.find(c => c.id === this.id)?.slot ?? null; }
   get speedNow() { return this.play?.speed ?? 1; }
+  get canSave() { return this.proto >= 2; }
   get paused() { return !!this.play?.paused; }
   #set(state, more = {}) { this.state = state; this.#emit('connection', {state, ...more}); }
   #open() {
     const gen = ++this.#gen; let ws; this.#set(this.#first ? 'connecting' : 'reconnecting', {attempt: this.#tries}); if (gen !== this.#gen) return;
     try { ws = new this.#WS(this.#url); } catch { this.#fail(new NetError('address', 'This address cannot be opened from here')); return; }
     this.#ws = ws; this.#quiet = 0; const mine = () => gen === this.#gen;
-    ws.onopen = () => { if (mine()) ws.send(JSON.stringify({t: 'hello', v: PROTOCOL, version: this.#opts.version, name: this.#opts.name, password: this.#opts.password, resume: this.token || undefined, seed: this.match?.settings.seed, have: this.#recv})); };
+    ws.onopen = () => { if (mine()) ws.send(JSON.stringify({t: 'hello', v: WIRE, version: this.#opts.version, name: this.#opts.name, password: this.#opts.password, resume: this.token || undefined, seed: this.match?.settings.seed, have: this.#recv})); };
     ws.onmessage = e => { if (mine()) { this.#quiet = 0; let m; try { m = JSON.parse(e.data); } catch { return; } this.#take(m); } };
     ws.onclose = () => { if (mine()) this.#lost(); }; ws.onerror = () => {};
     clearInterval(this.#tick); this.#tick = setInterval(() => this.#beat(), 1000); this.#tick.unref?.();
   }
   // Counts seconds in which nothing came. It counts its own calls and not the clock, so a long block of the program (loading a map) is not taken for a lost connection.
-  #n = 0;
+  #n = 0; #from = 0;
   #beat() {
     if (++this.#quiet > (this.state === 'online' ? 14 : 9)) { this.#drop(); this.#lost(); return; } if (this.state !== 'online') return;
     if (++this.#n % 2 === 0) this.#raw({t: 'ping', c: performance.now(), rtt: this.rtt ?? undefined}); this.#progress(true);
@@ -66,13 +68,13 @@ export class Net {
   #fail(e) { this.#drop(); const f = this.#first; this.#first = null; this.#set('closed', {code: e.code, text: e.message}); if (f) f.no(e); else this.#emit('error', {code: e.code, text: e.message, fatal: true}); }
   close() { this.#drop(); const was = this.state !== 'closed', f = this.#first; this.#first = null; this.#endMatch(); this.#sent = []; this.#seq = 0; this.#chatN = 0; this.#downAt = 0; this.#reset(); f?.no(new NetError('closed', 'Closed')); if (was) this.#emit('connection', {state: 'closed', code: 'closed'}); }
   #raw(m) { if (this.state !== 'online' || this.#ws?.readyState !== 1) return false; this.#ws.send(JSON.stringify(m)); return true; }
-  #endMatch() { this.match = null; this.play = null; this.#turns.clear(); this.#recv = this.#done = this.#told = 0; this.#hashes = []; this.#out = []; this.#loaded = this.#isOut = false; this.#won = undefined; }
+  #endMatch() { this.match = null; this.play = null; this.#turns.clear(); this.#recv = this.#done = this.#told = 0; this.#hashes = []; this.#from = 0; this.drift = false; this.#out = []; this.#loaded = this.#isOut = false; this.#won = undefined; }
   // ---------- messages from the server ----------
   #take(m) {
     if (typeof m === 'number') { this.#turn(m, null); return; } if (Array.isArray(m)) { this.#turn(m[0], m[1]); return; }
     switch (m.t) {
       case 'welcome': {
-        this.id = m.id; this.token = m.token; this.name = m.name; this.server = m.server; this.rooms = m.rooms; this.#tries = 0; this.#downAt = 0; const lost = !m.resumed && this.room; if (!m.resumed) { this.#seq = 0; this.#sent = []; } else { if (m.seq > this.#seq) this.#seq = m.seq; this.#ack(m.seq); } this.#set('online', {id: m.id, server: m.server, resumed: m.resumed}); const f = this.#first; this.#first = null;
+        this.id = m.id; this.token = m.token; this.name = m.name; this.server = m.server; this.proto = m.v || 1; this.rooms = m.rooms; this.#tries = 0; this.#downAt = 0; const lost = !m.resumed && this.room; if (!m.resumed) { this.#seq = 0; this.#sent = []; } else { if (m.seq > this.#seq) this.#seq = m.seq; this.#ack(m.seq); } this.#set('online', {id: m.id, server: m.server, resumed: m.resumed}); const f = this.#first; this.#first = null;
         for (const p of this.#sent) this.#ws?.send(p.s); if (lost) { this.room = null; this.#endMatch(); this.#emit('left', {reason: 'gone'}); } this.#emit('rooms', this.rooms); f?.ok(this); if (this.match) { if (this.#loaded) this.#raw({t: 'loaded'}); if (this.#isOut) this.#raw({t: 'out'}); if (this.#won !== undefined) this.#raw({t: 'over', winner: this.#won}); } this.#told = 0; break;
       }
       case 'rooms': this.rooms = m.rooms; this.#emit('rooms', m.rooms); break;
@@ -81,23 +83,30 @@ export class Net {
       case 'left': this.room = null; this.#chatN = 0; this.#endMatch(); this.#emit('left', {reason: m.reason}); break;
       case 'chat': this.#chat(m); break;
       case 'count': this.#emit('countdown', {seconds: m.s}); break;
-      case 'match': this.#endMatch(); this.match = {settings: m.settings, team: m.team, slot: m.slot, side: m.side, spectator: m.team === null, turn: m.turn, running: m.running, teams: matchTeams(m.settings)}; this.#emit('match', this.match); break;
+      case 'match': { const drift = this.drift && this.match?.settings.seed === m.settings.seed; this.#endMatch(); this.drift = drift; this.#recv = this.#done = this.#told = m.settings.save ? m.settings.save.tick / TURN_TICKS : 0; this.match = {settings: m.settings, team: m.team, slot: m.slot, side: m.side, spectator: m.team === null, turn: m.turn, running: m.running, teams: matchTeams(m.settings)}; this.#emit('match', this.match); break; }
+      case 'want': this.#emit('want', {from: m.from, to: m.to}); break; // the server asks the host for parts of a save
+      case 'sd': this.#emit('savedata', m); break;
       case 'state': { const {t, ...s} = m; this.play = s; this.#emit('state', s); break; }
-      case 'hist': { if (m.from > this.#recv) { this.#drop(); this.#lost(); break; } for (const [n, c] of m.c) if (n >= this.#recv) this.#turns.set(n, c); this.#recv = Math.max(this.#recv, m.to); this.#emit('turns', this.#recv); break; }
+      case 'hist': { if (m.from > this.#recv) { this.#drop(); this.#lost(); break; } for (const [n, c] of m.c) if (n >= this.#recv && n >= this.#from) this.#turns.set(n, c); this.#recv = Math.max(this.#recv, m.to); this.#emit('turns', this.#recv); break; }
       case 'lat': this.players = m.l.map(([id, rtt, behind]) => ({id, rtt, behind})); this.#emit('latency', {rtt: this.rtt, players: this.players}); break;
       case 'pong': { const r = performance.now() - m.c; this.rtt = Math.round(this.rtt === null ? r : this.rtt * .7 + r * .3); this.#ack(m.s); break; }
-      case 'desync': this.#emit('desync', {tick: m.tick, ids: m.ids, sure: m.sure, me: m.ids.includes(this.id)}); break;
+      case 'desync': if (m.ids.includes(this.id)) this.drift = true; this.#emit('desync', {tick: m.tick, ids: m.ids, sure: m.sure, me: m.ids.includes(this.id)}); break;
       case 'over': this.#emit('over', {winner: m.winner, reason: m.reason, turns: m.turns, seconds: m.seconds}); break;
       case 'bye': break; // the server stops or restarts: we try to come back
       case 'error': if (m.fatal) this.#fail(new NetError(m.code, m.text, {need: m.need})); else this.#emit('error', {code: m.code, text: m.text, action: m.re, fatal: false}); break;
     }
   }
   #chat(l) { if (l.n <= this.#chatN) return; this.#chatN = l.n; this.#emit('chat', {from: l.from || null, name: l.name || '', text: l.text, to: l.to, system: !!l.system, at: l.at, me: l.from === this.id}); }
-  #turn(n, c) { if (n < this.#recv) return; if (n > this.#recv) { this.#drop(); this.#lost(); return; } if (c) this.#turns.set(n, c); this.#recv++; this.#emit('turns', this.#recv); }
+  #turnAt = 0; cushion = 0;
+  #turn(n, c) { if (n < this.#recv) return; if (n > this.#recv) { this.#drop(); this.#lost(); return; } if (c && n >= this.#from) this.#turns.set(n, c); this.#recv++; this.#uneven(performance.now()); this.#emit('turns', this.#recv); }
+  // An uneven connection (Wi-Fi) gives the turns in bunches: keep as many steps in hand as the longest recent wait needs, and let go of them slowly
+  #uneven(now) { const gap = now - this.#turnAt; this.#turnAt = now; if (gap > 1500 || this.paused) return; const late = Math.min(800, gap - TURN_TICKS * 50 / Math.max(.25, this.speedNow)); this.cushion = Math.max(late > 25 ? late : 0, this.cushion * (1 - Math.min(1, gap / 45e3))); }
   #ack(s) { while (this.#sent.length && this.#sent[0].n <= s) this.#sent.shift(); }
   // ---------- lobby. What is not allowed comes back as an 'error' event {code, text, action} ----------
   listRooms() { return this.#raw({t: 'rooms'}); }
-  createRoom({name, settings, options} = {}) { return this.#raw({t: 'create', name, settings, options}); }
+  createRoom({name, settings, options, save} = {}) { return this.#raw({t: 'create', name, settings, options, save}); }
+  sendPart(i, d) { return this.#raw({t: 'part', i, d}); }
+  haveSave(ok, from = 0) { return this.#raw({t: 'have', ok, from}); }
   joinRoom(id, {watch = false} = {}) { return this.#raw({t: 'join', id, watch}); }
   leaveRoom() { return this.#raw({t: 'leave'}); }
   chat(text, to = 'all') { return this.#raw({t: 'chat', text, to}); }
@@ -129,8 +138,12 @@ export class Net {
   take(tick) { if (tick % TURN_TICKS) return []; const n = tick / TURN_TICKS, c = this.#turns.get(n); if (n >= this.#recv) return []; if (c) this.#turns.delete(n); this.#done = Math.max(this.#done, n + 1); this.#progress(); return c || []; }
   hash(tick, h) { this.#hashes.push([tick, h >>> 0]); if (this.#hashes.length > 1900) this.#progress(true); }
   #progress(force = false) { if (!this.match || (this.#done === this.#told && !this.#hashes.length)) return; const now = performance.now(); if (!force && now - this.#toldAt < 400) return; if (this.#raw({t: 'p', n: this.#done, h: this.#hashes.length ? this.#hashes : undefined})) { this.#told = this.#done; this.#toldAt = now; this.#hashes = []; } }
+  // this computer starts from a picture of the match taken at the end of turn n's orders: everything up to and with them is already in it
+  skip(n) { this.#from = n + 1; for (const k of [...this.#turns.keys()]) if (k <= n) this.#turns.delete(k); this.#done = Math.max(this.#done, n); }
+  saveMatch(name) { return this.canSave && this.#raw({t: 'save', name}); } // host: everybody takes the picture at the same tick and gets a 'save' event
+  snap(c, sim, ais) { this.#emit('save', {id: c.id, name: c.name, auto: !!c.auto, sim, ais}); }
   // how fast to run: 1 = normal match speed, a little more when steps pile up, far more after a break. Multiply it with speedNow
-  pace(tick) { const b = this.behind(tick) / Math.max(1, this.speedNow); return b > 60 ? 50 : b > 5 ? 1 + (b - 5) * .06 : b < 1.5 ? .92 : 1; }
+  pace(tick) { const b = this.behind(tick) / Math.max(1, this.speedNow); const c = this.cushion / 50; return b > 60 ? 50 : b > 5 + c ? 1 + (b - 5 - c) * .06 : b < 1.5 + c ? .92 : 1; }
   pause(on = !this.paused) { return this.#raw({t: 'pause', on}); }
   speed(x) { return this.#raw({t: 'speed', x}); }
   resign() { return this.#raw({t: 'resign'}); }
@@ -144,14 +157,27 @@ export class Net {
 export function stepNet(net, sim, ais, k) {
   const t = sim.tick; if (sim.over || !net.ready(t)) return false;
   for (const [team, c] of net.take(t)) {
-    const i = ais.findIndex(a => a.team === team);
-    if (c.k === 'ai') { if (i < 0) { ais.push(new k.AI(sim, team, c.difficulty)); ais.sort((a, b) => a.team - b.team); } }
-    else if (c.k === 'human') { if (i >= 0) ais.splice(i, 1); sim.careful?.delete(team); if (sim.teams[team]) sim.teams[team].cpu = false; }
-    else if (c.k === 'resign') resignTeam(sim, team); else sim.cmd(team, c);
+    if (c.k === 'save') { if (team === -1) net.snap(c, sim, ais); continue; }
+    control(sim, ais, k, team, c);
   }
   for (const a of ais) a.update(k.STEP); sim.step(k.STEP);
   if (sim.tick % HASH_TICKS === 0) { const l = sim.sums?.at(-1); net.hash(sim.tick, l && l[0] === sim.tick ? l[1] : sim.stateHash()); }
   const me = net.match?.team; if (me != null && sim.teams[me] && !sim.teams[me].alive) net.out();
   if (sim.over) { const w = sim.over.winner; net.over(sim.over.side ?? (w < 0 ? -1 : sim.teams[w]?.side ?? net.match?.teams[w]?.side ?? -1)); } return true;
+}
+function control(sim, ais, k, team, c) { // who plays a team, or an order for it
+  const i = ais.findIndex(a => a.team === team);
+  if (c.k === 'ai') { if (i < 0) { ais.push(makeAI(k, sim, team, c.difficulty)); ais.sort((a, b) => a.team - b.team); } }
+  else if (c.k === 'human') { if (i >= 0) ais.splice(i, 1); sim.careful?.delete(team); if (sim.teams[team]) sim.teams[team].cpu = false; }
+  else if (c.k === 'resign') resignTeam(sim, team); else sim.cmd(team, c);
+}
+// level stays with the computer player: a saved match needs it to make the same one again
+export function makeAI(k, sim, team, level) { const a = new k.AI(sim, team, level); a.level = level; return a; }
+export const matchAIs = (k, sim, teams) => teams.filter(t => t.kind === 'ai').map(t => makeAI(k, sim, t.team, t.difficulty));
+// A saved state into a freshly made simulation. k: {AI, thaw, kit}, save: {tick, hash, ais}. seats: the teams of a match that goes on from a save, where other people or computers may sit now. Returns the computer players
+export function resumeSim(k, sim, raw, save, teams, seats) {
+  const ais = save.ais.map(([team, level]) => makeAI(k, sim, team, level)); k.thaw(raw, sim, ais, k.kit); if (sim.tick !== save.tick || sim.stateHash() !== save.hash) throw new Error('This save is damaged or comes from another version of the game');
+  teams.forEach(t => { sim.teams[t.team].name = t.name || `Computer ${t.team + 1}`; }); if (!seats) return ais;
+  for (const t of teams) { const a = ais.find(q => q.team === t.team); if (t.kind === 'human' || (a && a.level !== t.difficulty)) control(sim, ais, k, t.team, {k: 'human'}); if (t.kind === 'ai') control(sim, ais, k, t.team, {k: 'ai', difficulty: t.difficulty}); } return ais;
 }
 function resignTeam(sim, team) { if (typeof sim.resign === 'function') { sim.resign(team); return; } if (!sim.teams[team]?.alive) return; for (const e of [...sim.list]) if (e.alive && e.team === team && (sim.mode !== 'commander' || e.def.commander)) sim.kill(e, false, true); }
