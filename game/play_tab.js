@@ -12,6 +12,7 @@ import {AI, DIFFICULTY} from './play_ai.js';
 import {Input} from './play_input.js';
 import {View} from './play_render.js';
 import {ModelBank} from './play_models.js';
+import {menu} from './play_menu.js';
 import {paint} from './play_paint.js';
 import {loadWorld, FALLBACK_MAPS} from './play_world.js';
 import {GRID, isPlant, solarOutput, getDef, getPerk, factionInfo, setEconomy, clearDefCache, ecoReady} from './play_data.js';
@@ -30,34 +31,20 @@ body.play-full #panel{display:none}body.play-full #view,body.play-full #overlays
 .pl-root{position:absolute;inset:0;pointer-events:none!important;font:14px/1.4 Orbitron,"Segoe UI",system-ui,sans-serif;color:#e2eaf2}
 .pl-root canvas.pl-ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .pl-hud{position:absolute;inset:0;pointer-events:none}
-.pl-setup{position:absolute;inset:0;pointer-events:auto;overflow:auto;background:radial-gradient(ellipse at 30% 20%,#1d2b3a,#0a0f15 70%);display:grid;place-items:center;padding:20px}
+.pl-setup{position:absolute;inset:0;pointer-events:auto}
 .pl-card{width:min(980px,100%);background:#101820ee;border:1px solid #2a3a4b;border-radius:12px;padding:22px 24px;box-shadow:0 20px 60px #0008}
 .pl-card h2{margin:0 0 4px;font-size:22px}.pl-card>p{margin:0 0 16px;color:#8ea0b2}
-.pl-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}@media(max-width:760px){.pl-grid{grid-template-columns:1fr}}
 .pl-card h3{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#8ea0b2;margin:0 0 8px}
-.pl-fac{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.pl-opt{font:inherit;color:inherit;text-align:left;background:#0b1118;border:1px solid #2a3a4b;border-radius:8px;padding:10px 12px;cursor:pointer;min-height:44px}
-.pl-opt b{display:block}.pl-opt span{display:block;font-size:12px;color:#8ea0b2}.pl-opt.on{border-color:#ffcf5a;background:#221f12}
-.pl-opt:focus-visible,.pl-start:focus-visible,.pl-btn:focus-visible{outline:2px solid #5fb0ff}
-.pl-maps{display:grid;grid-template-columns:1fr 1fr;gap:6px;max-height:390px;overflow:auto;padding-right:4px}
-.pl-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.pl-row .pl-opt{flex:1 1 120px}
-.pl-check{display:flex;gap:8px;align-items:center;margin:6px 0;color:#c9d6e2}.pl-check input{width:18px;height:18px}
-.pl-start{font:inherit;font-weight:700;font-size:16px;color:#14161b;background:#ffcf5a;border:0;border-radius:8px;padding:12px 28px;cursor:pointer;margin-top:10px;min-height:44px}
-.pl-start:disabled{opacity:.5;cursor:wait}
-.pl-quick{display:flex;align-items:center;gap:18px;width:100%;font:inherit;text-align:left;color:#14161b;background:#ffcf5a;border:0;border-radius:10px;padding:16px 22px;margin:0 0 18px;cursor:pointer;min-height:64px}
-.pl-quick b{flex:none;font-size:24px;white-space:nowrap}.pl-quick span{font-size:14px}.pl-quick:hover{background:#ffdc85}.pl-quick:disabled{opacity:.6;cursor:wait}.pl-quick:focus-visible{outline:3px solid #5fb0ff;outline-offset:2px}
-.pl-perks{margin:8px 0 0;padding:10px 12px;background:#0b1118;border:1px solid #2a3a4b;border-radius:8px;font-size:12px;color:#b9c6d3}.pl-perks p{margin:0 0 6px}.pl-perks ul{margin:0;padding:0;list-style:none;display:grid;gap:3px}.pl-perks b{color:#e2eaf2}
-.pl-blurb{font-size:12px;color:#8ea0b2;min-height:34px;margin-top:6px}
+.pl-btn:focus-visible{outline:2px solid #5fb0ff}
 .pl-modal{position:absolute;inset:0;display:grid;grid-template-rows:minmax(0,1fr);place-items:center;background:#000a;pointer-events:auto;z-index:20}
-.pl-modal .pl-card{width:min(460px,92%);text-align:center;max-height:calc(100% - 16px);overflow:auto}
-.pl-foot{position:sticky;bottom:-22px;margin:0 -24px -22px;padding:6px 24px 12px;background:#101820}
+.pl-modal .pl-card{border-radius:4px;border:2px solid #8a6a52;background:linear-gradient(#241814f2,#130c0af2);color:#ffeedd;width:min(460px,92%);text-align:center;max-height:calc(100% - 16px);overflow:auto}
+.pl-foot{position:sticky;bottom:-22px;margin:0 -24px -22px;padding:6px 24px 12px;background:#130c0a}
 .pl-btn{font:inherit;color:#e2eaf2;background:#17212c;border:1px solid #2a3a4b;border-radius:8px;padding:10px 16px;cursor:pointer;margin:4px;min-height:44px}
 .pl-btn.pri{background:#ffcf5a;color:#14161b;border-color:#ffcf5a;font-weight:700}
 .pl-stats{display:grid;grid-template-columns:auto 1fr 1fr;gap:4px 14px;text-align:left;margin:12px 0;font-size:13px}
 .pl-tag{position:static;align-self:flex-end;background:#0c1117cc;border:1px solid #2a3a4b;border-radius:6px;padding:4px 10px;font-size:12px;pointer-events:none;z-index:6;white-space:nowrap}
 .pl-side{position:absolute;right:10px;top:84px;display:flex;flex-direction:column;gap:6px;align-items:flex-end;z-index:7;pointer-events:none;max-width:250px}.pl-side[hidden]{display:none}
 
-.pl-quick.pl-sand{margin-top:-8px;color:#d9efe2;border:1px solid;padding:11px 22px;min-height:52px;background:#10261c;border-color:#3f9a68}.pl-quick.pl-sand:hover{background:#17382a}.pl-quick.pl-sand b{font-size:19px;color:#7df0ae;letter-spacing:.04em}
 .pl-sandbar{display:grid;gap:5px;padding:7px 9px;width:250px;box-sizing:border-box;background:var(--pb);border:1px solid #3f9a68;border-radius:min(var(--pr),10px);color:var(--pi);font-size:12px;pointer-events:auto}.pl-sandbar[hidden]{display:none}
 .pl-sandbar{grid-template-columns:auto 1fr;align-items:center}.pl-sandbar b{grid-column:1/-1;color:#7df0ae;letter-spacing:.08em;font-size:11px}.pl-sandbar i{display:flex;gap:4px;font-style:normal}.pl-sandbar i:last-child{grid-column:1/-1}
 .pl-sandbar button{flex:1;font:inherit;font-weight:600;min-height:30px;padding:2px 6px;color:inherit;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:6px;cursor:pointer;white-space:nowrap}.pl-sandbar button:hover{background:rgba(255,255,255,.18)}.pl-sandbar button[aria-pressed=true]{background:#2f8a5a;color:#fff}
@@ -109,9 +96,9 @@ export default async function create(ctx) {
   setEconomy(eco); clearDefCache();
   const MAPLIST = [...(maps?.MAPS || []), ...FALLBACK_MAPS];
   const STYLES = hudM?.STYLES?.length ? hudM.STYLES : [{id: 'basic', name: 'Basic', blurb: 'Fallback HUD'}];
-  const MAPSIZES = maps?.SIZES || {standard: {label: 'Standard'}}, MAPKINDS = {all: 'All', land: 'Land', coast: 'Coast', sea: 'Islands and sea', metal: 'All metal'}; let mapKind = 'all'; // map picker
+  const MAPSIZES = maps?.SIZES || {standard: {label: 'Standard'}}, MAPKINDS = {all: 'All', land: 'Land', coast: 'Coast', sea: 'Islands and sea', metal: 'All metal'};
   const mapSide = (x, s) => x?.sizes?.[s] ?? x?.size, METALS = {nodes: 'deposits', rich: 'many deposits', scarce: 'very few deposits', everywhere: 'metal everywhere'};
-  const cfg = {faction: 'a', map: MAPLIST[0]?.id, mapSize: 'standard', hud: STYLES[0].id, difficulty: 'normal', mode: 'commander', autoplay: false, reveal: false, friendlyFire: true, unitCap: UNIT_CAP, gfx: 'high'}, QUICK_MAP = MAPLIST.some(m => m.id === 'greenvale') ? 'greenvale' : MAPLIST[0]?.id;
+  const cfg = {faction: 'a', map: MAPLIST[0]?.id, mapSize: 'standard', hud: STYLES[0].id, difficulty: 'normal', mode: 'commander', autoplay: false, reveal: false, friendlyFire: true, unitCap: UNIT_CAP, gfx: 'high'};
   // the last settings come back on the next visit (only values that still exist)
   try {
     const o = JSON.parse(localStorage.getItem('sh-setup') || '{}'), ok = {faction: v => !!FACTIONS[v], map: v => MAPLIST.some(m => m.id === v), mapSize: v => Object.hasOwn(MAPSIZES, v), hud: v => STYLES.some(s => s.id === v), difficulty: v => Object.hasOwn(DIFFICULTY, v), mode: v => Object.hasOwn(MODES, v), unitCap: v => CAPS.includes(v), gfx: v => Object.hasOwn(GFX, v), autoplay: v => typeof v === 'boolean', reveal: v => typeof v === 'boolean', friendlyFire: v => typeof v === 'boolean', vol: v => !!v && Object.values(v).every(x => x >= 0 && x <= 1)};
@@ -160,58 +147,25 @@ export default async function create(ctx) {
   let G = null, shown = false, W = 1, H = 1;
 
   // ---------- setup screen ----------
-  function perkBox(f) { const I = factionInfo(f); return I?.perks ? `<div class="pl-perks"><p>${esc(I.summary)}</p><ul>${I.perks.map(p => `<li><b>${esc(p.name)}:</b> ${esc(p.text)}</li>`).join('')}</ul></div>` : ''; }
-  function renderSetup() {
-    const m = MAPLIST.find(x => x.id === cfg.map) || MAPLIST[0], st = STYLES.find(s => s.id === cfg.hud) || STYLES[0];
-    setupEl.innerHTML = `<div class="pl-card" role="dialog" aria-label="Skirmish setup"><h2>Skirmish setup</h2><p>Pick a side, a map and an interface style, then start. One AI opponent.</p>
-      <button class="pl-quick"><b>Quick 1v1</b><span>You as ${FACTIONS[cfg.faction].name} against one Normal AI on ${esc(MAPLIST.find(x => x.id === QUICK_MAP)?.name)}. Destroy its commander to win, about 20 to 35 minutes.</span></button>
-      <button class="pl-quick pl-sand"><b>SANDBOX MODE</b><span>For testing: endless metal and energy, every tier open, and the enemy sleeps until you wake it. Build speed, enemy and fog can be switched during the game. Uses the faction and map picked below.</span></button>
-      <div class="pl-grid"><div>
-        <h3>Your faction</h3><div class="pl-fac">${Object.entries(FACTIONS).map(([k, f]) => `<button class="pl-opt ${cfg.faction === k ? 'on' : ''}" data-k="faction" data-v="${k}" style="border-left:4px solid ${f.col}"><b>${f.name}</b><span>${f.tag}</span></button>`).join('')}</div>
-        <h3 style="margin-top:14px">Colours</h3><div data-paint></div>
-        ${perkBox(cfg.faction)}
-        <h3 style="margin-top:14px">AI difficulty</h3><div class="pl-row">${Object.entries(DIFFICULTY).map(([k, d]) => `<button class="pl-opt ${cfg.difficulty === k ? 'on' : ''}" data-k="difficulty" data-v="${k}"><b>${d.label}</b><span>${d.info}</span></button>`).join('')}</div>
-        <h3>Game mode</h3><div class="pl-row">${Object.entries(MODES).map(([k, d]) => `<button class="pl-opt ${cfg.mode === k ? 'on' : ''}" data-k="mode" data-v="${k}"><b>${k === 'commander' ? 'Commander kill' : 'Last base standing'}</b><span>${esc(d.split('— ')[1])}</span></button>`).join('')}</div>
-        <h3>Unit limit per side</h3><div class="pl-row" style="margin-bottom:6px">${CAPS.map(n => `<button class="pl-opt ${cfg.unitCap === n ? 'on' : ''}" style="flex:1 1 62px" data-k="unitCap" data-v="${n}" aria-pressed="${cfg.unitCap === n}"><b>${n}</b>${n === UNIT_CAP ? '<span>Usual</span>' : ''}</button>`).join('')}</div>
-        <div class="pl-blurb">Units each side can have at once, the AI too. High limits need a fast computer.</div>
-        <h3>Interface style</h3><div class="pl-row">${STYLES.map(s => `<button class="pl-opt ${cfg.hud === s.id ? 'on' : ''}" data-k="hud" data-v="${esc(s.id)}"><b>${esc(s.name)}</b></button>`).join('')}</div>
-        <div class="pl-blurb">${esc(st.blurb || '')}</div>
-        <h3>Graphics</h3><div class="pl-row">${Object.entries(GFX).map(([k, q]) => `<button class="pl-opt ${cfg.gfx === k ? 'on' : ''}" data-k="gfx" data-v="${k}"><b>${q[0]}</b></button>`).join('')}</div>
-      </div><div>
-        <h3>Map size</h3><div class="pl-row">${Object.entries(MAPSIZES).map(([k, q]) => `<button class="pl-opt ${cfg.mapSize === k ? 'on' : ''}" data-k="mapSize" data-v="${k}"><b>${q.label}</b><span>${mapSide(m, k)} m a side${k === 'huge' ? ', needs a fast computer' : ''}</span></button>`).join('')}</div>
-        <h3>Map</h3><div class="pl-row">${Object.entries(MAPKINDS).map(([k, t]) => `<button class="pl-opt ${mapKind === k ? 'on' : ''}" style="flex:1 1 70px" data-mk="${k}"><b>${t}</b></button>`).join('')}</div>
-        <div class="pl-maps">${MAPLIST.filter(x => mapKind === 'all' || (mapKind === 'sea' && x.seaWar) || (x.kind || (x.metal === 'everywhere' ? 'metal' : 'coast')) === mapKind).map(x => `<button class="pl-opt ${cfg.map === x.id ? 'on' : ''}" data-k="map" data-v="${esc(x.id)}"><b>${esc(x.name)}</b><span>${esc(x.biome || '')} · ${esc(METALS[x.metal] || x.metal)}</span></button>`).join('')}</div>
-        <div class="pl-blurb">${esc(m?.blurb || '')}</div>
-        <label class="pl-check"><input type="checkbox" data-c="autoplay" ${cfg.autoplay ? 'checked' : ''}> Autoplay: an AI plays your side too (watch AI vs AI)</label>
-        <label class="pl-check"><input type="checkbox" data-c="reveal" ${cfg.reveal ? 'checked' : ''}> Reveal the map (no fog of war)</label>
-        <label class="pl-check"><input type="checkbox" data-c="friendlyFire" ${cfg.friendlyFire ? 'checked' : ''}> Friendly fire: blasts and stray shots also hurt your own units and buildings</label>
-        <button class="pl-start">Start game</button>
-      </div></div></div>`;
-    paint.you(cfg.faction); paintBox(setupEl.querySelector('[data-paint]'));
-  }
+  const MN = menu(setupEl, {cfg, FACTIONS, DIFFICULTY, MODES, CAPS, UNIT_CAP, STYLES, GFX, MAPS: MAPLIST, SIZES: MAPSIZES, KINDS: MAPKINDS, METALS, sideOf: mapSide, perks: factionInfo, paintBox: el => paintBox(el),
+    set(k, v) { cfg[k] = v; if (k === 'faction') { paint.you(v); hudPaint(); } saveCfg(); }, volume(k, v) { if (v === undefined) return vols[k] ?? snd.getVolume?.(k) ?? 1; snd.setVolume?.(k, v); vols[k] = v; cfg.vol = {...vols}; saveCfg(); },
+    start(sandbox) { snd.init?.(); if (sandbox) mine = {autoplay: cfg.autoplay, reveal: cfg.reveal}; start(sandbox ? {autoplay: false, sandbox: true} : {sandbox: false}).catch(failed); }});
+  const renderSetup = () => { paint.you(cfg.faction); MN.draw(); }, inMenu = () => document.body.classList.toggle('in-menu', shown);
   // ---------- team colours (play_paint.js) ----------
   function paintBox(el) { const foe = cfg.faction === 'a' ? 'v' : 'a'; if (el) paint.picker(el, [{key: cfg.faction, label: `You (${FACTIONS[cfg.faction].name})`}, {key: foe, label: `Opponent (${FACTIONS[foe].name})`}]); }
   function hudPaint() { // accents of the interface follow the colour
     for (const f in FACTIONS) if (hudM?.FACTIONS?.[f]) hudM.FACTIONS[f].acc = paint.accent(f);
-    G?.hud.setFaction?.(cfg.faction); for (const b of setupEl.querySelectorAll('[data-k=faction]')) b.style.borderLeftColor = FACTIONS[b.dataset.v].col;
+    G?.hud.setFaction?.(cfg.faction);
   }
   paint.onChange(hudPaint); hudPaint();
-  setupEl.addEventListener('click', e => {
-    const b = e.target.closest('.pl-opt'); if (b?.dataset.mk) { mapKind = b.dataset.mk; renderSetup(); return; } if (b) { cfg[b.dataset.k] = b.dataset.k === 'unitCap' ? +b.dataset.v : b.dataset.v; saveCfg(); renderSetup(); return; }
-    if (e.target.closest('.pl-sand')) { snd.init?.(); mine = {autoplay: cfg.autoplay, reveal: cfg.reveal}; start({autoplay: false, sandbox: true}).catch(failed); return; }
-    if (e.target.closest('.pl-quick')) { snd.init?.(); mine = {map: cfg.map, mapSize: cfg.mapSize, difficulty: cfg.difficulty, mode: cfg.mode, autoplay: cfg.autoplay, reveal: cfg.reveal}; start({sandbox: false, map: QUICK_MAP, mapSize: 'standard', difficulty: 'normal', mode: 'commander', autoplay: false, reveal: false}).catch(failed); return; }
-    if (e.target.closest('.pl-start')) { snd.init?.(); start({...cfg, sandbox: false}).catch(failed); }
-  });
-  setupEl.addEventListener('change', e => { const c = e.target.dataset.c; if (c) { cfg[c] = e.target.checked; saveCfg(); } });
   renderSetup();
 
   // ---------- game ----------
-  function failed(e) { console.error('match did not start', e); if (G) stop(); else { scene.clear(); scene.fog = null; scene.background = null; back(); setupEl.hidden = false; renderSetup(); } const p = setupEl.querySelector('.pl-card>p'); if (p) p.textContent = 'The match could not be started. Try again or pick another map.'; }
+  function failed(e) { console.error('match did not start', e); if (G) stop(); else { scene.clear(); scene.fog = null; scene.background = null; back(); setupEl.hidden = false; renderSetup(); } MN.fail('The match could not be started. Try again or pick another map.'); }
   function back() { if (mine) { Object.assign(cfg, mine); mine = null; saveCfg(); } }
   async function start(o = {}) {
     Object.assign(cfg, o); saveCfg(); stop(true);
-    for (const q of setupEl.querySelectorAll('.pl-quick')) { q.disabled = true; q.querySelector('b').textContent = 'Loading…'; }
-    const btn = setupEl.querySelector('.pl-start'); if (btn) { btn.disabled = true; btn.textContent = 'Loading map…'; }
+    MN.loading();
     await new Promise(r => setTimeout(r, 30));
     const wl = loadWorld(cfg.map, maps, {snd, size: cfg.mapSize});
     scene.add(wl.render.group); wl.render.apply?.(scene);
@@ -234,7 +188,7 @@ export default async function create(ctx) {
     const hud = hudM ? hudM.createHUD(hudRoot, cfg.hud, {faction: cfg.faction, renderer, bank, onMenu: a => { if (a === 'quit') stop(); else if (a === 'resume') setPause(false); else setPause(true); }}) : fallbackHUD(hudRoot);
     { const m = hud.message; hud.message = (t, k) => m(t, k, sim.t); } // messages carry the game clock
     // models and pictures of the own side are made ready before the match, so the build bar is complete from the first click and nothing pops in later
-    if (hud.preload) { const own = [...bank.cat.keys()].filter(id => getDef(id, cfg.faction)).sort((a, b) => getDef(a, cfg.faction).tier - getDef(b, cfg.faction).tier).map(id => [id, cfg.faction]), n0 = performance.now(); await hud.preload(own, (i, n) => { if (btn) btn.textContent = `Preparing units and buildings… ${Math.round(i / n * 100)}%`; for (const q of setupEl.querySelectorAll('.pl-quick b')) q.textContent = `Loading… ${Math.round(i / n * 100)}%`; }); api.loadMs = Math.round(performance.now() - n0); }
+    if (hud.preload) { const own = [...bank.cat.keys()].filter(id => getDef(id, cfg.faction)).sort((a, b) => getDef(a, cfg.faction).tier - getDef(b, cfg.faction).tier).map(id => [id, cfg.faction]), n0 = performance.now(); await hud.preload(own, (i, n) => { MN.progress(i / n); }); api.loadMs = Math.round(performance.now() - n0); }
     const ais = [new AI(sim, 1, cfg.difficulty)]; if (cfg.autoplay) ais.push(new AI(sim, 0, cfg.difficulty));
     G = {sleep: !!cfg.sandbox, sim, wl, bank, fx, view, hud, ais, team, acc: 0, speed: 1, paused: false, hudT: 0, selSig: '', mm: null, warm, warmT: 3, flashes: [], fps: 0, frames: 0, fpsT: 0, sunI: wl.render.sun?.intensity ?? 2.4, hemiI: wl.render.hemi?.intensity ?? 1.2, over: false};
     const input = new Input({dom: renderer.domElement, overlay: ov, camera, view, sim, team, bank, scene, paused: () => G?.paused || G?.over,
@@ -251,7 +205,6 @@ export default async function create(ctx) {
     G.mm = minimap(sim, view, input, wl.render.raw); hud.setMinimap(G.mm);
     hud.message(`${FACTIONS[cfg.faction].name} vs ${FACTIONS[enemy].name} AI (${D.label}) on ${wl.meta?.name || cfg.map}`, 'info');
     setupEl.hidden = true; document.body.classList.add('play-full'); tag.hidden = false;
-    if (btn) { btn.disabled = false; btn.textContent = 'Start game'; }
     updateHUD(true);
     return api.debug();
   }
@@ -293,7 +246,7 @@ export default async function create(ctx) {
       <fieldset style="border:1px solid #2a3a4b;border-radius:6px;margin:8px 0;padding:6px 10px;color:#c9d6e2"><legend>Sound</legend>${[['master', 'Overall'], ['effects', 'Battle'], ['units', 'Units and engines'], ['interface', 'Interface'], ['ambience', 'Surroundings']].map(([k, n]) => `<label style="display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;margin:3px 0">${n}<input type="range" min="0" max="1" step=".05" data-vol="${k}" value="${snd.getVolume?.(k) ?? 1}" style="width:170px"></label>`).join('')}</fieldset>
       <label style="display:flex;align-items:center;gap:8px;margin:8px 0;color:#c9d6e2">Unit badges (J) <select data-icons style="font:inherit;font-size:16px;padding:6px;background:#17212c;color:#e2eaf2;border:1px solid #2a3a4b;border-radius:6px">${icons.MODES.map(k => `<option value="${k}" ${k === icons.mode ? 'selected' : ''}>${ICON_LABEL[k]}</option>`).join('')}</select></label>
       <div data-paint></div>
-      <div class="pl-foot"><button class="pl-btn" data-a="reveal">${G.view.reveal ? 'Hide' : 'Reveal'} map</button><button class="pl-btn" data-a="quit">Exit to setup</button></div></div>`;
+      <div class="pl-foot"><button class="pl-btn" data-a="reveal">${G.view.reveal ? 'Hide' : 'Reveal'} map</button><button class="pl-btn" data-a="quit">Exit to menu</button></div></div>`;
     modal.onclick = e => { const a = e.target.closest('button')?.dataset.a; if (!a) return;
       if (a === 'resume') setPause(false); else if (a === 'quit') stop(); else if (a === 'reveal') { G.view.setReveal(!G.view.reveal); setPause(true); } };
     for (const r of modal.querySelectorAll('[data-vol]')) r.oninput = () => { snd.setVolume?.(r.dataset.vol, +r.value); vols[r.dataset.vol] = +r.value; cfg.vol = {...vols}; saveCfg(); };
@@ -308,7 +261,7 @@ export default async function create(ctx) {
     modal = document.createElement('div'); modal.className = 'pl-modal';
     modal.innerHTML = `<div class="pl-card" role="dialog" aria-label="Game over"><h2>${G.ais.length > 1 ? `${FACTIONS[G.sim.teams[w]?.faction]?.name || 'Nobody'} wins` : win ? 'Victory' : w === -1 ? 'Draw' : 'Defeat'}</h2><p style="color:#8ea0b2">${w === -1 ? 'Both sides fell at the same moment.' : G.ais.length > 1 ? 'The other side has been destroyed.' : win ? 'The enemy has been destroyed.' : 'Your forces have been destroyed.'} Game time ${fmtT(st.t)}.</p>
       <div class="pl-stats"><b></b><b>You</b><b>AI</b>${[['Kills', 'kills'], ['Losses', 'losses'], ['Units left', 'units'], ['Buildings left', 'buildings'], ['Tech tier', 'tech']].map(([n, k]) => `<span>${n}</span><span>${st.teams[0][k]}</span><span>${st.teams[1][k]}</span>`).join('')}</div>
-      <button class="pl-btn pri" data-a="again">Play again</button><button class="pl-btn" data-a="watch">Keep watching</button><button class="pl-btn" data-a="quit">Exit to setup</button></div>`;
+      <button class="pl-btn pri" data-a="again">Play again</button><button class="pl-btn" data-a="watch">Keep watching</button><button class="pl-btn" data-a="quit">Exit to menu</button></div>`;
     modal.onclick = e => { const a = e.target.closest('button')?.dataset.a; if (a === 'again') start(); else if (a === 'quit') stop(); else if (a === 'watch') { modal.remove(); modal = null; G.over = false; G.free = G.sim.free = true; } };
     root.appendChild(modal);
   }
@@ -557,8 +510,8 @@ export default async function create(ctx) {
   };
   return {
     api,
-    show() { shown = true; pixels(); if (G) { G.input.active = true; document.body.classList.add('play-full'); } },
-    hide() { shown = false; pixels(); if (G) { G.input.active = false; setPause(true); } document.body.classList.remove('play-full'); },
+    show() { shown = true; inMenu(); pixels(); if (G) { G.input.active = true; document.body.classList.add('play-full'); } },
+    hide() { shown = false; inMenu(); pixels(); if (G) { G.input.active = false; setPause(true); } document.body.classList.remove('play-full'); },
     resize(w, h) {
       W = w; H = h; camera.aspect = w / h; camera.updateProjectionMatrix();
       const d = Math.min(2, devicePixelRatio || 1); ov.width = Math.round(w * d); ov.height = Math.round(h * d);

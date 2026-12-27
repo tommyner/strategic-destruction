@@ -1,5 +1,20 @@
 # What changed
 
+## v0.9.4 (December 27, 2026)
+**New main menu and match setup**
+- Main menu: a battlefield at dawn with the title in giant steel letters. Single player, sandbox, maps and units, settings, exit.
+- Single player and sandbox have their own setup screen in the same scorched metal: faction, colours, map, difficulty, unit limit and goal on one page.
+- Every one of the 39 maps has a preview picture.
+- Settings has its own screen: graphics, interface style and sound.
+- The preview tabs are hidden while you are in the menu. "Maps and units" opens them. Multiplayer is shown as coming later.
+
+**Units**
+- Builder planes that stand idle now help nearby work without a break. Before, they worked for a moment, stopped for 1.5 seconds and started again, so their spray only blinked. They also look for work farther away and help factories.
+- Much less stop and go in fights: for main tanks it fell from about 18 to 3 times a minute.
+
+**Health and build bars**
+- One clean, unbroken bar without any lines in it. The build, upgrade and production bars are smooth too.
+
 ## v0.9.3 (December 27, 2026)
 **New health and build bars**
 - Argan show slanted armour plates with a chevron shield, Cavex show pointed fangs behind a claw. Strong units and buildings have more plates.

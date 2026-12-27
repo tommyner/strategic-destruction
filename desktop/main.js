@@ -1,6 +1,6 @@
 // Strategic Destruction desktop shell: serves the bundled game files to one window. No network access.
 const {app, BrowserWindow, Menu, protocol, session} = require('electron'), path = require('path'), fs = require('fs');
-const ROOT = path.join(__dirname, 'site'), TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png'};
+const ROOT = path.join(__dirname, 'site'), TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp'};
 protocol.registerSchemesAsPrivileged([{scheme: 'game', privileges: {standard: true, secure: true, supportFetchAPI: true}}]);
 app.setPath('userData', path.join(app.getPath('appData'), 'Steel Horizon')); // the folder of the first versions: settings and colours stay after the change of name
 app.commandLine.appendSwitch('force_high_performance_gpu');

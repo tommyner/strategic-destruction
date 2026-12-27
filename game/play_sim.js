@@ -890,9 +890,10 @@ export class Sim {
         if (d.air) {
           if (t && w0 && this.canHit(w0, t.layer)) e.goal = d.hover && this.dist(e, t) < R ? null : this.bombLead(e, t);
           else if (this.arrived(e, tgt.x, tgt.z) || (pat && this.flownBy(e, o))) { if (pat) { this.nextLeg(e, o); e.goal = [o.x, o.z]; } else done(); } else e.goal = [tgt.x, tgt.z];
-        } else if (t && R && !t.def.air) { if (this.dist(e, t) - t.def.size * .4 > R * (e.nearT ? 1.12 : 1)) { e.nearT = 0; e.goal = [t.x, t.z]; } else e.nearT = t.id; } // once in place it stays until the target is clearly out of reach: no stop and go
+        } else if (t && R && !t.def.air) { if (this.dist(e, t) - t.def.size * .4 > R * (e.nearT ? 1.12 : 1)) { e.nearT = 0; e.goal = [t.x, t.z]; } else e.nearT = t.id; e.foeT = this.t; } // once in place it stays until the target is clearly out of reach: no stop and go
+        else if (!t && e.nearT && this.t >= (e.noChase || 0) && this.t - e.foeT < .7) ; // its target has just fallen: stand until the gun has looked for the next one
         else if (this.arrived(e, tgt.x, tgt.z)) { if (pat) { this.nextLeg(e, o); e.goal = [o.x, o.z]; } else done(); }
-        else e.goal = [tgt.x, tgt.z];
+        else { e.nearT = 0; e.goal = [tgt.x, tgt.z]; }
         if (d.builder) { this.autoHelp(e, pat ? 90 : 180); if (e.work) e.goal = null; } // stands still while it works
         break; }
       case 'attack': {
@@ -1049,22 +1050,23 @@ export class Sim {
   idle(e) {
     const d = e.def; e.idleT += STEP; e.blocked = false;
     // idle builders repair and finish things close to them
-    if (d.builder && e.idleT > 1.5) this.autoHelp(e, 130);
+    // (once it helps it goes on without a pause: play_land.js sets the idle time of a working aircraft back to 0)
+    if (d.builder && (e.idleT > 1.5 || this.t - (e.helpAt ?? -9) < .5)) this.autoHelp(e, d.air ? 190 : 130);
     // idle fighting units chase a bit when shot at from out of range, then return
     else if (e.retal && !d.commander && this.t - e.lastHit < 3 && d.maxRange) { const a = this.get(e.retal); if (a && this.dist(e, a) < d.maxRange + 120 && a.def.domain !== 'air' && d.weapons.some(w => this.canHit(w, a.layer))) { if (!e.post) e.post = [e.x, e.z]; e.goal = this.dist(e, a) > d.fightRange * .85 ? [a.x, a.z] : null; } }
     else if (e.post && !d.air) { const p = e.post; e.post = null; if (Math.hypot(p[0] - e.x, p[1] - e.z) > 25) this.order([e.id], {type: 'fight', x: p[0], z: p[1]}); }
   }
   autoHelp(e, r) {
-    let b = this.get(e.help); const need = o => o.built < 1 || o.upgrade || o.hp < o.def.hp * .97 || (o.def.factory && o.prod && this.dist(e, o) <= e.def.buildRange + o.def.size * .6);
+    let b = this.get(e.help); const reach = o => e.def.air ? r : e.def.buildRange + o.def.size * .6, need = o => o.built < 1 || o.upgrade || o.hp < o.def.hp * .97 || (o.def.factory && o.prod && this.dist(e, o) <= reach(o)); // aircraft fly over to a factory, they block no exit
     if (b && (!need(b) || this.dist(e, b) > r * 1.6)) b = null;
     if ((!b || (b.built >= 1 && !b.upgrade && b.prod)) && this.t > (e.helpT || 0)) { // helping a factory only lasts until something better turns up
       e.helpT = this.t + .8 + this.rnd() * .4; let bd = r * r;
       // a factory at work within reach gets help too, but nobody walks over and blocks its exit
-      this.near(e.x, e.z, e.def.buildRange + 30, o => { if (!b && o.team === e.team && o.def.factory && o.prod && o.built >= 1 && !e.orders.length && this.dist(e, o) <= e.def.buildRange + o.def.size * .6) b = o; });
+      this.near(e.x, e.z, e.def.air ? r : e.def.buildRange + 30, o => { if (!b && o.team === e.team && o.def.factory && o.prod && o.built >= 1 && !e.orders.length && this.dist(e, o) <= reach(o)) b = o; });
       this.near(e.x, e.z, r, o => { const own = o.team === e.team; if ((own || this.ally(o.team, e.team) && o.built >= 1 && !o.upgrade && o.hp < o.def.hp * .97) && need(o) && o !== e && !(o.prod && !o.upgrade && o.hp >= o.def.hp * .97) && !(o.def.air && o.built >= 1 && o.down !== 1) && !(o.built < 1 && o.def.kind === 'unit')) { const q = (sq(o.x - e.x) + sq(o.z - e.z)) * (own ? 1 : 3); if (q < bd) { bd = q; b = o; } } }); // friends' damaged things get mended too, own work comes first
       e.help = b ? b.id : 0;
     }
-    if (b) { if (e.stallT > 5) { e.help = 0; e.stallT = 0; e.helpT = this.t + 30; e.goal = null; return; } this.workOn(e, b); }
+    if (b) { if (e.stallT > 5) { e.help = 0; e.stallT = 0; e.helpT = this.t + 30; e.goal = null; return; } e.helpAt = this.t; this.workOn(e, b); }
   }
   // returns true when the current order was ended
   stalled(e, o, done) {
@@ -1397,9 +1399,9 @@ export class Sim {
         let dx = e.x - o.x, dz = e.z - o.z; const ro = o.def.size * .45, rr = r + ro, C = this.bodyOf(o), R = Math.max(rr, look + ro, far + C.R * C.z + .5), dd = dx * dx + dz * dz; if (dd > R * R) return;
         let q = Math.sqrt(dd); if (q < .05) { dx = Math.sin(e.id * 2.4); dz = Math.cos(e.id * 2.4); q = 1; } const og = !!o.goal && !o.upgrade, mate = o.team === e.team || this.ally(o.team, e.team), os = o.def.size;
         // whole hulls keep clear of each other, not circles, so long ones may lie side by side. At rest there is room for the larger picture seen from high up; on the move they pass closer
-        const rest = !going && !og, pen = this.cross(e, rest ? B.z : jam ? 1 : 1.1, o, rest ? C.z : jam ? 1 : 1.1);
+        const rest = !going && !og, hard = rest && e.engage ? this.cross(e, 1.1, o, 1.1) : 9, pen = this.cross(e, rest ? B.z : jam ? 1 : 1.1, o, rest ? C.z : jam ? 1 : 1.1);
         if (pen > .12) { // small ones give way to large ones, parked ones to those that drive; in a jam friends squeeze past each other
-          const k = os / (os + d.size) * 2 * (going && !og && mate ? .35 : !going && og && mate ? 1.4 : 1) * (jam && mate ? .3 : 1) * (e.nanoOn && mate ? .6 : 1), sp = Math.min(9, pen * 3.2) * k; let nx = this.pn[0], nz = this.pn[1]; if (Math.abs(nx * dx + nz * dz) < .05 * q) { const g = e.id > o.id ? .5 : -.5; nx += nz * g; nz -= nx * g; } px += nx * sp; pz += nz * sp;
+          const k = os / (os + d.size) * 2 * (going && !og && mate ? .35 : !going && og && mate ? 1.4 : 1) * (jam && mate ? .3 : 1) * (e.nanoOn && mate ? .6 : 1), sp = Math.min(9, pen * 3.2, hard * 3.2 + .4) * k; /* a firing line opens up slowly */ let nx = this.pn[0], nz = this.pn[1]; if (Math.abs(nx * dx + nz * dz) < .05 * q) { const g = e.id > o.id ? .5 : -.5; nx += nz * g; nz -= nx * g; } px += nx * sp; pz += nz * sp;
         }
         if (!going || jam) return; const fx = -(dx * sn + dz * cs), lat = dz * sn - dx * cs, w = rr * .95 + .4; if (fx <= 0 || Math.abs(lat) >= w) return; // not in front
         const on = o.speedNow * Math.cos(o.yaw - e.yaw), k = (1 - Math.abs(lat) / w * .6) * Math.max(0, 1 - Math.max(0, fx - rr) / (look - r));

@@ -10,7 +10,7 @@ echo "$ELECTRON_SHA  $Z" | sha256sum -c -
 unzip -q "$Z" -d "$W"; mv "$W/electron.exe" "$W/Strategic Destruction.exe"; rm -f "$W/resources/default_app.asar"
 A=$W/resources/app; S=$A/site; mkdir -p "$S/three/build" "$S/three/examples"
 cp desktop/main.js "$A/"; sed "s/0\.0\.0/$VERSION/" desktop/package.json > "$A/package.json"
-cp game/*.js game/index.html "$S/"; rm -f "$S/eco_check.js"
+cp game/*.js game/index.html "$S/"; cp -r game/ui "$S/"; rm -f "$S/eco_check.js"
 cp "$C/three/build/three.module.js" "$S/three/build/"; cp -r "$C/three/examples/jsm" "$S/three/examples/"; cp "$C/three/LICENSE" "$S/three/"
 sed -i "s#https://cdn.jsdelivr.net/npm/three@$THREE/#./three/#g" "$S/index.html"
 if grep -q "cdn.jsdelivr" "$S/index.html"; then echo "index.html still loads from the web"; exit 1; fi

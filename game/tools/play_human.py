@@ -8,7 +8,7 @@ try:
   with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
     g=b.new_page(viewport={'width':1300,'height':760});g.on('console',lambda m:m.type=='error' and '404' not in m.text and errs.append(m.text));g.on('pageerror',lambda e:errs.append('PAGE '+str(e)))
-    g.goto(f'http://127.0.0.1:{port}/index.html#play');g.wait_for_selector('.pl-start',timeout=60000);g.click('.pl-start');g.wait_for_function("document.body.classList.contains('play-full')",timeout=60000);g.wait_for_timeout(3000)
+    g.goto(f'http://127.0.0.1:{port}/index.html#play');g.click('[data-go=setup]',timeout=60000);g.click('.pl-start');g.wait_for_function("document.body.classList.contains('play-full')",timeout=60000);g.wait_for_timeout(3000)
     g.keyboard.press('h');g.wait_for_timeout(2500);g.screenshot(path='/tmp/lead/h/1.png')
     btns=g.evaluate("[...document.querySelectorAll('.pl-hud button')].map(b=>[b.className,b.title||b.textContent.trim().slice(0,30),b.dataset.id||''])");print(len(btns),btns[:40])
     t=g.query_selector('.pl-hud [data-id=solar_tracker]') 
