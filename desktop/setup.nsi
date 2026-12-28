@@ -1,4 +1,5 @@
-; One-file Windows setup. Per user, no administrator rights, fixed folder, clean uninstall.
+; One-file Windows setup. Per user, no administrator rights, clean uninstall. The player chooses the folder; /S /D=C:\folder does it without questions.
+; Removing deletes only the files that the setup brought (CLEAN, written by build.sh), so a folder with other things in it is safe.
 ; Its own window: a steel plate with cut corners, 960 x 540. The pictures are in setup_art/ (made by make_pictures.py); buttons are part of the picture,
 ; the real Windows buttons lie outside the visible part, so Enter, Escape and screen readers work as usual.
 Unicode true
@@ -12,7 +13,12 @@ UninstallCaption "Strategic Destruction"
 OutFile "${OUT}"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
-InstallDir "$LOCALAPPDATA\Programs\Strategic Destruction"
+!define UN "Software\Microsoft\Windows\CurrentVersion\Uninstall\StrategicDestruction"
+!define FOLDER "Strategic Destruction"
+!define EXE "Strategic Destruction.exe"
+!include "${CLEANFILE}"
+InstallDir "$LOCALAPPDATA\Programs\${FOLDER}"
+InstallDirRegKey HKCU "${UN}" "InstallLocation"
 Icon "${ART}/game.ico"
 UninstallIcon "${ART}/game.ico"
 XPStyle off
@@ -21,7 +27,6 @@ InstProgressFlags smooth colored
 ShowInstDetails nevershow
 ShowUninstDetails nevershow
 AutoCloseWindow true
-!define UN "Software\Microsoft\Windows\CurrentVersion\Uninstall\StrategicDestruction"
 !define W 960
 !define H 540
 Var Pic
@@ -30,6 +35,9 @@ Var Coil
 Var CoilImg
 Var MX
 Var MY
+Var Field
+Var Font
+Var Old
 
 ; the window without its Windows frame, centred, with cut corners. The standard parts are moved out of sight
 !macro SKIN un
@@ -108,6 +116,9 @@ FunctionEnd
 !insertmacro SKIN "un."
 
 !macro PICTURE file click
+  !insertmacro PICTURE2 ${file} ${click} ""
+!macroend
+!macro PICTURE2 file click extra
   nsDialogs::Create 1018
   Pop $0
   System::Call 'user32::MoveWindow(p r0, i 0, i 0, i ${W}, i ${H}, i 0)'
@@ -119,12 +130,15 @@ FunctionEnd
   SendMessage $Pic ${STM_SETIMAGE} 0 $Img
   GetFunctionAddress $0 ${click}
   nsDialogs::OnClick $Pic $0
+  !if "${extra}" != ""
+    Call ${extra}
+  !endif
   nsDialogs::Show
   System::Call 'gdi32::DeleteObject(p $Img)'
 !macroend
 
 ; ---------- setup ----------
-Page custom welcome
+Page custom welcome chosen
 Page instfiles "" progress ""
 Page custom finish
 Function .onGUIInit
@@ -133,11 +147,80 @@ FunctionEnd
 Function welcome
   GetDlgItem $0 $HWNDPARENT 1
   SendMessage $0 ${WM_SETTEXT} 0 "STR:Install"
-  !insertmacro PICTURE welcome welcomeClick
+  !insertmacro PICTURE2 welcome welcomeClick field
+FunctionEnd
+; the folder: a real text field in the dark slot of the picture
+Function field
+  nsDialogs::CreateControl EDIT ${WS_CHILD}|${WS_VISIBLE}|${WS_CLIPSIBLINGS}|${WS_TABSTOP}|${ES_AUTOHSCROLL} 0 0 0 10 10 "$INSTDIR"
+  Pop $Field
+  System::Call 'user32::SetWindowPos(p $Field, p 0, i 276, i 393, i 396, i 20, i 0x10)'
+  System::Call 'gdi32::CreateFont(i -15, i 0, i 0, i 0, i 400, i 0, i 0, i 0, i 1, i 0, i 0, i 5, i 0, t "Segoe UI") p .s'
+  Pop $Font
+  SendMessage $Field ${WM_SETFONT} $Font 1
+  SendMessage $Field ${EM_LIMITTEXT} 200 0
+  SetCtlColors $Field FFE9D2 0C0A0A
+FunctionEnd
+; $R1 = a folder as text -> without quotes, blanks and closing backslashes
+Function tidy
+  ${Do}
+    StrCpy $R2 $R1 1
+    ${If} $R2 == " "
+    ${OrIf} $R2 == '"'
+      StrCpy $R1 $R1 "" 1
+    ${Else}
+      ${ExitDo}
+    ${EndIf}
+  ${Loop}
+  ${Do}
+    StrCpy $R2 $R1 1 -1
+    ${If} $R2 == " "
+    ${OrIf} $R2 == '"'
+    ${OrIf} $R2 == "\"
+      StrCpy $R1 $R1 -1
+    ${Else}
+      ${ExitDo}
+    ${EndIf}
+  ${Loop}
+FunctionEnd
+; the game gets a folder of its own inside $R1, unless $R1 is one already
+Function own
+  ${GetFileName} $R1 $R2
+  ${If} $R2 != "${FOLDER}"
+  ${AndIfNot} ${FileExists} "$R1\${EXE}"
+    StrCpy $R1 "$R1\${FOLDER}"
+  ${EndIf}
+FunctionEnd
+Function browse
+  ${NSD_GetText} $Field $R1
+  Call tidy
+  ${DoWhile} $R1 != ""
+    ${If} ${FileExists} "$R1\*.*"
+      ${ExitDo}
+    ${EndIf}
+    ${GetParent} $R1 $R1
+  ${Loop}
+  nsDialogs::SelectFolderDialog "Choose where Strategic Destruction goes. It gets a folder of its own there." "$R1"
+  Pop $R1
+  ${If} $R1 != "error"
+    Call tidy
+    Call own
+    ${NSD_SetText} $Field $R1
+  ${EndIf}
 FunctionEnd
 Function welcomeClick
   Pop $0
   Call hit
+  ${If} $MY >= 384
+  ${AndIf} $MY <= 422
+  ${AndIf} $MX >= 170
+  ${AndIf} $MX <= 790
+    ${If} $MX >= 684
+      Call browse
+    ${Else}
+      ${NSD_SetFocus} $Field
+    ${EndIf}
+    Return
+  ${EndIf}
   ${If} $0 = 1
     GetDlgItem $1 $HWNDPARENT 1
     SendMessage $1 ${BM_CLICK} 0 0 /TIMEOUT=50
@@ -208,11 +291,23 @@ Function progress
   !insertmacro LIGHT 0
 FunctionEnd
 
-Section
+; where is the game now? It moves when another folder is chosen, and only one copy stays
+Function .onInit
+  ReadRegStr $Old HKCU "${UN}" "InstallLocation"
+  ${If} $Old == ""
+    StrCpy $Old "$LOCALAPPDATA\Programs\${FOLDER}"
+  ${EndIf}
+  ${IfNot} ${FileExists} "$Old\${EXE}"
+    StrCpy $Old ""
+  ${EndIf}
+FunctionEnd
+Section "Game" GAME
   retry:
-  IfFileExists "$INSTDIR\Strategic Destruction.exe" 0 fresh
     ClearErrors
-    Delete "$INSTDIR\Strategic Destruction.exe"
+    ${If} $Old != ""
+      Delete "$Old\${EXE}"
+    ${EndIf}
+    Delete "$INSTDIR\${EXE}"
     IfErrors 0 fresh
     MessageBox MB_RETRYCANCEL "Strategic Destruction is still running. Close it, then press Retry." /SD IDCANCEL IDRETRY retry
     Abort
@@ -242,11 +337,71 @@ Section
   WriteRegStr HKCU "${UN}" "DisplayIcon" "$INSTDIR\game.ico"
   WriteRegStr HKCU "${UN}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegStr HKCU "${UN}" "DisplayVersion" "${VERSION}"
+  WriteRegStr HKCU "${UN}" "InstallLocation" "$INSTDIR"
+  ${If} $Old != ""
+  ${AndIf} $Old != $INSTDIR
+    !insertmacro CLEAN "$Old"
+  ${EndIf}
   !insertmacro LIGHT 7
   ${IfNot} ${Silent}
     Sleep 700
   ${EndIf}
 SectionEnd
+
+; Install was pressed: is the folder all right?
+Function chosen
+  ${NSD_GetText} $Field $R1
+  Call tidy
+  StrCpy $R2 $R1 1 1
+  StrLen $R3 $R1
+  ${If} $R2 != ":"
+  ${OrIf} $R3 < 2
+    MessageBox MB_OK|MB_ICONEXCLAMATION "Please choose a folder on a drive, for example D:\Games."
+    Abort
+  ${EndIf}
+  StrCpy $R2 $R1 1 2
+  ${If} $R2 != ""
+  ${AndIf} $R2 != "\"
+    MessageBox MB_OK|MB_ICONEXCLAMATION "Please choose a folder on a drive, for example D:\Games."
+    Abort
+  ${EndIf}
+  ; a folder that holds other things is not filled up: the game goes into its own folder in there
+  ${If} $R3 = 2
+    Call own
+  ${ElseIf} ${FileExists} "$R1\*.*"
+    ${DirState} "$R1" $R2
+    ${If} $R2 = 1
+      Call own
+    ${EndIf}
+  ${EndIf}
+  StrCpy $R4 $R1 3
+  System::Call 'kernel32::GetDriveType(t "$R4") i .s'
+  Pop $R2
+  ${If} $R2 < 2
+    MessageBox MB_OK|MB_ICONEXCLAMATION "There is no drive $R4 on this computer. Please choose another folder."
+    Abort
+  ${EndIf}
+  SectionGetSize ${GAME} $R5
+  IntOp $R5 $R5 / 1024
+  IntOp $R5 $R5 + 20
+  ClearErrors
+  ${DriveSpace} "$R4" "/D=F /S=M" $R6
+  ${IfNot} ${Errors}
+  ${AndIf} $R6 < $R5
+    MessageBox MB_OK|MB_ICONEXCLAMATION "The game needs $R5 MB, but drive $R4 has only $R6 MB free. Please choose another drive."
+    Abort
+  ${EndIf}
+  ClearErrors
+  CreateDirectory "$R1"
+  FileOpen $R2 "$R1\setup-test.tmp" w
+  ${If} ${Errors}
+    MessageBox MB_OK|MB_ICONEXCLAMATION "Windows does not allow this setup to write to$\r$\n$R1$\r$\n$\r$\nPlease choose another folder, for example D:\Games."
+    Abort
+  ${EndIf}
+  FileClose $R2
+  Delete "$R1\setup-test.tmp"
+  StrCpy $INSTDIR $R1
+FunctionEnd
 
 Function finish
   GetDlgItem $0 $HWNDPARENT 1
@@ -325,7 +480,14 @@ FunctionEnd
 Section Uninstall
   SetAutoClose true
   SetOutPath "$TEMP"
-  RMDir /r "$LOCALAPPDATA\Programs\Strategic Destruction"
+  again:
+    ClearErrors
+    Delete "$INSTDIR\${EXE}"
+    IfErrors 0 free
+    MessageBox MB_RETRYCANCEL "Strategic Destruction is still running. Close it, then press Retry." /SD IDCANCEL IDRETRY again
+    Abort
+  free:
+  !insertmacro CLEAN "$INSTDIR"
   Delete "$SMPROGRAMS\Strategic Destruction.lnk"
   Delete "$DESKTOP\Strategic Destruction.lnk"
   DeleteRegKey HKCU "${UN}"

@@ -43,7 +43,7 @@ export class Input {
     if (k.has('up')) fz--; if (k.has('down')) fz++; if (k.has('left')) fx--; if (k.has('right')) fx++;
     const E = this.edge;
     if (E.in && this.edgePan && this.active && !this.paused?.() && (!this.drag || this.drag.k === 'wall')) {
-      const r = this.dom.getBoundingClientRect(), m = E.ui ? 5 : 12; // over an interface panel only the outermost pixels pan, so its buttons stay easy to hit
+      const r = this.dom.getBoundingClientRect(), m = E.ui ? 6 : 16; // over an interface panel only the outermost pixels pan, so its buttons stay easy to hit
       if (E.x < m) ex = -1; else if (E.x > r.width - m) ex = 1; if (E.y < m) ez = -1; else if (E.y > r.height - m) ez = 1;
     }
     E.t = ex || ez ? E.t + dt : 0; if (E.t > (E.ui ? .18 : .04)) { fx += ex; fz += ez; }
@@ -81,13 +81,15 @@ export class Input {
     if (this.camLift === undefined) { this.camLift = lift; this.liftV = 0; }
     { const W = lift > this.camLift ? 9 : 3, e = Math.exp(-W * real), d = this.camLift - lift, u = (this.liftV + W * d) * real; this.liftV = (this.liftV - W * u) * e; this.camLift = lift + (d + u) * e; }
     cam.position.y = Math.max(cam.position.y + this.camLift, S.surf(cam.position.x, cam.position.z) + 2);
-    cam.lookAt(c.x, this.camGround, c.z); cam.far = Math.max(2500, w.size * 3); cam.near = Math.max(.5, c.dist / 300); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    cam.lookAt(c.x, this.camGround, c.z); cam.far = Math.max(2500, w.size * 3); cam.near = Math.max(.5, c.dist / 300); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); this.camAt = {x: c.x, z: c.z};
     Object.assign(a.was, c); this.view.camYaw = c.yaw; if (this.drag?.k === 'wall' && this.drag.block && !this.drag.moved && this.place) this.blockHold(this.drag); else if (this.place && this.mouse.in && !(this.drag?.block && this.wall) && !(this.drag?.row && this.wall?.length > 1)) this.updateGhost(dt); this.showGhosts(); this.hint.update();
   }
   // fly to a point (units, groups, the commander); jump() is for the minimap
   glide(x, z) { const w = this.sim.w; this.aim.glide = {x: Math.max(w.x0, Math.min(w.x0 + w.size, x)), z: Math.max(w.z0, Math.min(w.z0 + w.size, z))}; this.aim.px = null; }
   jump(x, z) { this.cam.x = x; this.cam.z = z; }
   // world point under a screen pixel (CSS px), by ray-marching the height field
+  // where that point of the window lies on the level the camera looks at, also when the view moved since the last picture
+  planeAt(px, py) { const r = this.dom.getBoundingClientRect(); this.ray.setFromCamera(new THREE.Vector2(px / r.width * 2 - 1, -(py / r.height) * 2 + 1), this.camera); const o = this.ray.ray.origin, d = this.ray.ray.direction; if (d.y > -.03) return null; const t = Math.min(this.cam.dist * 6, (this.camGround - o.y) / d.y), q = this.camAt || this.cam; return {x: o.x + d.x * t + this.cam.x - q.x, z: o.z + d.z * t + this.cam.z - q.z}; }
   pick(px, py) {
     const r = this.dom.getBoundingClientRect(), ndc = new THREE.Vector2(px / r.width * 2 - 1, -(py / r.height) * 2 + 1);
     this.ray.setFromCamera(ndc, this.camera); const o = this.ray.ray.origin, d = this.ray.ray.direction, s = this.sim;
@@ -166,7 +168,7 @@ export class Input {
     const f = document.activeElement; if (f && f !== document.body) f.blur?.(); // the map takes the keyboard back from buttons and lists
     if (this.drag && (this.drag.k === 'box' || this.drag.k === 'wall') && e.button !== 0) { if (e.button === 2) { this.cancel(); this.dropDrag(); } return; } // right click drops a started box or wall
     try { this.dom.setPointerCapture(e.pointerId); } catch { /* scripted pointer */ }
-    if (e.button === 1) { e.preventDefault(); this.drag = {k: 'rot', x: p.x, y: p.y, yaw: this.aim.yaw, pitch: this.aim.pitch}; return; }
+    if (e.button === 1) { e.preventDefault(); this.drag = e.altKey || e.ctrlKey ? {k: 'rot', x: p.x, y: p.y, yaw: this.aim.yaw, pitch: this.aim.pitch} : {k: 'pull', x: p.x, y: p.y, g: this.planeAt(p.x, p.y)}; this.aim.glide = null; if (this.drag.k === 'pull') this.dom.style.cursor = 'grabbing'; return; }
     if (e.button === 2) { this.drag = {k: 'r', x: p.x, y: p.y, g: this.pick(p.x, p.y), alt: e.altKey, pat: e.ctrlKey || e.metaKey, en: this.target(p.x, p.y, 'smart')?.id}; return; } // what was under the pointer when the button went down counts
     if (e.button !== 0) return;
     // a click right on another own building or factory while a ghost hangs on the cursor means: go there. The builder keeps the work it has.
@@ -187,6 +189,7 @@ export class Input {
     if (!this.active) return;
     if (this.drag && e.buttons === 0 && e.isTrusted) this.dropDrag(); // the button was released outside the window
     const dpr = this.overlay.width / Math.max(1, this.overlay.clientWidth);
+    if (this.drag?.k === 'pull') { const c = this.cam, a = this.aim, g = this.planeAt(p.x, p.y), d = this.drag; if (g && d.g) { const w = this.sim.w; c.x = Math.max(w.x0, Math.min(w.x0 + w.size, c.x + d.g.x - g.x)); c.z = Math.max(w.z0, Math.min(w.z0 + w.size, c.z + d.g.z - g.z)); a.was.x = c.x; a.was.z = c.z; a.vx = a.vz = 0; a.px = null; } return; } // the ground stays under the pointer
     if (this.drag?.k === 'rot') { this.aim.yaw = this.drag.yaw - (p.x - this.drag.x) * .008; this.aim.pitch = Math.max(.35, Math.min(1.45, this.drag.pitch + (p.y - this.drag.y) * .005)); return; }
     if (this.drag?.k === 'pat') { this.strokeAdd(p.x, p.y, this.pick(p.x, p.y)); return; }
     if (this.drag?.k === 'box' && (this.box || Math.hypot(p.x - this.drag.x, p.y - this.drag.y) > (performance.now() - this.drag.t < 220 ? 16 : 8))) this.box = {x0: Math.min(this.drag.x, p.x) * dpr, y0: Math.min(this.drag.y, p.y) * dpr, x1: Math.max(this.drag.x, p.x) * dpr, y1: Math.max(this.drag.y, p.y) * dpr};
@@ -194,7 +197,7 @@ export class Input {
   }
   up(e) {
     if (!this.active) { this.dropDrag(); return; }
-    const p = this.local(e), d = this.drag; if (!d || e.button !== (d.k === 'rot' ? 1 : d.k === 'r' ? 2 : 0)) return; this.drag = null;
+    const p = this.local(e), d = this.drag; if (!d || e.button !== (d.k === 'rot' || d.k === 'pull' ? 1 : d.k === 'r' ? 2 : 0)) return; this.drag = null; if (d.k === 'pull') { this.hint.css = null; this.dom.style.cursor = ''; return; }
     if (d.k === 'r' && e.button === 2) { if (this.place && this.unplanAt(p)) return; if (this.place || this.mode) { this.cancel(); return; } if (d.pat) { if (d.g) this.addRoute([d.g], !e.shiftKey && !this.route); return; } /* Ctrl held: every right click adds a point */ const l = this.fireLine(p, d), fl = this.formLine(p, d); if (fl) { const {x, z, ...form} = fl; this.sim.cmd(this.team, {k: 'group', ids: this.marchers().map(q => q.id), type: 'move', x, z, queue: e.shiftKey, form}); this.cb.onFlash?.(x, z, '#7dff8a'); } else if (l) this.fireAt(l, e.shiftKey); else if (d.alt && this.hint.guns().length) this.fireAt(null, e.shiftKey, p); else this.command(d, e.shiftKey, d); return; }
     if (d.k === 'pat') { this.strokeEnd(e.shiftKey); return; }
     if (d.k === 'pt') { const g = this.pick(p.x, p.y); if (Math.hypot(p.x - d.x, p.y - d.y) > 8) { if (g) this.movePoint(d.at, g); } else if (!d.at.k && d.at.r.pts.length > 2 || d.at.k === d.at.r.pts.length - 1) this.setMode(null); return; } // a click on the first or the last point: done

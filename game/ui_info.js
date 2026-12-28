@@ -50,7 +50,7 @@ export function infoOf(id, f = 'a') {
   { const E = Math.max(0, ...ws.map(w => w.energyPerShot || 0)), n = Math.max(0, ...ws.map(w => w.minRange || 0)); if (E) rows.push(['Per shot', `${kilo(E)} energy`]); if (n >= 50) rows.push(['Min. range', far(n)]); }
   for (const w of d.weapons) { // weapons that are not fired like a gun: strategic missiles, interceptors, mines
     if (w.strategic) { rows.push([ws.length ? 'Missile range' : 'Range', w.range < 50000 ? far(w.range) : 'whole map'], [ws.length ? 'Missile damage' : 'Damage', num(w.dmg)], ['Blast', `${num(w.aoe)} m`]); if (w.stock) rows.push(['Missile', `${num(w.stock.m)} metal`], ['Missile', `${kilo(w.stock.e)} energy`]); }
-    else if (w.interceptor) { rows.push(['Range', far(w.range)]); if (w.stock) rows.push(['Per shot', `${num(w.stock.m)} metal`], ['Per shot', `${kilo(w.stock.e)} energy`]); } else if (w.trigger === 'proximity') rows.push(['Damage', `${num(w.dmg)} per mine`]);
+    else if (w.interceptor) { rows.push(['Range', far(w.range)]); rows.push(['Doomsday', '3 of these needed']); if (w.stock) rows.push(['Per shot', `${num(w.stock.m)} metal`], ['Per shot', `${kilo(w.stock.e)} energy`]); } else if (w.trigger === 'proximity') rows.push(['Damage', `${num(w.dmg)} per mine`]);
   }
   if (d.sight > 30) rows.push(['Sight', far(d.sight)]);
   if (d.radar) rows.push(['Radar', far(d.radar)]); if (d.sonar) rows.push(['Sonar', far(d.sonar)]); if (d.reveal) rows.push(['Shows subs', `within ${far(d.reveal)}`]); if (d.jam) rows.push(['Hides', `within ${far(d.jam)}`]); if (d.shield) rows.push(['Shield', `${num(d.shield.hp)}, ${far(d.shield.radius)}`]); if (d.buildPower) rows.push(['Build power', num(d.buildPower)]);
@@ -76,7 +76,7 @@ export function infoOf(id, f = 'a') {
   if (own(200) && !d.air && !d.commander) use.push(`${key('ground')}: fire at a place`);
   if (d.air && d.kind === 'unit' && !d.builder) use.push(d.seaplane ? `${key('land')}: land on water` : `${key('land')}: land${d.hover ? '' : ', also on a repair pad or carrier'}`);
   if (/^(air_pad|carrier)$/.test(id)) use.push(`Select aircraft, ${key('land')}, click it: they land here`);
-  if (d.kind === 'building' && (d.solar || d.wind || d.tidal || d.extractor || d.converter || d.shield || d.income.e > 0 || (d.radar || d.sonar || d.jam || d.sweep || d.armed) && d.upkeep.e > 0)) use.push(`${key('power')}: switch on or off`);
+  if (d.kind === 'building' && (d.solar || d.wind || d.tidal || d.extractor || d.converter || d.shield || d.income.e > 0 || (d.radar || d.sonar || d.jam || d.sweep || d.armed) && d.upkeep.e > 0 || d.armed && d.weapons.some(w => w.energyPerShot > 0))) use.push(`${key('power')}: switch on or off`);
   if (d.solar) use.push('Moonlight: at night it still makes 25 to 35%');
   if (isPlant(d)) use.push(`Side by side with other energy buildings: +${Math.round(GRID.per * 100)}% each, up to +${Math.round(GRID.per * GRID.max * 100)}%`);
   if (d.upgradeTo && getDef(d.upgradeTo, f)) { const u = getDef(d.upgradeTo, f), l = (u.produces || []).filter(i => !(d.produces || []).includes(i)).map(i => getDef(i, f)?.label.toLowerCase()).filter(Boolean); use.push(`${key('upgrade')}: upgrade to tier ${u.tier}${l.length ? ', adds ' + l.join(', ') : ''}`); }

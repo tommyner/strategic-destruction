@@ -158,15 +158,14 @@ kit('scrap', () => ({sway: 0, parts: [{geo: merge([piece(new THREE.BoxGeometry(3
 kit('ore', () => { const R = rng(171), c = []; for (let i = 0; i < 6; i++) { const a = R() * 6.28, r = 1.6 + R() * 2.4; c.push(piece(new THREE.OctahedronGeometry(.6 + R() * .6, 0), 0xffffff, {x: Math.cos(a) * r, y: .4, z: Math.sin(a) * r, sy: 1.6, rx: R(), rz: R(), shade: .3})); } return {sway: 0, parts: [{geo: merge(c), tint: true, outline: true}]}; });
 kit('mushroom', () => ({sway: .005, parts: [{geo: piece(cyl(.4, .7, 4.5, 8), 0xe8dcc8, {y: 2.2}), outline: true}, {geo: piece(new THREE.SphereGeometry(2.6, 14, 7, 0, 6.28, 0, 1.4), 0xffffff, {y: 3.6, sy: .55, shade: .3}), tint: true, outline: true}]}));
 kit('heather', () => ({sway: .02, shadow: false, parts: [{geo: merge([piece(blob(.8, 1, .3, 181, .6), 0xffffff, {y: .35, shade: .3}), piece(blob(.6, 1, .3, 182, .6), 0xffffff, {x: .7, y: .3, shade: .3})]), tint: true}]}));
-// metal deposit: dark rock base, faceted bright steel shards, glowing seams (tinted per map)
-const shard = (r, h, o) => { const g = merge([piece(new THREE.CylinderGeometry(r * .8, r, h, 5, 1).toNonIndexed(), 0xffffff, {y: h / 2, shade: .22}), piece(new THREE.ConeGeometry(r * .8, r * 1.1, 5, 1).toNonIndexed(), 0xffffff, {y: h + r * .55})]); g.computeVertexNormals(); return piece(g, o.col ?? 0xdfe9f4, {...o, shade: .18}); };
+// metal deposit: weathered boulders of the local rock, half in the ground, with lumps of raw ore in the clefts and rubble around them
 kit('nodeore', () => {
-  const base = [], sh = [], glow = [], R = rng(301);
-  for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283 + R() * .3, r = 3.1 + R() * 1.1; base.push(piece(blob(1.25 + R() * .5, 1, .3, 310 + i, .6), 0x4b525d, {x: Math.cos(a) * r, y: .35, z: Math.sin(a) * r, shade: .25})); }
-  base.push(piece(blob(3.4, 1, .16, 330, .32), 0x596170, {y: .3, shade: .25}));
-  for (const [x, z, r, h, rx, rz] of [[0, 0, 1.15, 3.2, .06, -.05], [1.7, .6, .85, 2.1, .16, -.42], [-1.5, 1, .8, 2.3, .34, .36], [-.5, -1.8, .9, 1.9, -.46, .1], [1.5, -1.5, .6, 1.4, -.4, -.4], [-2.4, -.7, .55, 1.1, -.1, .6], [.4, 2.3, .6, 1.3, .55, -.05]]) sh.push(shard(r, h, {x, y: .5, z, rx, rz, ry: R() * 6}));
-  for (const [x, z, r, h, rx, rz] of [[.95, 1.3, .34, 1.9, .3, -.3], [-1.15, -.5, .36, 2.3, -.12, .3], [.9, -.75, .3, 2.2, -.3, -.2], [-2.3, 1.9, .26, 1, .4, .5], [2.7, -.4, .28, 1.1, 0, -.6]]) glow.push(shard(r, h, {x, y: .6, z, rx, rz, col: 0xffffff}));
-  return {sway: 0, parts: [{geo: merge(base), outline: true}, {geo: merge(sh), outline: true}, {geo: merge(glow), kind: 'glow', color: 0xffffff, tint: true}]};
+  const R = rng(301), rk = [], ore = [], lump = (x, y, z, r, k) => ore.push(piece(blob(r, 0, .35, 340 + k, .8).toNonIndexed(), k % 3 ? 0xb9c6d2 : 0xdde7ef, {x, y, z, rx: R() * 3, ry: R() * 6, shade: .3}));
+  for (const [x, z, r, sy, ry] of [[-.7, .3, 2.7, .62, .4], [1.9, -.9, 1.9, .75, 1.3], [1.2, 1.9, 1.5, .6, 2.6], [-2.6, -1.7, 1.35, .7, 3.5], [-2.7, 2.1, 1.05, .6, 4.1], [3.6, 1.1, .95, .65, 5.2], [.3, -3.2, .9, .6, .9]]) rk.push(piece(blob(r, 1, .3, 310 + rk.length, sy).toNonIndexed(), 0xffffff, {x, y: r * sy * .32, z, ry, rx: .12 - R() * .24, shade: .4}));
+  for (let i = 0; i < 13; i++) { const a = R() * 6.283, r = 4.2 + R() * 3.4; rk.push(piece(blob(.2 + R() * .32, 0, .3, 360 + i, .7), 0xffffff, {x: Math.cos(a) * r, y: .1, z: Math.sin(a) * r, ry: R() * 6, shade: .3})); }
+  [[.75, 1.75, .55, .62], [-.2, 2.0, -.75, .5], [-1.7, 1.55, 1.1, .5], [1.0, 1.0, .75, .46], [2.5, 1.35, .2, .42], [-2.0, .9, -1.0, .5], [.2, .75, 2.3, .4], [3.1, .5, -1.7, .36], [-3.4, .45, .5, .34], [1.6, .4, 3.2, .3], [-1.2, .35, -2.9, .32]].forEach((q, k) => lump(...q, k));
+  for (const m of ore) m.computeVertexNormals();
+  return {sway: 0, parts: [{geo: merge(rk), tint: true, outline: true}, {geo: merge(ore), outline: true}]};
 });
 // surface buoy that marks a deposit on the sea floor
 kit('nodebuoy', () => ({sway: 0, parts: [

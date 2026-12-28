@@ -122,7 +122,13 @@ float crackK = 0., faceK = 0.; vec3 faceN = vec3(0., 1., 0.), gEm = vec3(0.); //
   if (tQ.x < .5) { float fRs = (h - tP.z - 6.) / 3. + .5 - slope * 2.5 + (n3 - .5) * 1.5; col = mix(col, tSnow, S(fRs) * S(fR)); line *= 1. - .9 * S(fRs + .4); }
   if (tW.x > .5) col = mix(col, tSea, smoothstep(.1, 1.8, tP.x - h) * .85); // everything under water, cliffs too, turns to sea floor
   // metal node patch
-  float fM = vMask.y * 1.6 - .3 + (n3 - .5) * .5;
+  if (vMask.y > .01 && tQ.x < .5) { // a deposit in open land: grass wears thin, bare soil, then broken rock with thin veins of ore. Everything in the colours of the map
+    float e = vMask.y * 1.45 + (n2 - .5) * 1.5 + (n3 - .5) * .8, soil = smoothstep(.45, .95, e), core = smoothstep(.95, 1.35, e);
+    col = mix(col, mix(col, mix(tDirt, tRock, .4), .8) * (.8 + .3 * n3), soil * .9); line *= 1. - soil * .8;
+    col = mix(col, mix(tRock, tRock2, smoothstep(.42, .58, mn(p * .5 + 13.))) * (.62 + .3 * n3), core * .75);
+    float v = abs(mn(p * .3 + 20.) - mn(p * .3 + 61.)); col = mix(col, tMetal * 1.15 + .06, (1. - smoothstep(.018, .04 + fw * .05, v)) * smoothstep(.8, 1.15, e) * .6);
+  }
+  float fM = tQ.x < .5 ? -9. : vMask.y * 1.6 - .3 + (n3 - .5) * .5;
 #ifdef LOWQ
   col = mix(col, tMetal, S(fM)); line += eL(fM);
 #else

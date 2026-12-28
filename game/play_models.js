@@ -76,6 +76,11 @@ function sideBars(ud, turrets) {
 // find the nodes of a model that move: named turrets/barrels plus everything its animation functions touch
 function findDynamic(root, def) {
   const ud = root.userData || {}, set = new Set(), turrets = [...new Set([ud.turret, ...(ud.turrets || [])].filter(o => o?.isObject3D))];
+  // gun mounts that the model has as a group of its own but does not name: they turn to their target like the named ones
+  if (turrets.length && def && !def.air && def.domain !== 'sub') { root.updateMatrixWorld(true); const bx = new THREE.Box3(), v = new THREE.Vector3(), w = new THREE.Vector3(), all = bx.setFromObject(root).getSize(v).length();
+    for (const m of ud.muzzles || []) { if (!m?.isObject3D || (m.userData.wt || []).some(k => /torp|depth|mine/.test(k)) || Math.abs(v.set(0, 0, 1).transformDirection(m.matrixWorld).y) > .7) continue; let top = null, own = false;
+      for (let p = m.parent; p && p !== root; p = p.parent) { if (turrets.includes(p)) { own = true; break; } let n = 0; p.traverse(c => { if (c.isMesh) n++; }); if (!n || n > 34) break; const s = bx.setFromObject(p).getSize(v).length(); p.getWorldPosition(w); m.getWorldPosition(v); if (s < all * .36 && Math.hypot(v.x - w.x, v.z - w.z) < s) top = p; }
+      if (!own && top) turrets.push(top); } }
   for (const t of turrets) set.add(t); if (ud.barrel?.isObject3D) set.add(ud.barrel);
   const snap = new Map(); root.traverse(o => { if (o !== root) { o.updateMatrix(); snap.set(o, {m: o.matrix.clone(), d: 0}); } });
   const cmp = () => { for (const [o, q] of snap) { o.updateMatrix(); const a = o.matrix.elements, b = q.m.elements; let d = 0; for (let i = 0; i < 12; i++) d = Math.max(d, Math.abs(a[i] - b[i])); for (let i = 12; i < 15; i++) d = Math.max(d, Math.abs(a[i] - b[i])); q.d = Math.max(q.d, d); } };
@@ -149,9 +154,10 @@ export function bake(root, def) {
   const T0 = tur[0]; for (const t of tur) t.main = t === T0 || (T0 && t.size > T0.size * .72 && t.own.length > 0 && Math.abs(t.own.length - T0.own.length) <= 1);
   for (const m of mz) { m.tur = tur.find(t => t.own.includes(m)) || null; delete m.obj; }
   // a mount without a partner that covers the other end of the hull may turn all the way round
-  for (const t of tur) { const ty = t.own.flatMap(m => m.wt || ['main']); t.free = !tur.some(q => q !== t && Math.abs(wrap(q.bearing - t.bearing)) > 1.5 && q.own.some(m => (m.wt || ['main']).some(k => ty.includes(k)))); }
+  for (const t of tur) { const ty = t.own.flatMap(m => m.wt || ['main']); t.free = !tur.some(q => q !== t && Math.abs(wrap(q.bearing - t.bearing)) > 1.5 && q.own.some(m => (m.wt || ['main']).some(k => ty.includes(k)))) || Math.abs(t.wpos.x) < .8 && !t.on; } // a mount on the centre line can turn all the way round
   // rest elevation of the main barrel: from its own rotation, or read from the muzzle line of a long gun
-  if (T0?.bar) { const q = T0.own[0]; let el = -T0.barRest; if (Math.abs(el) < .02 && q) { const b = T0.bar.getWorldPosition(new THREE.Vector3()), dy = q.w.y - b.y, dz = Math.hypot(q.w.x - b.x, q.w.z - b.z); if (dz > 3 && dy / dz > .3) el = Math.atan2(dy, dz); } T0.elev = el; T0.long = q ? q.w.distanceTo(T0.bar.getWorldPosition(new THREE.Vector3())) > 1.6 : false; }
+  if (T0?.bar) { const q = T0.own[0]; let el = -T0.barRest; if (Math.abs(el) < .02 && q) { const b = T0.bar.getWorldPosition(new THREE.Vector3()), dy = q.w.y - b.y, dz = Math.hypot(q.w.x - b.x, q.w.z - b.z); if (dz > 3 && dy / dz > .3) el = Math.atan2(dy, dz); } T0.elev = el; T0.long = q ? q.w.distanceTo(T0.bar.getWorldPosition(new THREE.Vector3())) > 1.6 : false;
+    const W = def?.weapons?.[def.mainW ?? 0]; if (q && T0.long && W?.range >= 300 && /artillery|shell|rail|plasma/.test(W.type)) ud.recoil = Math.max((ud.recoil || 0) * 1.6, q.w.distanceTo(T0.bar.getWorldPosition(new THREE.Vector3())) * (W.range > 1500 ? .19 : .15)); } // long guns kick back a good part of their length
   // stride: metres walked per unit of animation time, so that feet do not slide
   let stride = 0;
   if (legs && ud.anim) {
@@ -316,7 +322,7 @@ export class ModelBank {
       }
       if (s.door !== undefined && ud.openDoors) ud.openDoors(s.door);
       if (s.unf !== undefined && ud.unfold) ud.unfold(s.unf);
-      if (ud.recoil && ud.barrel) { const b = ud.barrel, p0 = b.userData.p0 ||= b.position.clone(), k = (s.rec || 0) * ud.recoil; b.position.set(p0.x, p0.y + Math.sin(b.rotation.x) * k, p0.z - Math.cos(b.rotation.x) * k); }
+      if (ud.recoil && ud.barrel) { const b = ud.barrel, p0 = b.userData.p0 ||= b.position.clone(), k = (s.rec || 0) * ud.recoil; b.rotation.x -= .05 * (s.rec || 0) * (s.rec || 0) * (s.rec || 0); /* the muzzle jumps */ b.position.set(p0.x, p0.y + Math.sin(b.rotation.x) * k, p0.z - Math.cos(b.rotation.x) * k); }
     }
     for (const o of p.chain) { o.updateMatrix(); const w = p.wm.get(o), par = p.wm.get(o.parent); if (par) w.multiplyMatrices(par, o.matrix); else w.copy(o.matrix); }
     for (let i = 0; i < p.dyn.length; i++) p.mats[i].copy(p.wm.get(p.dyn[i]));

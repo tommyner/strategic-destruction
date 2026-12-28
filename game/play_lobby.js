@@ -5,7 +5,7 @@ import {SaveShare} from './play_netsave.js';
 import {maxTeams} from './map_starts.js';
 import {PRESETS} from './play_paint.js';
 
-const RELEASE = '0.9.8', RULES = ['play_sim', 'play_land', 'play_path', 'play_ai', 'play_data', 'play_form', 'play_world', 'play_net', 'play_save', 'play_hull', 'play_fow', 'play_roof', 'play_orbit', 'factory_bays', 'economy', 'dmath', 'map_reach', 'map_ramps', 'map_outside', 'maps', 'map_defs', 'map_new', 'map_starts', 'map_nodes', 'map_noise', 'map_veg'];
+const RELEASE = '0.9.9', RULES = ['play_sim', 'play_land', 'play_path', 'play_ai', 'play_data', 'play_form', 'play_world', 'play_net', 'play_save', 'play_hull', 'play_fow', 'play_roof', 'play_orbit', 'factory_bays', 'economy', 'dmath', 'map_reach', 'map_ramps', 'map_outside', 'maps', 'map_defs', 'map_new', 'map_starts', 'map_nodes', 'map_noise', 'map_veg'];
 // Two computers can only play together with the same rules. The version is therefore made from the files that decide a match, so nobody has to remember to raise a number
 let verP = null;
 export const gameVersion = () => verP ||= Promise.all(RULES.map(f => fetch(new URL(`./${f}.js`, import.meta.url)).then(r => r.ok ? r.text() : ''))).then(l => { let h = 2166136261; for (const s of l) for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); if (c !== 13) h = Math.imul(h ^ c, 16777619); } return `${RELEASE}-${(h >>> 0).toString(16).padStart(8, '0')}`; }).catch(() => RELEASE);
@@ -13,7 +13,7 @@ export const gameVersion = () => verP ||= Promise.all(RULES.map(f => fetch(new U
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c])), P = f => new URL('./ui/' + f, import.meta.url).href, DESK = location.protocol === 'game:';
 const KEY = 'sh-net', SKEY = 'sh-net-back', get = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } }, keep = (k, v) => { try { v ? localStorage.setItem(k, JSON.stringify(v)) : localStorage.removeItem(k); } catch { /* no storage */ } };
 const CSS = `
-.lb{position:absolute;inset:0;pointer-events:none}.lb *{pointer-events:auto}.lb [hidden]{display:none!important}.lb input:not([type=checkbox]),.lb select{font:600 17px Orbitron,system-ui,sans-serif;color:#ffeedd;background:#150d09;border:2px solid #8a6a52;border-radius:3px;padding:0 10px;height:46px;width:100%;box-shadow:inset 0 2px 6px #000a}
+.lb{position:absolute;inset:0;pointer-events:none}.lb *{pointer-events:auto}.lb [hidden]{display:none!important}.lb input:not([type=checkbox]),.lb select{font:600 17px Saira,system-ui,sans-serif;color:#ffeedd;background:#150d09;border:2px solid #8a6a52;border-radius:3px;padding:0 10px;height:46px;width:100%;box-shadow:inset 0 2px 6px #000a}
 .lb select{cursor:pointer}.lb select:disabled{color:#c9b3a2;border-color:#4d3a2e;opacity:1;cursor:default}.lb select:focus-visible{outline:3px solid #ffd9a8;outline-offset:2px}.lb label.f{display:grid;gap:7px;font-size:16px;font-weight:600;color:#e9d8ca}
 .lb .li{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:7px;scrollbar-color:#a8653a #1a100c;padding-right:4px}
 .lb .gm{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:8px 10px 8px 14px;background:#0f0906cc;border:1px solid #6d5140;border-left:4px solid #a8653a}.lb .gm b{display:block;font-size:17px;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lb .gm span.i{display:block;font-size:13px;color:#d6c2b3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

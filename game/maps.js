@@ -305,7 +305,7 @@ export function buildMap(id, opts = {}) {
   if (o.markers) {
     const mk = new THREE.Group(); mk.name = 'markers'; root.add(mk);
     marks = buildNodeMarkers({nodes, vents, hAt, level, hasWater, wave: def.water.wave ?? .25, wind: def.wind, steam,
-      colors: {node: def.mark?.node ?? (def.metal === 'everywhere' ? 0xffd24a : 0x3df0ff), vent: def.mark?.vent ?? 0xff7a1e, rich: def.mark?.rich ?? 0xffe14a}});
+      colors: {node: def.mark?.node ?? (def.metal === 'everywhere' ? 0xffd24a : 0x3df0ff), vent: def.mark?.vent ?? 0xff7a1e, rich: def.mark?.rich ?? 0xffe14a, rock: pal.rock}});
     mk.add(marks.group);
     // start positions: team ring, beacon, number
     if (o.startMarkers !== false) starts.forEach((s, i) => {

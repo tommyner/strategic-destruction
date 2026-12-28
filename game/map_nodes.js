@@ -13,7 +13,7 @@ void main(){ vL = aL; vD = aD; gl_Position = projectionMatrix * modelViewMatrix 
 // aD: x phase, y grade, z kind (0 metal, 1 vent), w used. One plain thin circle, a little stronger while something is placed on it.
 const RING_FS = `uniform vec2 hi; uniform vec3 cN, cV; varying vec2 vL; varying vec4 vD;
 void main(){ float vent = step(.5, vD.z), h = mix(hi.x, hi.y, vent), r = length(vL), w = fwidth(r), half_ = max(mix(.22, .4, h), w * .8);
-  float a = (1. - smoothstep(half_ - w * .5, half_ + w * .7, abs(r - 9.))) * mix(.6, .95, h) * (1. - vD.w); if (a < .01) discard; gl_FragColor = vec4(mix(cN, cV, vent), a); }`;
+  float a = (1. - smoothstep(half_ - w * .5, half_ + w * .7, abs(r - 9.))) * mix(vent > .5 ? .5 : .2, .95, h) * (1. - vD.w); if (a < .01) discard; gl_FragColor = vec4(mix(cN, cV, vent), a); }`;
 
 const GLINT_VS = `uniform float t; attribute vec4 aD; attribute float aP; varying float vA;
 void main(){ float k = sin(t * 1.5 + aP * 6.283 + vD0()); vA = pow(max(k, 0.), 8.) * (1. - aD.w); vec4 mv = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mv; gl_PointSize = min(64., (3.2 + aD.y * .8) * vA * 900. / max(-mv.z, 1.)); }`.replace('vD0()', 'aD.x');
@@ -50,7 +50,8 @@ export function buildNodeMarkers(o) {
   if (all.length) { add(new THREE.Mesh(rg, rm), 5); }
   if (nodes.length) add(new THREE.Points(gg, gm), 8);
   // ---- solid models
-  const nk = instanceKit('nodeore', nodes.map((n, i) => ({x: n.x, y: n.y - .35, z: n.z, s: [.86, 1.06, 1.3][all[i].g - 1], ry: i * 1.7, c: all[i].g === 3 ? cR : cN}))); g.add(nk);
+  const rock = new THREE.Color(o.colors.rock ?? 0x7d7a72); // the outcrop is made of the rock of the map
+  const nk = instanceKit('nodeore', nodes.map((n, i) => ({x: n.x, y: n.y - .35, z: n.z, s: [.86, 1.06, 1.3][all[i].g - 1], ry: i * 1.7, c: rock.clone().multiplyScalar(.82 + (i * .37 % 1) * .2)}))); g.add(nk);
   const subs = [], buoyOf = new Map(); all.forEach(p => { if (p.sub && !p.kind) { buoyOf.set(p.i, subs.length); subs.push({x: p.x, y: level, z: p.z, s: 1.05, ry: 0, c: p.g === 3 ? cR : cN}); } });
   const bk = instanceKit('nodebuoy', subs); g.add(bk);
   const vk = instanceKit('ventcone', vents.map((v, i) => ({x: v.x, y: v.y - .15, z: v.z, s: 1.1, ry: i * 1.3, c: cV}))); g.add(vk);

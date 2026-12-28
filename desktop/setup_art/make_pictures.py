@@ -33,6 +33,10 @@ def button(im,t,x,y,w,h,hot):
     p=Image.open(I+('G_hot.webp' if hot else 'G_btn.webp')).convert('RGBA').resize((w*S,h*S),3)
     if hot: im=add(im,glow(im.size,lambda q,k:q.rounded_rectangle([x*S*k,y*S*k,(x+w)*S*k,(y+h)*S*k],8,fill=200),30,(255,140,50),.75))
     im.paste(p,(x*S,y*S),p);return text(im,t,x+w/2,y+h/2,17 if hot else 15,(255,190,110) if hot else (240,232,224),800)
+def slotfield(im): # where the game goes: label, dark slot for the real text field, button
+    d=ImageDraw.Draw(im);x0,y0,x1,y1,c=170,384,790,422,9;d.polygon([(a*S,b*S) for a,b in ((x0+c,y0),(x1-c,y0),(x1,y0+c),(x1,y1-c),(x1-c,y1),(x0+c,y1),(x0,y1-c),(x0,y0+c))],fill=(24,27,32),outline=(150,160,172),width=3)
+    d.rectangle([270*S,389*S,678*S,417*S],fill=(12,10,10),outline=(92,100,110),width=2);d.rounded_rectangle([685*S,389*S,783*S,417*S],5*S,fill=(58,62,68),outline=(176,186,196),width=3)
+    im=text(im,'Install in',222,403,13,(205,228,245),700);return text(im,'Browse',734,403,13,(255,205,150),800)
 def cross(im,x,y):
     d=ImageDraw.Draw(im)
     for c,o,wd in (((0,0,0),1.5,5),((230,220,210),0,4)):
@@ -51,7 +55,7 @@ def energy(im,k): # core of the reactor and arcs over the coils
     st=random.getstate();im=add(im,glow(im.size,lambda q,s:bolt(q,s,2),14,(120,200,255),1.5));random.setstate(st);d=ImageDraw.Draw(im)
     for n in range(0): pass
     m=Image.new('L',im.size,0);bolt(ImageDraw.Draw(m),1,2);im.paste((225,244,255),(0,0),m);beam=G.crop((0,int(182*S),W*S,int(359*S)));im.paste(beam,(0,int(182*S)));return im
-w=energy(ImageEnhance.Brightness(G).enhance(.86),.45);w=frame(w,BLUE,.7);w=button(w,'Install',250,440,224,50,True);w=button(w,'Cancel',486,440,224,50,False);w=plate(w,'Windows setup',388,13,(205,228,245));w=cross(w,W-46,46);A=save(w,'welcome')
+w=energy(ImageEnhance.Brightness(G).enhance(.86),.45);w=frame(w,BLUE,.7);w=button(w,'Install',250,440,224,50,True);w=button(w,'Cancel',486,440,224,50,False);w=slotfield(w);w=cross(w,W-46,46);A=save(w,'welcome')
 f=energy(ImageEnhance.Brightness(G).enhance(1.06),1);f=frame(f,BLUE,1.25);f=button(f,'Play now',250,440,224,50,True);f=button(f,'Close',486,440,224,50,False);f=plate(f,'Reactor online. The game is installed.',388,13,(214,238,255));f=cross(f,W-46,46);B=save(f,'finish')
 u=ImageEnhance.Color(ImageEnhance.Brightness(G).enhance(.5)).enhance(.35);u=frame(u,HOT,.5);u=button(u,'Remove',250,440,224,50,True);u=button(u,'Keep',486,440,224,50,False);u=plate(u,'Remove the game from this computer? Your settings stay.',388,12.5,(255,220,190));u=cross(u,W-46,46);save(u,'remove')
 u=ImageEnhance.Color(ImageEnhance.Brightness(G).enhance(.4)).enhance(.2);u=frame(u,HOT,.25);u=button(u,'Close',368,440,224,50,True);u=plate(u,'The game has been removed.',388,13,(255,220,190));u=cross(u,W-46,46);save(u,'removed')

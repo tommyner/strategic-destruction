@@ -72,7 +72,7 @@ export class AI {
     const count = (...ids) => ids.reduce((a, k) => a + (n.get(k) || 0), 0);
     const fam = k => { let c = 0; for (const [id, v] of n) if (id.startsWith(k)) c += v; return c; };
     const c = this.c = {plans, s, T, all, units, blds, done, facs, count, fam, bump: add /* ordered in this very turn: several free builders must not all start the same thing */, cmd: units.find(u => u.def.commander), enemies: s.list.filter(e => e.alive && e.team !== this.team && s.detect(this.team, e))};
-    let air = 0, nav = 0; for (const e of c.enemies) { if (e.def.air && e.def.armed) air++; if (e.def.sea && e.def.armed) nav++; if (e.def.silo) this.siloSeen = true; }
+    let air = 0, nav = 0; for (const e of c.enemies) { if (e.def.air && e.def.armed) air++; if (e.def.sea && e.def.armed) nav++; if (e.def.silo) this.siloSeen = true; if (e.def.doomsday) this.doomSeen = true; }
     this.airSeen = Math.max(this.airSeen * .985, air); this.navalSeen = Math.max(this.navalSeen * .985, nav);
     c.threat = this.threat(c);
     // attacks that no longer achieve anything (fleet cannot reach inland, walls of guns...): switch to air power
@@ -507,7 +507,7 @@ export class AI {
       if (rich > 45 && count('lone_howitzer') < 1 && this.tryBuild(b, 'lone_howitzer', this.front(80), 130)) return true;
     }
     if (tier >= 3 && rich > 45 && !c.facs.some(f => f.upgrade)) {
-      if ((this.siloSeen || rich > 70) && count('anti_missile') < 1 && this.tryBuild(b, 'anti_missile', this.home, 120)) return true;
+      if ((this.siloSeen || rich > 70) && count('anti_missile') < (this.doomSeen ? 3 : 1) && this.tryBuild(b, 'anti_missile', this.home, 120)) return true;
       if (this.dome(b, c)) return true;
       const big = this.far > 750 ? ['rail_artillery', 'plasma_artillery', 'farreach_cannon'] : ['rapid_howitzer', 'rail_artillery', 'plasma_artillery']; if (big.reduce((a, k) => a + count(k), 0) < Math.min(2, rich / 90)) { const id = this.far * .9 < 520 && rnd() < .5 ? 'rapid_howitzer' : pick(big); if (this.tryBuild(b, id, this.front(60), 150)) return true; }
       if (rich > 60 && count('missile_silo') < 1 && this.D.tech <= 1 && this.tryBuild(b, 'missile_silo', this.back(50), 160)) return true;

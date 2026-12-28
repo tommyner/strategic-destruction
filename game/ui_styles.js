@@ -5,7 +5,7 @@ import './font_game.js';
 const BASE = `
 .shh{position:absolute;inset:0;z-index:5;pointer-events:none;overflow:hidden;user-select:none;-webkit-user-select:none;line-height:1.25;
  --icw:1.6;--metal:#c4ced8;--energy:#ffd24a;--good:#6fdc7a;--bad:#ff5a4e;--warn:#ffb03a;--t1:#a9b4be;--t2:#f0b43c;--t3:#c98bff;--t4:#ff5a3c;
- font-family:Orbitron,"Segoe UI",system-ui,sans-serif;color:var(--ink,#e8eef4);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+ font-family:Saira,"Segoe UI",system-ui,sans-serif;color:var(--ink,#e8eef4);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
 .shh *,.shh *::before,.shh *::after{box-sizing:border-box}
 /* shield the HUD from unscoped page CSS (e.g. other tabs' .res/.tc/.tip/.card rules); everything below re-styles at higher or equal specificity */
 .shh.shh :where(div,span,i,b,em,p,time,kbd,s,button,svg,canvas){margin:0;padding:0;border:0 solid;min-height:0;max-width:none;max-height:none;background:none;box-shadow:none;border-radius:0;gap:0;font-size:inherit;color:inherit;opacity:1;flex-wrap:nowrap;position:static;z-index:auto;transform:none;letter-spacing:inherit;text-transform:inherit}
@@ -35,6 +35,7 @@ const BASE = `
 .shh .res .ri{display:grid;place-items:center}
 .shh .res[data-r=m] .ri{color:var(--metal)}.shh .res[data-r=e] .ri{color:var(--energy)}
 .shh .rl{display:flex;justify-content:space-between;align-items:baseline;gap:.5em;margin-bottom:.22em;white-space:nowrap}
+.shh :is(.mbtn,.rl b,.cn,.tabs button,.bh,.abt b,.abc){font-family:Orbitron,system-ui,sans-serif}
 .shh .rl b{font-size:max(11px,.76em);text-transform:uppercase;letter-spacing:.08em}
 .shh .rv{font-size:.92em}.shh .rmx{opacity:.55}
 .shh .bar{position:relative;height:.5em;overflow:hidden;background:rgba(0,0,0,.45)}
@@ -237,13 +238,13 @@ const BASE = `
 .shh .tip .us{display:flex;flex-wrap:wrap;gap:.2em .8em;margin-top:.35em;font-size:max(11px,.8em);line-height:1.5}.shh .tip .us kbd{position:static;display:inline-block;font:inherit;font-weight:700;border:1px solid currentColor;border-radius:.2em;padding:0 .3em;margin-right:.35em;background:none;color:inherit;opacity:1}
 .shh .about[data-k=mid] dl,.shh .about[data-k=min] :is(dl,.us,.th2){display:none}
 .shh .tip :is(dt,dd){white-space:nowrap}.shh .tip dl{display:flex;flex-wrap:wrap}.shh .tip dl div{flex:1 1 calc(50% - .5em);min-width:max-content}.shh .tip dl div:last-child{max-width:100%}
-.shh .cp .ib{position:absolute;right:-.2em;bottom:-.2em;width:1.7em;height:1.7em;min-width:0;padding:0;display:grid;place-items:center;border-radius:50%;border:1px solid rgba(255,255,255,.6);background:rgba(12,16,20,.7);color:#e8eef4;font:italic 700 max(11px,.8em)/1 Orbitron,serif;z-index:4;cursor:pointer}.shh .cp .ib.on{background:var(--acc);color:#fff}.shh .cp .ib:hover{border-color:#fff}
+.shh .cp .ib{position:absolute;right:-.2em;bottom:-.2em;width:1.7em;height:1.7em;min-width:0;padding:0;display:grid;place-items:center;border-radius:50%;border:1px solid rgba(255,255,255,.6);background:rgba(12,16,20,.7);color:#e8eef4;font:italic 700 max(11px,.8em)/1 Saira,serif;z-index:4;cursor:pointer}.shh .cp .ib.on{background:var(--acc);color:#fff}.shh .cp .ib:hover{border-color:#fff}
 `;
 
 
 // 1. Classic sidebar — bevelled gunmetal, amber readouts
 const CLASSIC = `
-.shh[data-style=classic]{--ink:#dfe6ec;--metal:#c9d3dc;--energy:#ffcd3c;--amber:#ffc24a;--sw:16.8em;font-family:Orbitron,"Segoe UI",system-ui,sans-serif}
+.shh[data-style=classic]{--ink:#dfe6ec;--metal:#c9d3dc;--energy:#ffcd3c;--amber:#ffc24a;--sw:16.8em;font-family:Saira,"Segoe UI",system-ui,sans-serif}
 .shh[data-style=classic][data-compact="1"]{--sw:15.6em}
 [data-style=classic] .d-top{left:0;right:0;top:0;height:2.9em;align-items:center;gap:.8em;padding:0 .5em;pointer-events:auto;
  background:linear-gradient(#4a525c,#2b3138 55%,#22272d);border-bottom:1px solid #0a0c0f;box-shadow:inset 0 1px #6d7884,0 2px 0 var(--acc),0 4px 8px rgba(0,0,0,.45)}
@@ -266,7 +267,7 @@ const CLASSIC = `
 [data-style=classic][data-low="1"] .b-mini .mf{width:50%;margin:0 auto}[data-style=classic][data-low="1"] .b-sel{min-height:4em}[data-style=classic][data-low="1"] .d-side{gap:.2em;padding:.3em .45em .2em}
 [data-style=classic] .b-build{flex:1 1 auto!important;min-height:7em}
 [data-style=classic] .bgrid{--bc:3;--cw:1fr;--ch:6.2em}
-[data-style=classic] .bi .bl{font-size:max(11px,.54em);font-family:Orbitron,"Segoe UI",system-ui,sans-serif}
+[data-style=classic] .bi .bl{font-weight:600;font-size:max(11px,.58em);font-family:Saira,"Segoe UI",system-ui,sans-serif}
 [data-style=classic] .ob{padding-right:.55em!important}[data-style=classic] .ob kbd{right:.2em;top:.05em}
 [data-style=classic] .d-alert{left:calc(50% + var(--sw)/2);top:3.8em}
 [data-style=classic] .ab{border-style:outset;border-width:3px}
@@ -298,7 +299,7 @@ const CLASSIC = `
 // 2. Clean modern — frosted glass, floating cards, bottom-centre command card
 const MODERN = `
 .shh[data-style=modern]{--ink:#f3f6f9;--glass:rgba(18,24,32,.52);--gl:rgba(255,255,255,.14);--metal:#d8e0e8;--energy:#ffd54d;
- font-family:Orbitron,"Segoe UI",system-ui,sans-serif}
+ font-family:Saira,"Segoe UI",system-ui,sans-serif}
 [data-style=modern] .pn,[data-style=modern] .d-cmd,[data-style=modern] .msg,[data-style=modern] .tip,[data-style=modern] .mdrop{background:var(--glass);-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);
  border:1px solid var(--gl);border-radius:1em;box-shadow:0 .5em 1.6em rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.08)}
 [data-style=modern] .d-cmd>.pn{background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;border-radius:0}

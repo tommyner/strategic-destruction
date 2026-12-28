@@ -60,10 +60,10 @@ for (const f of ['a', 'v']) for (const fam of ['bot_lab', 'tank_factory', 'airfi
   s.spawn(0, 'orbital_network', h.x - 20, h.z, 1); const seen0 = s.teams[0].seen.reduce((a, b) => a + b, 0); run(s, 32); const n = s.teams[0].seen.reduce((a, b) => a + b, 0) / s.teams[0].seen.length; ok(n > .85, `orbital sweep covers the map (${(n * 100).toFixed(0)}%)`); void seen0;
 }
 // 5. strategic missiles: silo builds a round, launch, interception, doomsday
-for (const [id, need] of [['missile_silo', 1], ['doomsday_silo', 3]]) for (const def of [false, true]) {
-  const s = open(), h = s.w.starts[0], e = s.w.starts[1], si = s.spawn(0, id, h.x, h.z + 30, 1), t = s.spawn(1, 'solar_tracker', e.x + 20, e.z + 20, 1), am = def ? s.spawn(1, 'anti_missile', e.x - 30, e.z, 1) : null; if (am) am.ammo = 4;
+for (const [id, need] of [['missile_silo', 1], ['doomsday_silo', 3]]) for (const def of [0, need - 1, need]) {
+  const s = open(), h = s.w.starts[0], e = s.w.starts[1], si = s.spawn(0, id, h.x, h.z + 30, 1), t = s.spawn(1, 'solar_tracker', e.x + 20, e.z + 20, 1), am = Array.from({length: def}, (_, i) => s.spawn(1, 'anti_missile', e.x - 30, e.z + (i - 1) * 24, 1)); for (const a of am) a.ammo = 4;
   run(s, si.def.weapons[0].stock.buildTime / 100 + 2); ok(si.ammo >= 1, id + ' builds its missile'); ok(s.launch(si.id, t.x, t.z), id + ' launches'); run(s, 75);
-  ok(def ? t.alive && am.ammo <= 4 && s.log.some(x => x.k === 'shotdown') : !t.alive, `${id} ${def ? 'is intercepted' : 'destroys the target'}`); if (def) ok(s.log.filter(x => x.k === 'intercept').length === need, `${id} takes ${need} interceptors`);
+  ok(def === need ? t.alive && s.log.some(x => x.k === 'shotdown') : !t.alive, `${id} against ${def} batteries ${def === need ? 'is intercepted' : 'destroys the target'}`); if (def === need) ok(s.log.filter(x => x.k === 'intercept').length === need, `${id} takes ${need} interceptors`);
 }
 // 6. every builder builds, two helpers on one upgrade, repair, water structures by boat and sub
 for (const f of ['a', 'v']) for (const id of Object.keys(DEFS).filter(i => D.getDef(i, f).builder)) {

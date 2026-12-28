@@ -1,5 +1,25 @@
 # What changed
 
+## v0.9.9 (December 28, 2026)
+**Installer**
+- Choose the folder for the game. The setup checks that there is room and that it may write there, moves an older copy, and removing the game only deletes its own files.
+
+**Weapons**
+- Every gun turns the way it fires, also flak, machine guns and beams on ships and walkers. The Cavex scout car turns its hull before it fires.
+- Guns that use energy for a shot can be switched off. They run down softly: the barrel sinks and everything slows to a stop.
+- Long guns kick back much further and slide forward slowly.
+- A Doomsday missile takes three anti-missile batteries. Each battery can fire at it once, and a warning tells how many cover the target.
+- Missile and shell warnings are one thin circle with the seconds. The circle of your own missile is gone once it has lifted off.
+
+**Moving the view**
+- Press the mouse wheel and drag to pull the map. The screen edges react a little earlier. Alt and the wheel button turn and tilt.
+
+**Look**
+- Metal deposits are weathered rock in the colours of the map with veins of ore, instead of grey plates.
+- A clearer typeface (Saira) for all small text; titles stay in Orbitron.
+- The page "Interface styles" shows a real match, and the style picked there is the one the game uses.
+- The two plain test maps are gone from the map list.
+
 ## v0.9.8 (December 28, 2026)
 **Multiplayer without Tailscale for your friends**
 - Invite links: press "Invite" in the room and send the link. A friend pastes it into "Invite link" and is in, without address or password.

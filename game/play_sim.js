@@ -1013,7 +1013,7 @@ export class Sim {
     this.emit({k: 'gain', x: t.x, y: t.y + 4, z: t.z, m, team: e.team}); if (this.human(e.team)) this.msg(e.team, `${t.def.label} recycled: +${Math.round(m)} metal`, 'good'); this.kill(t, true); done();
   }
   // ---------- power switch ----------
-  canSwitch(e) { const d = e?.def; return !!d && d.kind === 'building' && (d.solar || d.wind || d.tidal || d.extractor || d.converter || d.shield || d.income.e > 0 || ((d.radar || d.sonar || d.jam || d.sweep || d.armed) && d.upkeep.e > 0)) ? true : false; }
+  canSwitch(e) { const d = e?.def; return !!d && d.kind === 'building' && (d.solar || d.wind || d.tidal || d.extractor || d.converter || d.shield || d.income.e > 0 || ((d.radar || d.sonar || d.jam || d.sweep || d.armed) && d.upkeep.e > 0) || d.armed && d.weapons.some(w => w.energyPerShot > 0)) ? true : false; } // guns that take energy for a shot have a switch too
   powered(e) { return !e.off && !(e.bootT > this.t); }
   // switch buildings off or on; whatever has no switch is skipped. Returns how many changed.
   setPower(ids, on) {
@@ -1528,7 +1528,7 @@ export class Sim {
     if (d.mine) return this.mine(e, dt);
     if (e.bomb) this.bombStep(e, dt);
     if (d.unfold && this.folded(e, dt)) return;
-    if (d.kind === 'building' && d.upkeep.e && !d.shield && (!this.powered(e) || this.teams[e.team].eSat < .05)) return; // a gun that hangs on the grid
+    if (d.kind === 'building' && !d.shield && (e.off || e.bootT > this.t || d.upkeep.e && this.teams[e.team].eSat < .05)) return; // a gun that hangs on the grid
     if (e.down === 1 && (e.layer !== 'sea' || e.dock?.host)) return; // parked: engines and guns are off, only a seaplane lying on the water still fires
     if (e.sup) { // the gun arm turns to the place of the super attack, the other guns wait
       const v = d.turretSpeed * 1.6 * dt, q = wrapA(Math.atan2(e.sup.x - e.x, e.sup.z - e.z) - e.yaw), df = wrapA(q - e.tr); e.tr = wrapA(e.tr + clamp(df, -v, v)); e.tp += clamp(-e.tp, -1.4 * dt, 1.4 * dt); e.aimed = true; e.aimW = e.yaw + e.tr; e.aimP = 0; e.sup.ok = Math.abs(df) <= v + .02; for (let i = 0; i < d.weapons.length; i++) e.wcd[i] -= dt; return;
@@ -1553,13 +1553,14 @@ export class Sim {
         if (!t && retarget) t = this.acquire(e, w);
         // a wall, or something that has drifted out of reach, is dropped as soon as there is a better target
         else if (t && retarget && (t.def.wall || (w.type !== 'bomb' && !this.inRange(e, t, w, 1.02)))) t = this.acquire(e, w) || t;
-        e.wt[i] = t ? t.id : 0;
-      } else { e.wt[i] = t.id; if (retarget) { const c = this.clearShot(e, w, t); (e.clr ||= [])[i] = c; if (!c && main) e.noLos = this.t; } if (e.clr?.[i] === false) { if (main) e.aim = Math.atan2(t.x - e.x, t.z - e.z); continue; } }
+        if (t && !main && t.id !== e.wt[i]) e.wcd[i] = Math.max(e.wcd[i], .3); /* the small mount turns first, then it fires */ e.wt[i] = t ? t.id : 0;
+      } else { if (!main && t.id !== e.wt[i]) e.wcd[i] = Math.max(e.wcd[i], .3); e.wt[i] = t.id; if (retarget) { const c = this.clearShot(e, w, t); (e.clr ||= [])[i] = c; if (!c && main) e.noLos = this.t; } if (e.clr?.[i] === false) { if (main) e.aim = Math.atan2(t.x - e.x, t.z - e.z); continue; } }
       if (w.type === 'bomb') { if (t && !e.bomb && e.wcd[i] <= 0) this.bombRun(e, i, w, t); continue; }
       let ok = true;
       if (t) {
         const brg = Math.atan2(t.x - e.x, t.z - e.z);
         if (main) { e.aim = brg; aimed = true; e.driveT = 0; }
+        if (!d.turreted && d.kind === 'unit' && !d.air && d.domain !== 'sub') ok = Math.abs(wrapA(brg - e.yaw)) < .35; // guns fixed in the hull fire where the hull points
         if (d.turreted) {
           // the turret follows the main gun; when only another weapon has a target (missiles against aircraft), it turns to that one
           const lead = main || (!aimed && !led && !e.wt[d.mainW] && (d.kind === 'building' || !/mg|flak/.test(w.type))); if (lead && !main) led = true;
@@ -1779,7 +1780,8 @@ export class Sim {
     const s = {id: this.nextId++, src: e.id, team: e.team, doom: w.doomsday, x, z, fx: e.x, fy: e.y, fz: e.z, t0: this.t, lift: this.t + wait, hit: this.t + wait + T, T, dmg: w.dmg, aoe: w.aoe || 80, need: w.interceptsNeeded || (w.doomsday ? 3 : 1), w, up: false};
     e.launching = s.id; this.strikes.push(s); if (w.surface) e.surfT = wait + 2;
     if (w.doomsday) this.msg(null, `WARNING: Doomsday launch started by ${this.side(e.team)}. Impact in ${Math.round(wait + T)} seconds`, 'alert');
-    else this.msg(null, `Strategic missile launched by ${this.side(e.team)}`, 'alert');
+    if (w.doomsday) for (let i = 0; i < this.teams.length; i++) if (this.human(i) && !this.ally(i, e.team)) { let hit = false, n = 0; for (const o of this.list) if (o.alive && this.ally(o.team, i)) { const d = Math.hypot(o.x - x, o.z - z); if (o.team === i && d < s.aoe + 20) hit = true; const q = o.def.antiMissile && o.built >= 1 && o.ammo >= 1 && o.def.weapons.find(w => w.interceptor); if (q && d <= q.range + s.aoe * .5) n++; } if (hit) this.msg(i, n >= s.need ? `${n} anti-missiles cover the target: enough to shoot it down` : `Only ${n} of the ${s.need} anti-missiles needed cover the target`, n >= s.need ? 'good' : 'warn'); }
+    if (!w.doomsday) this.msg(null, `Strategic missile launched by ${this.side(e.team)}`, 'alert');
     this.emit({k: 'armed', strike: s.id, src: e.id, doom: s.doom}); return true;
   }
   strikeStep(dt) {
@@ -1789,9 +1791,9 @@ export class Sim {
       if (!s.up && !src) { s.dead = true; this.msg(null, s.doom ? 'The Doomsday silo was destroyed. Launch aborted' : s.w.surface ? 'Submarine sunk before launch' : 'Missile silo destroyed before launch', 'good'); continue; }
       if (!s.up && this.t >= s.lift) { s.up = true; src.launching = 0; s.fx = src.x; s.fy = src.y; s.fz = src.z; this.emit({k: 'liftoff', strike: s.id, src: s.src, doom: s.doom, from: {x: s.fx, y: s.fy, z: s.fz}, to: {x: s.x, y: this.surf(s.x, s.z), z: s.z}, T: s.hit - s.lift, team: s.team}); }
       if (s.up && this.t > s.hit - 5.5 && this.t < s.hit - 1.5) for (const a of this.amiss || []) { // interceptors
-        if (!a.alive || this.ally(a.team, s.team) || a.ammo < 1 || (s.sent || 0) >= s.need || this.t < (a.icd || 0)) continue; const w = a.def.weapons.find(w => w.interceptor);
+        if (!a.alive || this.ally(a.team, s.team) || a.ammo < 1 || (s.sent || 0) >= s.need || this.t < (a.icd || 0) || s.doom && s.by?.includes(a.id)) continue; /* a Doomsday missile takes three batteries: each one gets only one shot at it */ const w = a.def.weapons.find(w => w.interceptor);
         if (Math.hypot(a.x - s.x, a.z - s.z) > w.range + s.aoe * .5) continue;
-        a.ammo--; a.icd = this.t + .5; s.sent = (s.sent || 0) + 1; (s.ints ||= []).push(this.t + 1.4); this.emit({k: 'intercept', strike: s.id, src: a.id, T: 1.4});
+        a.ammo--; a.icd = this.t + .5; (s.by ||= []).push(a.id); s.sent = (s.sent || 0) + 1; (s.ints ||= []).push(this.t + 1.4); this.emit({k: 'intercept', strike: s.id, src: a.id, T: 1.4});
       }
       if (s.ints) { const n = s.ints.length; s.ints = s.ints.filter(t => t > this.t); s.need -= n - s.ints.length; s.sent -= n - s.ints.length; if (s.need <= 0) { s.dead = true; this.emit({k: 'shotdown', strike: s.id}); this.msg(null, s.doom ? 'The Doomsday missile was shot down!' : 'Strategic missile intercepted', 'good'); continue; } }
       if (s.up && this.t >= s.hit) { s.dead = true; this.emit({k: 'nukehit', strike: s.id, doom: s.doom, x: s.x, y: this.surf(s.x, s.z), z: s.z, aoe: s.aoe}); this.splash({x: s.x, y: this.surf(s.x, s.z), z: s.z, dmg: s.dmg, aoe: s.aoe, team: s.team, src: s.src, all: true, w: {ground: true, sea: true, air: true, sub: true}}); }

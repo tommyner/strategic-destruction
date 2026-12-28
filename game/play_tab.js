@@ -37,7 +37,7 @@ const MODES = {commander: 'Commander kill — lose your commander, lose the game
 
 const CSS = `
 body.play-full #panel{display:none}body.play-full #view,body.play-full #overlays,body.play-full #pages,body.play-full #load{left:0!important}
-.pl-root{position:absolute;inset:0;pointer-events:none!important;font:14px/1.4 Orbitron,"Segoe UI",system-ui,sans-serif;color:#e2eaf2}
+.pl-root{position:absolute;inset:0;pointer-events:none!important;font:14px/1.4 Saira,"Segoe UI",system-ui,sans-serif;color:#e2eaf2}
 .pl-root canvas.pl-ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .pl-hud{position:absolute;inset:0;pointer-events:none}
 .pl-setup{position:absolute;inset:0;pointer-events:auto}
@@ -66,7 +66,7 @@ body.play-full #panel{display:none}body.play-full #view,body.play-full #overlays
 .pl-root[data-hud] .pl-tag{background:var(--pb);border-color:var(--pl);border-radius:var(--pr);color:var(--pi)}.pl-root[data-hud] .pl-idle{background:var(--pb);border-color:var(--pa);border-radius:var(--pr);color:var(--pi)}
 .pl-root[data-hud] .pl-hint{background:var(--pb);border-color:var(--pl);border-left-color:var(--pa);border-radius:min(var(--pr),10px);color:var(--pi)}.pl-root[data-hud] .pl-hint :is(li,button){color:inherit}.pl-root[data-hud] .pl-hint li.ok{opacity:.55}
 .pl-idle{font:inherit;font-size:12px;color:#e2eaf2;background:#0c1117dd;border:1px solid #ffcf5a;border-radius:6px;padding:6px 10px;cursor:pointer;pointer-events:auto;min-height:32px}
-.pl-idle:hover{filter:brightness(1.15)}.pl-idle kbd,.pl-hint kbd{font:600 11px Orbitron,monospace;background:#223040;border-radius:3px;padding:1px 5px;margin-left:4px}
+.pl-card h2{font-family:Orbitron,system-ui,sans-serif}.pl-idle:hover{filter:brightness(1.15)}.pl-idle kbd,.pl-hint kbd{font:600 11px Saira,monospace;background:#223040;border-radius:3px;padding:1px 5px;margin-left:4px}
 .pl-hint{background:#0c1117e6;border:1px solid #2a3a4b;border-left:3px solid #ffcf5a;border-radius:6px;padding:8px 10px;font-size:12px;pointer-events:auto;width:236px}
 .pl-hint b{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}.pl-hint button{font:inherit;color:#8ea0b2;background:none;border:0;cursor:pointer;padding:4px 6px}
 .pl-hint button:hover{color:#fff}.pl-hint li{margin:3px 0;list-style:none;color:#f0dfd0}.pl-hint li.ok{color:#6f8193;text-decoration:line-through}.pl-hint ul{margin:0;padding:0}
@@ -99,11 +99,11 @@ function fallbackHUD(root) {
 }
 
 export default async function create(ctx) {
-  const {renderer, panel, overlay, snd} = ctx;
+  const {renderer, panel, overlay, snd, demo} = ctx; // demo: the match on the page "Interface styles" (ui_tab.js): keeps no settings and no saves
   if (!document.getElementById('pl-css')) { const st = document.createElement('style'); st.id = 'pl-css'; st.textContent = CSS; document.head.appendChild(st); }
   const [eco, maps, hudM, fxM, uc, sc] = await Promise.all(['./economy.js', './maps.js', './hud.js', './fx.js', './units_catalog.js', './structures_catalog.js'].map(tryImport));
   setEconomy(eco); clearDefCache();
-  const MAPLIST = [...(maps?.MAPS || []), ...FALLBACK_MAPS];
+  const MAPLIST = maps?.MAPS?.length ? [...maps.MAPS] : FALLBACK_MAPS; // the plain built-in maps are only there in case the real ones do not load
   const STYLES = hudM?.STYLES?.length ? hudM.STYLES : [{id: 'basic', name: 'Basic', blurb: 'Fallback HUD'}];
   const MAPSIZES = maps?.SIZES || {standard: {label: 'Standard'}}, MAPKINDS = {all: 'All', land: 'Land', coast: 'Coast', sea: 'Islands and sea', metal: 'All metal'};
   const mapSide = (x, s) => x?.sizes?.[s] ?? x?.size, METALS = {nodes: 'deposits', rich: 'many deposits', scarce: 'very few deposits', everywhere: 'metal everywhere'};
@@ -115,11 +115,11 @@ export default async function create(ctx) {
   } catch (e) { /* no storage */ }
   const vols = {...cfg.vol}; // sound sliders, kept on this device
   let mine = null; // the player's own choices while a Quick 1v1 runs with fixed ones: these are saved and come back after it
-  const saveCfg = () => { try { localStorage.setItem('sh-setup', JSON.stringify({...cfg, ...mine})); } catch (e) { /* no storage */ } };
+  const saveCfg = () => { if (!demo) try { localStorage.setItem('sh-setup', JSON.stringify({...cfg, ...mine})); } catch (e) { /* no storage */ } };
 
   panel.innerHTML = `<h2>Playtest</h2><p style="color:#8ea0b2;margin:0 2px 10px">A small skirmish against the AI to try the economy, building and combat rules.</p>
     <h3>Camera</h3><ul style="margin:0 0 8px;padding-left:18px;font-size:13px">
-    <li>W A S D, arrow keys or screen edges: pan</li><li>Mouse wheel: zoom · Q / E: rotate · middle-drag: tilt and turn</li><li>Minimap: click to jump, right-click to send units, attack or set a factory's waypoint (Shift adds points) · ${GLOBAL.home[1]}: find commander</li></ul>
+    <li>Move the view: press the mouse wheel and drag, push the pointer against the edge of the screen, or W A S D and the arrow keys</li><li>Turn the wheel: zoom · Q / E: rotate · Alt + wheel button and drag: tilt and turn</li><li>Minimap: click to jump, right-click to send units, attack or set a factory's waypoint (Shift adds points) · ${GLOBAL.home[1]}: find commander</li></ul>
     <h3>Units</h3><ul style="margin:0 0 8px;padding-left:18px;font-size:13px">
     <li>Click, drag a box, Shift adds, double-click selects that type</li><li>Ctrl+1–9 sets a group, 1–9 recalls (twice to jump)</li>
     <li>${ORDERS.form[1]}: formation of the selected units (line, column, wedge, box), kept by the group. Right-drag sets width and facing</li>
@@ -142,7 +142,7 @@ export default async function create(ctx) {
   // sandbox: what can be switched while testing
   const sand = document.createElement('div'); sand.className = 'pl-sandbar'; sand.hidden = true; side.appendChild(sand);
   sand.onclick = e => { const b = e.target.closest('button'); if (!b || !G) return; const t = G.sim.teams[G.team]; if (b.dataset.r) t.rush = +b.dataset.r; else if (b.dataset.a === 'foe') { G.sleep = !G.sleep; G.hud.message(G.sleep ? 'The enemy sleeps' : 'The enemy is awake', G.sleep ? 'info' : 'warn'); } else G.view.setReveal(!G.view.reveal); b.blur(); sandbar(); };
-  const sandbar = () => { sand.hidden = !cfg.sandbox || !G; if (sand.hidden) return; const r = G.sim.teams[G.team].rush || 1, p = (on, a, t, h) => `<button ${a} aria-pressed="${on}" title="${h}">${t}</button>`;
+  const sandbar = () => { sand.hidden = !cfg.sandbox || !G || demo; if (sand.hidden) return; const r = G.sim.teams[G.team].rush || 1, p = (on, a, t, h) => `<button ${a} aria-pressed="${on}" title="${h}">${t}</button>`;
     sand.innerHTML = `<b>SANDBOX</b><span>Build speed</span><i>${[1, 5, 20].map(v => p(r === v, `data-r="${v}"`, v + '×', `Everything is built ${v} times as fast`)).join('')}</i><i>${p(!G.sleep, 'data-a="foe"', G.sleep ? 'Wake the enemy' : 'Enemy awake', 'Let the computer play, or stop it')}${p(G.view.reveal, 'data-a="fog"', G.view.reveal ? 'Map shown' : 'Show the map', 'Fog of war on or off')}</i>`; };
   const hint = document.createElement('div'); hint.className = 'pl-hint'; hint.hidden = true; side.appendChild(hint);
   const tip = document.createElement('div'); tip.className = 'pl-tip'; tip.hidden = true; root.appendChild(tip);
@@ -160,7 +160,7 @@ export default async function create(ctx) {
   const MN = menu(setupEl, {lobby: LB, saves: () => store.list(), dropSave: id => store.remove(id), version: gameVersion, clock: t => fmtT(t), load: id => loadMatch(id).catch(e => { failed(e); MN.fail(/save/.test(e?.message) ? e.message : 'This save cannot be loaded. It may come from another version of the game.'); }), cfg, FACTIONS, DIFFICULTY, MODES, CAPS, UNIT_CAP, STYLES, GFX, MAPS: MAPLIST, SIZES: MAPSIZES, KINDS: MAPKINDS, METALS, sideOf: mapSide, perks: factionInfo, paintBox: el => paintBox(el),
     set(k, v) { cfg[k] = v; if (k === 'faction') { paint.you(v); hudPaint(); } saveCfg(); }, volume(k, v) { if (v === undefined) return vols[k] ?? snd.getVolume?.(k) ?? 1; snd.setVolume?.(k, v); vols[k] = v; cfg.vol = {...vols}; saveCfg(); },
     start(sandbox) { snd.init?.(); if (sandbox) mine = {autoplay: cfg.autoplay, reveal: cfg.reveal}; start(sandbox ? {autoplay: false, sandbox: true} : {sandbox: false}).catch(failed); }});
-  const renderSetup = () => { paint.you(cfg.faction); MN.draw(); }, inMenu = () => document.body.classList.toggle('in-menu', shown);
+  const renderSetup = () => { paint.you(cfg.faction); MN.draw(); }, inMenu = () => { if (!demo) document.body.classList.toggle('in-menu', shown); }, full = on => { if (!demo) document.body.classList.toggle('play-full', on); };
   // ---------- team colours (play_paint.js) ----------
   function paintBox(el) { const foe = cfg.faction === 'a' ? 'v' : 'a'; if (el) paint.picker(el, [{key: cfg.faction, label: `You (${FACTIONS[cfg.faction].name})`}, {key: foe, label: `Opponent (${FACTIONS[foe].name})`}]); }
   function hudPaint() { // accents of the interface follow the colour
@@ -247,7 +247,7 @@ export default async function create(ctx) {
     }
     { const v = pic?.info?.view; if (v && pic.info.me === m.team && m.team !== null) try { Object.assign(input.cam, v.cam); Object.assign(input.groups, v.groups); Object.assign(input.groupForm, v.groupForm); for (const [k, f] of v.forms) input.forms.set(k, f); for (const [k, q] of v.mem) view.mem.set(k, q); } catch (e) { console.warn('view of the save', e); } }
     if (load) { const v = load.info.view, c = input.cam; Object.assign(c, v.cam); input.jump?.(v.cam.x, v.cam.z); Object.assign(input.groups, v.groups); Object.assign(input.groupForm, v.groupForm); for (const [k, f] of v.forms) input.forms.set(k, f); for (const [k, q] of v.mem) view.mem.set(k, q); G.sleep = v.sleep; if (v.reveal) view.setReveal(true); G.speed = SPEEDS.includes(v.speed) ? v.speed : 1; }
-    G.saveAt = (load ? sim.t : 0) + 300;
+    G.saveAt = demo ? 1e9 : (load ? sim.t : 0) + 300;
     setGfx(cfg.gfx);
     sandbar(); G.input = input; input.active = shown; root.dataset.hud = cfg.hud; side.hidden = false; startHints(); if (load || pic) hintDone = (load || pic).info?.view?.hint || 0;
     view.onMsg = (t, k) => { hud.message(t, k === 'warn' ? 'warn' : k); if (k === 'warn' && REFUSED.test(t)) G.audio?.ui('error'); };
@@ -257,7 +257,7 @@ export default async function create(ctx) {
     hud.onMinimap?.((x, y, e) => input.mini(x, y, e, hud.minimapCanvas?.clientWidth || 200));
     G.mm = minimap(sim, view, input, wl.render.raw); hud.setMinimap(G.mm);
     if (net) hud.message(`${m.teams.length} players on ${wl.meta?.name || cfg.map}. Enter: chat`, 'info'); else if (load) hud.message(`Loaded: ${load.info.name}`, 'good'); else hud.message(`${FACTIONS[cfg.faction].name} vs ${FACTIONS[enemy].name} AI (${D.label}) on ${wl.meta?.name || cfg.map}`, 'info');
-    setupEl.hidden = true; document.body.classList.add('play-full'); tag.hidden = false;
+    setupEl.hidden = true; full(true); tag.hidden = false;
     updateHUD(true);
     return api.debug();
   }
@@ -266,9 +266,9 @@ export default async function create(ctx) {
     G.net?.dispose(); G.audio?.dispose(); G.input.dispose(); G.view.dispose(); G.hud.destroy(); G.fx?.clear?.(); G.fx?.dispose?.();
     G.bank.dispose();
     G.wl.render.dispose?.(); scene.clear(); scene.fog = null; scene.background = null;
-    modal?.remove(); modal = null; G = null; pixels(); document.body.classList.remove('play-full'); tag.hidden = true; side.hidden = true; sand.hidden = true; hint.hidden = true; tip.hidden = true;
+    modal?.remove(); modal = null; G = null; pixels(); full(false); tag.hidden = true; side.hidden = true; sand.hidden = true; hint.hidden = true; tip.hidden = true;
     const c = ov.getContext('2d'); c.clearRect(0, 0, ov.width, ov.height);
-    if (!silent) { back(); setupEl.hidden = false; setupEl.dataset.at === 'load' ? MN.go('main') : renderSetup(); }
+    if (demo && !silent) { location.hash = 'play'; return; } if (!silent) { back(); setupEl.hidden = false; setupEl.dataset.at === 'load' ? MN.go('main') : renderSetup(); }
   }
   // graphics level, also during a match. The render scale only applies while the playtest is on screen
   function setGfx(k) { if (!GFX[k]) return; cfg.gfx = k; saveCfg(); if (!G) return; G.wl.render.raw?.setQuality?.(k); if (G.fx) G.fx.quality = GFX[k][2]; G.ez = null; G.view.inkFar = 0; pixels(); }
@@ -344,7 +344,7 @@ export default async function create(ctx) {
   const own = f => G.sim.list.reduce((n, e) => n + (e.alive && e.team === G.team && e.built >= 1 && f(e) ? 1 : 0), 0);
   const HINTS = [
     ['Select your commander <kbd>' + GLOBAL.home[1] + '</kbd>', () => own(e => e.def.kind === 'building') > 0 || selection().some(e => e.def.commander)],
-    [() => G.sim.w.metalKind === 'everywhere' ? 'Build 2 metal extractors, anywhere on the metal ground' : 'Build 2 metal extractors on glowing nodes', () => own(e => e.def.extractor) >= 2],
+    [() => G.sim.w.metalKind === 'everywhere' ? 'Build 2 metal extractors, anywhere on the metal ground' : 'Build 2 metal extractors on metal deposits', () => own(e => e.def.extractor) >= 2],
     ['Build 3 solar panels or wind turbines', () => own(e => e.def.solar || e.def.wind || e.def.tidal) >= 3],
     ['Build a bot lab or tank factory', () => own(e => e.def.factory) >= 1],
     ['Click the factory, queue 2 builders', () => own(e => e.def.builder && !e.def.commander) >= 2],
@@ -352,7 +352,7 @@ export default async function create(ctx) {
     ['Upgrade a factory to T2 <kbd>' + ORDERS.upgrade[1] + '</kbd>, then build engineers', () => G.sim.teams[G.team].tech >= 2],
     ['Box-select your army, <kbd>' + ORDERS.attack[1] + '</kbd> + click to attack', () => G.sim.teams[G.team].kills > 0]];
   let hintDone = 0, hintOff = false; try { hintOff = localStorage.getItem('sh-hints') === 'off'; } catch (e) { /* private mode */ }
-  function startHints() { hintDone = 0; hint.dataset.n = ''; hint.hidden = hintOff || cfg.autoplay || !!G.net && G.net.team === null; }
+  function startHints() { hintDone = 0; hint.dataset.n = ''; hint.hidden = demo || hintOff || cfg.autoplay || !!G.net && G.net.team === null; }
   function updateHints() {
     if (hint.hidden || !G) return; while (hintDone < HINTS.length && HINTS[hintDone][1]()) hintDone++;
     if (hint.dataset.n === String(hintDone)) return; hint.dataset.n = hintDone; if (hintDone >= HINTS.length) { hint.hidden = true; return; }
@@ -473,7 +473,7 @@ export default async function create(ctx) {
       // upgrades: a double chevron in a dark ring, drawn over everything else
       for (const e of sim.list) if (e.alive && e.upgrade && view.vis(e) === 2) { const x = (e.x - sim.w.x0) * sx, y = (e.z - sim.w.z0) * sz, k = 5 + .8 * Math.sin(t * 5); c.fillStyle = '#1a1028e6'; c.beginPath(); c.arc(x, y, k + 2, 0, 7); c.fill(); c.strokeStyle = paint.bright(e.team); c.lineWidth = 1; c.stroke(); view.chevrons(x, y, k * .55, '#ffe28a', 1.6, c); }
       for (const p of view.pings) { const k = (view.time - p.t) / 1.2 % 1; if (view.time - p.t > 3.6) continue; c.globalAlpha = 1 - k; c.strokeStyle = '#ff5050'; c.lineWidth = 1.5; c.beginPath(); c.arc((p.x - sim.w.x0) * sx, (p.z - sim.w.z0) * sz, 2 + k * 7, 0, 7); c.stroke(); c.globalAlpha = 1; }
-      for (const q of sim.strikes) if (q.doom || q.team === G.team) { c.strokeStyle = '#ff3b2a'; c.lineWidth = 1.5; c.beginPath(); c.arc((q.x - sim.w.x0) * sx, (q.z - sim.w.z0) * sz, q.aoe * sx, 0, 7); c.stroke(); }
+      for (const q of sim.strikes) if (view.showStrike(q)) { c.strokeStyle = '#ff7a60'; c.lineWidth = 1; c.beginPath(); c.arc((q.x - sim.w.x0) * sx, (q.z - sim.w.z0) * sz, q.aoe * sx, 0, 7); c.stroke(); }
       // where the selection goes: orders of units, waypoints of factories, and a ring where an order was just given
       { const X = x => (x - sim.w.x0) * sx, Z = z => (z - sim.w.z0) * sz, col = {fight: '#ff9d5c', attack: '#ff6a5a', ground: '#ff6a5a', build: '#ffd95a'}, ends = new Map(), u = Math.max(1, w / 220); let n = 0; c.lineWidth = u;
         for (const id of view.selected) {
@@ -554,8 +554,9 @@ export default async function create(ctx) {
   }
 
   const api = {
-    start: o => start(o), stop: () => stop(), config: () => ({...cfg}), maps: () => MAPLIST.map(m => m.id), styles: () => STYLES.map(s => s.id),
+    start: o => start(o), stop: () => stop(), stopQuiet: () => stop(true), config: () => ({...cfg}), maps: () => MAPLIST.map(m => m.id), styles: () => STYLES.map(s => s.id),
     sim: () => G?.sim, view: () => G?.view, input: () => G?.input,
+    setStyle: id => { cfg.hud = id; saveCfg(); if (!G) renderSetup(); }, // chosen on the page "Interface styles"
     hudStyle: id => { if (G && G.hud.setStyle) { G.hud.setStyle(id); cfg.hud = id; root.dataset.hud = id; updateHUD(true); } },
     debug: () => G ? {...G.sim.stats(), fps: +G.fps.toFixed(1), speed: G.speed, protos: G.bank.protos.size, fallbackModels: [...G.bank.protos.values()].filter(p => p.src === 'fallback').map(p => p.key), fx: G.fx?.stats?.(), map: G.wl.meta?.id, economy: ecoReady() ? 'economy.js' : 'fallback'} : {running: false},
     lobby: () => LB, net: () => G?.net, save: saveMatch, load: id => loadMatch(id), saves: () => store.list(),
@@ -566,8 +567,8 @@ export default async function create(ctx) {
   };
   return {
     api,
-    show() { shown = true; inMenu(); pixels(); if (G) { G.input.active = true; document.body.classList.add('play-full'); } },
-    hide() { shown = false; inMenu(); pixels(); if (G) { G.input.active = false; if (!G.net) setPause(true); } document.body.classList.remove('play-full'); },
+    show() { shown = true; inMenu(); pixels(); if (G) { G.input.active = true; full(true); } else if (!demo) { paint.match(['a', 'v']); renderSetup(); } },
+    hide() { shown = false; inMenu(); pixels(); if (G) { G.input.active = false; if (demo) stop(true); else if (!G.net) setPause(true); } full(false); },
     resize(w, h) {
       W = w; H = h; camera.aspect = w / h; camera.updateProjectionMatrix();
       const d = Math.min(2, devicePixelRatio || 1); ov.width = Math.round(w * d); ov.height = Math.round(h * d);

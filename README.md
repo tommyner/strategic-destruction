@@ -32,6 +32,7 @@ What changed in each version, in full: [CHANGELOG.md](CHANGELOG.md)
 | v0.8.4 | Seaplane base, submarine yards under water, more sonar, the Cataclysm cannon, satellite scan and a unit limit you choose |
 | v0.8.5 | The satellite scan works without extra energy storage, the computer uses it too |
 | v0.9.0 | New name Strategic Destruction, sandbox mode, maps with their own character, new Cavex commander, satellite passes, sorted build bar |
+| v0.9.9 | Choose the install folder, guns that aim where they fire, off switch for energy guns, pull the map with the mouse, new deposits and typeface |
 | v0.9.8 | Invite links and play over the internet, easier patrol, computer players that commit, help for allies, thinner health bars |
 | v0.9.7 | Save and load for single player and multiplayer, smoother multiplayer on Wi-Fi |
 | v0.9.6 | Multiplayer, new rules for the sea, super attack, seaplane harbour, super fighter, tier 3 power, ramps and the map Seven Anvils |
