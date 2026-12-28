@@ -1,5 +1,15 @@
 # What changed
 
+## v0.10.3 (2026-12-28)
+
+**Fixed**
+- Computers on islands and metal platforms in the sea: when the water was far from the start place, the commander walked back and forth between the shipyard and home, and the computer was stuck with 3 metal extractors. It now starts with a tank factory at home when the shore is far away, and the commander may stay at the shipyard. In a check of all maps with up to 9 players, 12 of 122 set-ups had a computer that fell far behind; in the repeated check of the worst maps it was 2 of 21, and in both the slow computer had caught up to a normal size after 10 minutes.
+- Walls no longer disappear into the ground when the ground beside them is levelled for another building (up to 4.7 m before, at most 0.6 m now).
+
+**For testing**
+- New: tools/qa_many.mjs (every map and size with as many players as it holds).
+- Tests corrected that still expected old rules: qa_combat (the commander's hand-fired gun), qa_scan, qa_scen.
+
 ## v0.10.2 (2026-12-28)
 
 **The big units no longer cut into themselves**

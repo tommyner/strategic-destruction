@@ -124,7 +124,7 @@ export class AI {
       const p = cover ? {x: cover.x + 9, z: cover.z + 9} : near ? {x: this.home.x + (this.home.x - near.x) * .35, z: this.home.z + (this.home.z - near.z) * .35} : this.back(55);
       if (!u.fleeing || !u.orders.length) { u.fleeing = s.t; s.order([u.id], {type: 'move', x: Math.max(s.w.x0 + 25, Math.min(s.w.x0 + s.w.size - 25, p.x)), z: Math.max(s.w.z0 + 25, Math.min(s.w.z0 + s.w.size - 25, p.z))}); }
     } else if (u.fleeing && (s.t - u.lastHit > 8 || hp > .7)) { u.fleeing = 0; u.orders.length = 0; }
-    else if (!u.fleeing && dist(u, this.home) > (u.orders[0]?.type === 'build' && !c.threat ? 350 : 240) && u.orders[0]?.type !== 'move') s.order([u.id], {type: 'move', x: this.home.x, z: this.home.z});
+    else if (!u.fleeing && dist(u, this.home) > (!c.threat && (u.orders[0]?.type === 'build' || s.t < 600 && this.yards?.length && s.t - u.lastHit > 20) ? 350 : 240) && u.orders[0]?.type !== 'move') s.order([u.id], {type: 'move', x: this.home.x, z: this.home.z});
     if (hp < .75) { const helper = c.units.filter(b => b.def.builder && b !== u && !b.def.sea && dist(b, u) < 260 && b.orders[0]?.target !== u.id).sort((a, b) => dist(a, u) - dist(b, u))[0]; const n = c.units.filter(b => b.def.builder && b.orders[0]?.target === u.id).length; if (helper && n < 2) s.order([helper.id], {type: 'repair', target: u.id}); }
   }
 
@@ -325,7 +325,7 @@ export class AI {
     const land = this.landMap, wet = this.navalMap && this.water, order = [];
     if (this.stale && fam('airfield') < 2) order.push('airfield');
     if (land) order.push(rnd() < .5 ? 'bot_lab' : 'tank_factory', 'tank_factory', 'bot_lab', wet ? 'naval_platform' : 'airfield', 'airfield', wet ? 'sub_yard' : 'tank_factory', ...(wet ? ['seaplane_base'] : []));
-    else if (wet) order.push('naval_platform', this.reach.hover ? 'tank_factory' : 'airfield', 'airfield', 'sub_yard', 'seaplane_base', 'tank_factory', 'bot_lab', 'naval_platform');
+    else if (wet) order.push(...(total === 0 && dist(this.home, this.water) > 170 ? ['tank_factory'] : []), 'naval_platform', this.reach.hover ? 'tank_factory' : 'airfield', 'airfield', 'sub_yard', 'seaplane_base', 'tank_factory', 'bot_lab', 'naval_platform');
     else order.push(this.reach.hover || this.reach.amphib ? 'tank_factory' : 'airfield', 'airfield', 'tank_factory', 'bot_lab');
     const first = order.filter(k => fam(k) < 1); order.splice(0, order.length, ...first, ...order.filter(k => fam(k) > 0)); // a family it does not have yet before a second one of the same
     for (const k of order) {

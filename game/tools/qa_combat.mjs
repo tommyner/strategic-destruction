@@ -20,7 +20,7 @@ if (part.includes('range')) for (const f of (env.F || 'av')) for (const id of Ob
   if (only && !only.includes(id)) continue; const d = D.getDef(id, f); if (!d?.armed || d.mine || (d.air && !d.hover)) continue;
   const wetS = d.sea || d.placement === 'water' || d.placement === 'shore';
   d.weapons.forEach((w, wi) => {
-    if (w.stock) return; const under = d.domain === 'amphib' && (w.submergedOnly || w.torp);
+    if (w.stock || w.manual) return; const under = d.domain === 'amphib' && (w.submergedOnly || w.torp);
     for (const [k, tid] of Object.entries(TG)) for (const q of [.3, .65, .96]) for (const mv of [0, 1]) for (const slope of !wetS && !under && k !== 'ship' && k !== 'sub' ? ['flat', 'up', 'down'] : ['flat']) {
       if (slope !== 'flat' && (mv || q < .5)) continue; if (mv && k === 'building') continue;
       const wet = wetS || under, wt = k === 'ship' || k === 'sub', R = w.range, dist = Math.max(R * q, (w.minRange || 0) + 14, d.size * .6 + 9); if (dist > R) continue;

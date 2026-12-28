@@ -836,7 +836,7 @@ export class Sim {
         const [sx, sz] = this.fwd(e), k = Math.abs(sx) > .5, L = 9, q = this.depth(e) / 2 + L / 2, r2 = W.flatten(e.x + sx * q, e.z + sz * q, k ? L : w * .6, k ? dd * .6 : L, e.padY, [...keep, {x: e.x, z: e.z, w, d: dd}], {soft: true});
         if (r2) r = r ? [Math.min(r[0], r2[0]), Math.min(r[1], r2[1]), Math.max(r[2], r2[2]), Math.max(r[3], r2[3])] : r2;
       }
-      if (r) { this.groundVer = (this.groundVer || 0) + 1; this.nav.refresh?.(...r); for (const o of this.list) if (o.alive && o.def.kind === 'building' && o.padY == null && !o.wet && o.x > r[0] && o.x < r[2] && o.z > r[1] && o.z < r[3]) o.y = this.buildingY(o); }
+      if (r) { this.groundVer = (this.groundVer || 0) + 1; this.nav.refresh?.(...r); for (const o of this.list) if (o.alive && o.def.kind === 'building' && o.padY == null && !o.wet && o.x > r[0] - 8 && o.x < r[2] + 8 && o.z > r[1] - 8 && o.z < r[3] + 8) o.y = this.buildingY(o); }
     }
     e.y = this.buildingY(e); this.emit({k: 'clear', x: e.x, z: e.z, w: w + 3, d: dd + 3});
     for (const f of this.features.values()) {
