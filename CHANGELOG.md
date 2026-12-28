@@ -1,5 +1,32 @@
 # What changed
 
+## v0.10.5 (2026-12-28)
+
+**Back into a match after losing the connection**
+- After a crash or a restart the start page shows "Back to your match". One click and you are in again.
+- It also works without that button: with the invite link or from the list of games, under the same name. Your own place is given back.
+- Another player sends a fresh picture of the match, so nothing has to be played again from the start. In the tests it took 3 to 6 seconds plus the loading of the map.
+- The computer plays for you meanwhile and nobody has to wait. A failed try no longer throws the match away. The server keeps a match without anybody for 20 minutes (5 before).
+
+**Joining a match that is already running**
+- The menu in a match has "Invite a friend into this match". Running games can be joined from the list too.
+- Whoever comes in chooses: take over from a computer player, play together with a player (both command the same army, and that player has to agree), or just watch.
+
+**Clicks hit what you see**
+- One answer for click, highlight and cursor, taken from what is drawn at that moment. 4332 of 4332 test clicks were right, before about 82 % on land and 59 % at sea.
+
+**Instant response**
+- In multiplayer, order lines, planned buildings, production numbers and switches show at once and do not wait for the server.
+- The game computes a big battle with 6 computers in about half the time (8.4 to 4.3 ms per step).
+
+**Fixed**
+- The interface no longer appears before the map when a match loads.
+
+**Server 1.4.0** is needed for joining running matches and coming back after a crash.
+
+**For testing**
+- New: tools/mp_late.sh, mp_late_ui.py, mp_feel.py, qa_click.py, qa_click2.py.
+
 ## v0.10.4 (2026-12-28)
 
 **Much less input delay in multiplayer**

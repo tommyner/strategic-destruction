@@ -22,14 +22,25 @@ export class SaveShare {
   constructor(net, store, more = () => ({})) {
     this.net = net; this.store = store; this.more = more; this.cur = null; this.on = null; this.sum = '';
     net.on('joined', r => this.#look(r.settings.save, r)); net.on('left', () => { this.cur = null; }); net.on('want', q => this.#send(q)); net.on('savedata', q => this.#part(q).catch(e => this.#bad(e)));
+    this.kept = new Map(); this.asked = null; this.pic = null; net.on('givepic', q => { this.asked = q.id; if (this.kept.has(q.id)) this.#give(q.id); setTimeout(() => { if (this.asked === q.id) { this.asked = null; net.noPic(q.id); } }, 15e3); }); net.on('pic', q => this.#take(q));
   }
   // ---------- during a match: keep the picture. Packing goes on beside the match. Two automatic ones are kept
   async keep(info, raw) {
-    const bytes = await squeeze(raw); info.bytes = bytes.length; await this.store.put(info, bytes); if (info.auto) for (const q of (await this.store.list()).filter(q => q.auto && q.kind === 'net').slice(2)) await this.store.remove(q.id); return info;
+    const bytes = await squeeze(raw); info.bytes = bytes.length; if (info.auto) { this.kept.clear(); this.kept.set(info.id, {info, bytes}); if (this.asked === info.id) this.#give(info.id); } await this.store.put(info, bytes); if (info.auto) for (const q of (await this.store.list()).filter(q => q.auto && q.kind === 'net').slice(2)) await this.store.remove(q.id); return info;
+  }
+  // ---------- somebody comes into the running match: this computer sends the picture it has just taken, slowly enough not to delay the orders
+  async #give(id) {
+    const k = this.kept.get(id); this.asked = null; if (!k || k.bytes.length > SAVE_MAX) { this.net.noPic(id); return; } const n = Math.ceil(k.bytes.length / PART), {view, ...info} = k.info;
+    for (let i = 0; i < n; i++) { while (this.net.backlog > 150e3) await new Promise(r => setTimeout(r, 40)); if (!this.net.sendPic({id, i, n, d: toB64(k.bytes.subarray(i * PART, (i + 1) * PART)), ...(!i && {info})})) return; await new Promise(r => setTimeout(r, 50)); }
+  }
+  #take(q) {
+    if (q.i === 0) this.pic = {id: q.id, info: q.info, n: q.n, parts: []}; const P = this.pic; if (!P || P.id !== q.id || q.i !== P.parts.length || typeof q.d !== 'string') return; P.parts.push(fromB64(q.d)); if (P.parts.length < P.n) return; const i = P.info || {};
+    P.done = new Blob(P.parts).arrayBuffer().then(b => { P.bytes = new Uint8Array(b); P.info = {...i, id: P.id, kind: 'net', auto: true, me: null, view: null, when: Date.now(), bytes: P.bytes.length}; return this.store.put(P.info, P.bytes).catch(() => { /* stays in memory */ }); });
   }
   // the newest picture of this very match, to come back without playing everything again. A computer that was out of step does not trust its own
   async latest(m) {
-    if (this.net.drift) return null; const l = (await this.store.list().catch(() => [])).filter(q => q.kind === 'net' && q.seed === m.settings.seed && q.tick / 2 <= m.turn).sort((a, b) => b.tick - a.tick); if (!l.length || (m.settings.save && l[0].tick <= m.settings.save.tick)) return null;
+    if (this.net.drift) return null; const P = this.pic; if (P?.done) { await P.done; this.pic = null; if (P.info.seed === m.settings.seed && P.info.tick / 2 <= m.turn && Array.isArray(P.info.net?.ais)) try { return {save: {tick: P.info.tick, hash: P.info.hash, ais: P.info.net.ais}, info: P.info, raw: await open(P.bytes), skip: true}; } catch { /* then the long way */ } }
+    const l = (await this.store.list().catch(() => [])).filter(q => q.kind === 'net' && q.seed === m.settings.seed && q.tick / 2 <= m.turn).sort((a, b) => b.tick - a.tick); if (!l.length || (m.settings.save && l[0].tick <= m.settings.save.tick)) return null;
     try { return {save: {tick: l[0].tick, hash: l[0].hash, ais: l[0].net.ais}, info: l[0], raw: await open(await this.store.get(l[0].id)), skip: true}; } catch { return null; }
   }
   // ---------- a room from a save ----------

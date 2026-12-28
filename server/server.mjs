@@ -18,7 +18,7 @@ const list = () => [...rooms.values()].map(r => r.brief());
 // One player, for as long as the server remembers them. The connection (ws) may change underneath.
 class Client {
   constructor(name, version) { this.id = 'p' + randomBytes(5).toString('hex'); this.token = randomBytes(24).toString('base64url'); this.key = this.id; this.name = this.wish = name; this.version = version; this.ws = null; this.room = null; this.offAt = 0; this.rtt = null; this.proto = 1; this.seq = 0; this.msgB = new Bucket(60, 600); this.byteB = new Bucket(48e3, 2e6); this.credit = 0; /* bytes of a save that the server has asked for: they do not count as too much */ this.chatB = new Bucket(1, 6); this.roomB = new Bucket(.2, 5); this.enter(); }
-  enter() { this.ready = false; this.loaded = false; this.pct = 0; this.sent = 0; this.ack = 0; this.stream = false; this.fresh = false; }
+  enter() { this.ready = false; this.loaded = false; this.pct = 0; this.sent = 0; this.ack = 0; this.stream = false; this.fresh = false; this.choose = false; this.pic = null; this.asking = null; }
   raw(s) { if (this.ws?.readyState === 1) this.ws.send(s); }
   send(m) { this.raw(JSON.stringify(m)); }
 }

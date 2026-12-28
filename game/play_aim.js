@@ -34,7 +34,7 @@ export class Hint {
     if (foe) return l.length ? aimed(en) : null;
     const bl = own.filter(e => e.def.builder && e !== en);
     if (en && bl.length) { const d = en.def; if (d.builder || d.factory || en.built < 1 || en.upgrade) return {act: 'assist', t: null, text: 'Assist'}; if (en.hp < d.hp) return {act: 'repair', t: null, text: 'Repair'}; }
-    const un = own.some(e => e.def.kind === 'unit'); if (bl.length && g && i.pickFeature(g)) return {act: 'reclaim', t: null, text: 'Reclaim'};
+    const un = own.some(e => e.def.kind === 'unit'); if (bl.length && g && i.pickFeature(g, m)) return {act: 'reclaim', t: null, text: 'Reclaim'};
     if (en && un && en.def.kind === 'unit' && !i.view.selected.has(en.id)) return {act: 'guard', t: null, text: 'Guard'};
     return (un && !en) || (!un && g && own.some(e => e.def.factory)) ? {act: 'move', t: null, text: ''} : null;
   }

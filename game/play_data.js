@@ -246,8 +246,10 @@ export function getDef(id, f = 'a') {
   // how close it drives when attacking: main gun range, not the longest anti-air range
   { const g = direct.filter(w => w.ground || w.sea || w.sub), big = g.length ? g : direct; d.fightRange = big.length ? Math.max(...big.map(w => w.range)) : 0; }
   d.label = d.label || d.name || id.replace(/_/g, ' ').replace(/\bt(\d)\b/, 'T$1').replace(/^./, c => c.toUpperCase());
-  cache.set(key, d); return d;
+  const o = {id, f}; for (const k of FIRST) o[k] = d[k]; for (const k of Object.keys(d)) if (!(k in o)) o[k] = d[k]; // a fresh object: after 'delete' reading a field is slow, and these are read a million times a second
+  cache.set(key, o); return o;
 }
+const FIRST = ['kind', 'air', 'sea', 'domain', 'size', 'speed', 'turn', 'weapons', 'armed', 'turreted', 'mainW', 'maxRange', 'fightRange', 'factory', 'builder', 'commander', 'buildPower', 'buildRange', 'income', 'upkeep', 'storage', 'extractor', 'solar', 'wind', 'tidal', 'converter', 'shield', 'silo', 'antiMissile', 'mine', 'wall', 'tier', 'hp', 'sight', 'radar', 'sonar', 'jam', 'alt', 'cost', 'buildTime', 'label', 'super', 'superI', 'turretSpeed', 'stealth', 'footprint', 'placement', 'bd'];
 
 // ---------- resource rules (economy.js first, fallback otherwise) ----------
 const safe = (fn, args, fb) => { try { const v = fn?.(...args); return typeof v === 'number' && isFinite(v) ? v : fb(); } catch (e) { return fb(); } };

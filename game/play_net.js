@@ -1,7 +1,7 @@
 // Network client for multiplayer matches: no drawing, no game rules. Runs in the browser and in Node (tests).
 // How it works together with the simulation: see MULTIPLAYER.md and server/README.md. All names and chat lines come from other people: show them with textContent, never as HTML.
 // WIRE is said in the greeting and stays 1, so that old servers let us in. PROTOCOL: what both sides can do (net.proto: what the server can); 2 = saved matches, 3 = invite links, 4 = turns of one step (50 ms) instead of TURN_TICKS
-export const WIRE = 1, PROTOCOL = 4, OLD_SERVER = 'The server needs an update to save and resume matches', PORT = 27500, TURN_TICKS = 2, HASH_TICKS = 20;
+export const WIRE = 1, PROTOCOL = 5, OLD_SERVER = 'The server needs an update to save and resume matches', PORT = 27500, TURN_TICKS = 2, HASH_TICKS = 20;
 export class NetError extends Error { constructor(code, text, more) { super(text); this.name = 'NetError'; this.code = code; Object.assign(this, more); } }
 
 // 'myserver' · '100.64.1.2' · 'myserver.tail1234.ts.net:27500' · '[fd7a::1]:27500' · 'ws://…' · 'wss://…' -> a WebSocket address
@@ -58,7 +58,7 @@ export class Net {
     clearInterval(this.#tick); this.#tick = setInterval(() => this.#beat(), 1000); this.#tick.unref?.();
   }
   // Counts seconds in which nothing came. It counts its own calls and not the clock, so a long block of the program (loading a map) is not taken for a lost connection.
-  #n = 0; #from = 0;
+  #n = 0; #from = 0; coming = 0; // coming 1..100: the running match is on its way to us
   #beat() {
     if (++this.#quiet > (this.state === 'online' ? 14 : 9)) { this.#drop(); this.#lost(); return; } if (this.state !== 'online') return;
     if (++this.#n % 2 === 0) this.#raw({t: 'ping', c: performance.now(), rtt: this.rtt ?? undefined}); this.#progress(true);
@@ -82,13 +82,14 @@ export class Net {
         for (const p of this.#sent) this.#ws?.send(p.s); if (lost) { this.room = null; this.#endMatch(); this.#emit('left', {reason: 'gone'}); } this.#emit('rooms', this.rooms); f?.ok(this); if (this.match) { if (this.#loaded) this.#raw({t: 'loaded'}); if (this.#isOut) this.#raw({t: 'out'}); if (this.#won !== undefined) this.#raw({t: 'over', winner: this.#won}); } this.#told = 0; break;
       }
       case 'rooms': this.rooms = m.rooms; this.#emit('rooms', m.rooms); break;
-      case 'joined': this.room = m.room; if (this.match && (m.room.phase === 'lobby' || m.room.phase === 'countdown')) this.#endMatch(); this.#emit('joined', m.room); this.#emit('room', m.room); for (const l of m.log) this.#chat(l); break;
+      case 'joined': this.coming = 0; this.room = m.room; if (this.match && (m.room.phase === 'lobby' || m.room.phase === 'countdown')) this.#endMatch(); this.#emit('joined', m.room); this.#emit('room', m.room); for (const l of m.log) this.#chat(l); break;
       case 'room': { const was = this.room?.phase; this.room = m.room; if (m.room.phase === 'lobby' && was === 'ended') this.#endMatch(); this.#emit('room', m.room); break; }
-      case 'left': this.room = null; this.#chatN = 0; this.#endMatch(); this.#emit('left', {reason: m.reason}); break;
+      case 'left': this.coming = 0; this.room = null; this.#chatN = 0; this.#endMatch(); this.#emit('left', {reason: m.reason}); break;
       case 'chat': this.#chat(m); break;
       case 'invite': { const u = new URL(this.#url); this.#emit('invite', {url: `${m.base || `${u.protocol === 'wss:' ? 'https' : 'http'}://${u.host}`}/j/${m.code}`, open: !!m.base || u.protocol === 'wss:'}); break; }
       case 'count': this.#emit('countdown', {seconds: m.s}); break;
-      case 'match': { const drift = this.drift && this.match?.settings.seed === m.settings.seed; this.#endMatch(); this.drift = drift; this.#per = m.ticks === 1 ? 1 : TURN_TICKS; this.#recv = this.#done = this.#told = m.settings.save ? m.settings.save.tick / this.#per : 0; this.match = {settings: m.settings, team: m.team, slot: m.slot, side: m.side, spectator: m.team === null, turn: Math.floor(m.turn * this.#per / TURN_TICKS), running: m.running, teams: matchTeams(m.settings)}; this.#emit('match', this.match); break; }
+      case 'match': { const drift = this.drift && this.match?.settings.seed === m.settings.seed; this.#endMatch(); this.coming = 0; this.drift = drift; this.#per = m.ticks === 1 ? 1 : TURN_TICKS; this.#recv = this.#done = this.#told = m.settings.save ? m.settings.save.tick / this.#per : 0; this.match = {settings: m.settings, team: m.team, slot: m.slot, side: m.side, spectator: m.team === null, turn: Math.floor(m.turn * this.#per / TURN_TICKS), running: m.running, teams: matchTeams(m.settings)}; this.#emit('match', this.match); break; }
+      case 'ask': this.#emit('ask', {id: m.id, name: m.name}); break; case 'givepic': this.#emit('givepic', m); break; case 'pic': this.coming = Math.max(1, Math.round((m.i + 1) / m.n * 100)); this.#emit('pic', m); this.#emit('room', this.room); break;
       case 'want': this.#emit('want', {from: m.from, to: m.to}); break; // the server asks the host for parts of a save
       case 'sd': this.#emit('savedata', m); break;
       case 'state': { const {t, ...s} = m, key = [s.speed, !!s.paused, !!s.waiting?.length, s.phase].join(); this.play = s; if (key !== this.#key) { this.#key = key; this.#anew(); } this.#emit('state', s); break; }
@@ -138,6 +139,15 @@ export class Net {
   movePlayer(id, slot) { return this.#raw({t: 'move', id, slot}); }
   kick(id) { return this.#raw({t: 'kick', id}); }
   giveHost(id) { return this.#raw({t: 'host', id}); }
+  // ---------- into a running match ----------
+  get choosing() { return !!this.room && (this.room.phase === 'playing' || this.room.phase === 'loading') && !this.match && !this.coming; } // in the room of a running match, no place chosen yet
+  claim(i) { return this.#go('claim', i); } // take over from a computer player
+  share(i) { return this.#raw({t: 'share', i}); } // ask a player to command together: they get an 'ask' event and call answer()
+  look() { return this.#go('look'); }
+  #go(t, i) { this.coming = 1; return this.#raw({t, i}); }
+  answer(id, ok) { return this.#raw({t: 'answer', id, ok}); }
+  sendPic(m) { return this.#raw({t: 'pic', ...m}); } noPic(id) { return this.#raw({t: 'nopic', id}); } get backlog() { return this.#ws?.bufferedAmount || 0; }
+  fallen(l) { return this.proto >= 5 && this.#raw({t: 'fallen', l}); } // host: teams that are out, nobody can take them over
   start() { return this.#raw({t: 'start'}); }
   cancelStart() { return this.#raw({t: 'cancel'}); }
   endMatch() { return this.#raw({t: 'end'}); }

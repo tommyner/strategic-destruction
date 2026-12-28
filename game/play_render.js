@@ -67,6 +67,7 @@ export class View {
     this.pads.material.alphaMap?.dispose(); this.fogTex.dispose();
   }
   setReveal(v) { this.reveal = v; this.fogMesh.visible = !v; FOW.on.value = v ? 0 : 1; this.worldLoad.render.raw?.setOutsideFog?.(v ? 0 : .84); }
+  now(e) { return this.pend ? this.pend.look(e) : e; } // with the orders that are on their way to the server (play_pend.js)
   vis(e) { return this.reveal ? 2 : this.sim.detect(this.team, e); }
   // interpolated world position of an entity
   pos(e, a, out = new V3()) {
@@ -76,7 +77,7 @@ export class View {
   st(e) { let r = this.rs.get(e.id); if (!r) this.rs.set(e.id, r = {ry: e.yaw, bank: 0, tp: 0, sec: null, nyaw: 0, walkT: (e.id * 1.37) % 7, walk: 0, door: 0, cnt: [], body: new THREE.Matrix4(), st: null, born: this.time}); return r; }
   // refresh the pose matrix of a unit that was not drawn this frame (hidden or just died), so nothing starts at an old place
   bodyOf(e, r, p) {
-    if (r.bf === this.fN || !e.alive) return; r.bf = this.fN; r.ry = e.yaw; r.ay = e.y; this.pos(e, this.alpha ?? 1, tmpV2); if (e.def.air) tmpV2.y = e.y; tmpV2.y += p.yOff; E.set(0, e.yaw, 0); const s = p.s * (e.fit || 1); r.body.compose(tmpV2, Q.setFromEuler(E), S.set(s, s, s));
+    if (r.bf === this.fN || !e.alive) return; r.bf = this.fN; r.ry = r.yaw = e.yaw; r.lean = 0; r.ay = e.y; this.pos(e, this.alpha ?? 1, tmpV2); if (e.def.air) tmpV2.y = e.y; tmpV2.y += p.yOff; E.set(0, e.yaw, 0); const s = p.s * (e.fit || 1); r.body.compose(tmpV2, Q.setFromEuler(E), S.set(s, s, s));
     const st = r.st = r.st || {}; if (e.def.armed && e.def.turreted && p.tur.length) { st.aim = true; st.idle = false; st.tr = e.tr + (r.lend || 0); if (e.aimed) r.tp = e.tp; st.tp = r.tp; st.sec = r.sec ?? st.tr; } st.hold = e.def.weapons.length > 0;
   }
   // where a shot at this unit is seen to hit: the drawn (interpolated) place, not the last game step
@@ -128,7 +129,9 @@ export class View {
       this.pos(e, alpha, Pv);
       { const y = e.pyaw === undefined || k < 1 || d.kind === 'building' ? e.yaw : e.pyaw + wrapA(e.yaw - e.pyaw) * alpha, soft = d.kind === 'unit' && k >= 1 && !e.leave && !d.air && dt > 0, gap = Math.abs(Pv.x - (r.sx ?? 1e9)) + Math.abs(Pv.z - (r.sz ?? 1e9));
         // units on the ground and at sea: small pushes and corrections of the traffic are drawn softly (about 80 ms behind), never as jerks
-        if (soft && gap < 6 + d.size * .3 && this.fN - (r.sf ?? -9) < 3) { const q = 1 - Math.exp(-dt * this.rate * 13), w = 1 - Math.exp(-dt * this.rate * 9); r.sx += (Pv.x - r.sx) * q; r.sz += (Pv.z - r.sz) * q; r.sy += (Pv.y - r.sy) * q; r.ry += wrapA(y - r.ry) * w; Pv.set(r.sx, r.sy, r.sz); } else { r.sx = Pv.x; r.sy = Pv.y; r.sz = Pv.z; r.ry = y; } r.sf = this.fN; }
+        if (soft && gap < 6 + d.size * .3 && this.fN - (r.sf ?? -9) < 3) { const q = 1 - Math.exp(-dt * this.rate * 13), w = 1 - Math.exp(-dt * this.rate * 9); r.sx += (Pv.x - r.sx) * q; r.sz += (Pv.z - r.sz) * q; r.sy += (Pv.y - r.sy) * q; r.yaw += wrapA(y - r.yaw) * w; Pv.set(r.sx, r.sy, r.sz); } else { r.sx = Pv.x; r.sy = Pv.y; r.sz = Pv.z; r.yaw = y; } r.sf = this.fN; r.ry = r.yaw;
+        // an order that is still on its way: the hull already begins to turn towards it, a few degrees, and hands over to the real turn when that comes
+        if (soft && this.pend && (this.pend.on || r.lean)) { const q = this.pend.toward(e), g = q ? Math.max(-.16, Math.min(.16, wrapA(Math.atan2(q.x - e.x, q.z - e.z) - r.yaw) * .4)) * (d.sea ? .5 : 1) : 0; r.lean = (r.lean || 0) + (g - (r.lean || 0)) * (1 - Math.exp(-dt * this.rate * (q ? 9 : 3))); if (!q && Math.abs(r.lean) < .002) r.lean = 0; r.ry += r.lean; } }
       // the turret keeps its own direction in the world between two steps of the game, also while the hull turns under it
       if (d.turreted) { if (r.trN !== s.tick) { r.tw0 = r.trN === undefined || s.tick - r.trN > 3 ? e.yaw + e.tr : r.tw1; r.tw1 = e.yaw + e.tr; r.trN = s.tick; } const goal = r.tw0 + wrapA(r.tw1 - r.tw0) * alpha; r.tw = r.tw === undefined || !(dt > 0) ? goal : r.tw + wrapA(goal - r.tw) * (1 - Math.exp(-dt * this.rate * 22)); r.trS = wrapA(r.tw - r.ry); }
       if (p.legs && dt > 0) { const m = Math.hypot(Pv.x - (r.wx ?? Pv.x), Pv.z - (r.wz ?? Pv.z)); r.wx = Pv.x; r.wz = Pv.z; r.way = m < 8 + d.speed * dt * 12 ? m : 0; } // the way it was really drawn: the feet follow it
@@ -156,16 +159,16 @@ export class View {
         r.lift += (r.liftT - r.lift) * Math.min(1, dt * this.rate * 10); Pv.y += r.lift;
       } else r.lift = undefined;
       if (!Number.isFinite(Pv.x + Pv.y + Pv.z + r.ry + pitch + roll + S.x + S.y)) { // a broken number in the soft movement would hide the unit for good: start again from its place in the game
-        for (const k of ['sx', 'sy', 'sz', 'dk', 'lift', 'liftT', 'tw', 'trS', 'wx', 'wz']) r[k] = undefined; r.gear = r.up = r.bank = r.walk = r.way = 0; if (!Number.isFinite(r.walkT)) r.walkT = 0; r.fit = e.fit || 1; r.zm = 1; r.ry = e.yaw || 0; pitch = roll = 0;
+        for (const k of ['sx', 'sy', 'sz', 'dk', 'lift', 'liftT', 'tw', 'trS', 'wx', 'wz']) r[k] = undefined; r.gear = r.up = r.bank = r.walk = r.way = 0; if (!Number.isFinite(r.walkT)) r.walkT = 0; r.fit = e.fit || 1; r.zm = 1; r.ry = r.yaw = e.yaw || 0; r.lean = 0; pitch = roll = 0;
         this.pos(e, 1, Pv); Q.setFromEuler(E.set(0, r.ry, 0)); S.set(p.s * r.fit, p.s * r.fit * sy, p.s * r.fit); Pv.y += p.yOff * sy * r.fit;
       }
       Mb.compose(Pv, Q, S); r.body.copy(Mb); r.bf = this.fN; r.e = e;
       const scr = this.project(e, alpha, p.h * r.fit * r.zm, w, h, false); this.screen.set(e.id, scr);
       const near = cd < 560, mg = 1.25 + Math.min(1.5, p.r * 3 / Math.max(20, cd)), inView = scr.front && Math.abs(scr.nx) < mg && Math.abs(scr.ny) < mg; scr.cd = cd; // well outside the picture: no model, no moving parts (their shadows may still reach in, hence the margin)
       // power switch: a building that is off stands still and dark, and comes back to life while it starts up
-      const pw = d.kind === 'building' && k >= 1 ? (r.pw = r.pw === undefined ? (e.off ? 0 : 1) : r.pw + Math.max(-dt * .4, Math.min(dt * .7, (e.off ? 0 : 1) - r.pw))) : 1, run = pw * pw * (3 - 2 * pw); if (pw < 1) r.lag = (r.lag || 0) + dt * (1 - run); // it runs down softly: everything that moves gets slower, and the gun sinks
+      const off = d.kind === 'building' && this.now(e).off, pw = d.kind === 'building' && k >= 1 ? (r.pw = r.pw === undefined ? (off ? 0 : 1) : r.pw + Math.max(-dt * .4, Math.min(dt * .7, (off ? 0 : 1) - r.pw))) : 1, run = pw * pw * (3 - 2 * pw); if (pw < 1) r.lag = (r.lag || 0) + dt * (1 - run); // it runs down softly: everything that moves gets slower, and the gun sinks
       // ---- moving parts ----
-      let mats = p.rest;
+      let mats = p.rest; r.pst = null; r.drawn = inView; // pst: the state that this pose was made from, for play_pick.js
       if (k >= 1 && p.dyn.length) {
         const st = r.st = r.st || {}, t0 = s.get(e.wt?.[d.mainW]);
         st.t = this.time - (r.lag || 0) + (d.kind === 'unit' ? (e.id * 1.7) % 9 : 0); /* at every zoom: rotors, dishes and drills never freeze */ st.walk = 0;
@@ -191,15 +194,16 @@ export class View {
         if (d.silo) { r.door += Math.max(-dt * .4, Math.min(dt * .4, (e.launching ? 1 : 0) - r.door)); st.door = r.door; }
         // factory gates open while a finished unit drives out
         const gate = d.factory && !!p.ud.openDoors; if (gate) { const t = e.out ? 1 : 0; r.door += Math.max(-dt * this.rate * .9, Math.min(dt * this.rate * 1.8, t - r.door)); st.door = r.door; }
-        if (!inView) { /* a shot from there works out its own muzzle */ } else if (d.kind === 'building' && !st.aim && !d.silo && !gate && !r.lag) { if (!p.shared) { bank.pose(p, st); p.shared = true; } mats = p.mats; } // identical buildings share one pose per frame
-        else mats = bank.pose(p, st);
+        if (!inView) { /* a shot from there works out its own muzzle */ } else if (d.kind === 'building' && !st.aim && !d.silo && !gate && !r.lag) { if (!p.shared) { bank.pose(p, st); p.shared = true; p.st0 = st; } mats = p.mats; r.pst = p.st0; } // identical buildings share one pose per frame
+        else { mats = bank.pose(p, st); r.pst = st; }
       } else if (k >= 1) r.st = r.st || {};
       col.copy(k < 1 ? FRAME : WHITE); if (pw < 1) col.lerp(OFFCOL, 1 - pw);
       if (this.time - (r.hitT || -9) < .1) col.setRGB(1.5, 1.35, 1.15);
       if (e.hp < (r.hp ?? e.hp) - 1) r.hitT = this.time; r.hp = e.hp;
       const base = p.yOff * sy * r.fit * r.zm, look = (e.upgrade || k < 1) && {fp: d.kind === 'building' ? s.fp(e) : null, dist: cd, dt: dt * Math.min(2, this.rate), busy: e.upgrade ? e.nanoOn || e.upgrade.rate > 1e-5 : true};
+      if (look) { (r.foot ||= new V3()).set(Pv.x, Pv.y - base, Pv.z); r.footN = this.fN; }
       if (e.upgrade && inView) this.ups.show(e, tmpV2.set(Pv.x, Pv.y - base, Pv.z), Q.setFromEuler(E), this.time, look);
-      else if (k < 1 && scr.on && this.blds.show(e, tmpV2.set(Pv.x, Pv.y - base, Pv.z), Q.setFromEuler(E), this.time, look)) { /* drawn as blueprint + rising model */ }
+      else if (k < 1 && inView && this.blds.show(e, tmpV2.set(Pv.x, Pv.y - base, Pv.z), Q.setFromEuler(E), this.time, look)) { /* drawn as blueprint + rising model */ }
       else if (inView) bank.add(p, Mb, mats, col, cd > (this.inkFar || 1500) || (this.inkFar && cd > 170 && p.r < cd * .012), e.team);
       // team / selection rings
       if (nr + nrL < this.maxRing && np + npL < this.maxRing && (d.kind === 'unit' ? k >= 1 && !(e.leave && !e.leave.out) : this.selected.has(e.id)) && scr.on) {
@@ -234,6 +238,7 @@ export class View {
       Mb.compose(tmpV.set(q.x + q.dx * u, y + p.yOff, q.z + q.dz * u), Q, S); bank.add(p, Mb, p.rest, WRECK, true, q.team); q.px = q.x + q.dx * u; q.py = y; q.pz = q.z + q.dz * u; return true;
     });
     // wrecks
+    this.wreckM ||= new Map(); if (this.fN % 600 === 0) this.wreckM.clear();
     for (const f of s.features.values()) {
       if (f.kind !== 'wreck' || f.from > s.t || !this.reveal && !this.sim.teams[this.team].seen[s.cell(f.x, f.z)]) continue;
       if (camP.distanceToSquared(tmpV.set(f.x, 0, f.z)) > 4e6) continue; const p = bank.proto(f.src, f.f);
@@ -242,7 +247,7 @@ export class View {
         const o = {pitch: 0, roll: 0}, y0 = s.rest?.(f.x, f.z, a, [-(f.size || p.r * 2) * .48, (f.size || p.r * 2) * .48, -(f.size || p.r * 2) * .3, (f.size || p.r * 2) * .3], o); f.lay = y0 !== undefined && s.ground(f.x, f.z) > -5 ? [o.pitch + .04, o.roll + .04, y0 - .3] : [-Math.atan2(F - B, 2 * q) + .06, Math.atan2(R - L, 2 * q) + .05, Math.max(g(f.x, f.z), (F + B) / 2, (R + L) / 2) - .4];
       }
       E.set(f.pitch ?? f.lay[0], f.yaw || 0, f.roll ?? f.lay[1]); Q.setFromEuler(E); const y = f.lay[2] + p.yOff; S.set(p.s, p.s * .7, p.s);
-      Mb.compose(tmpV.set(f.x, y, f.z), Q, S); bank.add(p, Mb, p.rest, WRECK, true, f.team ?? -1);
+      Mb.compose(tmpV.set(f.x, y, f.z), Q, S); bank.add(p, Mb, p.rest, WRECK, true, f.team ?? -1); const wm = this.wreckM.get(f.id); wm ? wm.copy(Mb) : this.wreckM.set(f.id, Mb.clone());
     }
     bank.end(); this.fx.sprays = this.nanos;
         for (const [m, n] of [[this.pads, np], [rings, nr], [this.padsL, npL], [this.ringsL, nrL]]) { m.count = n; m.visible = n > 0; used(m.instanceMatrix, n); used(m.instanceColor, n); }
@@ -316,7 +321,7 @@ export class View {
   // under the hull of something submerged, but not in the sea floor: its circle and its order line lie there
   keel(e, y, p, ps) { return Math.max(this.sim.ground(e.x, e.z) + .35, e.def.domain === 'amphib' ? -1e9 : y + p.box.min.y * ps - .5); }
   drawOverlay(ui) {
-    this.lines ||= new GroundLines(this.scene, (x, z) => this.sim.surf(x, z)); this.lines.begin(); let busy = 0; for (const id of this.selected) if (this.sim.ents.get(id)?.orders.length) busy++;
+    this.lines ||= new GroundLines(this.scene, (x, z) => this.sim.surf(x, z)); this.lines.begin(); let busy = 0; for (const id of this.selected) if (this.now(this.sim.ents.get(id))?.orders.length) busy++;
     const c = this.ctx, w = this.overlay.width, h = this.overlay.height, s = this.sim; c.clearRect(0, 0, w, h);
     const dpr = this.overlay.width / Math.max(1, this.overlay.clientWidth);
     c.save(); c.scale(1, 1);
@@ -346,19 +351,19 @@ export class View {
         else if (make != null) workBar(c, {x: x0 + box.l, y: Math.round(yy), w: bw - Math.round(h1 * .5), h: h2, v, team: '', p: make, kind: 'make', u: dpr, time: now, slim: true});
       }
       if (e.upgrade && (!many || e.def.factory || e.def.kind === 'unit' || id === this.hover || e === lead)) this.upLabel(e, p.x, y - 2 * dpr, dpr, used, p.cd > 900);
-      if (sel && e.orders[0]?.type === 'assist' && e.team === this.team) { const t = e.orders[0].target; this.assistLink(e, p, w, h, dpr, !told.has(t)); told.add(t); }
+      const en = sel ? this.now(e) : e; if (sel && en.orders[0]?.type === 'assist' && e.team === this.team) { const t = en.orders[0].target; this.assistLink(en, p, w, h, dpr, !told.has(t)); told.add(t); }
       if (sel && e.def.mine) this.label(e.x, e.z, `${e.charges} mines left`, '#9fe6ff', 16);
       if (sel && e.sh !== undefined) this.label(e.x, e.z, e.shDown > 0 ? `Shield restarts in ${Math.ceil(e.shDown)} s` : `Shield ${Math.round(e.sh / e.def.shield.hp * 100)}%`, '#9fe6ff', 18);
-      if (sel && e.def.kind === 'unit' && e.orders.length && e.team === this.team) {
+      if (sel && e.def.kind === 'unit' && en.orders.length && e.team === this.team) {
         const marks = [], way = [[e.x, e.z]]; // the line itself lies on the ground, under the units (play_lines.js)
-        for (const o of e.orders.slice(0, 40)) { if (o.type === 'assist' || o.type === 'patrol') continue; const tx = o.x ?? s.get(o.target)?.x ?? s.features.get(o.fid)?.x, tz = o.z ?? s.get(o.target)?.z ?? s.features.get(o.fid)?.z; if (tx == null) continue; way.push([tx, tz]); tmpV.set(tx, Math.max(0, s.ground(tx, tz)), tz).project(this.camera); if (tmpV.z > 1) break; const lx = (tmpV.x * .5 + .5) * w, ly = (-tmpV.y * .5 + .5) * h; const mk = `${lx | 0},${ly | 0}`; if (!told.has(mk)) { told.add(mk); marks.push([lx, ly, o.type]); } }
+        for (const o of en.orders.slice(0, 40)) { if (o.type === 'assist' || o.type === 'patrol') continue; const tx = o.x ?? s.get(o.target)?.x ?? s.features.get(o.fid)?.x, tz = o.z ?? s.get(o.target)?.z ?? s.features.get(o.fid)?.z; if (tx == null) continue; way.push([tx, tz]); tmpV.set(tx, Math.max(0, s.ground(tx, tz)), tz).project(this.camera); if (tmpV.z > 1) break; const lx = (tmpV.x * .5 + .5) * w, ly = (-tmpV.y * .5 + .5) * h; const mk = `${lx | 0},${ly | 0}`; if (!told.has(mk)) { told.add(mk); marks.push([lx, ly, o.type]); } }
         this.lines.add(way, paint.bright(e.team), busy > 6 ? Math.max(.4, .85 / Math.sqrt(busy / 6)) : .8, 1.6 * dpr, true, e.layer === 'sub' ? (q => (x, z) => Math.max(q, s.ground(x, z)))(this.rs.get(e.id)?.keel ?? -4) : null);
         for (const [lx, ly, ty] of marks) { c.fillStyle = ORDC[ty] || '#7dff8a'; if (ty === 'build') c.fillRect(lx - 3.5 * dpr, ly - 3.5 * dpr, 7 * dpr, 7 * dpr); else { c.beginPath(); c.arc(lx, ly, 3 * dpr, 0, 7); c.fill(); } }
       }
     }
     // rally points of the selected factories, at every zoom and also when the factory itself is out of the picture
     for (const id of this.selected) {
-      const e = s.ents.get(id); if (!e?.rally || e.rally.pts || !e.def.factory || e.team !== this.team) continue; const at = (x, z) => tmpV.set(x, Math.max(0, s.ground(x, z)), z).project(this.camera).z < 1 ? [(tmpV.x * .5 + .5) * w, (-tmpV.y * .5 + .5) * h] : null;
+      const e = this.now(s.ents.get(id)); if (!e?.rally || e.rally.pts || !e.def.factory || e.team !== this.team) continue; const at = (x, z) => tmpV.set(x, Math.max(0, s.ground(x, z)), z).project(this.camera).z < 1 ? [(tmpV.x * .5 + .5) * w, (-tmpV.y * .5 + .5) * h] : null;
       const way = [e, ...(e.rally.via || []), e.rally]; for (let i = 1; i < way.length; i++) { const e = way[i - 1], q = way[i], a = at(e.x, e.z), b = at(q.x, q.z); let A = a, B = b; if (!a && !b) continue; if (!a || !b) { let lo = 0, hi = 1, m = null; for (let n = 0; n < 9; n++) { const u = (lo + hi) / 2, p = a ? at(e.x + (q.x - e.x) * u, e.z + (q.z - e.z) * u) : at(q.x + (e.x - q.x) * u, q.z + (e.z - q.z) * u); if (p) { m = p; lo = u; } else hi = u; } if (a) B = m || a; else A = m || b; } // one end behind the camera
       this.lines.add([[e.x, e.z], [q.x, q.z]], '#141008', .5, 3.8 * dpr, false); this.lines.add([[e.x, e.z], [q.x, q.z]], '#ffd24a', .9, 2 * dpr, false);
       if (b && i < way.length - 1) { c.fillStyle = '#ffd24a'; c.beginPath(); c.arc(...b, 4 * dpr, 0, 7); c.fill(); } else if (b) { const [x, y] = b, u = dpr; c.lineWidth = 1.5 * u; c.strokeStyle = '#141008'; c.fillStyle = '#ffd24a'; c.beginPath(); c.arc(x, y, 3.5 * u, 0, 7); c.fill(); c.stroke(); c.beginPath(); c.moveTo(x, y - 3 * u); c.lineTo(x, y - 20 * u); c.lineTo(x + 12 * u, y - 15.5 * u); c.lineTo(x, y - 11 * u); c.fill(); c.stroke(); } } // a small flag of constant size
@@ -403,10 +408,10 @@ export class View {
     if (ui?.strike) { this.ring(ui.strike.x, ui.strike.z, ui.strike.aoe, '#ff3b2a', [12, 8], 2.5); this.label(ui.strike.x, ui.strike.z, ui.strike.why || 'Click to launch', '#ff8a7a'); }
     this.sats.draw(this); // tracks, strips and targets of the own satellites
     // ordered but not begun: outlines, while a builder is selected or something is being placed
-    if (ui?.place || [...this.selected].some(i => s.get(i)?.def.builder)) { if (!(this.planT > this.time - .3 && this.planT <= this.time)) { this.planT = this.time; this.planL = s.plans(this.team); } for (const q of this.planL) this.outline(q, 'rgba(255,210,74,.07)', 'rgba(255,210,74,.75)', dpr); }
+    if (ui?.place || [...this.selected].some(i => s.get(i)?.def.builder)) { if (!(this.planT > this.time - .3 && this.planT <= this.time)) { this.planT = this.time; this.planL = this.pend ? this.pend.plans() : s.plans(this.team); } for (const q of this.planL) this.outline(q, 'rgba(255,210,74,.07)', 'rgba(255,210,74,.75)', dpr); }
     // on its way out: a red cross and the seconds left, or how far the dismantling is
     for (const [id, p] of this.screen) {
-      const e = p.on && !p.blip ? s.ents.get(id) : null; if (!e || e.team !== this.team || !(e.doom || e.tear)) continue; const x = (p.x + p.gx) / 2, y = (p.y + p.gy) / 2, r = Math.max(8 * dpr, Math.min(26 * dpr, p.r * .5));
+      const e = p.on && !p.blip ? this.now(s.ents.get(id)) : null; if (!e || e.team !== this.team || !(e.doom || e.tear)) continue; const x = (p.x + p.gx) / 2, y = (p.y + p.gy) / 2, r = Math.max(8 * dpr, Math.min(26 * dpr, p.r * .5));
       if (e.def.kind === 'building') { const [fw, fd] = s.fp(e); this.outline({x: e.x, z: e.z, w: fw, d: fd}, e.doom ? 'rgba(255,60,40,.16)' : 'rgba(255,160,60,.1)', e.doom ? '#ff4a3a' : '#ffa04a', dpr); }
       if (e.doom) { for (const [lw, cl] of [[6, 'rgba(8,10,14,.7)'], [3, '#ff4a3a']]) { c.strokeStyle = cl; c.lineWidth = lw * dpr; c.beginPath(); c.moveTo(x - r, y - r); c.lineTo(x + r, y + r); c.moveTo(x + r, y - r); c.lineTo(x - r, y + r); c.stroke(); } const n = String(Math.max(1, Math.ceil(e.doom - s.t))); c.font = `800 ${18 * dpr}px Saira,system-ui,sans-serif`; c.textAlign = 'center'; c.lineWidth = 4 * dpr; c.strokeStyle = 'rgba(8,10,14,.9)'; c.strokeText(n, x, y - r - 4 * dpr); c.fillStyle = '#fff'; c.fillText(n, x, y - r - 4 * dpr); c.textAlign = 'left'; }
       else if (e.scrap > 0) this.label(e.x, e.z, `${Math.round(e.scrap * 100)}%`, '#ffc27a', 14);

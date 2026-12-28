@@ -40,7 +40,7 @@ body.play-full #panel{display:none}body.play-full #view,body.play-full #overlays
 .pl-root{position:absolute;inset:0;pointer-events:none!important;font:14px/1.4 Saira,"Segoe UI",system-ui,sans-serif;color:#e2eaf2}
 .pl-root canvas.pl-ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .pl-hud{position:absolute;inset:0;pointer-events:none}
-.pl-setup{position:absolute;inset:0;pointer-events:auto}
+.pl-setup{position:absolute;inset:0;pointer-events:auto}.pl-wait .pl-setup{z-index:60}.pl-wait>:not(.pl-setup):not(canvas){visibility:hidden!important}
 .pl-card{width:min(980px,100%);background:#101820ee;border:1px solid #2a3a4b;border-radius:12px;padding:22px 24px;box-shadow:0 20px 60px #0008}
 .pl-card h2{margin:0 0 4px;font-size:22px}.pl-card>p{margin:0 0 16px;color:#8ea0b2}
 .pl-card h3{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#8ea0b2;margin:0 0 8px}
@@ -256,8 +256,8 @@ export default async function create(ctx) {
         onUpgrade: () => upgradeSel(), onSpeed: d => setSpeed(d), onOrderKey: k => orderKey(k), onDestroy: () => destroySel(), onBuildKey: (k, e) => !!hud.pressBuild?.(k, e), onBuildTab: d => !!hud.nextPage?.(d), onBadges: () => hud.message('Unit badges: ' + ICON_LABEL[icons.next()], 'info'),
         onPlace: d => { const raw = wl.render.raw; raw?.highlightNodes?.(d?.placement === 'node'); raw?.highlightVents?.(d?.placement === 'vent'); }, onFlash: (x, z, c) => G.flashes.push({x, z, c, t: 0})}});
     if (net) {
-      input.jump(sim.teams[team].home.x, sim.teams[team].home.z); const N = G; N.net = netMatch({saved: here, snapshot: c => netSnapshot(N, m, c), net, m, sim, ais, k: {AI, STEP}, root, side, view, hud, input: () => N.input, G: () => G === N ? N : null, fmt: fmtT, active: () => shown, closeMenu: () => { modal?.remove(); modal = null; }, leave: () => stop(), sound: k => N.audio?.ui(k), voice: w => N.audio?.over(w),
-        watch: t => { N.team = view.team = input.team = t; N.selSig = ''; input.setSelection([]); updateHUD(true); }});
+      input.jump(sim.teams[team].home.x, sim.teams[team].home.z); const N = G; N.net = netMatch({saved: here, snapshot: c => netSnapshot(N, m, c), net, m, sim, ais, k: {AI, STEP}, root, side, view, hud, input: () => N.input, G: () => G === N ? N : null, changed: () => { N.hudT = 0; view.planT = -1; }, fmt: fmtT, active: () => shown, closeMenu: () => { modal?.remove(); modal = null; }, leave: () => stop(), sound: k => N.audio?.ui(k), voice: w => N.audio?.over(w),
+        watch: t => { N.net.pend.clear(); N.team = view.team = input.team = t; N.selSig = ''; input.setSelection([]); updateHUD(true); }}); view.pend = input.pend = m.team === null ? null : N.net.pend;
     }
     { const v = pic?.info?.view; if (v && pic.info.me === m.team && m.team !== null) try { Object.assign(input.cam, v.cam); Object.assign(input.groups, v.groups); Object.assign(input.groupForm, v.groupForm); for (const [k, f] of v.forms) input.forms.set(k, f); for (const [k, q] of v.mem) view.mem.set(k, q); } catch (e) { console.warn('view of the save', e); } }
     if (load) { const v = load.info.view, c = input.cam; Object.assign(c, v.cam); input.jump?.(v.cam.x, v.cam.z); Object.assign(input.groups, v.groups); Object.assign(input.groupForm, v.groupForm); for (const [k, f] of v.forms) input.forms.set(k, f); for (const [k, q] of v.mem) view.mem.set(k, q); G.sleep = v.sleep; if (v.reveal) view.setReveal(true); G.speed = SPEEDS.includes(v.speed) ? v.speed : 1; }
@@ -271,16 +271,17 @@ export default async function create(ctx) {
     hud.onMinimap?.((x, y, e) => input.mini(x, y, e, hud.minimapCanvas?.clientWidth || 200));
     G.mm = minimap(sim, view, input, wl.render.raw); hud.setMinimap(G.mm);
     if (net) hud.message(`${m.teams.length} players on ${wl.meta?.name || cfg.map}. Enter: chat`, 'info'); else if (load) hud.message(`Loaded: ${load.info.name}`, 'good'); else if (crew) { const L = cfg.foes.filter(q => q.s === 1).length; hud.message(`${L ? `You and ${L} ${L > 1 ? 'friends' : 'friend'}` : 'You'} against ${cfg.foes.length - L} computers on ${wl.meta?.name || cfg.map}`, 'info'); } else hud.message(`${FACTIONS[cfg.faction].name} vs ${FACTIONS[enemy].name} AI (${D.label}) on ${wl.meta?.name || cfg.map}`, 'info');
-    setupEl.hidden = true; full(true); tag.hidden = false;
-    updateHUD(true);
+    full(true); tag.hidden = false; updateHUD(true); root.classList.add('pl-wait');
+    // the loading page stays until the map has really been drawn a few times: the first pictures take long, and the interface alone looks broken. Nothing runs meanwhile
+    const N = G; N.cover = 4; await new Promise(ok => { N.shown = () => { if (!N.cover && N.done) return; N.cover = 0; N.done = true; root.classList.remove('pl-wait'); if (G === N) setupEl.hidden = true; ok(); }; setTimeout(N.shown, document.hidden || !shown ? 50 : 20000); });
     return api.debug();
   }
   function stop(silent) {
     if (!G) { if (!silent) { back(); setupEl.hidden = false; renderSetup(); } return; }
-    G.net?.dispose(); G.audio?.dispose(); G.input.dispose(); G.view.dispose(); G.hud.destroy(); G.fx?.clear?.(); G.fx?.dispose?.();
+    const cut = G.cover ? G.shown : null; root.classList.remove('pl-wait'); G.net?.dispose(); G.audio?.dispose(); G.input.dispose(); G.view.dispose(); G.hud.destroy(); G.fx?.clear?.(); G.fx?.dispose?.();
     G.bank.dispose();
     G.wl.render.dispose?.(); scene.clear(); scene.fog = null; scene.background = null;
-    modal?.remove(); modal = null; G = null; pixels(); full(false); tag.hidden = true; side.hidden = true; sand.hidden = true; hint.hidden = true; tip.hidden = true;
+    modal?.remove(); modal = null; G = null; cut?.(); pixels(); full(false); tag.hidden = true; side.hidden = true; sand.hidden = true; hint.hidden = true; tip.hidden = true;
     const c = ov.getContext('2d'); c.clearRect(0, 0, ov.width, ov.height);
     if (demo && !silent) { location.hash = 'play'; return; } if (!silent) { back(); setupEl.hidden = false; setupEl.dataset.at === 'load' ? MN.go('main') : renderSetup(); }
   }
@@ -375,7 +376,7 @@ export default async function create(ctx) {
   }
 
   // ---------- HUD sync ----------
-  function selection() { return G ? [...G.view.selected].map(id => G.sim.get(id)).filter(Boolean) : []; }
+  function selection() { const P = G?.net?.pend; return G ? [...G.view.selected].map(id => P ? P.look(G.sim.get(id)) : G.sim.get(id)).filter(Boolean) : []; } // in a network match with the orders that are on their way
   function updateHUD(force) {
     if (!G) return; const {sim, hud, team} = G, T = sim.teams[team], env = sim.env;
     hud.setResources({m: T.m, e: T.e, mMax: T.mMax, eMax: T.eMax, mIn: T.mIn, mOut: T.mOut, eIn: T.eIn, eOut: T.eOut});
@@ -491,7 +492,7 @@ export default async function create(ctx) {
       // where the selection goes: orders of units, waypoints of factories, and a ring where an order was just given
       { const X = x => (x - sim.w.x0) * sx, Z = z => (z - sim.w.z0) * sz, col = {fight: '#ff9d5c', attack: '#ff6a5a', ground: '#ff6a5a', build: '#ffd95a'}, ends = new Map(), u = Math.max(1, w / 220); let n = 0; c.lineWidth = u;
         for (const id of view.selected) {
-          const e = sim.get(id); if (!e || e.team !== G.team || n > 60) continue; const f = e.def.factory && e.rally && !e.rally.pts, l = f ? [...(e.rally.via || []), {x: e.rally.x, z: e.rally.z}] : e.orders.filter(o => o.type !== 'patrol' && !o.exit).slice(0, 12); if (!l.length) continue; n++;
+          const e = view.now(sim.get(id)); if (!e || e.team !== G.team || n > 60) continue; const f = e.def.factory && e.rally && !e.rally.pts, l = f ? [...(e.rally.via || []), {x: e.rally.x, z: e.rally.z}] : e.orders.filter(o => o.type !== 'patrol' && !o.exit).slice(0, 12); if (!l.length) continue; n++;
           let x = X(e.x), y = Z(e.z); for (const o of l) { const q = o.x != null ? o : sim.get(o.target); if (!q || (q.team !== undefined && !view.vis(q))) break; const p = X(q.x), r = Z(q.z), k = f ? '#ffd24a' : col[o.type] || '#7dff8a'; c.strokeStyle = k; c.globalAlpha = f ? .95 : .55; c.beginPath(); c.moveTo(x, y); c.lineTo(p, r); c.stroke(); x = p; y = r; ends.set(`${p / 4 | 0},${r / 4 | 0}`, [p, r, k, f]); }
         }
         c.globalAlpha = 1; for (const [x, y, k, f] of ends.values()) { c.fillStyle = k; c.strokeStyle = '#0b0f15'; c.beginPath(); if (f) { c.moveTo(x, y); c.lineTo(x, y - 9 * u); c.lineTo(x + 6 * u, y - 6.5 * u); c.lineTo(x, y - 4 * u); c.stroke(); c.fill(); } c.beginPath(); c.arc(x, y, 2 * u, 0, 7); c.stroke(); c.fill(); }
@@ -511,10 +512,11 @@ export default async function create(ctx) {
     for (let i = 0; i < n && (!G.sim.over || G.sim.free); i++) { if (!G.sleep) for (const a of G.ais) a.update(STEP); G.sim.step(STEP); }
   }
   function frame(dt, t) {
-    if (!G) { renderer.setClearColor(0x0a0f15); renderer.clear(); return; }
+    if (!G) { renderer.setClearColor(0x0a0f15); renderer.clear(); return; } if (!G.input) return;
+    if (G.cover) { dt = 0; if (document.hidden) G.shown(); }
     const {sim, view, input, wl} = G;
     view.rate = G.paused ? 0 : G.speed;
-    if (G.net) { const v = G.speed; G.net.step(); if (G.speed !== v) markSpeed(); } else if (!G.paused) {
+    if (G.net) { const v = G.speed; G.net.step(); if (G.speed !== v) markSpeed(); } else if (!G.paused && !G.cover) {
       G.acc += dt * G.speed; let n = 0; const t0 = performance.now(); // a slow computer gets a slower game, not a frozen picture
       while (G.acc >= STEP && n < 12 && (!n || performance.now() - t0 < 60)) { stepSim(1); G.acc -= STEP; n++; }
       if (G.acc >= STEP) G.acc = 0;
@@ -526,7 +528,7 @@ export default async function create(ctx) {
     const sun = wl.render.sun, hemi = wl.render.hemi; if (sun) sun.intensity = G.sunI; if (hemi) hemi.intensity = G.hemiI;
     wl.render.update?.(dt, t, new THREE.Vector3(input.cam.x, 0, input.cam.z)); (wl.render.raw || wl.render).setDay?.(sim.env.sunElev, sim.env.sunAz); // one smooth curve for sun, moon, sky, water: daylight() in map_shaders.js
     view.focus = new THREE.Vector3(input.cam.x, 0, input.cam.z); view.fxRange = Math.max(350, input.cam.dist * 2.2);
-    view.frame(dt, Math.min(1, G.acc / STEP));
+    view.frame(dt, Math.min(1, G.acc / STEP)); input.hint.update(); // after the poses of this picture: cursor and highlight say what a click on it hits
     // effects run on game time, so shells land when the damage happens at every speed
     if (G.fx) { const total = G.paused ? 0 : dt * G.speed; if (G.fx.advance) G.fx.advance(total); else G.fx.update(total); }
     snd.setEar?.(view.focus.clone().setY(input.cam.dist * .4), new THREE.Vector3(Math.cos(input.cam.yaw), 0, -Math.sin(input.cam.yaw)));
@@ -537,7 +539,7 @@ export default async function create(ctx) {
     view.drawOverlay({sup: supE && {e: supE, at: up}, scan: sp ? {x: sp.x, z: sp.z, r: scanW.radius} : null, box: input.box, mode: input.mode, place: input.place, nodes: input.spots(), wall: input.wall, hint: input.hint, strike: gp ? {x: gp.x, z: gp.z, aoe: strikeW.aoe, why: input.strikeWhy(gp.x, gp.z)} : null, cursorText: input.place ? input.placeText() ?? (input.place.ok ? (input.place.yieldF != null && getDef(input.place.id, sim.teams[G.team].faction)?.extractor ? `Yield ${Math.round(input.place.yieldF * 100)}%` : gridText(input.place)) : input.place.reason) : '', mx: input.mouse.x * ov.width / Math.max(1, ov.clientWidth), my: input.mouse.y * ov.height / Math.max(1, ov.clientHeight)});
     drawFlashes(dt); G.net?.names(ov.getContext('2d'), camera);
     const off = G.fx?.shakeOffset?.(); if (off) camera.position.add(off);
-    thinShadow(camera); renderer.render(scene, camera); if (off) camera.position.sub(off);
+    thinShadow(camera); renderer.render(scene, camera); if (off) camera.position.sub(off); if (G.cover && !--G.cover) G.shown();
     if ((G.hudT -= dt) <= 0) { G.hudT = .25; updateHUD(); tag.textContent = `${fmtT(sim.t)} · Units ${sim.teams[G.team].units}/${sim.unitCap}${G.speed !== 1 ? ' · ×' + G.speed : ''}${G.auto ? ' · autoplay' : ''}${sim.teams[G.team].short ? ` · not enough ${sim.teams[G.team].short}: work is slower` : ''}`; }
     if ((G.sideT = (G.sideT || 0) - dt) <= 0) { G.sideT = .5; sidePanel(); G.net?.slow(); if (!G.net && !G.over && !G.free && !G.auto && !sim.teams[G.team].alive) { if (!sim.teams.some(t => t.alive && t.side === sim.teams[G.team].side)) gameOver(sim.teams.find(t => t.alive)?.i ?? -1); else if (!G.fell) { G.fell = true; hud.message('Your commander is lost. Your friends fight on', 'bad'); } } /* the others may still fight each other */ if (!G.net && !G.over && !G.free && sim.t > G.saveAt) { G.saveAt = sim.t + 300; saveMatch(`Automatic save, ${G.wl.meta?.name || cfg.map}`, true); } }
     strikeAlerts();

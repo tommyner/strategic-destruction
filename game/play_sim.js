@@ -27,6 +27,7 @@ function shared(...C) {
   for (let i = 0; i < 3; i++) for (let j = 0; j < i; j++) { const a = C[i], b = C[j], dx = b.x - a.x, dz = b.z - a.z, d2 = dx * dx + dz * dz; if (d2 < 1e-6) continue; const k = (a.r * a.r - b.r * b.r + d2) / (2 * d2), h2 = a.r * a.r / d2 - k * k; if (h2 < 0) { if (inAll(a.x + dx * k, a.z + dz * k)) return true; continue; } const h = Math.sqrt(h2); if (inAll(a.x + dx * k - dz * h, a.z + dz * k + dx * h) || inAll(a.x + dx * k + dz * h, a.z + dz * k - dx * h)) return true; }
   return false;
 }
+const U = undefined;
 export class Sim {
   // world: {size, x0, z0, height(x,z) water at 0, metalAt(x,z), metalKind, nodes, vents, starts, wind:{dir,strength}, trees:[{x,z,r?}]}
   // teams: [{faction:'a'|'v', name, side: alliance (own one when left out), start: index in world.starts, bonus}], opts: {mode:'commander'|'annihilation', bonus:[1,1], unitCap: most units per team, sandbox: team that never runs out of anything, knows every tier and builds teams[i].rush times as fast; such a match has no end}
@@ -87,7 +88,15 @@ export class Sim {
     const f = this.teams[team].faction, def = getDef(id, f); if (!def) return null;
     const e = {id: this.nextId++, team, f, type: id, def, x, z, px: x, pz: z, y: 0, yaw: 0, vx: 0, vz: 0, hp: built >= 1 ? def.hp : Math.max(1, def.hp * .02),
       built, alive: true, orders: [], path: null, pathFor: null, wcd: def.weapons.map(() => this.rnd() * .5), wt: def.weapons.map(() => 0), tgtT: this.rnd() * .4, aim: 0, aimP: 0,
-      layer: 'ground', speedNow: 0, work: null, workT: 0, upgrade: null, queue: [], rally: null, prod: null, panel: 0, turbine: 0, nano: null, lastHit: -99, kills: 0, tr: 0, tp: 0, ammo: 0, ammoP: 0, idleT: 0, stallT: 0, born: this.t, bank: 0, holdT: 0, orbit: this.rnd() * TAU};
+      layer: 'ground', speedNow: 0, work: null, workT: 0, upgrade: null, queue: [], rally: null, prod: null, panel: 0, turbine: 0, nano: null, lastHit: -99, kills: 0, tr: 0, tp: 0, ammo: 0, ammoP: 0, idleT: 0, stallT: 0, born: this.t, bank: 0, holdT: 0, orbit: this.rnd() * TAU,
+      // everything that comes later in a life, named from the start: all units and buildings have one and the same layout, which makes every step a good deal faster (absent and undefined are the same to the rules and to saves)
+      fm: U, fe: U, fu: U, nanoOn: U, goal: U, engage: U, forceTarget: U, spot: U, sup: U, blocked: U, still: U, py: U, pyaw: U, crowd: U, w: U, roll: U, pitch: U, ppitch: U, proll: U, legs: U, restK: U, hx: U,
+      hz: U, restD: U, front: U, avo: U, sx: U, sz: U, wx: U, wz: U, aiW: U, help: U, nanoT: U, nanoF: U, face: U, wkT: U, wk: U, aimed: U, driveT: U, aimW: U, nanoAt: U, pathPending: U, pathTry: U, pathVer: U,
+      pathEnd: U, best: U, stuckGoal: U, tail: U, gain: U, stuck: U, wallT: U, frN: U, wet: U, yieldF: U, padK: U, padY: U, known: U, doneT: U, age: U, fit: U, chg: U, lane: U, sun: U, align: U, gridN: U, aiR: U,
+      capped: U, outN: U, out: U, laneYaw: U, from: U, leave: U, airT: U, hold: U, armyG: U, asT: U, boostT: U, stallN: U, noChase: U, on: U, idle: U, off: U, bootT: U, nearT: U, beatT: U, foeT: U, lastFire: U, retal: U,
+      mend: U, helpT: U, helpAt: U, hang: U, vy: U, tx: U, tz: U, roof: U, thT: U, thr: U, dock: U, apN: U, apT: U, down: U, slideO: U, landed: U, landedT: U, sh: U, shDown: U, charges: U, doom: U, tear: U,
+      tearT: U, scrap: U, scrapT: U, scrapNew: U, surfT: U, esc: U, unf: U, sb: U, sq: U, sqT: U, offT: U, held: U, shx: U, shz: U, shk: U, launching: U, noStock: U, stay: U, careful: U, pp: U, bomb: U, careT: U,
+      clr: U, dockQ: U, focId: U, focL: U, focT: U, fullT: U, holdFT: U, holdId: U, landT: U, lowT: U, noLos: U, post: U, readyT: U, runOut: U, saved: U, scanA: U, scanT: U, set: U, wakeT: U};
     if (def.shield) { e.sh = def.shield.hp; e.shDown = 0; }
     if (def.mine) e.charges = def.weapons.find(w => w.charges)?.charges || 6;
     if (def.kind === 'building') { e.wet = def.placement === 'water' || (def.placement !== 'land' && def.placement !== 'shore' && this.ground(x, z) < -.3); this.markBuilding(e, 1); e.y = this.buildingY(e); }

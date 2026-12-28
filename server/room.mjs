@@ -3,7 +3,7 @@
 import {randomInt, randomBytes, createHash} from 'node:crypto';
 import {SAVE_CHUNK, MAX_SLOTS, Refusal, Bucket, int, text, defaults, emptySlot, defaultOptions, patchSettings, patchOptions, cleanMe, cleanSlot, cleanCommand} from './rules.mjs';
 export const STEP_MS = 50;
-const COUNT = 3, LOAD_LIMIT = 180e3, LOBBY_GRACE = 20e3, EMPTY_LOBBY = 30e3, EMPTY_MATCH = 300e3, MAX_CLIENTS = 24, HIST_MAX = 128e6, CHUNK = 128e3, HIGH_WATER = 1e6, PER_TURN = 200, WINDOW = 6, QUEUE_MAX = 3000;
+const COUNT = 3, LOAD_LIMIT = 180e3, LOBBY_GRACE = 20e3, EMPTY_LOBBY = 30e3, EMPTY_MATCH = 1200e3, PIC_AFTER = 1200, PIC_WAIT = 30e3, PIC_MAX = 260, MAX_CLIENTS = 24, HIST_MAX = 128e6, CHUNK = 128e3, HIGH_WATER = 1e6, PER_TURN = 200, WINDOW = 6, QUEUE_MAX = 3000;
 const need = (ok, code, msg) => { if (!ok) throw new Refusal(code, msg); };
 
 export class Room {
@@ -23,16 +23,44 @@ export class Room {
   slotOf(id) { return this.settings.slots.findIndex(s => s.kind === 'human' && s.client === id); }
   view() {
     return {id: this.id, name: this.name, version: this.version, phase: this.phase, host: this.host, settings: this.settings, options: this.options,
-      clients: [...this.clients.values()].map(c => { const s = this.slotOf(c.id); return {id: c.id, name: c.name, online: !!c.ws, ready: c.ready, slot: s < 0 ? null : s, spectator: s < 0, loaded: c.loaded, progress: c.pct, ...(this.save && {saved: c.hasSave ? 100 : Math.floor(99 * c.saveAt / this.save.total)})}; }), ...(this.save && {save: this.save.data ? 100 : Math.floor(99 * this.save.parts.length / this.save.total)})};
+      late: this.lateSeats(), clients: [...this.clients.values()].map(c => { const s = this.slotOf(c.id); return {id: c.id, name: c.name, online: !!c.ws, ready: c.ready, slot: s < 0 ? null : s, spectator: s < 0, loaded: c.loaded, progress: c.pct, ...(this.save && {saved: c.hasSave ? 100 : Math.floor(99 * c.saveAt / this.save.total)})}; }), ...(this.save && {save: this.save.data ? 100 : Math.floor(99 * this.save.parts.length / this.save.total)})};
   }
-  brief() { const S = this.settings.slots, n = k => S.filter(s => s.kind === k).length; return {id: this.id, name: this.name, version: this.version, phase: this.phase, host: this.clients.get(this.host)?.name || '', map: this.settings.map, mapSize: this.settings.mapSize, mode: this.settings.mode, humans: n('human'), ai: n('ai'), open: n('open'), spectators: [...this.clients.keys()].filter(id => this.slotOf(id) < 0).length, watch: this.options.spectators, saved: !!this.save}; }
+  brief() { const S = this.settings.slots, n = k => S.filter(s => s.kind === k).length; return {id: this.id, name: this.name, version: this.version, phase: this.phase, host: this.clients.get(this.host)?.name || '', map: this.settings.map, mapSize: this.settings.mapSize, mode: this.settings.mode, humans: n('human'), ai: n('ai'), open: n('open'), spectators: [...this.clients.keys()].filter(id => this.slotOf(id) < 0).length, watch: this.options.spectators, saved: !!this.save, late: this.lateSeats().filter(q => q.can === 'claim').length}; }
   // ---------- coming and going ----------
   join(c, watch) {
     need(!this.banned.has(c.key), 'banned', 'The host removed you from this room'); need(c.version === this.version, 'version', `This room plays version ${this.version || '?'}, you have ${c.version || '?'}`); need(this.match?.ticks !== 1 || c.proto >= 4, 'version', 'Update the game to watch this match'); need(this.clients.size < MAX_CLIENTS, 'full', 'This room is full'); need(!this.match || this.match.full, 'history', 'This match is too long to join now');
+    if (this.match && (c.proto || 1) >= 5 && this.joinLate(c, watch)) return;
     const open = this.phase === 'lobby' && !watch ? this.save ? this.oldSeat(c.wish) : this.settings.slots.findIndex(s => s.kind === 'open') : -1; need(open >= 0 || this.save || this.options.spectators || !this.clients.size, 'full', 'There is no free place in this room');
     const names = new Set([...this.clients.values()].map(q => q.name)), base = c.wish; c.name = base; for (let i = 2; names.has(c.name); i++) c.name = `${base} ${i}`;
     this.clients.set(c.id, c); c.room = this; c.enter(); c.hasSave = false; c.saveAt = 0; c.saveOn = false; if (open >= 0) this.seat(c, open);
     c.send({t: 'joined', room: this.view(), log: this.log}); this.note(`${c.name} joined`); if (this.match) this.sendMatch(c); else if (this.save && c.id === this.host) this.askSave(c); this.changed();
+  }
+  // ---------- into a running match: back to the own place (same name, and nobody is there now), in place of a computer player, or beside a player who agrees
+  lateSeats() { const M = this.match; if (!M || this.phase !== 'playing') return []; return M.settings.slots.flatMap((s, i) => { const l = [...M.players.values()].filter(p => p.slot === i), q = M.seats.get(i); if (!q || M.fallen.has(q.team) || l.some(p => p.state === 'resigned' || p.state === 'out')) return []; const on = l.filter(p => this.clients.get(p.id)?.ws && p.state !== 'left'); return [{slot: i, can: on.length ? on.some(p => p.co) || on.every(p => p.state !== 'active') ? null : 'share' : l.length && this.options.onLeave !== 'ai' ? null : 'claim'}]; }); }
+  joinLate(c, watch) {
+    const M = this.match, mine = !watch && [...M.players.values()].find(p => p.name === c.wish && p.state !== 'resigned' && !this.clients.get(p.id)?.ws && !(p.state === 'left' && [...M.players.values()].some(q => q !== p && q.team === p.team && q.state !== 'left')));
+    if (!mine) need(this.options.spectators, 'full', 'The host allows no spectators'); let host = false;
+    if (mine) { const o = this.clients.get(mine.id); host = this.host === mine.id; if (o) { this.clients.delete(o.id); o.room = null; } M.players.delete(mine.id); }
+    const names = new Set([...this.clients.values()].map(q => q.name)); c.name = c.wish; for (let i = 2; names.has(c.name); i++) c.name = `${c.wish} ${i}`;
+    this.clients.set(c.id, c); c.room = this; c.enter(); c.hasSave = true; c.choose = !mine && !watch && (this.phase === 'playing' || this.phase === 'loading'); if (host) this.host = c.id;
+    if (mine) { Object.assign(mine, {id: c.id, name: c.name, held: 0, queued: 0, ack: M.base}); if (mine.state === 'left') mine.state = 'away'; if (mine.state === 'active') this.replace(mine, 'away'); M.players.set(c.id, mine); this.sit(mine); }
+    c.send({t: 'joined', room: this.view(), log: this.log}); this.note(mine ? `${c.name} is coming back` : `${c.name} joined`); if (!c.choose) this.bring(c); this.changed(); this.state(); return true;
+  }
+  sit(p) { if (p.co) return; const s = this.settings.slots[p.slot]; if (s) Object.assign(s, {kind: 'human', name: p.name, client: p.id}); }
+  enterMatch(c, slot, co) { // the computer plays on (or the friend) until this one has caught up, see 'p' in matchAction
+    const M = this.match, q = M.seats.get(slot); if (!co) for (const p of [...M.players.values()]) if (p.slot === slot) { const o = this.clients.get(p.id); M.players.delete(p.id); if (o && !o.ws) { this.clients.delete(o.id); o.room = null; } }
+    const p = {id: c.id, name: c.name, slot, team: q.team, side: q.side, state: 'away', late: true, ack: M.base, held: 0, pauses: 0, queued: 0, ...(co && {co: true})}; M.players.set(c.id, p); this.sit(p); c.choose = false; c.asking = null; this.bring(c); this.changed(); this.state();
+  }
+  // A long match is not played again from its start: a player whose computer is up to date sends a picture of it, taken right now
+  bring(c) {
+    const M = this.match, p = M.players.get(c.id); if (p?.state === 'active' && this.phase === 'playing') this.replace(p, 'away'); // nobody waits while the map loads
+    const g = (M.turn - M.base) * M.ticks > PIC_AFTER && this.phase === 'playing' ? [...this.clients.values()].filter(q => q !== c && q.ws && q.loaded && !q.fresh && !q.pic && (q.proto || 1) >= 5 && !M.desync.has(q.id) && (M.turn - q.ack) * M.ticks < 100).sort((a, b) => (a.rtt ?? 999) - (b.rtt ?? 999))[0] : null;
+    c.stream = false; c.fresh = true; if (!g) { c.pic = null; this.sendMatch(c); return; }
+    const id = this.addSave('', true); c.pic = {id, from: g.id, i: 0, till: performance.now() + PIC_WAIT}; g.credit += PIC_MAX * 90e3; g.send({t: 'givepic', id}); if (M.pause) this.turn();
+  }
+  relay(c, m) { // a part of such a picture, straight on to those who wait for it
+    if (!int(m.n, 1, PIC_MAX) || !int(m.i, 0, m.n - 1) || typeof m.d !== 'string' || m.d.length > 82e3 || typeof m.id !== 'string') throw new Refusal('forged', 'Broken message');
+    for (const q of [...this.clients.values()]) { const P = q.pic; if (!P || P.id !== m.id || P.from !== c.id || P.i !== m.i || !q.ws) continue; P.i++; P.till = performance.now() + PIC_WAIT; q.send({t: 'pic', id: m.id, i: m.i, n: m.n, d: m.d, ...(m.i === 0 && {info: m.info})}); if (P.i === m.n) { q.pic = null; this.sendMatch(q); } }
   }
   oldSeat(name) { const S = this.settings.slots, i = S.findIndex(s => s.kind === 'open' && s.was === name); return i >= 0 ? i : S.findIndex(s => s.kind === 'open' && s.was.startsWith(name + ' ') && /^\d+$/.test(s.was.slice(name.length + 1))); }
   // ---------- the bytes of a saved match: the host sends them once, in parts that this server asks for; whoever has no copy gets them from here. Only in memory
@@ -60,7 +88,7 @@ export class Room {
   }
   newHost() { if (this.save && !this.save.data && !this.clients.has(this.host)) { this.hub.close(this); return; } const l = [...this.clients.values()], n = l.find(c => c.ws && this.slotOf(c.id) >= 0) || l.find(c => c.ws); if (!n || n.id === this.host) return; this.host = n.id; this.note(`${n.name} is the host now`); this.changed(); }
   dropped(c) { c.saveOn = false; c.credit = 0; if (this.phase === 'countdown') this.cancel(`${c.name} lost the connection`); c.ready = false; this.changed(); if (this.match) this.state(); }
-  resumed(c) { c.send({t: 'joined', room: this.view(), log: this.log, resumed: true}); this.changed(); if (!this.match) { if (this.save && c.id === this.host) { this.save.asked = this.save.parts.length; this.askSave(c); } return; } if (c.fresh) this.sendMatch(c); c.stream = true; this.state(); this.pump(c); if (this.match.result) c.send(this.match.result); }
+  resumed(c) { c.send({t: 'joined', room: this.view(), log: this.log, resumed: true}); this.changed(); if (!this.match) { if (this.save && c.id === this.host) { this.save.asked = this.save.parts.length; this.askSave(c); } return; } if (c.choose) return; if ((c.fresh || c.pic) && (c.proto || 1) >= 5) { this.bring(c); this.state(); if (this.match.result) c.send(this.match.result); return; } if (c.fresh) this.sendMatch(c); c.stream = true; this.state(); this.pump(c); if (this.match.result) c.send(this.match.result); }
   // ---------- lobby ----------
   hostOnly(c) { need(c.id === this.host, 'host', 'Only the host can do that'); }
   inLobby() { need(this.phase === 'lobby', 'phase', this.phase === 'countdown' ? 'The match is about to start' : 'The match is running'); }
@@ -123,9 +151,9 @@ export class Room {
   toLobby() { this.stop(); this.match = null; this.phase = 'lobby'; this.settings.slots.forEach((s, i) => { if (s.kind === 'human' && !this.clients.has(s.client)) this.free(i); }); for (const c of this.clients.values()) { c.enter(); if (!c.ws) this.leave(c, 'lost'); } this.changed(); }
   // ---------- match ----------
   load() {
-    this.phase = 'loading'; this.settings.seed = randomInt(0, 2 ** 32); const settings = structuredClone(this.settings), players = new Map(), ticks = [...this.clients.values()].every(c => c.proto >= 4) ? 1 : 2, base = this.save ? this.save.info.tick / ticks : 0; let team = 0; // base: the turn at which a saved match goes on
-    for (const [slot, s] of settings.slots.entries()) if (s.kind === 'human' || s.kind === 'ai') { if (s.kind === 'human') players.set(s.client, {id: s.client, name: s.name, slot, team, side: s.side, state: 'active', ack: base, held: 0, pauses: 0, queued: 0}); team++; }
-    this.match = {ticks, settings, players, teams: team, base, turn: base, saves: [], savedAt: 0, hist: new Map(), bytes: 0, full: true, keep: 12000 / ticks, queue: [], sys: [], speed: 1, pause: null, refs: new Map(), votes: new Map(), desync: new Set(), over: new Map(), overAt: 0, began: performance.now(), t0: 0, next: 0, last: 0, waiting: [], lastTurnAt: 0, sig: ''};
+    this.phase = 'loading'; this.settings.seed = randomInt(0, 2 ** 32); const settings = structuredClone(this.settings), players = new Map(), seats = new Map(), ticks = [...this.clients.values()].every(c => c.proto >= 4) ? 1 : 2, base = this.save ? this.save.info.tick / ticks : 0; let team = 0; // base: the turn at which a saved match goes on
+    for (const [slot, s] of settings.slots.entries()) if (s.kind === 'human' || s.kind === 'ai') { if (s.kind === 'human') players.set(s.client, {id: s.client, name: s.name, slot, team, side: s.side, state: 'active', ack: base, held: 0, pauses: 0, queued: 0}); seats.set(slot, {team, side: s.side}); team++; }
+    this.match = {ticks, settings, players, seats, fallen: new Set(), teams: team, base, turn: base, saves: [], savedAt: 0, hist: new Map(), bytes: 0, full: true, keep: 12000 / ticks, queue: [], sys: [], speed: 1, pause: null, refs: new Map(), votes: new Map(), desync: new Set(), over: new Map(), overAt: 0, began: performance.now(), t0: 0, next: 0, last: 0, waiting: [], lastTurnAt: 0, sig: ''};
     for (const c of this.clients.values()) { c.enter(); this.sendMatch(c); } this.hub.log(`room ${this.id}: match with ${players.size} players, ${team - players.size} AI, ${settings.map}`); this.changed(); this.state();
   }
   sendMatch(c) { const M = this.match, p = M.players.get(c.id); c.sent = M.base; c.ack = M.base; c.loaded = false; c.pct = 0; c.stream = true; if (p) p.ack = M.base; if (!M.full) throw new Refusal('history', 'This match is too long to join again'); c.send({t: 'match', settings: M.settings, team: p && p.state !== 'resigned' ? p.team : null, slot: p ? p.slot : null, side: p ? p.side : null, turn: M.turn, ticks: M.ticks, running: this.phase !== 'loading'}); this.pump(c); }
@@ -158,7 +186,7 @@ export class Room {
     if (out.length) { const s = `[${out.join()}]`; M.hist.set(M.turn, s); M.bytes += s.length; if (M.bytes > HIST_MAX && M.full) { M.full = false; this.note('This match is very long: a player who loses the connection for long cannot come back any more'); } if (!M.full) M.hist.delete(M.turn - M.keep); }
     M.turn++; for (const c of this.clients.values()) this.pump(c);
   }
-  addSave(name, auto) { this.match.saves.push(`[-1,${JSON.stringify({k: 'save', id: 'n' + randomBytes(9).toString('hex'), name, auto})}]`); }
+  addSave(name, auto) { const id = 'n' + randomBytes(9).toString('hex'); this.match.saves.push(`[-1,${JSON.stringify({k: 'save', id, name, auto})}]`); return id; }
   // brings one client up to the newest turn: usually one small message, after a break as many large ones as it takes
   pump(c) {
     const M = this.match; if (!M || !c.stream || !c.ws) return;
@@ -169,7 +197,7 @@ export class Room {
     }
   }
   replace(p, why) { // the AI takes over (for a while or for good), or the team gives up
-    const M = this.match; M.queue = M.queue.filter(q => q.p !== p); p.queued = 0; p.held = 0; const ai = this.options.onLeave === 'ai'; if (p.state !== 'away') { M.sys.push(`[${p.team},${JSON.stringify(ai ? {k: 'ai', difficulty: this.options.leaveLevel} : {k: 'resign'})}]`); this.note(ai ? `The computer plays for ${p.name}` : `${p.name} gave up`); }
+    const M = this.match; M.queue = M.queue.filter(q => q.p !== p); p.queued = 0; p.held = 0; const ai = this.options.onLeave === 'ai', two = [...M.players.values()].some(q => q !== p && q.team === p.team && q.state === 'active'); if (two) { if (p.state === 'active') this.note(`${p.name} is away`); p.state = why === 'left' ? 'left' : 'away'; if (p.state === 'left' && p.co) M.players.delete(p.id); this.state(); return; } if (p.state !== 'away') { M.sys.push(`[${p.team},${JSON.stringify(ai ? {k: 'ai', difficulty: this.options.leaveLevel} : {k: 'resign'})}]`); this.note(ai ? `The computer plays for ${p.name}` : `${p.name} gave up`); }
     p.state = why === 'left' ? 'left' : ai ? 'away' : 'resigned'; this.state();
   }
   waitFor(l) { const M = this.match, now = performance.now(); M.waiting = l.map(p => { const c = this.clients.get(p.id); return {id: p.id, name: p.name, reason: !c?.ws ? 'gone' : c.fresh ? 'catchup' : 'slow', behind: +((M.turn - p.ack) * M.ticks * STEP_MS / 1000).toFixed(1), left: Math.max(0, Math.ceil(this.options.waitLimit - p.held / 1000))}; }); if (!l.length || now - (M.told || 0) > 1000) { M.told = l.length ? now : 0; this.state(); } }
@@ -182,13 +210,20 @@ export class Room {
   matchAction(c, m) {
     const M = this.match, p = M?.players.get(c.id); if (!M) return;
     switch (m.t) {
+      case 'claim': { need(this.phase === 'playing' && c.choose, 'phase', 'That is not possible now'); need(this.lateSeats().some(q => q.slot === m.i && q.can === 'claim'), 'taken', 'That place is not free'); const s = this.settings.slots[m.i]; this.note(`${c.name} takes over from ${s.name || 'the computer'}`); this.enterMatch(c, m.i, false); return; }
+      case 'share': { need(this.phase === 'playing' && c.choose, 'phase', 'That is not possible now'); need(this.lateSeats().some(q => q.slot === m.i && q.can === 'share'), 'taken', 'That place is not free'); need(!c.askAt || performance.now() - c.askAt > 5e3, 'rate', 'One moment'); c.askAt = performance.now(); c.asking = m.i; const o = [...M.players.values()].find(q => q.slot === m.i && q.state === 'active'); this.clients.get(o.id).send({t: 'ask', id: c.id, name: c.name}); return; }
+      case 'answer': { const q = this.clients.get(m.id); need(p && q && q.choose && q.asking === p.slot && !p.co, 'gone', 'That player is not waiting any more'); q.asking = null; if (m.ok !== true) { q.send({t: 'error', code: 'no', text: `${c.name} said no`}); return; } need(this.lateSeats().some(s => s.slot === p.slot && s.can === 'share'), 'taken', 'That place is not free'); this.note(`${q.name} plays together with ${c.name}`); this.enterMatch(q, p.slot, true); return; }
+      case 'look': need(c.choose, 'phase', 'That is not possible now'); c.choose = false; c.asking = null; this.bring(c); this.changed(); return;
+      case 'pic': this.relay(c, m); return;
+      case 'nopic': for (const q of this.clients.values()) if (q.pic?.from === c.id && q.pic.id === m.id) { q.pic = null; this.sendMatch(q); } return;
+      case 'fallen': if (c.id === this.host && Array.isArray(m.l) && m.l.length <= MAX_SLOTS && m.l.every(t => int(t, 0, M.teams - 1))) { M.fallen = new Set(m.l); this.changed(); } return;
       case 'c': { // commands. s: running number of the parcel, so that one sent twice around a lost connection counts once
         if (!int(m.s, 1, 2 ** 40) || !Array.isArray(m.c) || m.c.length > 400) throw new Refusal('forged', 'Broken message'); if (m.s <= c.seq) return; c.seq = m.s;
         if (!p || p.state !== 'active' || this.phase !== 'playing') return; let bad = 0; for (const q of m.c) { const s = cleanCommand(q); if (!s) { bad++; continue; } if (p.queued >= QUEUE_MAX) throw new Refusal('rate', 'Too many orders at once'); p.queued++; M.queue.push({p, s}); } if (bad) throw new Refusal('forged', 'An order was not valid'); return;
       }
       case 'p': { // progress: n turns done, h: [[tick, hash], ...]
         if (!int(m.n, 0, M.turn)) throw new Refusal('forged', 'Broken message'); if (m.n > c.ack) { c.ack = m.n; if (p) p.ack = m.n; } if (c.fresh && M.turn - c.ack < this.soft()) c.fresh = false;
-        if (p?.state === 'away' && this.phase === 'playing' && M.turn - p.ack < this.soft() / 2) { p.state = 'active'; p.held = 0; M.sys.push(`[${p.team},{"k":"human"}]`); this.note(`${p.name} is back`); this.state(); }
+        if (p?.state === 'away' && this.phase === 'playing' && M.turn - p.ack < this.soft() / 2) { p.state = 'active'; p.held = 0; if (![...M.players.values()].some(q => q !== p && q.team === p.team && q.state === 'active')) M.sys.push(`[${p.team},{"k":"human"}]`); this.note(`${p.name} is ${p.been || !p.co && !p.late ? 'back' : 'in the match'}`); p.been = true; this.state(); }
         if (Array.isArray(m.h)) for (const q of m.h.slice(0, 2000)) if (Array.isArray(q) && int(q[0], 20, M.turn * M.ticks) && q[0] % 20 === 0 && int(q[1], 0, 2 ** 32 - 1)) this.vote(c, q[0], q[1]); return;
       }
       case 'loading': if (int(m.pct, 0, 100)) { c.pct = m.pct; this.changed(); } return;
@@ -199,7 +234,7 @@ export class Room {
       }
       case 'save': this.hostOnly(c); need(this.phase === 'playing', 'phase', 'There is nothing to save now'); need(!M.savedAt || performance.now() - M.savedAt > 5e3, 'rate', 'One moment'); M.savedAt = performance.now(); this.addSave(text(m.name, 60), false); while (M.pause && M.saves.length) this.turn(); return;
       case 'speed': this.hostOnly(c); need(this.phase === 'playing' && typeof m.x === 'number' && m.x >= .25 && m.x <= this.hub.cfg.maxSpeed, 'bad', `Speed goes from 0.25 to ${this.hub.cfg.maxSpeed}`); M.speed = m.x; M.next = performance.now(); this.state(); this.beat(); return;
-      case 'resign': need(p && p.state === 'active' && this.phase === 'playing', 'phase', 'You cannot give up now'); M.queue = M.queue.filter(q => q.p !== p); p.queued = 0; M.sys.push(`[${p.team},{"k":"resign"}]`); p.state = 'resigned'; this.note(`${c.name} gave up`); this.state(); return;
+      case 'resign': need(!p?.co, 'phase', 'Only the owner of this army can give up'); need(p && p.state === 'active' && this.phase === 'playing', 'phase', 'You cannot give up now'); M.queue = M.queue.filter(q => q.p !== p); p.queued = 0; M.sys.push(`[${p.team},{"k":"resign"}]`); p.state = 'resigned'; this.note(`${c.name} gave up`); this.state(); return;
       case 'out': if (p?.state === 'active' && this.phase === 'playing') { p.state = 'out'; this.state(); } return; // defeated: watches, is not waited for
       case 'over': if (this.phase === 'playing' && int(m.winner, -1, MAX_SLOTS - 1)) { M.over.set(c.id, m.winner); M.overAt ||= performance.now(); this.checkOver(); } return;
       case 'resync': need(!c.resyncAt || performance.now() - c.resyncAt > 20e3, 'rate', 'One moment'); c.resyncAt = performance.now(); M.desync.delete(c.id); c.fresh = true; this.sendMatch(c); this.state(); return;
@@ -228,7 +263,7 @@ export class Room {
     const on = [...this.clients.values()].filter(c => c.ws); if (on.length) this.emptyAt = 0; else { this.emptyAt ||= now; if (now - this.emptyAt > (this.match ? EMPTY_MATCH : EMPTY_LOBBY)) { this.hub.close(this); return; } }
     if (this.phase === 'lobby') for (const c of [...this.clients.values()]) if (!c.ws && now - c.offAt > LOBBY_GRACE) this.leave(c, 'lost');
     if (on.length && !this.clients.get(this.host)?.ws && now - (this.clients.get(this.host)?.offAt || 0) > LOBBY_GRACE) this.newHost();
-    if (this.phase === 'loading') this.barrier(); const M = this.match; if (!M) return; if (M.pause) { if (now > M.pause.until) { this.note('The pause is over'); this.unpause(); } else this.state(); } this.checkOver();
+    if (this.phase === 'loading') this.barrier(); const M = this.match; if (!M) return; for (const c of this.clients.values()) if (c.pic && (now > c.pic.till || !this.clients.get(c.pic.from)?.ws) && c.ws) { c.pic = null; this.sendMatch(c); } if (M.pause) { if (now > M.pause.until) { this.note('The pause is over'); this.unpause(); } else this.state(); } this.checkOver();
   }
   latency() { if (this.clients.size > 1 || this.match) this.all({t: 'lat', l: [...this.clients.values()].map(c => [c.id, c.ws ? c.rtt : null, this.phase === 'playing' ? this.match.turn - c.ack : 0])}); }
 }
