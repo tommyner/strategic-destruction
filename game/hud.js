@@ -200,8 +200,8 @@ export function createHUD(root, styleId = 'classic', opts = {}) {
       n.querySelector('.rs').textContent = max >= 9e6 ? '∞' : fmt(cur); n.querySelector('.rmx').textContent = max >= 9e6 ? '' : ' / ' + fmt(max);
       n.querySelector('.in').textContent = '+' + fmtR(inc); n.querySelector('.out').textContent = out < .05 ? '0' : '−' + fmtR(out);
       const st = f < .03 && net < 0 ? 'stall' : f < .15 && net < 0 ? 'low' : f > .985 && net > 0 ? 'full' : '';
-      if (n.dataset.st !== st) { n.dataset.st = st; n.querySelector('.rw').textContent = st === 'stall' ? (k === 'm' ? 'Out of metal' : 'Out of energy') : st === 'low' ? 'Running low' : st === 'full' && max < 9e6 ? 'Storage full' : ''; }
-      n.title = `${k === 'm' ? 'Metal' : 'Energy'}: ${fmt(cur)} of ${fmt(max)} stored, +${fmtR(inc)} income, −${fmtR(out)} use per second${st === 'stall' ? '. Building and production are slower' : st === 'full' ? '. Storage is full, new income is lost' : ''}`;
+      const gap = st === 'stall' ? fmtR(-net) : ''; if (n.dataset.st !== st || n.dataset.gap !== gap) { n.dataset.st = st; n.dataset.gap = gap; n.querySelector('.rw').textContent = st === 'stall' ? `Missing ${gap} ${k === 'm' ? 'metal' : 'energy'} per second` : st === 'low' ? 'Running low' : st === 'full' && max < 9e6 ? 'Storage full' : ''; }
+      n.title = `${k === 'm' ? 'Metal' : 'Energy'}: ${fmt(cur)} of ${fmt(max)} stored, +${fmtR(inc)} income, −${fmtR(out)} ${st === 'stall' ? 'needed' : 'use'} per second${st === 'stall' ? `. ${fmtR(-net)} is missing: building and production are slower` : st === 'full' ? '. Storage is full, new income is lost' : ''}`;
     }
   }
   // ---------- time / wind ----------

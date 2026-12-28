@@ -189,7 +189,7 @@ export default async function create(ctx) {
     catch (e) { failed(e); net.leaveRoom(); } finally { netBusy = false; }
   }
   // ---------- game ----------
-  function failed(e) { console.error('match did not start', e); if (G) stop(); else { scene.clear(); scene.fog = null; scene.background = null; back(); setupEl.hidden = false; renderSetup(); } MN.fail(/save[d ]/i.test(e?.message) ? e.message : 'The match could not be started. Try again or pick another map.'); }
+  function failed(e) { root.classList.remove('pl-wait'); console.error('match did not start', e); if (G) stop(); else { scene.clear(); scene.fog = null; scene.background = null; back(); setupEl.hidden = false; renderSetup(); } MN.fail(/save[d ]/i.test(e?.message) ? e.message : 'The match could not be started. Try again or pick another map.'); }
   function back() { if (mine) { Object.assign(cfg, mine); mine = null; saveCfg(); } }
   // ---------- saved matches (play_save.js) ----------
   const saveKit = () => ({ids: Object.keys(eco?.DEFS || {}), getDef, classes: {Field}});
@@ -219,7 +219,7 @@ export default async function create(ctx) {
     if (net) { const s = m.settings, T = m.teams[m.team ?? 0]; mine ||= Object.fromEntries(['faction', 'map', 'mapSize', 'mode', 'friendlyFire', 'unitCap', 'autoplay', 'reveal'].map(k => [k, cfg[k]])); o = {faction: T.faction, map: s.map, mapSize: s.mapSize, mode: s.mode, friendlyFire: s.friendlyFire, unitCap: s.unitCap, autoplay: false, reveal: s.reveal || m.team === null, sandbox: false}; }
     if (!net) { if (load) o.foes ||= [{f: other(o.faction), d: o.difficulty, s: 2, c: null}]; else if (!o.foes && (o.faction || o.difficulty)) o.foes = [{f: other(o.faction || cfg.faction), d: o.difficulty || cfg.difficulty, s: 2, c: null}]; }
     Object.assign(cfg, o); if (!net) { sizeWish = cfg.mapSize; foesFit(); } saveCfg(); stop(true); if (net) setupEl.hidden = false;
-    if (setupEl.hidden) { setupEl.hidden = false; renderSetup(); } /* "Play again": without this the screen stays empty while the map loads */ MN.loading();
+    if (setupEl.hidden) { setupEl.hidden = false; renderSetup(); } /* "Play again": without this the screen stays empty while the map loads */ root.classList.add('pl-wait'); MN.loading(); /* nothing but the loading page is seen until the map is drawn */
     await new Promise(r => setTimeout(r, 30));
     const pic = net ? await LB.share.forMatch(m) : null, here = net ? new Set((await store.list().catch(() => [])).map(q => q.id)) : null; // pic: the state this network match starts from, when it does not start at zero
     const crew = !net && cfg.foes.length > 1 ? [{faction: cfg.faction, name: 'You', side: 1, bonus: cfg.autoplay ? DIFFICULTY[cfg.difficulty].bonus : 1}, ...cfg.foes.map((q, i) => ({faction: q.f, name: `Computer ${i + 1}`, side: q.s, bonus: DIFFICULTY[q.d].bonus}))].map((t, i) => ({...t, team: i})) : null; // more than one against one
@@ -382,7 +382,9 @@ export default async function create(ctx) {
   function selection() { const P = G?.net?.pend; return G ? [...G.view.selected].map(id => P ? P.look(G.sim.get(id)) : G.sim.get(id)).filter(Boolean) : []; } // in a network match with the orders that are on their way
   function updateHUD(force) {
     if (!G) return; const {sim, hud, team} = G, T = sim.teams[team], env = sim.env;
-    hud.setResources({m: T.m, e: T.e, mMax: T.mMax, eMax: T.eMax, mIn: T.mIn, mOut: T.mOut, eIn: T.eIn, eOut: T.eOut});
+    { // an empty store: show what the builders ask for, not the little that they get, so the gap between green and red is what is missing
+      const mW = T.dm / STEP, eW = (T.de + T.up * STEP + T.dg) / STEP, low = (q, want) => q <= want * STEP * 2 + 1;
+      hud.setResources({m: T.m, e: T.e, mMax: T.mMax, eMax: T.eMax, mIn: T.mIn, mOut: low(T.m, mW) ? Math.max(mW, T.mOut) : T.mOut, eIn: T.eIn, eOut: low(T.e, eW) ? Math.max(eW, T.eOut) : T.eOut}); }
     hud.setTime({dayFrac: env.day, sunElev: env.sunElev, solar: solarOutput(env.sunElev, 1), windDir: Math.PI - env.windDir, windStrength: Math.min(1, env.windStrength)});
     const sel = selection(); G.view.selected = new Set(sel.map(e => e.id));
     hud.setSelection(sel.map((e, i) => ({id: e.type, label: e.def.label, sub: (e.team === team ? '' : sim.ally(e.team, team) ? `${G.net ? sim.teams[e.team].name + ' · ' : ''}Ally · ` : G.net ? `${sim.teams[e.team].name} · ` : 'Enemy · ') + FACTIONS[e.f].name, tier: e.def.tier, faction: e.f, queue: e.team === team && e.def.factory ? e.queue.slice() : null, prod: e.team === team && e.prod ? sim.get(e.prod)?.type : null, state: e.upgrade ? 'up' : e.off ? 'off' : e.orders?.[0]?.type === 'assist' ? 'assist' : '', noVet: !e.def.armed, vet: Math.min(3, Math.floor((e.kills || 0) / 3)), hp: e.hp, maxHp: e.def.hp,

@@ -1,7 +1,7 @@
 // Network client for multiplayer matches: no drawing, no game rules. Runs in the browser and in Node (tests).
 // How it works together with the simulation: see MULTIPLAYER.md and server/README.md. All names and chat lines come from other people: show them with textContent, never as HTML.
 // WIRE is said in the greeting and stays 1, so that old servers let us in. PROTOCOL: what both sides can do (net.proto: what the server can); 2 = saved matches, 3 = invite links, 4 = turns of one step (50 ms) instead of TURN_TICKS
-export const WIRE = 1, PROTOCOL = 5, OLD_SERVER = 'The server needs an update to save and resume matches', PORT = 27500, TURN_TICKS = 2, HASH_TICKS = 20;
+export const WIRE = 1, PROTOCOL = 6, OLD_SERVER = 'The server needs an update to save and resume matches', PORT = 27500, TURN_TICKS = 2, HASH_TICKS = 20;
 export class NetError extends Error { constructor(code, text, more) { super(text); this.name = 'NetError'; this.code = code; Object.assign(this, more); } }
 
 // 'myserver' · '100.64.1.2' · 'myserver.tail1234.ts.net:27500' · '[fd7a::1]:27500' · 'ws://…' · 'wss://…' -> a WebSocket address
@@ -13,7 +13,8 @@ export function parseAddress(s) {
   if (!full && !/:\d+$/.test(s)) u.port = PORT; return u.href;
 }
 // the link that the host copies: 'https://name:10000/j/CODE' -> {address, code}, or null
-export function parseInvite(s) { const m = /^(https?):\/\/([^\/\s?#@]{1,200})\/j\/([\w-]{10,60})\/?$/i.exec(String(s ?? '').trim()); return m && {address: `${m[1].toLowerCase() === 'https' ? 'wss' : 'ws'}://${m[2]}/`, code: m[3]}; }
+// from the browser it comes as 'strategicdestruction://j/name:10000/CODE' (jh: a server without https)
+export function parseInvite(s) { s = String(s ?? '').trim().replace(/^strategicdestruction:\/\/(jh?)\/([^\/]+)\/([\w-]+)\/?$/i, (_, k, h, c) => `${k.toLowerCase() === 'jh' ? 'http' : 'https'}://${h}/j/${c}`); const m = /^(https?):\/\/([^\/\s?#@]{1,200})\/j\/([\w-]{10,60})\/?$/i.exec(s); return m && {address: `${m[1].toLowerCase() === 'https' ? 'wss' : 'ws'}://${m[2]}/`, code: m[3]}; }
 // '3v3', '1v3', '2v2v2', 'ffa 5' -> how many players each side has
 export function parseLayout(s) { const f = /^\s*ffa\s*(\d+)\s*$/i.exec(s), l = f ? Array(Math.min(12, +f[1])).fill(1) : String(s).split(/v/i).map(Number); return l.length >= 2 && l.every(n => Number.isInteger(n) && n > 0) && l.reduce((a, b) => a + b, 0) <= 12 ? l : null; }
 // the teams of the simulation, in order: the places that a human or an AI has
@@ -121,10 +122,11 @@ export class Net {
   #ack(s) { while (this.#sent.length && this.#sent[0].n <= s) this.#sent.shift(); }
   // ---------- lobby. What is not allowed comes back as an 'error' event {code, text, action} ----------
   listRooms() { return this.#raw({t: 'rooms'}); }
-  createRoom({name, settings, options, save} = {}) { return this.#raw({t: 'create', name, settings, options, save}); }
+  createRoom({name, settings, options, save, access, pw} = {}) { return this.#raw({t: 'create', name, settings, options, save, ...(this.proto >= 6 && {access: access || 'hidden', pw})}); } // access: 'public' everybody finds it, 'locked' with a password, 'hidden' only with an invite
+  setAccess(access, pw) { return this.proto >= 6 && this.#raw({t: 'access', access, pw}); } // host
   sendPart(i, d) { return this.#raw({t: 'part', i, d}); }
   haveSave(ok, from = 0) { return this.#raw({t: 'have', ok, from}); }
-  joinRoom(id, {watch = false} = {}) { return this.#raw({t: 'join', id, watch}); }
+  joinRoom(id, {watch = false, pw} = {}) { return this.#raw({t: 'join', id, watch, pw}); }
   leaveRoom() { return this.#raw({t: 'leave'}); }
   chat(text, to = 'all') { return this.#raw({t: 'chat', text, to}); }
   setMe(set) { return this.#raw({t: 'me', set}); } // {name, faction, side, color, start}

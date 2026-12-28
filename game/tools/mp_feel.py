@@ -15,7 +15,7 @@ PROBE="""window.I=A.input();window.TM=A.net().team;window.me=()=>S.get(S.teams[T
 try:
   with game(OUT,(1280,760)) as g:
     p=g.p; ev=g.ev; p.add_init_script(SLOW); p.goto(f'http://127.0.0.1:{g.port}/index.html#play'); p.click('[data-go=net]'); ev(HELP); p.set_default_timeout(120000)
-    p.fill('[name=address]',URL); p.fill('[name=name]','Slow'); p.fill('[name=password]','geheim'); p.click('[data-a=connect]'); p.wait_for_selector('[data-a=create]'); p.click('[data-a=create]'); p.wait_for_selector('.sl'); p.click('[data-a=layout][data-v="1v1"]'); p.wait_for_function("document.querySelectorAll('.sl').length===2")
+    p.fill('[name=name]','Slow'); p.click('[data-a=own]'); p.fill('[name=address]',URL); p.fill('[name=password]','geheim'); p.click('[data-a=connect]'); p.wait_for_selector('[data-a=create]'); p.click('[data-a=create]'); p.wait_for_selector('.sl'); p.click('[data-a=layout][data-v="1v1"]'); p.wait_for_function("document.querySelectorAll('.sl').length===2")
     if ev("A.lobby().net.room.settings.slots[1].kind")!='open': p.select_option('[data-id=kind1]','open')
     cli=subprocess.Popen(['node',root+'/tools/simtest.mjs','--script',root+'/tools/mp_client.mjs'],env={**os.environ,'SRC':SRC,'WSDIR':SRV,'URL':URL,'WHO':'guest','TICKS':'20000','VERSION':ev('A.lobby().version()'),'SUMS':OUT+'/s.json','LIMIT':'400'},stdout=subprocess.DEVNULL)
     p.wait_for_function("(b=>b&&!b.disabled)(document.querySelector('[data-a=start]'))"); p.click('[data-a=start]'); p.wait_for_function("A.net()&&S.tick>30"); ev(HELP); ev(PROBE); ev("window.LAGON=true"); g.w(2500)

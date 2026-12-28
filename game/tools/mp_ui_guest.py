@@ -11,7 +11,7 @@ try:
   with game(OUT,(1600,900)) as g:
     p=g.p; p.add_init_script("{const W=WebSocket;window.WebSocket=class extends W{constructor(u){super(u);window.lastWs=this}}}")
     p.goto(f'http://127.0.0.1:{g.port}/index.html#play'); p.click('[data-go=net]'); g.ev(HELP); p.set_default_timeout(120000)
-    p.fill('[name=address]',URL); p.fill('[name=name]','Guest'); p.fill('[name=password]','geheim'); p.click('[data-a=connect]'); p.wait_for_selector('[data-a=create]')
+    p.fill('[name=name]','Guest'); p.click('[data-a=own]'); p.fill('[name=address]',URL); p.fill('[name=password]','geheim'); p.click('[data-a=connect]'); p.wait_for_selector('[data-a=create]')
     cli=subprocess.Popen(['node',root+'/tools/simtest.mjs','--script',root+'/tools/mp_client.mjs'],env={**os.environ,'SRC':SRC,'WSDIR':SRV,'URL':URL,'WHO':'host','TICKS':str(SEC*20),'VERSION':g.ev('A.lobby().version()'),'SUMS':SUMS,'LIMIT':'500','SPEED':'1'})
     p.wait_for_selector('[data-a=join]:not(:disabled)'); p.screenshot(path=OUT+'/g1_list.png'); p.click('[data-a=join]'); p.wait_for_function("document.querySelectorAll('.sl').length===4"); p.wait_for_timeout(1200); p.click('[data-a=ready]'); p.wait_for_function("A.net()&&S.tick>40"); g.ev(HELP)
     T=g.ev('A.net().team'); ok(T==1,'own team is '+str(T)); ok(g.ev('S.ally(0,1)&&!S.ally(1,2)&&V.vis(S.get(S.teams[0].commander))===2'),'the friend is visible')

@@ -1,5 +1,25 @@
 # What changed
 
+## v0.11.0 (28 December 2026)
+**Multiplayer**
+- New multiplayer screen: "Create a game" and "Join a game". The game connects to the usual server by itself; no address and no password.
+- Games are private by default and only open with the invite link, which is copied for you. Public games are listed for everybody.
+- Clicking an invite link can open the installed game and put you straight into the room.
+
+**Menus**
+- The main menu has four buttons. Skirmish, load game, sandbox, and maps and units are now on their own "Single player" screen.
+- New loading screen with the map, its name and one progress bar. Nothing of the match shows before the map is drawn.
+
+**Units**
+- All Cavex vehicles, aircraft and ships got fitted armour plates, vents, light slits, dark beaks and wing panels.
+- New models: Argan heavy bomber, stealth bomber, advanced builder plane (now a flying crane), torpedo plane and float fighter; Cavex laser buggy, laser gunship and anti-air buggy.
+- Builders of both sides carry yellow and black work plates and warning lamps, so they are easy to tell from combat units.
+- Patrol boats, destroyers, cruisers and flagships have torpedo launchers.
+
+**Economy and computer players**
+- When metal or energy runs out, the red number shows what is needed and a label shows how much is missing per second.
+- On maps with metal everywhere, computer players send settlers out and claim new areas on land and at sea, also while under attack.
+
 ## v0.10.6 (2026-12-28)
 
 **Calmer top right corner**

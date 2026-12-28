@@ -208,15 +208,15 @@ export const DEFS = {
   adv_builder_boat: U({label: 'Engineer ship', group: 'builder', domain: 'sea', tier: 2, size: 28, cost: {m: 620, e: 9200}, buildTime: 115, hp: 3600, speed: 6.5, turn: .8, sight: 160, buildPower: 340,
     weapons: [], buildsByTier: byTier([]), note: 'Builds tier 2 to 4 on the water and on the shore, and sets up the big guns out at sea.'}), // its list: SEA_ENG below
   patrol_boat: U({label: 'Patrol boat', group: 'ship', domain: 'sea', tier: 1, cost: {m: 150, e: 1700}, buildTime: 25, hp: 1100, speed: 11, turn: 1.4, sight: 180, sonar: 160,
-    weapons: [W('mg', 10, 110, .2, 'gsa'), W('cannon', 60, 140, 1.6, 'gs'), W('depth_charge', 120, 80, 4, 'u')]}),
+    weapons: [W('mg', 10, 110, .2, 'gsa'), W('cannon', 60, 140, 1.6, 'gs'), W('depth_charge', 120, 80, 4, 'u'), W('torpedo', 150, 130, 7, 'su')], note: 'Light escort with guns, depth charges and one torpedo tube.'}),
   sonar_boat: U({label: 'Sonar boat', group: 'ship', domain: 'sea', tier: 1, size: 15, cost: {m: 130, e: 1900}, buildTime: 24, hp: 850, speed: 11.5, turn: 1.5, sight: 170, sonar: 380, reveal: 220,
     weapons: [W('depth_charge', 110, 85, 4, 'u')]}),
   aa_boat: U({label: 'Anti-air boat', group: 'ship', domain: 'sea', tier: 1, size: 13, cost: {m: 95, e: 1150}, buildTime: 18, hp: 750, speed: 12, turn: 1.7, sight: 190,
     weapons: [W('flak', 24, 170, .6, 'a', {aoe: 8})]}),
   destroyer: U({label: 'Destroyer', group: 'ship', domain: 'sea', tier: 2, cost: {m: 560, e: 7000}, buildTime: 85, hp: 5000, speed: 8, turn: .9, sight: 220, sonar: 220,
-    weapons: [W('cannon', 200, 220, 2, 'gs', {aoe: 6}), W('depth_charge', 420, 170, 3.6, 'u', {aoe: 14}), W('flak', 35, 180, .9, 'a', {aoe: 8})]}),
+    weapons: [W('cannon', 200, 220, 2, 'gs', {aoe: 6}), W('depth_charge', 420, 170, 3.6, 'u', {aoe: 14}), W('flak', 35, 180, .9, 'a', {aoe: 8}), W('torpedo', 380, 200, 7, 'su', {salvo: 2})], note: 'Hunts ships and submarines with twin torpedoes.'}),
   cruiser: U({label: 'Cruiser', group: 'ship', domain: 'sea', tier: 2, cost: {m: 1150, e: 14500}, buildTime: 140, hp: 8500, speed: 7, turn: .7, sight: 240, radar: 260, sonar: 160,
-    weapons: [W('cannon', 260, 250, 2.4, 'gs', {aoe: 8, salvo: 2}), W('flak', 50, 220, .7, 'a', {aoe: 10}), W('missile', 300, 330, 8, 'gs', {salvo: 2})]}),
+    weapons: [W('cannon', 260, 250, 2.4, 'gs', {aoe: 8, salvo: 2}), W('flak', 50, 220, .7, 'a', {aoe: 10}), W('missile', 300, 330, 8, 'gs', {salvo: 2}), W('torpedo', 450, 215, 8, 'su', {salvo: 2})], note: 'Guns, missiles and torpedoes against ships and submarines.'}),
   battleship: U({label: 'Battleship', group: 'ship', domain: 'sea', tier: 3, cost: {m: 4200, e: 57000}, buildTime: 450, hp: 34000, speed: 4.5, turn: .4, sight: 260, radar: 300, deathAoe: 80,
     weapons: [W('shell', 1500, 430, 6, 'gs', {aoe: 20, salvo: 3}), W('flak', 60, 240, .6, 'a', {aoe: 10}), W('mg', 14, 120, .12, 'gsa')]}),
 
@@ -225,7 +225,7 @@ export const DEFS = {
   carrier: U({label: 'Carrier', group: 'ship', domain: 'sea', tier: 3, size: 48, cost: {m: 3900, e: 62000}, buildTime: 430, hp: 28000, speed: 5, turn: .4, sight: 300, radar: 500, sonar: 200, deathAoe: 80, repairPower: 700,
     weapons: [W('missile', 260, 430, 1.2, 'a', {salvo: 3}), W('flak', 95, 300, .35, 'a', {aoe: 14}), W('missile', 420, 360, 6, 'gs', {salvo: 3, note: 'deck-launched strike drones'})], note: 'Flight deck: six small or three large aircraft land on it, ride along and are repaired. Radar picket and the strongest air cover at sea: long-range missiles and quick heavy flak.'}),
   flagship: U({label: 'Flagship', group: 'ship', domain: 'sea', tier: 4, size: 65, cost: {m: 24500, e: 340000}, buildTime: 3450, hp: 200000, speed: 3.6, turn: .22, sight: 300, radar: 400, sonar: 250, deathAoe: 180,
-    weapons: [W('shell', 3600, 520, 6, 'gs', {aoe: 30, salvo: 6}), W('cannon', 540, 260, 1.8, 'gs', {salvo: 4, aoe: 8}), W('missile', 220, 300, 1.2, 'a', {salvo: 3}), W('flak', 90, 260, .4, 'a', {aoe: 12}), W('depth_charge', 500, 140, 4, 'u', {aoe: 16})]}),
+    weapons: [W('shell', 3600, 520, 6, 'gs', {aoe: 30, salvo: 6}), W('cannon', 540, 260, 1.8, 'gs', {salvo: 4, aoe: 8}), W('missile', 220, 300, 1.2, 'a', {salvo: 3}), W('flak', 90, 260, .4, 'a', {aoe: 12}), W('depth_charge', 500, 140, 4, 'u', {aoe: 16}), W('torpedo', 1100, 260, 6, 'su', {salvo: 4})]}),
 
   // ===== Submarines (sub yard) =====
   builder_sub: U({label: 'Builder submarine', group: 'builder', domain: 'sub', tier: 1, size: 18, cost: {m: 200, e: 2150}, buildTime: 45, hp: 900, speed: 6.5, turn: 1.0, sight: 130, sonar: 140, buildPower: 130,

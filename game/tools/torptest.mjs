@@ -1,0 +1,5 @@
+// ships use their torpedoes: against ships and submarines, not against land. node tools/simtest.mjs --script tools/torptest.mjs
+const {S,D,W:PW,M}=T; let bad=0;
+for (const [id,foe] of [['patrol_boat','patrol_boat'],['destroyer','cruiser'],['destroyer','attack_sub'],['cruiser','cruiser'],['flagship','battleship']]) { const w=PW.loadWorld('anchor_fields',M,{}).world, s=new S.Sim(w,[{faction:'a',name:'a'},{faction:'v',name:'b'}],{seed:3,mode:'annihilation'}); let p=null; for(let x=-600;x<600&&!p;x+=40)for(let z=-600;z<600;z+=40)if(s.ground(x,z)<-9&&s.ground(x+90,z)<-9){p=[x,z];break} const sp=(t,i,x)=>(s.spawn||s.make||s.add).call(s,i,t,x,p[1]);
+ let n=0,a,b; try{a=s.spawn(0,id,p[0],p[1]);b=s.spawn(1,foe,p[0]+90,p[1]);}catch(e){console.log(e.message,Object.getOwnPropertyNames(S.Sim.prototype).filter(k=>/spawn|create|add/i.test(k)).join());break} for(let i=0;i<20*20;i++){s.step(S.STEP);for(const e of s.events)if(e.k==='shot'&&e.src===a.id&&e.type==='torpedo')n++;s.events=[]} console.log(id,'->',foe,'torpedo shots',n,'foe hp',b.hp|0,'/',b.def.hp); if(!n)bad++; }
+console.log(bad?'BAD':'TORPEDO OK');

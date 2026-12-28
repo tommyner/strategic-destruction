@@ -2,10 +2,10 @@
 import {Kit, sub, mir, mzl, G, loft, prism, side, bx, slab, bar, turn, turnZ, tubeX, tubeZ, ringZ, dome, sym} from './art_kit.js';
 import {aWheels} from './land_a.js';
 import {A as LA, V as LV} from './art_land.js';
+import {REWORK, forkV} from './art_rework.js';
 const A = {}, V = {};
 // the emitters, along +z from the origin; l = length, r = radius
 const lensA = (k, l, r, n = 3) => { k.d(turnZ([[0, -l * .12], [r * .8, -l * .12], [r * .95, l * .1], [r * .55, l * .24], [0, l * .24]], 12)); k.g(tubeZ(r * .3, l * .8, 10), 0, 0, l * .1); for (let i = 0; i < n; i++) k.l(ringZ(r * (1 - i * .1), r * .17, 18), 0, 0, l * (.4 + i * .5 / n)); mir(s => k.d(bx(r * .2, r * .3, l * .72, .03), s * r * .92, 0, l * .46)); };
-const forkV = (k, l, r) => { k.d(bx(r * 1.7, r * 1.3, l * .34, .08), 0, 0, l * .06); mir(s => k.m(side([[l * .1, -r * .5], [l * .85, -r * .28], [l, 0], [l * .8, r * .34], [l * .1, r * .6]], r * .34, .05), s * r * .78)); k.g(turnZ([[0, 0], [r * .5, l * .1], [r * .36, l * .5], [0, l * .82]], 10), 0, 0, l * .16); k.l(bx(r * 2.1, r * .3, l * .1, .04), 0, r * .55, l * .24); };
 const done = (g, size, tur, bar, muz, anim) => { g.userData = {refLen: size, muzzle: muz, muzzles: [muz], ...(tur ? {turret: tur, barrel: bar} : {}), ...(anim ? {anim} : {})}; return g; };
 const tracks = (k, x, l, h, w, top) => mir(s => { k.k(side([[-l * .5, h * .35], [-l * .38, 0], [l * .38, 0], [l * .5, h * .4], [l * .44, h], [-l * .46, h]], w, .1), s * x); k[top](slab(w * 1.12, l * .9, h * .22, .3), s * x, h * .92, 0); });
 
@@ -15,11 +15,7 @@ A.laser_buggy = () => {
   k.m(side([[-2.9, .8], [2.9, .8], [3.1, 1.15], [1.4, 1.75], [-2.8, 1.75], [-3.1, 1.3]], 2.0, .15)); k.gs(bx(1.5, .5, .1, .03), 0, 1.55, 2.05, -1.05); k.l(slab(1.7, 1.5, .4, .3), 0, 1.7, -2.0); k.end();
   const t = sub(g, 'a', 0, 1.8, -.3, q => { q.d(turn([[0, 0], [.8, 0], [.7, .3], [0, .3]], 12)); q.m(bx(1.1, .8, 1.2, .15), 0, .65, -.2); }), b = sub(t, 'a', 0, .75, .4, q => lensA(q, 2.6, .72, 2)); return done(g, 6.5, t, b, mzl(b, 0, 0, 2.6, 'laser'));
 };
-V.laser_buggy = () => {
-  const g = G(), k = new Kit(g, 'v'); k.m(loft([{z: -2.7, w: 1.5, h: .8, y: 1.15, n: 3}, {z: -.6, w: 1.9, h: 1.0, y: 1.15, n: 3}, {z: 1.6, w: 1.1, h: .7, y: 1.0, n: 3}, {z: 3.3, w: .15, h: .2, y: .85}], 16));
-  mir(s => { k.k(tubeX(.8, .55, 16), s * 1.45, .8, -1.7); k.k(tubeX(.6, .4, 16), s * 1.15, .6, 1.7); k.l(tubeX(.32, .62, 10), s * 1.45, .8, -1.7); k.l(tubeX(.22, .46, 10), s * 1.15, .6, 1.7); k.d(bar([s * .5, 1.05, -1.5], [s * 1.3, .8, -1.7], .34)); k.d(bar([s * .3, .95, 1.4], [s * 1.05, .6, 1.7], .26)); }); k.end();
-  const t = sub(g, 'v', 0, 1.65, -.6, q => { q.d(turn([[0, 0], [.7, 0], [.55, .35], [0, .35]], 12)); }), b = sub(t, 'v', 0, .65, .1, q => forkV(q, 2.9, .62)); return done(g, 6.5, t, b, mzl(b, 0, 0, 2.9, 'laser'));
-};
+V.laser_buggy = REWORK.v.laser_buggy;
 // ---------- tier 2: robot. The walker of the marksman carries a new gun and a power pack ----------
 const bot = (f, src, y, z, gun, pack, l) => () => {
   const g = src(), u = g.userData, t = u.turret, b = u.barrel; for (const c of [...b.children]) b.remove(c); sub(b, f, 0, y, z, gun); sub(t, f, 0, 0, 0, pack);
@@ -55,17 +51,13 @@ A.laser_gunship = () => {
   const g = G(), k = new Kit(g, 'a'); k.m(loft([{z: -7, w: 1.2, h: 1.2, y: .5, n: 3.4}, {z: -3, w: 3.2, h: 2.6, y: .1, n: 3.4}, {z: 2, w: 3.4, h: 2.8, y: 0, n: 3.4}, {z: 4.2, w: 2.2, h: 2.0, y: -.1, n: 3}], 20)); k.gs(bx(1.9, .8, 1.5, .25), 0, 1.35, 2.0); k.l(bx(10.5, .5, 1.6, .15), 0, .5, -.6); mir(s => k.l(side([[-7.2, .6], [-5.4, .6], [-6.6, 3.0], [-7.6, 3.0]], .25, .05), s * .6)); k.end(); sub(g, 'a', 0, -.3, 4.0, q => lensA(q, 3.9, 1.15, 3));
   return done(g, 15, null, null, mzl(g, 0, -.3, 7.9, 'laser'), fans(g, 'a', [[-5.2, .6, -.6], [5.2, .6, -.6]], 2.4));
 };
-V.laser_gunship = () => {
-  const g = G(), k = new Kit(g, 'v'); k.m(loft([{z: -7.6, w: .5, h: .6, y: .7, n: 3}, {z: -2, w: 2.2, h: 2.0, y: .2, n: 3}, {z: 2, w: 2.6, h: 2.0, y: 0, n: 3}, {z: 3.8, w: 1.4, h: 1.2, y: -.1, n: 3}], 18)); k.gs(bx(1.2, .6, 1.8, .22), 0, 1.0, 1.2);
-  mir(s => { k.m(prism([[s * .8, .1], [s * 5.4, 1.3], [s * 5.4, 1.6], [s * .8, .9]], 1.3, .08), 0, 0, -2.4); k.m(prism([[s * .8, .1], [s * 3.6, .5], [s * 3.6, .8], [s * .8, .7]], 1.0, .08), 0, 0, 1.6); }); k.end(); sub(g, 'v', 0, -.2, 3.2, q => forkV(q, 5.0, 1.05));
-  return done(g, 15, null, null, mzl(g, 0, -.2, 8.2, 'laser'), fans(g, 'v', [[-5.4, 1.5, -2.4], [5.4, 1.5, -2.4], [-3.7, .7, 1.8], [3.7, .7, 1.8]], 1.6));
-};
+V.laser_gunship = REWORK.v.laser_gunship;
 
 const E = (id, cat, tier, label, a, v) => ({id, cat, tier, label, a: {...a, build: A[id]}, v: {...v, build: V[id]}});
 export const CATALOG = [
-  E('laser_buggy', 'Vehicles', 1, 'Laser buggy', {name: 'Glint buggy', role: 'Quick four-wheeler with a two-ring lens gun. Precise, best against single targets.', stats: [1, 4, 3, 4]}, {name: 'Ember trike', role: 'Low racer with a small beam fork. Precise, best against single targets.', stats: [1, 5, 3, 5]}),
+  E('laser_buggy', 'Vehicles', 1, 'Laser buggy', {name: 'Glint buggy', role: 'Quick four-wheeler with a two-ring lens gun. Precise, best against single targets.', stats: [1, 4, 3, 4]}, {name: 'Ember raider', role: 'Low armoured buggy with ram tusks and a small beam fork. Precise, best against single targets.', stats: [1, 5, 3, 5]}),
   E('laser_bot', 'Robots', 2, 'Laser robot', {name: 'Prism walker', role: 'Lean walker with a long ring lens and a power pack on its back.', stats: [2, 2, 5, 2]}, {name: 'Tine strider', role: 'Tall horn-backed walker that carries a long beam fork.', stats: [1, 3, 5, 3]}),
   E('beam_tank', 'Vehicles', 3, 'Beam tank', {name: 'Meridian beam tank', role: 'Heavy hull around one huge four-ring lens. Burns through big targets, slow against groups.', stats: [5, 1, 4, 1]}, {name: 'Pyre beam tank', role: 'Four track pods and one giant beam fork. Burns through big targets, slow against groups.', stats: [4, 2, 4, 2]}),
   E('laser_boat', 'Ships', 2, 'Laser boat', {name: 'Beacon laser boat', role: 'Steady hull with one ring-lens turret. Also hits aircraft.', stats: [3, 3, 4, 2]}, {name: 'Flare laser catamaran', role: 'Twin-hulled runner with a beam fork. Also hits aircraft.', stats: [2, 4, 4, 4]}),
-  E('laser_gunship', 'Aircraft', 3, 'Laser gunship', {name: 'Zenith laser gunship', role: 'Two great fans and a lens for a nose. Hovers and burns one target at a time.', stats: [4, 2, 3, 3]}, {name: 'Scorch laser gunship', role: 'Four-fan wasp with a beam fork for a nose. Hovers and burns one target at a time.', stats: [3, 4, 3, 4]})
+  E('laser_gunship', 'Aircraft', 3, 'Laser gunship', {name: 'Zenith laser gunship', role: 'Two great fans and a lens for a nose. Hovers and burns one target at a time.', stats: [4, 2, 3, 3]}, {name: 'Scorch laser gunship', role: 'Armoured wasp on scythe wings with a beam fork for a nose. Hovers and burns one target at a time.', stats: [3, 4, 3, 4]})
 ];

@@ -1,5 +1,7 @@
 // Vex Collective land units, round 4: hover vehicles redesigned so that every tier has its own silhouette from the game camera.
 // Owned by the units agent. All designs are original to Strategic Destruction.
+import {facet} from './art_rework.js';
+import {Kit, side, plan, slab, bx, tubeZ} from './art_kit.js';
 import {P, G, loft, wing, fin, lathe, cyl, sph, cap, tor, barrel} from './lib.js';
 import {V3, muzzle, gc, at, merged, rod} from './land_a.js';
 import {vTurret, hoverAnim, washMat, M, GR, AU, D, ME, M2, GL, GLY, CAN} from './land_v.js';
@@ -145,7 +147,14 @@ function needles(par, key, len, list) {
 // T1 anti-air skiff: one keel, two outrigger floats and a tall yoke with two long guns in a V
 export function aa_buggy() {
   const g = G(), b = G(); wash(g, 2.0, 2.9); g.add(b); const y = .9;
-  P(b, loft([{z: -2.7, w: .5, h: .4, y: y + .3}, {z: -2.0, w: 1.1, h: .7, y: y + .3, tt: .3, n: 2.6}, {z: .4, w: 1.1, h: .7, y: y + .3, tt: .35, n: 2.6}, {z: 2.0, w: .7, h: .4, y: y + .2, tt: .3}, {z: 3.2, w: .1, h: .1, y: y + .1}]), M());
+  { // low wedge with a split nose, wing roots down to the runners, engine block and tail blades
+    const F = (z, w, t, c, m) => ({z, p: [[0, t], [w * .42, t], [w, c], [w * .6, m], [0, m]]}), k = new Kit(b, 'v');
+    k.m(facet([F(-2.6, .75, 1.35, 1.1, .85), F(-1.4, 1.1, 1.62, 1.1, .75), F(.5, 1.0, 1.6, 1.05, .75), F(1.7, .72, 1.25, 1.0, .8)])); for (const s of [-1, 1]) {
+      k.m(side([[1.2, .82], [3.3, .82], [3.55, .95], [1.7, 1.3], [1.2, 1.3]], .42, .05), s * .42, 0, 0); k.l(side([[2.7, .8], [3.62, .92], [2.9, 1.08]], .5, .03), s * .42, 0, 0); k.g(side([[1.7, .98], [2.7, .92], [2.7, .98], [1.7, 1.06]], .46, .01), s * .42, 0, 0);
+      k.d(plan([[.8, 1.3], [1.7, .5], [1.7, -1.1], [.8, -1.5]].map(([x, z]) => [s * x, z]), .2, .04), 0, .92, 0); k.l(plan([[.85, 1.35], [1.65, .62], [1.65, .4], [.85, 1.1]].map(([x, z]) => [s * x, z]), .26, .03), 0, .9, 0);
+      k.m2(side([[-1.2, 1.5], [.6, 1.5], [1.1, 1.3], [.5, 1.66], [-1.1, 1.72]], .3, .04), s * .62, 0, 0); k.me(tubeZ(.17, .8, 10), s * .42, 1.2, -3.1); k.g(tubeZ(.11, .05, 8), s * .42, 1.2, -3.14); k.l(side([[-2.0, 1.4], [-3.0, 2.3], [-3.25, 2.3], [-2.7, 1.25]], .1, .03).rotateZ(-s * .3), s * .75, 0, 0);
+    } k.d(slab(.95, 1.1, .2, .15), 0, 1.52, -2.0); for (let i = 0; i < 3; i++) k.g(bx(.6, .05, .1, .01), 0, 1.74, -2.35 + i * .28); k.d(bx(.5, .3, 1.2, .06), 0, 1.0, 1.9); k.end();
+  }
   pods(b, 'bg', y + .05, [[1.6, .5, 3.2, .55, .5]]);
   P(b, merged('V5bgw', () => both(s => [rod(V3(s * .3, y + .3, .9), V3(s * 1.5, y + .15, .9), .11, 8), rod(V3(s * .3, y + .3, -.5), V3(s * 1.5, y + .15, -.5), .11, 8)])), ME());
   P(b, merged('V5bgk', () => [at(loft([{z: -1.6, w: .6, h: .08, n: 4}, {z: 1.4, w: .4, h: .08, n: 4}], 12), 0, y - .08), at(cyl(.16, .16, .06, 12), 0, y + .3, -2.72, Math.PI / 2)]), GL());

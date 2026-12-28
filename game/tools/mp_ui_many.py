@@ -9,7 +9,7 @@ try:
   with game(OUT,(1600,900)) as g:
     p=g.p; act=lambda a,v=None: p.click(f'[data-a={a}]'+(f'[data-v="{v}"]' if v else '')); tick=lambda n: p.wait_for_function(f'A.net()&&S.tick>{n}')
     p.goto(f'http://127.0.0.1:{g.port}/index.html#play'); p.click('[data-go=net]'); g.ev(HELP); p.set_default_timeout(150000)
-    p.fill('[name=address]','ws://127.0.0.1:27516'); p.fill('[name=name]','Solo'); act('connect'); p.wait_for_selector('[data-a=create]'); act('create'); p.wait_for_selector('.sl'); p.select_option('[data-id=ffa]','8'); p.wait_for_function("document.querySelectorAll('.sl').length===8")
+    p.fill('[name=name]','Solo'); p.click('[data-a=own]'); p.fill('[name=address]','ws://127.0.0.1:27516'); act('connect'); p.wait_for_selector('[data-a=create]'); act('create'); p.wait_for_selector('.sl'); p.select_option('[data-id=ffa]','8'); p.wait_for_function("document.querySelectorAll('.sl').length===8")
     p.click('[data-a=take][data-i="7"]'); p.wait_for_function("A.lobby().net.slot===7")
     for i in range(7): p.select_option(f'[data-id=kind{i}]','hard'); p.wait_for_function(f"A.lobby().net.room.settings.slots[{i}].kind==='ai'")
     act('start'); tick(60); g.ev(HELP); ok(g.ev('A.net().team')==7,'own team is 7'); ok(g.ev('new Set(S.teams.map(t=>t.home.x+","+t.home.z)).size')==8,'eight different start places'); ok(g.ev("new Set([...document.querySelectorAll('.nt-pl i')].map(i=>i.style.background)).size")==8,'eight different colours')

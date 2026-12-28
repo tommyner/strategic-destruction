@@ -1,13 +1,19 @@
 // Everything a client sends goes through these checks. They return a clean copy or null / throw a Refusal with a text for the player.
 import os from 'node:os';
 // WIRE: the greeting, the same since the first release, so old and new games get in. PROTOCOL: what this server can do; 2 = saved matches, 3 = invite links, 4 = turns of one step
-export const WIRE = 1, PROTOCOL = 5, SAVE_MAX = 12e6, SAVE_CHUNK = 60000, MAX_SLOTS = 12, LEVELS = ['beginner', 'easy', 'normal', 'hard', 'expert', 'brutal'], SIZES = ['standard', 'large', 'huge'], MODES = ['commander', 'annihilation'];
+// 6 = open server: everybody with the game gets in without a password; public, locked and hidden games
+export const WIRE = 1, PROTOCOL = 6, ACCESS = ['public', 'locked', 'hidden'], SAVE_MAX = 12e6, SAVE_CHUNK = 60000, MAX_SLOTS = 12, LEVELS = ['beginner', 'easy', 'normal', 'hard', 'expert', 'brutal'], SIZES = ['standard', 'large', 'huge'], MODES = ['commander', 'annihilation'];
 export class Refusal extends Error { constructor(code, text, more) { super(text); this.code = code; this.more = more; } }
 export const int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
 const obj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 export const isObj = obj;
 // one line of plain text: no control characters, no invisible or direction-changing ones
 export const text = (v, max) => typeof v !== 'string' ? '' : [...v.slice(0, max * 4).normalize('NFC').replace(/[\p{Cc}\p{Cf}\p{Co}\p{Cs}\u2028\u2029]/gu, ' ').replace(/\s+/g, ' ').trim()].slice(0, max).join('').trim();
+// words that nobody should have to read in a public list. Looks through 1 for i, 3 for e and so on. More of them: BAD_WORDS in .env
+const LEET = {0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', '@': 'a', $: 's', '!': 'i'}, STEMS = ['nigg', 'faggot', 'kike', 'tranny', 'hitler', 'siegheil', 'whitepower', 'rapist', 'childporn', 'jævlaneger', 'heilh'], WORDS = ['fag', 'nazi', 'cunt', 'rape', 'spic', 'chink', 'neger', 'hore', 'fitte', 'coon', 'paki']; let extra = [];
+export const setWords = l => { extra = l.map(w => w.trim().toLowerCase()).filter(w => w.length > 2); };
+export const rude = s => { const q = [...String(s).toLowerCase()].map(c => LEET[c] || c).join(''), flat = q.replace(/[^\p{L}]/gu, '').replace(/(.)\1{2,}/gu, '$1$1'), l = q.split(/[^\p{L}]+/u); return [...STEMS, ...extra].some(w => flat.includes(w)) || WORDS.some(w => l.includes(w)); };
+export const mild = s => s.split(' ').map(w => rude(w) ? '*'.repeat([...w].length) : w).join(' ');
 export const cleanVersion = v => typeof v === 'string' && /^[\w.+-]{1,40}$/.test(v) ? v : '';
 
 export const defaults = () => ({v: 1, map: 'greenvale', mapSize: 'standard', seed: 0, mode: 'commander', friendlyFire: true, unitCap: 150, reveal: false, slots: [0, 1].map(emptySlot)});

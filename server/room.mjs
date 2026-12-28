@@ -1,7 +1,7 @@
 // One room: the lobby, then the match. The server never runs the simulation. It puts the commands in order, hands them out as numbered turns
 // (50 ms of match time each, 100 ms when a game in the room is too old for that), keeps all of them so that anybody can catch up, and compares the hashes that the computers report.
-import {randomInt, randomBytes, createHash} from 'node:crypto';
-import {SAVE_CHUNK, MAX_SLOTS, Refusal, Bucket, int, text, defaults, emptySlot, defaultOptions, patchSettings, patchOptions, cleanMe, cleanSlot, cleanCommand} from './rules.mjs';
+import {randomInt, randomBytes, createHash, timingSafeEqual} from 'node:crypto';
+import {ACCESS, rude, mild, SAVE_CHUNK, MAX_SLOTS, Refusal, Bucket, int, text, defaults, emptySlot, defaultOptions, patchSettings, patchOptions, cleanMe, cleanSlot, cleanCommand} from './rules.mjs';
 export const STEP_MS = 50;
 const COUNT = 3, LOAD_LIMIT = 180e3, LOBBY_GRACE = 20e3, EMPTY_LOBBY = 30e3, EMPTY_MATCH = 1200e3, PIC_AFTER = 1200, PIC_WAIT = 30e3, PIC_MAX = 260, MAX_CLIENTS = 24, HIST_MAX = 128e6, CHUNK = 128e3, HIGH_WATER = 1e6, PER_TURN = 200, WINDOW = 6, QUEUE_MAX = 3000;
 const need = (ok, code, msg) => { if (!ok) throw new Refusal(code, msg); };
@@ -9,12 +9,15 @@ const need = (ok, code, msg) => { if (!ok) throw new Refusal(code, msg); };
 export class Room {
   constructor(hub, id, host, name, saved = null) {
     this.hub = hub; this.id = id; this.name = name; this.version = host.version; this.host = host.id; this.clients = new Map(); this.banned = new Set(); this.settings = defaults(); this.options = defaultOptions();
-    this.phase = 'lobby'; this.match = null; this.log = []; this.chatN = 0; this.emptyAt = 0; this.timer = null; this.counter = null; this.dirty = false; this.save = null;
+    this.phase = 'lobby'; this.match = null; this.log = []; this.chatN = 0; this.emptyAt = 0; this.timer = null; this.counter = null; this.dirty = false; this.save = null; this.access = 'public'; this.lock = null; this.owner = '';
     if (saved) { // a room for a saved match: the places are its teams. A seat of a person waits for them (was: their name), the computer keeps its own and those of players who are already out
       const {save, settings} = saved; this.settings = settings; this.save = {info: save, parts: [], asked: 0, total: Math.ceil(save.size / SAVE_CHUNK), data: null, out: 0}; settings.save = save;
       settings.slots = save.teams.map((t, i) => { const ai = t.ai || !t.alive; return {kind: ai ? 'ai' : 'open', name: ai ? t.name || `Computer ${i + 1}` : '', faction: t.faction, side: t.side, color: t.color, start: t.start, was: t.name, ...(ai && {difficulty: t.ai || 'normal'})}; });
     }
   }
+  // who gets in: public = everybody sees it and may come, locked = everybody sees it, a password opens it, hidden = only with an invite
+  setAccess(a, pw) { need(ACCESS.includes(a), 'bad', 'That is not possible'); if (a === 'locked') { if (pw !== undefined || !this.lock) { const p = typeof pw === 'string' ? pw.trim() : ''; need(p.length >= 1 && p.length <= 60, 'bad', 'Choose a password for the game'); this.lock = createHash('sha256').update(this.id + p).digest(); } } else this.lock = null; this.access = a; }
+  opens(pw) { return typeof pw === 'string' && pw.length <= 200 && !!this.lock && timingSafeEqual(createHash('sha256').update(this.id + pw.trim()).digest(), this.lock); }
   // ---------- talking ----------
   all(m) { const s = JSON.stringify(m); for (const c of this.clients.values()) c.raw(s); }
   say(line) { const m = {t: 'chat', n: ++this.chatN, at: Date.now(), ...line}; if (m.to !== 'side') { this.log.push(m); if (this.log.length > 50) this.log.shift(); } return m; }
@@ -22,13 +25,13 @@ export class Room {
   changed() { this.hub.listChanged(); if (this.dirty) return; this.dirty = true; setImmediate(() => { this.dirty = false; if (this.clients.size) this.all({t: 'room', room: this.view()}); }); }
   slotOf(id) { return this.settings.slots.findIndex(s => s.kind === 'human' && s.client === id); }
   view() {
-    return {id: this.id, name: this.name, version: this.version, phase: this.phase, host: this.host, settings: this.settings, options: this.options,
+    return {id: this.id, name: this.name, version: this.version, phase: this.phase, host: this.host, access: this.access, settings: this.settings, options: this.options,
       late: this.lateSeats(), clients: [...this.clients.values()].map(c => { const s = this.slotOf(c.id); return {id: c.id, name: c.name, online: !!c.ws, ready: c.ready, slot: s < 0 ? null : s, spectator: s < 0, loaded: c.loaded, progress: c.pct, ...(this.save && {saved: c.hasSave ? 100 : Math.floor(99 * c.saveAt / this.save.total)})}; }), ...(this.save && {save: this.save.data ? 100 : Math.floor(99 * this.save.parts.length / this.save.total)})};
   }
-  brief() { const S = this.settings.slots, n = k => S.filter(s => s.kind === k).length; return {id: this.id, name: this.name, version: this.version, phase: this.phase, host: this.clients.get(this.host)?.name || '', map: this.settings.map, mapSize: this.settings.mapSize, mode: this.settings.mode, humans: n('human'), ai: n('ai'), open: n('open'), spectators: [...this.clients.keys()].filter(id => this.slotOf(id) < 0).length, watch: this.options.spectators, saved: !!this.save, late: this.lateSeats().filter(q => q.can === 'claim').length}; }
+  brief() { const S = this.settings.slots, n = k => S.filter(s => s.kind === k).length; return {id: this.id, name: this.name, version: this.version, phase: this.phase, host: this.clients.get(this.host)?.name || '', map: this.settings.map, mapSize: this.settings.mapSize, mode: this.settings.mode, humans: n('human'), ai: n('ai'), open: n('open'), spectators: [...this.clients.keys()].filter(id => this.slotOf(id) < 0).length, watch: this.options.spectators, access: this.access, unitCap: this.settings.unitCap, sides: S.length === new Set(S.map(s => s.side)).size && S.length > 2 ? 'ffa' : [...S.reduce((m, s) => m.set(s.side, (m.get(s.side) || 0) + 1), new Map()).values()].join('v'), saved: !!this.save, late: this.lateSeats().filter(q => q.can === 'claim').length}; }
   // ---------- coming and going ----------
   join(c, watch) {
-    need(!this.banned.has(c.key), 'banned', 'The host removed you from this room'); need(c.version === this.version, 'version', `This room plays version ${this.version || '?'}, you have ${c.version || '?'}`); need(this.match?.ticks !== 1 || c.proto >= 4, 'version', 'Update the game to watch this match'); need(this.clients.size < MAX_CLIENTS, 'full', 'This room is full'); need(!this.match || this.match.full, 'history', 'This match is too long to join now');
+    need(!this.banned.has(c.key) && !(this.hub.cfg.open && this.banned.has(c.ip)), 'banned', 'The host removed you from this room'); need(c.version === this.version, 'version', `This room plays version ${this.version || '?'}, you have ${c.version || '?'}`); need(this.match?.ticks !== 1 || c.proto >= 4, 'version', 'Update the game to watch this match'); need(this.clients.size < MAX_CLIENTS, 'full', 'This room is full'); need(!this.match || this.match.full, 'history', 'This match is too long to join now');
     if (this.match && (c.proto || 1) >= 5 && this.joinLate(c, watch)) return;
     const open = this.phase === 'lobby' && !watch ? this.save ? this.oldSeat(c.wish) : this.settings.slots.findIndex(s => s.kind === 'open') : -1; need(open >= 0 || this.save || this.options.spectators || !this.clients.size, 'full', 'There is no free place in this room');
     const names = new Set([...this.clients.values()].map(q => q.name)), base = c.wish; c.name = base; for (let i = 2; names.has(c.name); i++) c.name = `${base} ${i}`;
@@ -96,7 +99,7 @@ export class Room {
   action(c, m) {
     const S = this.settings.slots;
     switch (m.t) {
-      case 'chat': { const s = text(m.text, 300); if (!s) return; need(c.chatB.take(), 'rate', 'Slow down a little'); const side = m.to === 'side' ? S[this.slotOf(c.id)]?.side : undefined, line = this.say({from: c.id, name: c.name, text: s, to: side === undefined ? 'all' : 'side'}); if (side === undefined) this.all(line); else for (const q of this.clients.values()) if (S[this.slotOf(q.id)]?.side === side) q.send(line); return; }
+      case 'chat': { let s = text(m.text, 300); if (this.hub.cfg.open) s = mild(s); if (!s) return; need(c.chatB.take(), 'rate', 'Slow down a little'); const side = m.to === 'side' ? S[this.slotOf(c.id)]?.side : undefined, line = this.say({from: c.id, name: c.name, text: s, to: side === undefined ? 'all' : 'side'}); if (side === undefined) this.all(line); else for (const q of this.clients.values()) if (S[this.slotOf(q.id)]?.side === side) q.send(line); return; }
       case 'part': this.takeSave(c, m); return;
       case 'have': { // the save of this room is on this computer, or not: then it comes from here, from part `from` on
         const V = this.save; if (!V) return; if (m.ok === true) { c.hasSave = true; c.saveOn = false; this.changed(); return; } need(int(m.from, 0, V.total), 'bad', 'No such part'); need(V.out < V.info.size * MAX_CLIENTS * 2, 'rate', 'This save was sent too often'); c.hasSave = false; c.saveAt = m.from; c.saveOn = true; this.pumpSave(c); this.changed(); return;
@@ -106,6 +109,7 @@ export class Room {
     switch (m.t) {
       case 'set': this.hostOnly(c); this.inLobby(); patchSettings(this.settings, m.set); this.unready(); break;
       case 'options': this.hostOnly(c); this.inLobby(); patchOptions(this.options, m.set); break;
+      case 'access': this.hostOnly(c); need(c.accB?.take() ?? true, 'rate', 'One moment'); this.setAccess(m.access, m.pw); break;
       case 'layout': { // sides: how many players each side has, [1, 3] = 1v3. Players keep their order, whoever finds no place watches
         this.hostOnly(c); this.inLobby(); const L = m.sides; need(Array.isArray(L) && L.length >= 2 && L.length <= MAX_SLOTS && L.every(n => int(n, 1, MAX_SLOTS - 1)) && L.reduce((a, b) => a + b, 0) <= MAX_SLOTS, 'bad', 'Between 2 and 12 players on at least two sides');
         const old = S.filter(s => s.kind === 'human').concat(S.filter(s => s.kind === 'ai')), N = L.reduce((a, b) => a + b, 0), out = []; L.forEach((n, side) => { for (let k = 0; k < n; k++) { const q = old.shift(), e = {...emptySlot(side), color: out.length}; out.push(q ? {...q, side, start: null} : e); } });
@@ -124,12 +128,12 @@ export class Room {
         if (m.slot === null) { if (from >= 0) this.free(from); } else { need(int(m.slot, 0, S.length - 1), 'bad', 'No such place'); if (m.slot === from) return; const o = S[m.slot].kind === 'human' ? this.clients.get(S[m.slot].client) : null; if (from >= 0) this.free(from); if (o) this.free(m.slot); this.seat(p, m.slot); if (o && from >= 0) this.seat(o, from); }
         this.unready(); break;
       }
-      case 'kick': { this.hostOnly(c); const p = this.clients.get(m.id); need(p && p !== c, 'bad', 'That player is not here'); this.banned.add(p.key); this.leave(p, 'kicked'); return; }
+      case 'kick': { this.hostOnly(c); const p = this.clients.get(m.id); need(p && p !== c, 'bad', 'That player is not here'); this.banned.add(p.key); if (p.ip !== c.ip) this.banned.add(p.ip); this.leave(p, 'kicked'); return; }
       case 'host': { this.hostOnly(c); const p = this.clients.get(m.id); need(p, 'bad', 'That player is not here'); this.host = p.id; this.note(`${p.name} is the host now`); break; }
       case 'take': this.inLobby(); need(int(m.i, 0, S.length - 1) && S[m.i].kind === 'open', 'taken', 'That place is not free'); this.seat(c, m.i); c.ready = false; break;
       case 'watch': { this.inLobby(); need(this.options.spectators, 'full', 'The host allows no spectators'); const i = this.slotOf(c.id); if (i >= 0) this.free(i); c.ready = false; break; }
       case 'me': {
-        this.inLobby(); const {name, ...rest} = m.set && typeof m.set === 'object' ? m.set : {}, i = this.slotOf(c.id), s = S[i]; if (name !== undefined) { const n = text(name, 24); need(n, 'bad', 'That name does not work'); need(![...this.clients.values()].some(q => q !== c && q.name === n), 'taken', 'Someone else has that name'); c.name = c.wish = n; if (s) s.name = n; }
+        this.inLobby(); const {name, ...rest} = m.set && typeof m.set === 'object' ? m.set : {}, i = this.slotOf(c.id), s = S[i]; if (name !== undefined) { const n = text(name, 24); need(n && !(this.hub.cfg.open && rude(n)), 'bad', 'That name does not work'); need(![...this.clients.values()].some(q => q !== c && q.name === n), 'taken', 'Someone else has that name'); c.name = c.wish = n; if (s) s.name = n; }
         if (!Object.keys(rest).length) break; need(!this.save, 'fixed', 'Map, rules and teams belong to the saved match'); need(s, 'bad', 'You are watching, take a place first'); const q = cleanMe(rest), others = S.filter(o => o !== s && (o.kind === 'human' || o.kind === 'ai')); need(!('color' in q) || !others.some(o => o.color === q.color), 'taken', 'That colour is taken'); need(q.start == null || !others.some(o => o.start === q.start), 'taken', 'That start place is taken'); Object.assign(s, q); break;
       }
       case 'ready': this.inLobby(); need(this.slotOf(c.id) >= 0, 'bad', 'You are watching'); c.ready = m.on === true; break;
@@ -183,7 +187,7 @@ export class Room {
     const M = this.match, out = M.sys.splice(0), left = [], used = new Map(); let size = 0;
     for (const q of M.queue) { const n = used.get(q.p) || 0; if (n >= PER_TURN || size > 256e3) { used.set(q.p, PER_TURN); left.push(q); continue; } used.set(q.p, n + 1); q.p.queued--; size += q.s.length; out.push(`[${q.p.team},${q.s}]`); }
     M.queue = left; const every = Math.round(this.hub.cfg.autoSave * 1000 / STEP_MS / M.ticks); if (every && M.turn > M.base && M.turn % every === 0) this.addSave('', true); if (M.turn * M.ticks % 2 === 0) out.push(...M.saves.splice(0)); // a save has an even tick; last in its turn: the picture is taken after all orders of the turn, at the same tick on every computer
-    if (out.length) { const s = `[${out.join()}]`; M.hist.set(M.turn, s); M.bytes += s.length; if (M.bytes > HIST_MAX && M.full) { M.full = false; this.note('This match is very long: a player who loses the connection for long cannot come back any more'); } if (!M.full) M.hist.delete(M.turn - M.keep); }
+    if (out.length) { const s = `[${out.join()}]`; M.hist.set(M.turn, s); M.bytes += s.length; if (M.bytes > (this.hub.cfg.histMax || HIST_MAX) && M.full) { M.full = false; this.note('This match is very long: a player who loses the connection for long cannot come back any more'); } if (!M.full) M.hist.delete(M.turn - M.keep); }
     M.turn++; for (const c of this.clients.values()) this.pump(c);
   }
   addSave(name, auto) { const id = 'n' + randomBytes(9).toString('hex'); this.match.saves.push(`[-1,${JSON.stringify({k: 'save', id, name, auto})}]`); return id; }

@@ -151,7 +151,7 @@ export const AC = {main: 0x4f7fc4, light: 0xd8dee6, dark: 0x2c3340, metal: 0x8d9
 const M = () => toon(AC.main), L = () => toon(AC.light), D = () => toon(AC.dark), ME = () => toon(AC.metal);
 const GLA = () => glow(AC.glow), GS = () => glass(0x9fd8ff);
 const BB = () => toon(AC.bomb), BY = () => toon(AC.band), RED = () => toon(0xd9544a);
-const aBomb = (par, x, y, z, s) => bomb(par, x, y, z, s, BB(), BY(), BB());
+export const aBomb = (par, x, y, z, s) => bomb(par, x, y, z, s, BB(), BY(), BB());
 const aMis = (par, x, y, z, len, r) => missile(par, x, y, z, len, r, L(), D(), M());
 
 // twin-engine air-superiority fighter

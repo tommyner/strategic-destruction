@@ -12,7 +12,7 @@ try:
   with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
     g=b.new_page(viewport={'width':1100,'height':660});g.on('console',lambda m:m.type=='error' and '404' not in m.text and errs.append(m.text));g.on('pageerror',lambda e:errs.append('PAGE '+str(e)))
-    g.goto(f'http://127.0.0.1:{port}/index.html#play');g.click('[data-go=setup]',timeout=60000);g.click('.pl-start');g.wait_for_function("document.body.classList.contains('play-full')",timeout=90000);g.wait_for_timeout(2500)
+    g.goto(f'http://127.0.0.1:{port}/index.html#play');(g.click('[data-go=solo]',timeout=60000),g.click('[data-go=setup]'));g.click('.pl-start');g.wait_for_function("document.body.classList.contains('play-full')",timeout=90000);g.wait_for_timeout(2500)
     g.evaluate("""()=>{const a=preview.tab('play').api;window.A=a;window.S=a.sim();window.V=a.view();
       window.px=(x,z)=>{const v=V.camera.position.clone().set(x,Math.max(0,S.ground(x,z)),z).project(V.camera),c=V.renderer.domElement.getBoundingClientRect();return [c.left+(v.x*.5+.5)*c.width,c.top+(-v.y*.5+.5)*c.height]};
       window.mine=t=>S.list.filter(e=>e.alive&&e.team===0&&e.type===t);window.rich=()=>{for(const e of S.list)if(e.def.commander&&e.team===0)e.def={...e.def,storage:{m:9e5,e:9e6}};S.teams[0].m=5e5;S.teams[0].e=5e6}}""")

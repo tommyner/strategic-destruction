@@ -491,4 +491,5 @@ Section Uninstall
   Delete "$SMPROGRAMS\Strategic Destruction.lnk"
   Delete "$DESKTOP\Strategic Destruction.lnk"
   DeleteRegKey HKCU "${UN}"
+  DeleteRegKey HKCU "Software\Classes\strategicdestruction"
 SectionEnd

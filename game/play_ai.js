@@ -278,6 +278,7 @@ export class AI {
     if (!cmd && !c.dark && t > 210 && c.armyV < c.armyWant && c.cap < T.mIn * (c.threat ? .75 : .5) && c.units.filter(u => u.def.builder && u.orders[0]?.type === 'guard').length < c.units.filter(u => u.def.builder).length * (c.threat ? .6 : .4)) { const f = facs.filter(x => x.prod && !x.upgrade && dist(x, b) < 420 && s.get(x.prod)?.def.armed).sort((x, y) => y.def.tier - x.def.tier || dist(x, b) - dist(y, b) || x.id - y.id).find(x => this.canReach(b, x, x.def)); if (f) { s.order([b.id], {type: 'guard', target: f.id}); c.cap += b.def.buildPower * .047; return; } }
     // plants that climb a tier in place: a pair of hands makes it quick
     if (tier >= 2 && !cmd && !c.threat && this.assistUp(b, c)) return;
+    if (this.settle(b, c)) return;
     // better extractors on the same nodes
     if (tier >= 2 && T.mIn > 8 && !c.dark && rnd() < .85) {
       for (const id of ['apex_extractor', 'apex_sea_extractor', 'adv_metal_extractor', 'adv_sea_extractor']) {
@@ -341,6 +342,29 @@ export class AI {
     for (const q of [0, 85, -85, 165, -165]) for (const f of [38, 118]) { const p = {x: h.x + this.fwd[0] * f + this.fwd[1] * q, z: h.z + this.fwd[1] * f - this.fwd[0] * q}; if (!this.sim.inBounds(p.x, p.z, 40) || this.sim.ground(p.x, p.z) < .5) continue; let n = 200; for (const o of c.blds) if (o.def.factory) n = Math.min(n, dist(o, p)); const v = Math.min(n, 95) - Math.abs(q) * .25 - f * .2; if (v > bs) { bs = v; best = p; } }
     return best || this.front(25);
   }
+  // all-metal maps: the ground and the sea floor belong to whoever takes them. Settlers leave the base for good and fill one claim after the other,
+  // outwards from home, also while the base is under fire. A claim: six extractors, the power for them, sight and guns
+  settle(b, c) {
+    const s = this.sim, t = s.t, T = c.T, boat = !!b.def.sea, D = this.D; if (s.w.metalKind !== 'everywhere' || t < Math.min(480, Math.max(200, D.expand)) || b.def.commander || D.pace < .6) return false;
+    const crew = c.units.filter(u => u.def.builder && !u.def.commander && !!u.def.sea === boat).sort((p, q) => p.id - q.id), i = crew.indexOf(b); if (crew.length < 2 || (boat ? i < 1 : i % 3 !== 1)) return false;
+    const L = this.claims ??= [], S = this.settlers ??= new Map(), mine = q => c.blds.filter(e => e.def.extractor && dist(e, q) < 105).length + c.plans.filter(e => e.def?.extractor && dist(e, q) < 105).length, hot = q => this.known().some(e => e.def.armed && !e.def.air && dist(e, q) < 230);
+    let q = L.find(o => o.n === S.get(b.id)); if (q && (q.full || mine(q) >= 6 || hot(q))) { if (!hot(q)) q.full = t; q = null; }
+    for (const o of L) if (o.full && t - o.full > 200 && mine(o) < 5) o.full = 0; // lost ground is taken again
+    if (!q) {
+      const free = L.filter(o => !o.full && o.wet === boat && !hot(o) && [...S].filter(([k, n]) => n === o.n && k !== b.id && s.get(k)?.alive).length < 2 && this.canReach(b, o, {size: 8})).sort((x, y) => dist(x, b) - dist(y, b))[0]; q = free;
+      if (!q && L.filter(o => !o.full).length < 10 && L.length < 60 && t - (this.claimT || 0) > 6) {
+        this.claimT = t; let bv = 1e9, best = null; for (const a of [this.home, ...L]) for (let k = 0; k < 8; k++) { const R = a === this.home ? 340 : 290, w = k * Math.PI / 4 + (a.n || 0) * .3, p = {x: Math.round(a.x + Math.sin(w) * R), z: Math.round(a.z + Math.cos(w) * R)}, h = dist(p, this.home), g = s.ground(p.x, p.z);
+          if (!s.inBounds(p.x, p.z, 80) || (boat ? g > -6 : g < .5) || h > dist(p, this.enemyHome) * .95 || L.some(o => dist(o, p) < 260) || hot(p)) continue; const v = h + dist(p, b) * .5 + (dist(p, this.enemyHome) < this.far * .5 ? 200 : 0); if (v < bv && this.canReach(b, p, {size: 8})) { bv = v; best = p; } }
+        if (best) { q = {...best, n: (this.claimN = (this.claimN || 0) + 1), wet: boat, full: 0}; L.push(q); if (!boat && this.sites.length < 8 && dist(q, this.home) > 300) this.sites.push({x: q.x, z: q.z}); }
+      }
+      if (!q) { S.delete(b.id); return false; } S.set(b.id, q.n);
+    }
+    const n = mine(q), have = (f, R = 140) => c.blds.filter(e => dist(e, q) < R && f(e.def)).length + c.plans.filter(e => e.def && dist(e, q) < R && f(e.def)).length, gun = {x: q.x + this.fwd[0] * 60, z: q.z + this.fwd[1] * 60};
+    this.noSpot.delete((boat ? 'sea_extractor|s' : 'metal_extractor|l')); // no room at home says nothing about this place
+    if (T.eIn < T.eOut * 1.05 + 30 && T.e < T.eMax * .5 && have(d => d.income?.e > 0) < 6 && this.tryBuild(b, boat ? 'tidal_generator' : 'solar_tracker', q, 120)) return true;
+    if (n >= 3 && t > 420 && (boat ? this.legal.has('torpedo_launcher') && have(d => d.armed) < 1 && this.tryBuild(b, 'torpedo_launcher', gun, 90) : this.outpost(b, c, q))) return true;
+    if (this.tryBuild(b, 'metal_extractor', q, 95)) return true; q.full = t; S.delete(b.id); return false;
+  }
   // a further base: where a group of deposits is already held (or simply free ground on all-metal maps), well away from the enemy
   found(b, c) {
     const s = this.sim, t = s.t; if (t < this.D.expand || this.sites.length >= 4 || b.def.commander || b.def.sea || c.threat || t - (this.foundT || 0) < 40) return false; this.foundT = t;
@@ -351,7 +375,7 @@ export class AI {
   }
   // what a further base needs first: sight, guns, cover against aircraft; factories follow by factorySlot()
   outpost(b, c, i) {
-    const p = this.sites[i], n = f => c.blds.filter(e => dist(e, p) < 150 && f(e.def)).length + c.units.reduce((a, u) => a + u.orders.filter(o => o.type === 'build' && !o.eid && dist(o, p) < 150 && f(getDef(o.id, this.f))).length, 0), gun = {x: p.x + this.fwd[0] * 70, z: p.z + this.fwd[1] * 70};
+    const p = typeof i === 'object' ? i : this.sites[i], n = f => c.blds.filter(e => dist(e, p) < 150 && f(e.def)).length + c.units.reduce((a, u) => a + u.orders.filter(o => o.type === 'build' && !o.eid && dist(o, p) < 150 && f(getDef(o.id, this.f))).length, 0), gun = {x: p.x + this.fwd[0] * 70, z: p.z + this.fwd[1] * 70};
     if (n(d => d.radar > 0) < 1 && this.tryBuild(b, 'radar_tower', p, 110)) return true;
     if (n(d => d.armed && d.weapons.some(w => w.ground)) < 2 + c.T.tech && this.tryBuild(b, c.T.tech > 1 && this.legal.has('laser_turret') ? pick(['laser_turret', 'heavy_cannon_turret']) : pick(['cannon_turret', 'mg_turret']), gun, 120)) return true;
     return n(d => d.armed && d.weapons.some(w => w.air)) < 1 + (this.airSeen > .5 ? 1 : 0) && this.tryBuild(b, 'aa_turret', p, 110);
@@ -573,6 +597,7 @@ export class AI {
       // engineers are the only ones who build tier 2-4 structures: get them first
       const landers = this.cut && !f.def.produces.includes('fighter') ? units.filter(u => u.def.armed && !u.def.air && !u.def.commander && this.reach[u.def.domain]).length : 99; // cut off: the first landing group comes before more engineers
       const seaFac = /sub_yard|naval/.test(f.type);
+      if (this.plate && this.water && !this.landMap && D.pace >= .9) this.boats = Math.max(this.boats, Math.min(16, 3 + Math.floor(s.t * D.pace / 90))); // settlers for the open sea
       const boats = builders.filter(b => b.def.sea).length + facs.reduce((a, q) => a + (s.get(q.prod)?.def.builder && s.get(q.prod).def.sea ? 1 : 0) + q.queue.filter(k => { const d = getDef(k, f0); return d.builder && d.sea; }).length, 0);
       if (seaFac && boats >= (D.pace < .9 ? Math.min(D.pace < .6 ? 2 : 3, this.boats) : this.boats)) bl.length = 0; // no work for more engineer ships
       else if (seaFac && bl.length && boats < Math.min(this.boats, (this.landMap ? 1 : 2) + s.t * D.pace / 100) && !(c.threat && boats > 1)) { f.queue.unshift(bl[boats && bl[0].tier > 1 && adv < 2 ? 0 : bl.length - 1].id); continue; } // nobody else takes the deposits under water

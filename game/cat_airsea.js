@@ -5,8 +5,9 @@ import * as AV0 from './air_v.js';
 import * as SA0 from './sea_a.js';
 import * as SV0 from './sea_v.js';
 import {A as NA, V as VN} from './art_airsea.js';
+import {REWORK} from './art_rework.js';
 import {wrap} from './land5_tags.js';
-const AA = {...AA0, ...NA}, SA = {...SA0, ...NA}, AV = {...AV0, ...VN}, SV = {...SV0, ...VN}; // the newest design wins
+const AA = {...AA0, ...NA, ...REWORK.a}, SA = {...SA0, ...NA}, AV = {...AV0, ...VN}, SV = {...SV0, ...VN}; // the newest design wins
 const e = (id, cat, tier, label, a, v) => ({id, cat, tier, label, a: wrap(id, a, 'a'), v: wrap(id, v, 'v')});
 export const CATALOG = [
   // ---- aircraft ----
@@ -26,7 +27,7 @@ export const CATALOG = [
     {name: 'Gauntlet strike jet', role: 'Broad two-seat striker with a V tail; two bombs and six missiles.', stats: [4, 3, 4, 3], size: '16 m long', build: AA.strike_fighter},
     {name: 'Razorwing striker', role: 'Forward-swept wings and vectoring nozzles; agile bomb runs.', stats: [2, 5, 3, 5], size: '16 m long', build: AV.strike_fighter}),
   e('heavy_bomber', 'Aircraft', 3, 'Heavy bomber',
-    {name: 'Citadel heavy bomber', role: 'Twin-boom giant: four engines, eight bombs in the bay, two huge wing bombs, three gun turrets.', stats: [5, 2, 4, 1], size: '30 m long, 37 m span', build: AA.heavy_bomber},
+    {name: 'Citadel heavy bomber', role: 'Broad swept-wing giant: engine blocks in the wing roots, eight bombs in the bay, two huge wing bombs, three gun turrets.', stats: [5, 2, 4, 1], size: '33 m long, 36 m span', build: AA.heavy_bomber},
     {name: 'Nightshade flying wing', role: 'Stealth flying wing, hard to see on radar; two bays of heavy bombs.', stats: [3, 4, 3, 2], size: '14 m long, 30 m span', build: AV.heavy_bomber}),
   // ---- gunships ----
   e('light_gunship', 'Gunships', 1, 'Light gunship',

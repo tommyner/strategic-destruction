@@ -2,18 +2,20 @@
 // stats: [armour, speed, range, agility] 0-5.
 import * as SA from './sea2_a.js';
 import * as SV from './sea2_v.js';
-import * as AA from './air2_a.js';
+import * as AA0 from './air2_a.js';
+import {REWORK} from './art_rework.js';
 import * as AV from './air2_v.js';
 import {A as WA, V as WV} from './sea_planes.js';
 import {wrap} from './land5_tags.js';
+const AA = {...AA0, ...REWORK.a};
 const e = (id, cat, tier, label, a, v) => ({id, cat, tier, label, a: wrap(id, a, 'a'), v: wrap(id, v, 'v')});
 export const CATALOG = [
   // ---- aircraft ----
   e('adv_builder_plane', 'Aircraft', 2, 'Advanced builder plane',
-    {name: 'Capstone quad-lifter', role: 'Four-fan lifter with two nano arms; builds advanced structures anywhere.', stats: [4, 2, 1, 2], size: '14 m long, 17 m wide', build: AA.adv_builder_plane},
+    {name: 'Capstone flying crane', role: 'Yellow crane frame under a great double rotor, with a work module and two nano arms; builds advanced structures anywhere.', stats: [4, 2, 1, 2], size: '21 m long, 15 m rotor', build: AA.adv_builder_plane},
     {name: 'Halo loomcraft', role: 'Twin-boom builder with a glowing fabricator ring and a nose emitter.', stats: [2, 4, 1, 4], size: '16 m long, 21 m wide', build: AV.adv_builder_plane}),
   e('stealth_bomber', 'Aircraft', 3, 'Stealth bomber',
-    {name: 'Quietus stealth bomber', role: 'Smooth kite-winged bomber, hard to see on radar; two heavy and four medium bombs.', stats: [3, 3, 4, 2], size: '19 m long, 26 m span', build: AA.stealth_bomber},
+    {name: 'Quietus stealth bomber', role: 'Flat facets and a butterfly tail, hard to see on radar; two heavy and four medium bombs.', stats: [3, 3, 4, 2], size: '22 m long, 28 m span', build: AA.stealth_bomber},
     {name: 'Duskfang stealth dart', role: 'Long dark dart that slips past radar and drops six bombs in one pass.', stats: [2, 5, 3, 4], size: '23 m long, 22 m span', build: AV.stealth_bomber}),
   e('sky_fortress', 'Aircraft', 4, 'Sky fortress',
     {name: 'Highmark sky fortress', role: 'Apex flying battleship on six lift fans: nine heavy guns, side turrets, launch cells and a bomb bay.', stats: [5, 1, 5, 1], size: '40 m long', build: AA.sky_fortress},

@@ -1,6 +1,7 @@
 // Submarine hunters of both factions: two depth charge guns for the shore and a torpedo plane that flies from land. Lengths in metres, faces +z,
 // ground at y = 0. Negative barrel.rotation.x raises the gun. a: round steel drums and cradles. v: claws, open rails and glowing charges.
 import {Kit, sub, mir, spin, mzl, G, sph, loft, side, plan, bx, slab, turn, turnZ, tubeX, tubeZ, ring, ringZ, rod, rocket, bolts, TAU, HP} from './art_kit.js';
+import {facet} from './art_rework.js';
 import {DEFS} from './economy.js';
 import {wrap} from './land5_tags.js';
 const A = {}, V = {};
@@ -32,12 +33,16 @@ A.heavy_depth_cannon = () => {
 // Diver: stout low-wing plane with one propeller and a full-size torpedo under its belly, a listening pod on the fin. 14 m
 A.torpedo_plane = () => {
   const g = G(), b = G(); g.add(b); const k = new Kit(b, 'a');
-  k.m(loft([{z: -6.6, w: .4, h: .7, y: 2.75}, {z: -3.4, w: 1.2, h: 1.4, y: 2.55, n: 3}, {z: .4, w: 1.9, h: 2.0, y: 2.4, n: 3}, {z: 3.6, w: 1.9, h: 1.9, y: 2.35, n: 3}, {z: 5.6, w: 1.7, h: 1.7, y: 2.35}], 18)); k.l(turnZ([[0, 0], [.9, 0], [.94, .3], [.8, .75], [.55, .85], [0, .85]], 18), 0, 2.35, 5.5); k.gs(loft([{z: -1.6, w: .9, h: .8, y: 3.35, n: 3}, {z: .6, w: 1.25, h: 1.15, y: 3.4, n: 3}, {z: 2.2, w: 1.1, h: .8, y: 3.2}, {z: 2.9, w: .6, h: .2, y: 3.05}], 14));
-  for (const s of [-1, 1]) { k.l(plan([[s * .7, 2.6], [s * 3.2, 2.3], [s * 3.2, -.9], [s * .7, -1.1]], .36, .1), 0, 1.85, 0, 0, 0, s * -.1); k.l(plan([[s * 3.1, 2.3], [s * 7.1, 1.3], [s * 7.4, .4], [s * 7.1, -.6], [s * 3.1, -.9]], .32, .1), 0, 1.35, 0, 0, 0, s * .06); k.m(plan([[s * 6.1, 1.62], [s * 7.15, 1.32], [s * 7.5, .4], [s * 7.15, -.66], [s * 6.1, -.75]], .38, .05), 0, 1.33, 0, 0, 0, s * .06); k.hz(bx(.4, .04, 2.2, .01), s * 4.6, 2.0, .7, 0, 0, s * .06); }
-  k.l(plan([[-2.5, -4.9], [2.5, -4.9], [2.3, -6.3], [-2.3, -6.3]], .2, .06), 0, 2.85); k.m(side([[-4.4, 3.0], [-5.7, 5.1], [-6.9, 5.1], [-6.7, 2.7]], .24, .05)); k.l(side([[-5.45, 4.6], [-5.75, 5.15], [-6.95, 5.15], [-6.9, 4.6]], .28, .02)); k.g(sph(.2, 10, 8), 0, 5.2, -6.3);
-  k.wh(rocket(.42, 6.4, 14), 0, .92, -3.0); k.red(turnZ([[0, 0], [.39, 0], [.3, .45], [0, .65]], 14), 0, .92, 2.8); spin(4, a => k.d(bx(.05, 1.25, .55, .01), 0, .92, -2.75, 0, 0, a), .78); for (const z of [-1.2, 1.4]) k.d(bx(.3, .5, .4, .04), 0, 1.5, z); k.rg(sph(.12, 7, 5), -7.4, 1.95, .4); k.g(sph(.12, 7, 5), 7.4, 1.95, .4); k.end();
-  const pr = sub(b, 'a', 0, 2.35, 6.4, k => { k.d(turnZ([[0, 0], [.34, 0], [.26, .38], [0, .6]], 12)); spin(3, a => k.d(bx(.3, 1.6, .07, .02), Math.sin(a) * .85, Math.cos(a) * .85, .15, 0, .35, -a)); });
-  const m = mzl(b, 0, .92, 3.5, 'torpedo'); g.userData = {refLen: 14, muzzle: m, muzzles: [m], anim: t => { b.position.y = Math.sin(t * 1.3) * .08; b.rotation.z = Math.sin(t * .9) * .012; pr.rotation.z = t * 24; }}; return g;
+  const F = (z, w, t, c, m) => ({z, p: [[0, t], [w * .45, t], [w, c], [w * .72, m], [0, m]]}); // stout jet: faceted hull, two shoulder engines, cranked wing, H tail
+  k.l(facet([F(-6.4, .45, 3.0, 2.8, 2.5), F(-3.6, .85, 3.35, 2.6, 1.95), F(-.5, 1.1, 3.4, 2.4, 1.55), F(2.8, 1.1, 3.3, 2.3, 1.5), F(5.0, .8, 2.75, 2.15, 1.55), F(7.0, .22, 2.2, 2.05, 1.85)])); k.gs(facet([{z: .6, p: [[0, 3.95], [.35, 3.9], [.7, 3.2], [0, 3.1]]}, {z: 2.4, p: [[0, 3.9], [.33, 3.84], [.72, 3.05], [0, 3.0]]}, {z: 4.7, p: [[0, 2.98], [.2, 2.95], [.5, 2.6], [0, 2.55]]}])); k.d(bx(.1, .16, 2.4, .02), 0, 3.5, 3.55, .38); k.m(facet([{z: -4.6, p: [[0, 3.3], [.2, 3.3], [.35, 3.1], [0, 3.1]]}, {z: .7, p: [[0, 3.98], [.32, 3.94], [.62, 3.25], [0, 3.2]]}]));
+  for (const s of [-1, 1]) {
+    k.m(plan([[s * .8, 3.4], [s * 3.2, 2.0], [s * 7.3, .2], [s * 7.5, -1.4], [s * 3.4, -1.0], [s * .8, -1.6]], .34, .08), 0, 2.0, 0, 0, 0, s * .05); k.l(plan([[s * 3.2, 2.05], [s * 7.3, .25], [s * 7.35, -.15], [s * 3.2, 1.55]], .4, .03), 0, 1.98, 0, 0, 0, s * .05); k.d(plan([[s * 3.8, -.55], [s * 7.0, -.95], [s * 7.0, -1.3], [s * 3.8, -.95]], .4, .03), 0, 1.98, 0, 0, 0, s * .05); k.hz(bx(.4, .05, 2.0, .01), s * 5.0, 2.68, .1, 0, 0, s * .05);
+    k.m(side([[1.6, 2.75], [2.3, 3.55], [1.7, 4.0], [-2.6, 4.0], [-3.5, 3.6], [-3.5, 2.9], [-2.4, 2.6]], 1.25, .12), s * 1.75); k.d(side([[1.65, 2.9], [2.15, 3.5], [1.7, 3.82], [1.2, 3.82], [1.2, 2.9]], .95, .03), s * 1.75, 0, .14); k.d(bx(.9, .85, .4, .1), s * 1.75, 3.25, -3.5); k.g(bx(.68, .6, .12, .06), s * 1.75, 3.25, -3.72); for (let i = 0; i < 4; i++) k.d(bx(.8, .1, .22, .02), s * 1.75, 4.02, .5 - i * .55);
+    k.m(side([[-4.9, 2.3], [-6.0, 4.9], [-7.0, 4.9], [-6.8, 2.3]], .2, .05), s * 2.4); k.l(side([[-5.8, 4.3], [-6.05, 4.98], [-7.05, 4.98], [-7.0, 4.3]], .25, .03), s * 2.4);
+  }
+  k.m(plan([[-2.5, -5.2], [2.5, -5.2], [2.5, -6.6], [-2.5, -6.6]], .22, .06), 0, 2.85); k.g(bx(.5, .1, .1, .02), 0, 2.02, 6.95);
+  k.wh(rocket(.42, 6.4, 14), 0, .92, -3.0); k.red(turnZ([[0, 0], [.39, 0], [.3, .45], [0, .65]], 14), 0, .92, 2.8); spin(4, a => k.d(bx(.05, 1.25, .55, .01), 0, .92, -2.75, 0, 0, a), .78); for (const z of [-1.2, 1.4]) k.d(bx(.3, .5, .4, .04), 0, 1.5, z); k.rg(sph(.12, 7, 5), -7.45, 2.5, -.6); k.g(sph(.12, 7, 5), 7.45, 2.5, -.6); k.end();
+  const m = mzl(b, 0, .92, 3.5, 'torpedo'); g.userData = {refLen: 14, muzzle: m, muzzles: [m], anim: t => { b.position.y = Math.sin(t * 1.3) * .08; b.rotation.z = Math.sin(t * .9) * .012; }}; return g;
 };
 
 // a glowing charge in a cage, along +z, centred
@@ -72,4 +77,4 @@ export const GUNS = [
   d('heavy_depth_cannon', 2, 'Heavy depth cannon', ['Undertow twin thrower', 'Long reach against submarines: reaches further than a missile submarine. Far-reaching sonar.', [4, 0, 4, 1]], ['Maw four-tube thrower', 'Long reach against submarines: reaches further than a missile submarine. Far-reaching sonar.', [3, 0, 4, 2]])
 ];
 export const PLANES = [{id: 'torpedo_plane', cat: 'Aircraft', tier: 1, label: 'Torpedo plane',
-  a: wrap('torpedo_plane', {name: 'Diver torpedo plane', role: 'Stout propeller plane with one heavy torpedo against ships and submarines.', stats: [2, 3, 2, 2], size: '14 m long', build: A.torpedo_plane}, 'a'), v: wrap('torpedo_plane', {name: 'Gannet torpedo dart', role: 'Fast gull-winged jet with one long torpedo against ships and submarines.', stats: [1, 4, 2, 3], size: '14 m long', build: V.torpedo_plane}, 'v')}];
+  a: wrap('torpedo_plane', {name: 'Diver torpedo plane', role: 'Stout twin-engine jet with one heavy torpedo against ships and submarines.', stats: [2, 3, 2, 2], size: '14 m long', build: A.torpedo_plane}, 'a'), v: wrap('torpedo_plane', {name: 'Gannet torpedo dart', role: 'Fast gull-winged jet with one long torpedo against ships and submarines.', stats: [1, 4, 2, 3], size: '14 m long', build: V.torpedo_plane}, 'v')}];

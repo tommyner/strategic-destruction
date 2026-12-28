@@ -12,8 +12,8 @@ try:
   with game(OUT,(1600,900)) as g:
     p=g.p; act=lambda a,v=None: p.click(f'[data-a={a}]'+(f'[data-v="{v}"]' if v else ''))
     snap=lambda n: (g.light and (g.ev('DRAW=true'),p.wait_for_timeout(700)),p.screenshot(path=f'{OUT}/{n}.png'),g.light and g.ev('DRAW=false'))
-    p.goto(f'http://127.0.0.1:{g.port}/index.html#play'); p.click('[data-go=net]'); p.wait_for_selector('[name=address]'); g.ev(HELP)
-    p.fill('[name=address]',URL); p.fill('[name=name]','<b>Kari</b>'); p.fill('[name=password]','wrong'); act('connect'); p.wait_for_function("/wrong/.test(document.querySelector('.lb .err').textContent)"); snap('1_connect'); ok(True,'wrong password is explained')
+    p.goto(f'http://127.0.0.1:{g.port}/index.html#play'); p.click('[data-go=net]'); p.wait_for_selector('[name=name]'); g.ev(HELP)
+    p.fill('[name=name]','<b>Kari</b>'); p.click('[data-a=own]'); p.fill('[name=address]',URL); p.fill('[name=password]','wrong'); act('connect'); p.wait_for_function("/wrong/.test(document.querySelector('.lb .err').textContent)"); snap('1_connect'); ok(True,'wrong password is explained')
     p.fill('[name=password]','geheim'); act('connect'); p.wait_for_selector('[data-a=create]'); ver=g.ev('A.lobby().version()'); print('version',ver)
     ok('geheim' not in g.ev('JSON.stringify(localStorage)'),'the password is not stored'); act('create'); p.wait_for_selector('.sl'); ok(g.ev("!document.querySelector('.sl b b') && document.querySelector('.sl b').textContent.includes('<b>')"),'names are only text')
     act('layout','3v3'); p.wait_for_function("document.querySelectorAll('.sl').length===6"); p.select_option('[data-id=kind1]','hard'); p.wait_for_timeout(400); p.select_option('[data-id=kind3]','brutal'); p.wait_for_timeout(300); p.click('[data-id=fac0]'); p.fill('[name=say]','Hello <img src=x>'); p.keyboard.press('Enter'); p.wait_for_timeout(500); snap('2_room_3v3'); ok(g.ev("!document.querySelector('.log img')"),'chat is only text')
@@ -40,7 +40,7 @@ try:
         if g.ev('S.tick')==t1: break
     t0=g.ev('S.tick'); p.wait_for_timeout(1500); ok(g.ev('S.tick')==t0,'pause stops the match'); snap('8_pause'); g.ev("A.net().pause()"); p.wait_for_function(f"S.tick>{t0+10}")
     # reload: back into the same match
-    p.reload(); p.click('[data-go=net]'); g.ev(HELP); p.fill('[name=password]','geheim'); act('resume'); p.wait_for_function("A.net()&&S.tick>20"); g.ev(HELP); p.wait_for_function("A.lobby().net.behind(S.tick)<40"); ok(True,f"back in the match after a reload, tick {g.ev('S.tick')}")
+    p.reload(); p.click('[data-again="1"]'); g.ev(HELP); p.wait_for_function("A.net()&&S.tick>20"); g.ev(HELP); p.wait_for_function("A.lobby().net.behind(S.tick)<40"); ok(True,f"back in the match after a reload, tick {g.ev('S.tick')}")
     g.shot('9_after_reload'); c=g.ev("(c=>[c.x,c.z])(S.get(S.teams[A.net().team].commander))"); g.ev(f'A.camera({c[0]},{c[1]},150)'); g.w(300); g.click(*c); g.click(c[0]-25,c[1]+10,button='right')
     n=g.ev('S.cmds.length'); p.wait_for_function(f"S.tick>={SEC*20}"); mine=dict(map(tuple,g.ev('S.sums')))
     r=cli.wait(timeout=60); his=dict(map(tuple,json.load(open(SUMS)))); both=sorted(set(mine)&set(his)); diff=[t for t in both if mine[t]!=his[t]]; ok(r==0 and len(both)>10 and not diff,f'{len(both)} equal hashes up to tick {both[-1] if both else 0}, different: {diff[:5]}, orders {n}')

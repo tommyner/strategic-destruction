@@ -9,7 +9,7 @@ try:
   with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
     g=b.new_page(viewport={'width':1280,'height':760});g.set_default_timeout(90000);g.on('console',lambda m:m.type in('error','warning') and '404' not in m.text and 'GPU stall' not in m.text and errs.append(m.text[:300]));g.on('pageerror',lambda e:errs.append('PAGE '+str(e)[:300]))
-    g.goto(f'http://127.0.0.1:{port}/index.html#play');g.click('[data-go=setup]')
+    g.goto(f'http://127.0.0.1:{port}/index.html#play');(g.click('[data-go=solo]'),g.click('[data-go=setup]'))
     for f in 'av':
       print(f,json.dumps(g.evaluate("async f=>{const a=preview.tab('play').api;await a.start({faction:f,map:'greenvale',hud:f==='a'?'classic':'modern',reveal:true});const G=a.game();G.ais.length=0;G.sim.teams[0].m=G.sim.teams[0].e=5e4;const c=G.sim.list.find(e=>e.team===0&&e.def.commander);return [c.x,c.z,Object.keys(c).length]}",f)))
       g.wait_for_timeout(1500)
