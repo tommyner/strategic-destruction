@@ -1,95 +1,82 @@
-// Generic two-faction side-by-side viewer, driven by a catalog.
-// Catalog entry: {id, cat, tier, label, a:{name, role, stats?:[armour,speed,range,agility] (0-5), size?, build:()=>Group}, v:{...}}
+// "Maps and units": units and buildings. Categories, picture cards, one or both factions in 3D, facts in plain words.
+// Catalog entry: {id, cat, tier, label, a:{name, role, stats?, size?, build:()=>Group}, v:{...}}
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {P, G, toon, toonSoft, lathe} from './lib.js';
-import {FACTION, stat} from './economy.js';
+import {FACTION, DEFS} from './economy.js';
 import {paint} from './play_paint.js';
+import {infoOf, shortName} from './ui_info.js';
+import {CSS, esc, chips, seg, mark, nowBar, pictures, moon} from './guide_kit.js';
 
-const side = (k, tag) => ({name: FACTION[k].name, get col() { return paint.bright(k); }, tag, summary: FACTION[k].summary, perks: FACTION[k].perks || []});
-export const SIDES = {a: side('a', 'Hold your ground'), v: side('v', 'Stay on the move')};
-const STAT = ['Armour', 'Speed', 'Range', 'Agility'];
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+export const SIDES = Object.fromEntries(['a', 'v'].map(k => [k, {name: FACTION[k].name, get col() { return paint.bright(k); }}]));
 const num = n => n >= 10000 ? Math.round(n / 1000) + 'k' : n >= 1000 ? (n / 1000).toFixed(1).replace('.0', '') + 'k' : String(Math.round(n));
-const CSS = `<style>
-.gl-bar{position:sticky;top:0;z-index:2;background:#1c1410;padding:8px 0 6px;display:grid;gap:6px}
-.gl-bar input{font:inherit;color:var(--ink);background:#1f150f;border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:38px;width:100%}
-.gl-row{display:flex;gap:6px}.gl-row .cat{flex:1;text-align:center;padding:6px 4px;min-height:34px}
-.cat[hidden],.gl-sec[hidden]{display:none}.gl-none{color:var(--dim);margin:14px 2px}
-.gl-paint{margin:6px 0 2px}.gl-paint summary{cursor:pointer;color:var(--dim);padding:6px 2px}
-.gl-bar input:focus-visible{outline:2px solid #ffd9a8}
-</style>`;
-// catalog order inside a category: by tier, then as listed
-function sorted(catalog) { const order = [...new Set(catalog.map(c => c.cat))]; return order.map(c => [c, catalog.filter(i => i.cat === c).map((i, k) => [i, k]).sort((a, b) => (a[0].tier || 0) - (b[0].tier || 0) || a[1] - b[1]).map(q => q[0])]); }
-function facts(id, k) { let d; try { d = stat(id, k); } catch (e) { return ''; } if (!d?.cost) return ''; return `<span class="sz">${num(d.cost.m)} metal · ${num(d.cost.e)} energy · ${num(d.hp)} hp</span>`; }
+const time = s => s >= 90 ? Math.round(s / 60) + ' min' : Math.round(s) + ' s';
+// what the groups are called for players, in the order in which they are needed
+const GROUPS = [['commander', 'Commander'], ['builder', 'Builders'], ['robot', 'Robots'], ['vehicle', 'Tanks and vehicles'], ['artillery', 'Artillery'], ['aircraft', 'Planes'], ['gunship', 'Helicopters'], ['ship', 'Ships'], ['sub', 'Submarines'],
+  ['metal', 'Metal'], ['energy', 'Energy'], ['store', 'Storage'], ['factory', 'Factories'], ['defence', 'Defences'], ['bigguns', 'Big guns and missiles'], ['sensor', 'Radar and sonar']];
+const groupOf = it => { const d = DEFS[it.id]; if (!d) return 'defence'; if (d.group === 'eco') return /storage/.test(it.id) ? 'store' : d.income?.m || /extractor|metal/.test(it.id) ? 'metal' : 'energy'; if (d.group === 'defence') return /silo|anti_missile|artillery|howitzer|cannon$|apex_turret/.test(it.id) && !/turret$|depth/.test(it.id) || it.id === 'apex_turret' ? 'bigguns' : 'defence'; return d.group; };
+const WHO = {}; for (const [k, d] of Object.entries(DEFS)) for (const p of d.produces || []) (WHO[p] ??= []).push(k);
 
-export function gallery(catalog, {sides = false, title = 'Unit type'} = {}) {
+export function gallery(catalog, {title = 'units'} = {}) {
   return async ctx => {
-    const {renderer, panel, overlay} = ctx, secs = sorted(catalog), flat = secs.flatMap(q => q[1]), tiers = [...new Set(catalog.map(c => c.tier).filter(Boolean))].sort();
-    panel.innerHTML = CSS + `<div class="gl-bar"><input type="search" placeholder="Search ${esc(title.toLowerCase())}" aria-label="Search ${esc(title.toLowerCase())}"><div class="gl-row">${['All', ...tiers].map(t => `<button class="cat${t === 'All' ? ' on' : ''}" data-tier="${t === 'All' ? 0 : t}">${t === 'All' ? 'All' : 'T' + t}</button>`).join('')}</div></div><details class="gl-paint"><summary>Faction colours</summary><div data-paint></div></details>` +
-      secs.map(([c, l]) => `<div class="gl-sec"><h3>${esc(c)}</h3><div class="cats">` + l.map(i => `<button class="cat" data-id="${esc(i.id)}" data-tr="${i.tier || 0}">${esc(i.label)}${i.tier ? ` <small>T${i.tier}</small>` : ''}</button>`).join('') + '</div></div>').join('') + '<p class="gl-none" hidden>Nothing matches.</p>' +
-      (sides ? '<h2>The two factions</h2>' + ['a', 'v'].map(k => { const s = SIDES[k]; return `<div class="side" style="--c:${s.col}"><b>${s.name}</b><i>${s.tag}</i><ul>${s.perks.map(p => `<li class="p">${esc(p.name + ': ' + p.text)}</li>`).join('')}</ul><small>${esc(s.summary)}</small></div>`; }).join('') : '');
-    overlay.innerHTML = '<div class="lab" data-s="a"></div><div class="lab" data-s="v"></div><div class="hint">Drag to turn · scroll to zoom · arrow keys for the next one</div>';
-    const scene = new THREE.Scene(); { const c = document.createElement('canvas'); c.width = 4; c.height = 256; const q = c.getContext('2d'), g = q.createLinearGradient(0, 0, 0, 256); for (const [k, h] of [[0, '#1d2338'], [.07, '#4a3148'], [.13, '#a04e36'], [.18, '#ee9a52'], [.24, '#8f5535'], [1, '#6b442c']]) g.addColorStop(k, h); q.fillStyle = g; q.fillRect(0, 0, 4, 256); scene.background = new THREE.CanvasTexture(c); scene.background.colorSpace = THREE.SRGBColorSpace; } scene.fog = new THREE.Fog(0x8f5535, 40, 190); // dusk over the wasteland, as in the main menu
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x7a6250, 1.25)); // same light as in a match
-    const d = new THREE.DirectionalLight(0xfff4e0, 2.4); d.position.set(-40, 80, 40); d.castShadow = true;
-    d.shadow.mapSize.set(2048, 2048); Object.assign(d.shadow.camera, {left: -24, right: 24, top: 24, bottom: -24, near: 5, far: 220}); d.shadow.bias = -.0004; d.shadow.normalBias = .12;
-    scene.add(d);
-    P(scene, new THREE.CircleGeometry(400, 64).rotateX(-Math.PI / 2), toonSoft(0x86604a), 0, 0, 0, 0, 0, 0, false).receiveShadow = true;
-    for (const [x, c] of [[-8.5, 0x4f7fc4], [8.5, 0xc63c3c]]) {
-      P(scene, lathe([[0, 0], [6.2, 0], [6.2, .35], [5.6, .6], [0, .6]], 40), toon(0x6a625c), x, 0);
-      P(scene, lathe([[6.25, .1], [6.25, .3], [6.0, .3], [6.0, .1]], 40), toon(c), x, 0);
+    const {renderer, panel, overlay} = ctx, seen = new Set(), all = catalog.filter(i => DEFS[i.id] && !seen.has(i.id) && seen.add(i.id)).map(i => ({...i, g: groupOf(i), tier: DEFS[i.id].tier || i.tier || 1})), groups = GROUPS.filter(([k]) => all.some(i => i.g === k)), tiers = [...new Set(all.map(i => i.tier))].sort();
+    const st = {g: 'all', tier: 0, q: '', side: innerWidth < 1150 ? 'a' : 'both'}; let cur = null, list = [], pics = null;
+    panel.innerHTML = `<style>${CSS}.gl-cards{position:absolute;left:14px;right:14px;bottom:14px;display:flex;gap:14px;justify-content:space-between;align-items:flex-end;pointer-events:none}.gl-cards .gk-info{pointer-events:auto;flex:0 1 430px}.gl-cards[data-n="1"]{justify-content:center}.gl-cards[data-n="1"] .gk-info{flex:0 1 640px}.gl-col{position:relative}.gl-pop{position:absolute;right:0;top:52px;width:300px;background:#14161cf7;border:1px solid var(--line);border-radius:8px;padding:12px 14px}.gl-r{display:flex;gap:10px}.gl-r>button{font:600 14px Saira,sans-serif;color:var(--ink);background:#14161ce6;border:1px solid var(--line);border-radius:6px;padding:0 16px;min-height:44px;cursor:pointer}</style>
+      <div class="gk-top"><input type="search" placeholder="Search ${esc(title)}" aria-label="Search ${esc(title)}"><div class="gk-chips" data-k="g">${chips([['all', 'All', all.length], ...groups.map(([k, n]) => [k, n, all.filter(i => i.g === k).length])], 'all')}</div>${seg('tier', [[0, 'All'], ...tiers.map(t => [t, 'T' + t])], 0)}</div><div class="gl-list"></div>`;
+    overlay.innerHTML = `<div class="gk-nav">${nowBar()}<div class="gl-r">${seg('side', [['a', SIDES.a.name], ['both', 'Both'], ['v', SIDES.v.name]], st.side)}<div class="gl-col"><button class="gl-c" aria-expanded="false" style="font:600 14px Saira,sans-serif;color:var(--ink);background:#14161ce6;border:1px solid var(--line);border-radius:6px;padding:0 16px;min-height:46px;cursor:pointer">Colours</button><div class="gl-pop" hidden data-paint></div></div></div></div><div class="gl-cards"></div>`;
+    const box = panel.querySelector('.gl-list'), cards = overlay.querySelector('.gl-cards'), face = () => st.side === 'v' ? 'v' : 'a';
+
+    // ---------- the list ----------
+    const card = i => `<button class="gk-card${i === cur ? ' on' : ''}" data-id="${esc(i.id)}" aria-pressed="${i === cur}"><span class="im" data-pic="${esc(i.id)}"></span><span class="t">${esc(shortName(i.id, i.label))}</span><em>T${i.tier}</em></button>`;
+    function draw() {
+      const q = st.q; list = groups.filter(([k]) => q || st.g === 'all' || k === st.g).flatMap(([k]) => all.filter(i => i.g === k).sort((a, b) => a.tier - b.tier)).filter(i => (!st.tier || i.tier === st.tier) && (!q || [i.label, i.cat, i.a?.name, i.v?.name, i.a?.desc, i.v?.desc, i.a?.note, i.v?.note, GROUPS.find(g => g[0] === i.g)?.[1]].join(' ').toLowerCase().includes(q)));
+      box.innerHTML = !list.length ? '<p class="gk-none">Nothing found. Try another word.</p>' : groups.filter(([k]) => list.some(i => i.g === k)).map(([k, n]) => (q || st.g === 'all' ? `<h3 class="gk-h">${esc(n)}</h3>` : '') + `<div class="gk-grid">${list.filter(i => i.g === k).map(card).join('')}</div>`).join('');
+      for (const n of box.querySelectorAll('[data-pic]')) io.observe(n); bar();
     }
-    const cam = new THREE.PerspectiveCamera(38, 1, .5, 900); cam.position.set(0, 11, 31);
-    const ctl = new OrbitControls(cam, renderer.domElement); ctl.target.set(0, 3.6, 0); ctl.enableDamping = true; ctl.maxPolarAngle = 1.45; ctl.minDistance = 10; ctl.maxDistance = 120;
-    let items = [], cur = null, tier = 0; const built = new Map(); // the last few models stay ready
-    function fit(model, x, it, side) {
-      const h = G(); h.add(model); const box = new THREE.Box3().setFromObject(model), sz = box.getSize(new THREE.Vector3());
-      const s = it.sc ?? Math.min(1.6, 10.5 / Math.max(sz.x, sz.z, sz.y * .85, .01));
-      h.scale.setScalar(s); h.position.set(x, .6 - box.min.y * s + (it.lift ?? 0), 0); h.rotation.y = side === 'a' ? .5 : -.5; return h;
+    const put = n => { const u = pics?.get(n.dataset.pic, face()); if (u) n.style.backgroundImage = `url(${u})`; };
+    const io = new IntersectionObserver(es => { for (const e of es) { e.target.near = e.isIntersecting; if (e.isIntersecting) put(e.target); } }, {root: document.getElementById('panel'), rootMargin: '300px'}); // only what is close to the screen is drawn
+    pictures(renderer).then(p => { pics = p; p.onReady((id, f, u) => { if (f === face()) for (const n of box.querySelectorAll(`[data-pic="${id}"]`)) n.style.backgroundImage = `url(${u})`; }); for (const n of box.querySelectorAll('[data-pic]')) if (n.near) put(n); });
+    const bar = () => { const i = list.indexOf(cur); overlay.querySelector('.now b').textContent = cur ? shortName(cur.id, cur.label) : ''; overlay.querySelector('.now span').textContent = `${GROUPS.find(g => g[0] === cur?.g)?.[1] || ''} · tier ${cur?.tier}${i >= 0 ? ` · ${i + 1} of ${list.length}` : ''}`; };
+
+    // ---------- the stage ----------
+    const scene = new THREE.Scene(); const sky = moon(scene); scene.add(new THREE.HemisphereLight(0xffffff, 0x6d6c78, 1.3)); const d = new THREE.DirectionalLight(0xfff6e8, 2.5); d.position.set(-40, 80, 40); d.castShadow = true;
+    d.shadow.mapSize.set(2048, 2048); Object.assign(d.shadow.camera, {left: -24, right: 24, top: 24, bottom: -24, near: 5, far: 220}); d.shadow.bias = -.0004; d.shadow.normalBias = .12; scene.add(d);
+    P(scene, new THREE.CircleGeometry(400, 64).rotateX(-Math.PI / 2), toonSoft(0x74767e), 0, 0, 0, 0, 0, 0, false).receiveShadow = true;
+    { const m = toonSoft(0x676971), r = toonSoft(0x85878f); for (const [x, z, s] of [[-24, -14, 5], [21, -26, 8], [4, -34, 6], [-8, -52, 11], [36, -8, 4], [-38, -36, 9], [27, 10, 3], [-23, 9, 2.6], [0, 15, 2]]) { P(scene, new THREE.CircleGeometry(s * .86, 40).rotateX(-Math.PI / 2), m, x, .03, z, 0, 0, 0, false).receiveShadow = true; P(scene, lathe([[s * 1.12, 0], [s * 1.0, s * .07], [s * .9, s * .05], [s * .86, .02]], 40), r, x, .01, z, 0, 0, 0, false).receiveShadow = true; } }
+    const stand = {}; for (const [k, x, c] of [['a', -8.5, 0x4f7fc4], ['v', 8.5, 0xc63c3c]]) { const g = stand[k] = G(); scene.add(g); P(g, lathe([[0, 0], [6.2, 0], [6.2, .35], [5.6, .6], [0, .6]], 48), toon(0x4e525b), x, 0); P(g, lathe([[6.25, .1], [6.25, .3], [6.0, .3], [6.0, .1]], 48), toon(c), x, 0); }
+    const cam = new THREE.PerspectiveCamera(34, 1, .5, 900), ctl = new OrbitControls(cam, renderer.domElement); ctl.enableDamping = true; ctl.maxPolarAngle = 1.5; ctl.minDistance = 8; ctl.maxDistance = 130; ctl.enablePan = false; let W = 1, H = 1;
+    // the models always fit in the free space between the bar at the top and the cards at the bottom
+    function frameUp(keep) {
+      const both = st.side === 'both', x = both ? 0 : st.side === 'a' ? -8.5 : 8.5, free0 = 74, ch = cards.offsetHeight + 26, fh = Math.max(180, H - free0 - ch), t = Math.tan(cam.fov / 2 * Math.PI / 180); const wide = both ? 16.4 : 8, tall = 11.5, D = Math.max(wide / (t * W / H), tall / 2 / (t * fh / H), 14);
+      cam.aspect = W / H; cam.setViewOffset(W, H, 0, (ch - free0) / 2, W, H); const dir = keep ? cam.position.clone().sub(ctl.target).normalize() : new THREE.Vector3(0, .1, 1).normalize(); ctl.target.set(x, 4.2, 0); cam.position.copy(ctl.target).addScaledVector(dir, D); cam.updateProjectionMatrix(); ctl.update();
     }
-    function get(it, k, x) {
-      const key = it.id + k; let h = built.get(key); if (h) { built.delete(key); built.set(key, h); return h; }
-      let m; try { m = it[k]?.build?.(); } catch (e) { console.error(it.id, k, e); } if (!m) return null;
-      h = fit(m, x, it, k); built.set(key, h); if (built.size > 16) built.delete(built.keys().next().value); return h;
+    const items = {}, built = new Map(); // the last few models stay ready
+    function get(it, k) {
+      const key = it.id + k; let h = built.get(key); if (h) { built.delete(key); built.set(key, h); return h; } let m; try { m = it[k]?.build?.(); } catch (e) { console.error(it.id, k, e); } if (!m) return null;
+      h = G(); h.add(m); const b = new THREE.Box3().setFromObject(m), z = b.getSize(new THREE.Vector3()), s = it.sc ?? Math.min(1.6, 10.8 / Math.max(z.x, z.z, z.y * 1.05, .01)); h.scale.setScalar(s); h.position.set(k === 'a' ? -8.5 : 8.5, .6 - b.min.y * s + (it.lift ?? 0), 0); h.rotation.y = k === 'a' ? .5 : -.5; built.set(key, h); if (built.size > 16) built.delete(built.keys().next().value); return h;
     }
-    function select(id) {
-      const it = catalog.find(c => c.id === id) || flat[0]; if (!it || it === cur) return; cur = it;
-      for (const h of items) scene.remove(h); items = [];
-      for (const [k, x] of [['a', -8.5], ['v', 8.5]]) {
-        const h = get(it, k, x); if (h) { scene.add(h); items.push(h); }
-        const s = it[k] || {}, el = overlay.querySelector(`[data-s=${k}]`);
-        el.innerHTML = `<b style="color:${SIDES[k].col}">${SIDES[k].name}${it.tier ? ' · Tier ' + it.tier : ''}</b><strong>${esc(s.name || '—')}</strong><span>${esc(s.role || '')}</span>` +
-          (/ hp$/.test(s.size || '') ? '' : facts(it.id, k)) + (s.size ? `<span class="sz">${esc(s.size)}</span>` : '') +
-          (s.stats || []).map((v, j) => v ? `<div class="st"><em>${STAT[j]}</em><div class="bar"><i style="width:${v * 20}%;background:${SIDES[k].col}"></i></div></div>` : '').join('');
-      }
-      panel.querySelectorAll('.cat[data-id]').forEach(b => { const on = b.dataset.id === it.id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    function facts(it, k, one) {
+      const I = infoOf(it.id, k), D = I?.d, s = it[k] || {}; if (!D) return ''; const by = (WHO[it.id] || []).filter(q => (DEFS[q].tier || 1) === Math.min(...WHO[it.id].map(w => DEFS[w].tier || 1))).map(q => `${DEFS[q].label.toLowerCase()}${/t\d$/i.test(DEFS[q].label) ? '' : ` (tier ${DEFS[q].tier || 1})`}`), rows = I.rows.filter(([n]) => !/^(Health|Sight|Speed)$/.test(n)).slice(0, one ? 5 : 3), low = it.tier === 1 || !!WHO[it.id] || D.commander;
+      return `<div class="gk-info" style="--c:${SIDES[k].col}"><span class="f">${SIDES[k].name}</span><h3>${esc(s.name || it.label)}</h3><p>${esc(s.role || I.what)}</p><div class="gk-facts">${D.cost.m ? `<div><b>${num(D.cost.m)}</b><span>metal</span></div><div><b>${num(D.cost.e)}</b><span>energy</span></div>` : ''}<div><b>${num(D.hp)}</b><span>health</span></div>${D.speed ? `<div><b>${num(D.speed)}</b><span>speed</span></div>` : ''}${rows.map(([n, v]) => `<div><b>${esc(v)}</b><span>${esc(n.toLowerCase())}</span></div>`).join('')}</div>${I.good ? `<div class="good"><b>Good against</b>${esc(I.good)}</div>` : ''}${I.bad ? `<div class="bad"><b>Weak against</b>${esc(I.bad)}</div>` : ''}${by.length ? `<div class="good"><b style="color:var(--dim)">Made in</b>${esc([...new Set(by)].slice(0, 2).join(' or '))}</div>` : ''}</div>`;
     }
-    const box = panel.querySelector('input');
-    function filter() {
-      const q = box.value.trim().toLowerCase(); let n = 0;
-      panel.querySelectorAll('.cat[data-id]').forEach(b => { const it = catalog.find(c => c.id === b.dataset.id); b.hidden = !!(tier && +b.dataset.tr !== tier) || !!(q && ![it.label, it.cat, it.a?.name, it.v?.name].join(' ').toLowerCase().includes(q)); if (!b.hidden) n++; });
-      panel.querySelectorAll('.gl-sec').forEach(s => { s.hidden = !s.querySelector('.cat:not([hidden])'); }); panel.querySelector('.gl-none').hidden = n > 0;
+    function show() {
+      const ks = st.side === 'both' ? ['a', 'v'] : [st.side]; for (const k of ['a', 'v']) { if (items[k]) scene.remove(items[k]); items[k] = null; stand[k].visible = ks.includes(k); if (ks.includes(k)) { items[k] = get(cur, k); if (items[k]) scene.add(items[k]); } }
+      cards.dataset.n = ks.length; cards.innerHTML = ks.map(k => facts(cur, k, ks.length === 1)).join('');
     }
-    box.addEventListener('input', filter);
-    panel.addEventListener('click', e => { const b = e.target.closest('.cat'); if (!b) return; if (b.dataset.id) select(b.dataset.id); else { tier = +b.dataset.tier; panel.querySelectorAll('[data-tier]').forEach(q => q.classList.toggle('on', q === b)); filter(); } });
-    paint.picker(panel.querySelector('[data-paint]'), ['a', 'v'].map(k => ({key: k, label: SIDES[k].name})));
-    paint.onChange(() => { for (const k of ['a', 'v']) { const el = overlay.querySelector(`[data-s=${k}]`), c = SIDES[k].col; const b = el.querySelector('b'); if (b) b.style.color = c; for (const i of el.querySelectorAll('.bar i')) i.style.background = c; } panel.querySelectorAll('.side').forEach((e, i) => e.style.setProperty('--c', SIDES['av'[i]].col)); });
-    let shown = true;
-    addEventListener('keydown', e => {
-      const k = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[e.key]; if (!shown || !k || e.target.matches?.('input,textarea,select')) return;
-      const l = [...panel.querySelectorAll('.cat[data-id]:not([hidden])')]; if (!l.length) return; const i = l.findIndex(b => b.dataset.id === cur?.id), b = l[(i + k + l.length) % l.length]; select(b.dataset.id); b.scrollIntoView({block: 'nearest'}); e.preventDefault();
-    });
-    select(flat[0]?.id);
+    function select(id, look) { const it = all.find(c => c.id === id) || list[0] || all[0]; if (!it) return; cur = it; show(); frameUp(true); bar(); for (const b of box.querySelectorAll('.gk-card')) { const on = b.dataset.id === it.id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); if (on && look) b.scrollIntoView({block: 'nearest'}); } }
+    const step = n => { if (!list.length) return; const i = list.indexOf(cur); select(list[(i < 0 ? 0 : i + n + list.length) % list.length].id, true); };
+    const filter = () => { draw(); if (list.length && !list.includes(cur)) select(list[0].id); document.getElementById('panel').scrollTop = 0; };
+    panel.querySelector('input').addEventListener('input', e => { st.q = e.target.value.trim().toLowerCase(); if (st.q && st.g !== 'all') { st.g = 'all'; const c = panel.querySelector('.gk-chips'); mark(c, c.querySelector('button')); } filter(); });
+    panel.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.id) select(b.dataset.id); else if (b.dataset.chip) { st.g = b.dataset.chip; mark(b.parentNode, b); filter(); } else if (b.dataset.v !== undefined) { st.tier = +b.dataset.v; mark(b.parentNode, b); filter(); } });
+    overlay.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.closest('.gl-pop')) return; if (b.dataset.step) step(+b.dataset.step); else if (b.dataset.v) { st.side = b.dataset.v; mark(b.parentNode, b); show(); frameUp(); for (const n of box.querySelectorAll('[data-pic]')) if (n.near) put(n); } else if (b.matches('.gl-c')) { const p = overlay.querySelector('.gl-pop'); p.hidden = !p.hidden; b.setAttribute('aria-expanded', !p.hidden); } });
+    paint.picker(overlay.querySelector('[data-paint]'), ['a', 'v'].map(k => ({key: k, label: SIDES[k].name}))); paint.onChange(() => { cards.querySelectorAll('.gk-info').forEach((n, i) => n.style.setProperty('--c', SIDES[st.side === 'both' ? 'av'[i] : st.side].col)); });
+    let shown = true; addEventListener('keydown', e => { const k = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[e.key]; if (!shown || !k || e.target.matches?.('input,textarea,select')) return; step(k); e.preventDefault(); });
+    new ResizeObserver(() => frameUp(true)).observe(cards);
+    draw(); select(list[0]?.id); frameUp();
     return {
-      api: {select, ids: () => catalog.map(c => c.id)},
-      show() { ctl.enabled = shown = true; }, hide() { ctl.enabled = shown = false; },
-      resize(w, h) { cam.aspect = w / h; cam.updateProjectionMatrix(); },
-      frame(dt, t) {
-        ctl.update();
-        items.forEach((h, i) => { h.rotation.y += dt * .35; h.children[0].userData.anim?.(t + i, .6); });
-        renderer.render(scene, cam);
-      }
+      api: {select, ids: () => all.map(c => c.id)}, show() { ctl.enabled = shown = true; }, hide() { ctl.enabled = shown = false; },
+      resize(w, h) { W = w; H = h; sky(w, h); frameUp(true); },
+      frame(dt, t) { pics?.tick(performance.now()); ctl.update(); ['a', 'v'].forEach((k, i) => { const h = items[k]; if (h) { h.rotation.y += dt * .3; h.children[0].userData.anim?.(t + i, .6); } }); renderer.render(scene, cam); }
     };
   };
 }

@@ -1,5 +1,16 @@
 # What changed
 
+## v0.12.0 (2026-12-28)
+
+**The whole "Maps and units" page is new and much easier to browse**
+- Same simple layout in every section: categories at the top, picture cards on the left, one large view on the right, and previous / next buttons.
+- Units and Buildings: clear groups (robots, tanks, planes, ships, factories, defences and so on), search across all groups, tier buttons, and a switch for Argan, both or Cavex. The model stands on the moon under the same planets as in the main menu.
+- Each unit has a card with price, health, speed, range, what it is good and weak against, and where it is made.
+- Weapons: choose a weapon group, click a weapon to see and hear it, and press "Fire again" to repeat.
+- Maps: a picture of every map, filters for land, coast, sea and metal, and a card with players, metal, steam vents, size, sun and wind.
+- Tech and economy: five separate pages instead of one very long one – Tech tree, Argan or Cavex, Metal and energy, Big guns, All numbers – with simpler words and larger text.
+- The page has the same grey steel and moon colours as the menus.
+
 ## v0.11.2 (28 December 2026)
 - Colours of all menus match the moon picture: grey steel for the title, buttons and panels, pale sunlight for what is selected.
 - Three planets in the sky: a large earth, a neptune and a small jupiter; the sun is far away.

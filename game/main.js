@@ -6,17 +6,17 @@ import {Snd} from './fx.js';
 import {gallery} from './gallery.js';
 
 const TABS = [
-  ['units', 'Units', async () => ({create: gallery((await import('./units_catalog.js')).CATALOG, {sides: true, title: 'Units'})})],
-  ['structures', 'Structures', async () => ({create: gallery((await import('./structures_catalog.js')).CATALOG, {title: 'Structures'})})],
-  ['effects', 'Weapons & effects', () => import('./effects_tab.js').then(m => ({create: m.default, kind: m.kind}))],
+  ['units', 'Units', async () => ({create: gallery((await import('./units_catalog.js')).CATALOG, {title: 'units'})})],
+  ['structures', 'Buildings', async () => ({create: gallery((await import('./structures_catalog.js')).CATALOG, {title: 'buildings'})})],
+  ['effects', 'Weapons', () => import('./effects_tab.js').then(m => ({create: m.default, kind: m.kind}))],
   ['maps', 'Maps', () => import('./maps_tab.js').then(m => ({create: m.default, kind: m.kind}))],
-  ['economy', 'Economy & tech', () => import('./economy_tab.js').then(m => ({create: m.default, kind: m.kind}))],
+  ['economy', 'Tech and economy', () => import('./economy_tab.js').then(m => ({create: m.default, kind: m.kind}))],
   ['ui', 'Interface styles', () => import('./ui_tab.js').then(m => ({create: m.default, kind: m.kind}))],
-  ['play', 'Main menu', () => import('./play_tab.js').then(m => ({create: m.default, kind: m.kind}))]
+  ['play', '‹ Back to menu', () => import('./play_tab.js').then(m => ({create: m.default, kind: m.kind}))]
 ];
 {
 const $ = id => document.getElementById(id);
-$('tabs').innerHTML = TABS.map(([id, n]) => `<button class="tab${id === 'play' ? ' back' : ''}" data-t="${id}"><span>${n}</span></button>`).join('');
+$('tabs').innerHTML = TABS.filter(([id]) => id !== 'ui').map(([id, n]) => `<button class="tab${id === 'play' ? ' back' : ''}" data-t="${id}"><span>${n}</span></button>`).join('');
 const view = $('view'), renderer = new THREE.WebGLRenderer({antialias: true});
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 view.appendChild(renderer.domElement);

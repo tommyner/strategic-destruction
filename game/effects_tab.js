@@ -8,6 +8,7 @@ import * as A from './models_a.js';
 import * as Vx from './models_v.js';
 import * as PR from './fx_props.js';
 import {FX} from './fx.js';
+import {CSS as KIT, chips, mark, nowBar} from './guide_kit.js';
 
 const V = THREE.Vector3;
 const GROUPS = [
@@ -318,17 +319,21 @@ function updateEffects(dt) {
 }
 
 export default async function create(ctx) {
-  renderer = ctx.renderer; snd = ctx.snd; $ = q => ctx.panel.querySelector(q);
-  ctx.panel.innerHTML = '<h2>Fire a weapon</h2>' + GROUPS.map(([g, list]) => `<h3>${g}</h3><div class="acts">` + list.map(([id, n, d]) => `<button class="act" data-a="${id}"><b>${n}</b><span>${d}</span></button>`).join('') + '</div>').join('') +
-    '<h3>Loop</h3><div class="acts"><button class="act" data-a="battle"><b>Full battle</b><span>Everything at random, on a loop (silo strike every 45 s).</span></button></div>' +
-    '<label class="snd"><input type="checkbox" class="sound" checked> Sound on</label>' +
-    '<label class="snd">Volume <input type="range" class="vol" min="0" max="1" step=".05" value=".55" aria-label="Volume"></label>' +
-    '<label class="snd"><input type="checkbox" class="follow" checked> Camera follows the action</label>';
-  ctx.panel.addEventListener('click', e => { const b = e.target.closest('.act'); if (b) { snd.init(); fire(b.dataset.a); } });
+  renderer = ctx.renderer; snd = ctx.snd; $ = q => ctx.overlay.querySelector(q) || ctx.panel.querySelector(q);
+  const ALL = GROUPS.flatMap(([g, l]) => l.map(q => ({g, id: q[0], n: q[1], d: q[2]}))), st = {g: 'all'}; let now = null;
+  ctx.panel.innerHTML = `<style>${KIT}.wl{display:grid;gap:7px;margin-top:10px}.wl button{display:block;width:100%;text-align:left;font:inherit;color:var(--ink);background:#1d2027;border:2px solid #3b404b;border-radius:7px;padding:10px 13px;cursor:pointer}.wl button:hover{border-color:#a9b0bd}.wl button.on{border-color:var(--acc);background:#33363d}.wl b{display:block;font-size:15px}.wl span{font-size:13px;color:var(--dim)}.wo{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);width:min(560px,calc(100% - 28px));display:grid;grid-template-columns:1fr auto;gap:6px 16px;align-items:center}.wo p{margin:2px 0 0!important}.wo>button{font:700 17px Orbitron,system-ui,sans-serif;background:#e9cfa6;color:#14161c;border:0;border-radius:7px;padding:0 22px;min-height:54px;cursor:pointer}.wo>button:hover{background:#fff0d8}.wo .s{grid-column:1/-1;display:flex;gap:20px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--dim);border-top:1px solid var(--line);padding-top:9px}.wo .s label{display:flex;gap:8px;align-items:center;cursor:pointer}</style>
+    <div class="gk-top"><div class="gk-chips">${chips([['all', 'All', ALL.length], ...GROUPS.map(([g, l]) => [g, g, l.length])], 'all')}</div></div><div class="wl"></div>`;
+  ctx.overlay.innerHTML = '<div class="gk-nav">' + nowBar() + '</div><div class="gk-info wo"><div><h3>Choose a weapon</h3><p>Click one on the left to see and hear it on the battlefield.</p></div><button class="again">Fire</button><div class="s"><label><input type="checkbox" class="sound" checked> Sound</label><label>Volume <input type="range" class="vol" min="0" max="1" step=".05" value=".55" aria-label="Volume"></label><label><input type="checkbox" class="follow" checked> Camera follows</label></div></div>';
+  const box = ctx.panel.querySelector('.wl'), list = () => ALL.filter(w => st.g === 'all' || w.g === st.g);
+  const drawList = () => { let g0 = ''; box.innerHTML = list().map(w => { const h = st.g === 'all' && w.g !== g0 ? `<h3 class="gk-h">${w.g}</h3>` : ''; g0 = w.g; return h + `<button data-a="${w.id}" class="${w === now ? 'on' : ''}"><b>${w.n}</b><span>${w.d}</span></button>`; }).join(''); };
+  const bar = () => { const l = list(), i = l.indexOf(now); $('.now b').textContent = now?.n || 'Weapons'; $('.now span').textContent = now ? `${now.g}${i >= 0 ? ` · ${i + 1} of ${l.length}` : ''}` : `${ALL.length} to try`; };
+  function use(w, look) { now = w; snd.init(); fire(w.id); $('.wo h3').textContent = w.n; $('.wo p').textContent = w.d; $('.again').textContent = 'Fire again'; for (const b of box.querySelectorAll('button')) { b.classList.toggle('on', b.dataset.a === w.id); if (look && b.dataset.a === w.id) b.scrollIntoView({block: 'nearest'}); } bar(); }
+  ctx.panel.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a) use(ALL.find(w => w.id === b.dataset.a)); else { st.g = b.dataset.chip; mark(b.parentNode, b); drawList(); bar(); } });
+  ctx.overlay.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const l = list(); if (b.dataset.step) use(l[(l.indexOf(now) + +b.dataset.step + l.length + (now ? 0 : b.dataset.step < 0 ? 1 : 0)) % l.length], true); else use(now || l[0], true); });
   $('.sound').addEventListener('change', e => { snd.on = e.target.checked; });
   $('.vol').addEventListener('input', e => { snd.setVolume ? snd.setVolume(+e.target.value) : 0; });
   $('.follow').addEventListener('change', e => { E.follow = e.target.checked; if (!E.follow) { E.focus = null; E.track = false; } });
-  ctx.overlay.innerHTML = '<div class="hint">Drag to turn · scroll to zoom</div>';
+  drawList(); bar();
   await loadCatalogs();
   buildEffects();
   return {
