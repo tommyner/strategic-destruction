@@ -1,5 +1,11 @@
 # What changed
 
+## v0.11.2 (28 December 2026)
+- Colours of all menus match the moon picture: grey steel for the title, buttons and panels, pale sunlight for what is selected.
+- Three planets in the sky: a large earth, a neptune and a small jupiter; the sun is far away.
+- The installer has its own picture: two jets in close combat over the moon, with missiles. It gets light while the game is installed.
+- The menu background has no visible edge on very wide screens.
+
 ## v0.11.1 (28 December 2026)
 - New main menu picture: a battlefield on a moon, with craters, a crashed jet and wrecks half buried in the ground, a planet and the sun.
 - The background is alive but calm: the stars drift and twinkle, the sun breathes and the wreck glows.

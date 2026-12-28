@@ -22,7 +22,7 @@ InstallDirRegKey HKCU "${UN}" "InstallLocation"
 Icon "${ART}/game.ico"
 UninstallIcon "${ART}/game.ico"
 XPStyle off
-InstallColors FF9632 0A0808
+InstallColors F4CE98 0A0808
 InstProgressFlags smooth colored
 ShowInstDetails nevershow
 ShowUninstDetails nevershow
@@ -261,7 +261,7 @@ FunctionEnd
   System::Call 'user32::SetWindowLong(p $R2, i -16, i r9)'
   System::Call 'user32::SetWindowPos(p $R2, p 0, i 150, i 462, i 660, i 16, i 0x20)'
   System::Call 'uxtheme::SetWindowTheme(p $R2, w " ", w " ")'
-  SendMessage $R2 0x409 0 0x3296FF
+  SendMessage $R2 0x409 0 0x98CEF4
   SendMessage $R2 0x2001 0 0x08080A
   ShowWindow $R2 5
 !macroend
