@@ -33,7 +33,7 @@ V.solar_tower = () => {
   k.d(turn([[0, 0], [.55, .5], [.55, 1.4], [0, 1.9]], 6), 0, 9.2); k.g(ring(.6, .08, 6), 0, 10.15); k.end();
   const cr = sub(g, 'v', 0, 18.6 * HY, 0, q => { q.lava(turn([[0, -3.0], [1.55, -.6], [1.55, .7], [0, 3.6]], 6)); q.l(ring(2.1, .15, 6), 0, .05); spin(3, (a, s, c) => q.d(bar([s * 1.45, .05, c * 1.45], [s * 2.1, .05, c * 2.1], .2)), 0); });
   const R = 6.6, M = []; spin(6, (a, s, c) => { k.d(bar([s * 3.0, .9, c * 3.0], [s * R, 1.6, c * R], .7, .5)); k.m(turn([[0, 0], [.9, 0], [.6, 1.4], [0, 1.6]], 6), s * R, .5, c * R); M.push(sub(g, 'v', s * R * Q, 2.85 * HY, c * R * Q, q => { const o = [[-1.5, -2.9], [1.5, -2.9], [2.75, .2], [1.2, 3.0], [-1.2, 3.0], [-2.75, .2]], z = (f, h) => plan(o.map(([x, y]) => [x * f, y * f]), h, .03); q.m(z(1, .26), 0, -.2); q.l(z(.94, .1), 0, .02); q.cell(z(.86, .08), 0, .08); q.gs(z(.8, .05), 0, .15); q.d(sph(.55, 8, 6), 0, -.35); q.l(bx(.16, .08, 5.2, .01), 0, .18); })); }); k.end();
-  M.forEach(o => o.scale.setScalar(.64)); cr.scale.setScalar(.74); const f = field(M, 18.6 * HY, .95); g.userData = {footprint: [12, 12], sunTrack: f.sunTrack, anim: t => { f.step(t); cr.rotation.y = t * .5; cr.position.y = 18.6 * HY + sin(t * 1.1) * .2; }}; return g;
+  M.forEach(o => o.scale.setScalar(.55)); cr.scale.setScalar(.74); const f = field(M, 18.6 * HY, .95); g.userData = {footprint: [12, 12], sunTrack: f.sunTrack, anim: t => { f.step(t); cr.rotation.y = t * .5; cr.position.y = 18.6 * HY + sin(t * 1.1) * .2; }}; return g;
 };
 // Skyreacher: a giant three-blade rotor on a braced white tower, machine houses at its foot, a deck round the hub. Drawn with the hub at 42 m, brought to 34 m on the 12 x 12 plot
 A.giant_wind_turbine = () => {

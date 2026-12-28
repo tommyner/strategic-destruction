@@ -217,7 +217,7 @@ export function cruiser() {
   for (const sx of [-1, 1]) {
     lifeboat(b, sx * 2.8, dy + 2.2, 0); lifeboat(b, sx * 2.35, dy + 1.9, -6.0);
     const ml = G(); ml.position.set(sx * 2.4, dy, -14.3); ml.rotation.y = sx * .5; b.add(ml);
-    P(ml, box(1.2, .8, .9), ME(), 0, .4, 0);
+    P(ml, box(1.6, .9, 1.9), ME(), 0, .4, 0);
     for (let i = 0; i < 2; i++) P(ml, cyl(.3, .3, 2.4, 12), D(), (i - .5) * .7, .9, 0, Math.PI / 2 - .3);
   }
   g.userData = {muzzle: A.ms[0], muzzles: [...A.ms, ...B.ms, ...X.ms], turret: A.t, barrel: A.bg, turrets: [A.t, B.t, X.t], anim: t => {
@@ -258,9 +258,9 @@ export function battleship() {
   const B2 = turret(b, 0, dy + 1.4, 9.8, 0, 1.45, 3, 7.2);
   const X = turret(b, 0, dy, -14.8, Math.PI, 1.45, 3, 7.2);
   const sec = [];
-  for (const sx of [-1, 1]) for (const z of [7.4, -8.6]) sec.push(turret(b, sx * 3.3, dy, z, sx * Math.PI / 2, .8, 2, 2.6));
+  for (const sx of [-1, 1]) for (const z of [7.4, -8.6]) sec.push(turret(b, sx * 3.75, dy, z > 0 ? 8.0 : z, sx * Math.PI / 2, .8, 2, 2.6));
   ciws(b, 0, dy + 4.7, -1.7).scale.setScalar(1.5);
-  for (const sx of [-1, 1]) { lifeboat(b, sx * 3.0, dy + 2.9, -6.0); P(b, cyl(.3, .3, .5, 12), glow(0xfff4c0), sx * 2.7, dy + 7.0, 4.2, Math.PI / 2); }
+  for (const sx of [-1, 1]) { lifeboat(b, sx * 2.7, dy + 2.6, -6.0); P(b, cyl(.3, .3, .5, 12), glow(0xfff4c0), sx * 2.7, dy + 7.0, 4.2, Math.PI / 2); }
   const crane = G(); crane.position.set(0, dy, -10.8); b.add(crane);
   P(crane, mg('bbCrane', () => [[cyl(.4, .5, 2.2, 12), 0, 1.1], [cyl(.12, .2, 3.76, 8), 0, 2.8, -1.7, -1.13]]), D());
   g.userData = {muzzle: A.ms[1], muzzles: [...A.ms, ...B2.ms, ...X.ms, ...sec.flatMap(s => s.ms)], turret: A.t, barrel: A.bg, turrets: [A.t, B2.t, X.t, ...sec.map(s => s.t)], anim: t => {

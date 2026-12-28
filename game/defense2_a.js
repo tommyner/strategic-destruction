@@ -52,7 +52,7 @@ export function doomsday_silo() {
   // door rails across the whole base
   for (const s of [-1, 1]) {
     P(g, rbox(23.4, .5, .7, 5, .08), ME(), 0, 2.75, s * 6.9);
-    for (const x of [-1, 1]) { P(g, rbox(3.2, 1.4, 1.5, 4, .12), CO2(), x * 9.9, 1.85, s * 6.9); P(g, rbox(.6, 1.2, 1.4, 4, .1), HZ(), x * 11.6, 3.0, s * 6.9); }
+    for (const x of [-1, 1]) { P(g, rbox(3.2, 1.4, 1.5, 4, .12), CO2(), x * 9.9, 1.85, s * 6.9); P(g, rbox(.6, 1.2, 1.0, 4, .1), HZ(), x * 11.4, 2.9, s * 7.95); }
   }
   // two sliding blast doors
   const doors = [];

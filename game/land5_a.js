@@ -91,13 +91,13 @@ export function super_tank() {
     sm.push(muzzle(q, 0, .42, 2.9));
   }
   // citadel steps
-  P(g, loft([{z: -7.0, w: 4.8, h: 1.5, y: top + .55, n: 4}, {z: -6.6, w: 5.4, h: 1.9, y: top + .6, n: 4}, {z: -2.8, w: 5.4, h: 1.9, y: top + .6, n: 4}, {z: -1.9, w: 4.6, h: 1.0, y: top + .3, n: 4}]), L());
-  P(g, merged('A5s5t', () => [at(vloft([{z: 0, w: 3.0, h: 2.6, n: 3.6}, {z: 1.7, w: 2.5, h: 2.1, n: 3.6}]), 0, 4.9, -5.0), ...both(s => [at(cyl(.38, .46, 2.6, 16), s * 2.1, 5.6, -6.2)])]), D());
-  P(g, merged('A5s5v', () => [at(bx(2.5, .28, .2), 0, 5.9, -3.88), ...both(s => [at(cyl(.3, .3, .08, 14), s * 2.1, 6.92, -6.2)])]), GL());
+  P(g, loft([{z: -7.0, w: 4.8, h: .9, y: top + .2, n: 4}, {z: -6.6, w: 5.4, h: 1.1, y: top + .25, n: 4}, {z: -2.8, w: 5.4, h: 1.1, y: top + .25, n: 4}, {z: -1.9, w: 4.6, h: .6, y: top + .1, n: 4}]), L());
+  P(g, merged('A5s5t', () => [at(vloft([{z: 0, w: 3.0, h: 2.6, n: 3.6}, {z: .75, w: 2.5, h: 2.1, n: 3.6}]), 0, 4.2, -5.4), ...both(s => [at(cyl(.38, .46, 1.3, 16), s * 2.1, 4.5, -6.2)])]), D());
+  P(g, merged('A5s5v', () => [at(bx(2.3, .24, .2), 0, 4.6, -4.2), ...both(s => [at(cyl(.3, .3, .08, 14), s * 2.1, 5.17, -6.2)])]), GL());
   headlights(g, 1.6, 2.7, 7.0);
   const T = gunHouse(g, {w: 5.0, l: 5.2, h: 1.9, y: top + .1, z: 1.4, n: 2, gap: 1.35, cal: .4, blen: 5.6});
   P(g, cyl(2.2, 2.5, .5, 30), D(), 0, top, 1.4);
-  const A = aaMount(g, 1.35, 0, 6.6, -5.0); P(T.tur, merged('A5s5a', () => both(s => [at(cyl(.03, .05, 2.6, 6), s * 1.9, 3.0, -2.2)])), D());
+  const A = aaMount(g, 1.35, 0, 4.92, -5.5); P(T.tur, merged('A5s5a', () => both(s => [at(cyl(.03, .05, 2.6, 6), s * 1.9, 3.0, -2.2)])), D());
   g.userData = {muzzle: T.mzs[0], muzzles: [...T.mzs, ...sm, A.mz], turret: T.tur, turrets: [...sec, A.t], barrel: T.bar, anim: t => {
     T.tur.rotation.y = Math.sin(t * .3) * .3; sec.forEach((s, i) => { s.rotation.y = Math.sin(t * .7 + i * 2.5) * .6; }); A.t.rotation.y = t * .7;
   }};

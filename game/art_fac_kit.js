@@ -19,7 +19,7 @@ export function yard(f, id, fn) {
   const L = c.anim; u.anim = s => { for (const a of L) a(s); }; return g;
 }
 // floor plate with a notch for the ramp
-export const deck = (c, inset = 0, r = c.ramp || 0) => { const a = c.h2 - inset, w = (c.doorW || c.W) / 2, q = c.F * .06; return r ? [[-a + q, -a], [a - q, -a], [a, -a + q], [a, a], [w, a], [w, a - r + inset], [-w, a - r + inset], [-w, a], [-a, a], [-a, -a + q]] : cham(a * 2, a * 2, q); };
+export const deck = (c, inset = 0, r = c.ramp || 0) => { const a = c.h2 - inset, w = (c.doorW || c.W) / 2 + inset * .3, q = c.F * .06; return r ? [[-a + q, -a], [a - q, -a], [a, -a + q], [a, a], [w, a], [w, a - r], [-w, a - r], [-w, a], [-a, a], [-a, -a + q]] : cham(a * 2, a * 2, q); };
 // glowing frame and lane marks on the bay floor (thin, below the units' feet)
 export function lane(k, c, y = c.y + .02) { const w = c.W * .84, z0 = c.B + .4, z1 = c.h2 - (c.ramp || 1) - .4, m = (z0 + z1) / 2, l = z1 - z0; mir(s => k.g(bx(.16, .04, l, .005), s * w / 2, y, m)); k.g(bx(w, .04, .16, .005), 0, y, z0); const n = Math.round(l / 3); for (let i = 0; i < n; i++) k.c2(bx(c.W * .1, .03, l / n * .5, .005), 0, y, z0 + (i + .5) * l / n); }
 // travelling crane: a bridge above the clear height that rolls along z on side rails, with an emitter under it

@@ -1,5 +1,20 @@
 # What changed
 
+## v0.10.1 (2026-12-28)
+
+**Models that cut into themselves**
+- A new check moves every model through its animation, doors and a full turn of its guns and finds parts that run into each other. All 336 models were measured: the total fault score fell from 1442 to 311, for buildings from 226 to 19.
+- The top Cavex reactor is rebuilt: the rings, star and arcs round the orange sphere no longer touch each other.
+- Repaired buildings: bot labs, tank factories, seaplane bases, submarine yards, long range anti-air, reactors, silos, sea extractors, long range cannons, orbital network.
+- Repaired units (Argan): super tank, land dreadnought, tier 4 commander, rocket artillery, march artillery, beam tank, battleship, cruiser, flagship, advanced builder boat, bomber.
+- Barrels lift over the hull instead of going through it. A ship's gun with the bridge in its way waits, and another gun fires.
+
+**Known**
+- Some of the largest units still have parts that touch when their guns point backwards or when they walk: titan, apex walker, land dreadnought, heavy amphibious tank, flagship, battleship. They are being worked on.
+
+**For testing**
+- New: tools/qa_clip.mjs.
+
 ## v0.10.0 (2026-12-28)
 
 **Skirmish against up to 8 computers**

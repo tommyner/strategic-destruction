@@ -309,10 +309,10 @@ export function commander_t4() {
   const g = G(), body = G(); g.add(body);
   // four legs under a long armoured saddle: the only commander that does not stand on two feet
   const legs = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([sx, sz]) => { const l = aLeg(body, sx * 3.5, 8.6, 2.2, {pad: L(), toe: L()}); l.hip.position.z = sz * 3.5 - 1.2; return l; });
-  P(body, loft([{z: -7.2, w: 3.2, h: 1.8, y: 9.0, n: 3}, {z: -6.4, w: 5.0, h: 3.0, y: 9.1, n: 3.2}, {z: 1.8, w: 5.6, h: 3.2, y: 9.0, n: 3.2}, {z: 3.6, w: 4.4, h: 2.4, y: 8.9, n: 3}, {z: 4.2, w: 2.8, h: 1.4, y: 8.8, n: 3}]), M());
-  P(body, loft([{z: -6.2, w: 3.4, h: .5, y: 10.6, n: 5}, {z: -2.2, w: 3.8, h: .5, y: 10.6, n: 5}]), L());
-  P(body, merged('c4q', () => [...both(s => [at(cyl(.5, .62, 2.0, 16), s * 1.2, 11.4, -5.6), at(sph(1.35, 18, 12), s * 2.9, 9.0, 2.3), at(sph(1.35, 18, 12), s * 2.9, 9.0, -4.7)]), at(loft([{z: -.12, w: 3.0, h: 1.4, n: 5}, {z: .12, w: 3.0, h: 1.4, n: 5}]), 0, 9.1, -7.1)]), D());
-  P(body, merged('c4qg', () => both(s => [at(cyl(.4, .4, .08, 14), s * 1.2, 12.42, -5.6), ...[0, 1, 2].map(i => at(cap(.12, 1.2, 8), s * 2.62, 9.5, -3 + i * 1.7, Math.PI / 2))])), GL());
+  P(body, loft([{z: -7.2, w: 3.2, h: 1.6, y: 8.6, n: 3}, {z: -6.4, w: 5.0, h: 2.4, y: 8.6, n: 3.2}, {z: 1.8, w: 5.6, h: 2.6, y: 8.7, n: 3.2}, {z: 3.6, w: 4.4, h: 2.0, y: 8.7, n: 3}, {z: 4.2, w: 2.8, h: 1.4, y: 8.8, n: 3}]), M());
+  P(body, loft([{z: -6.2, w: 3.4, h: .4, y: 9.8, n: 5}, {z: -2.2, w: 3.8, h: .4, y: 9.95, n: 5}]), L());
+  P(body, merged('c4q', () => [...both(s => [at(cyl(.5, .62, .7, 16), s * 1.2, 10.1, -5.6), at(sph(1.35, 18, 12), s * 2.9, 9.0, 2.3), at(sph(1.35, 18, 12), s * 2.9, 9.0, -4.7)]), at(loft([{z: -.12, w: 3.0, h: 1.4, n: 5}, {z: .12, w: 3.0, h: 1.4, n: 5}]), 0, 9.1, -7.1)]), D());
+  P(body, merged('c4qg', () => both(s => [at(cyl(.4, .4, .08, 14), s * 1.2, 10.47, -5.6), ...[0, 1, 2].map(i => at(cap(.12, 1.2, 8), s * 2.62, 9.5, -3 + i * 1.7, Math.PI / 2))])), GL());
   for (const l of legs) { // layered greaves, knee cops and thigh guards
     P(l.knee, merged('c4g', () => [at(wing([[-1.0, 1.0], [1.0, 1.0], [1.15, -.6], [0, -2.0], [-1.15, -.6]], .4), 0, -1.6, 1.42, -Math.PI / 2 + .06)]), L());
     P(l.knee, merged('c4gl', () => [at(cap(.09, 1.3), 0, -1.55, 1.72, .06)]), GL());
@@ -320,9 +320,9 @@ export function commander_t4() {
     P(l.hip, merged('c4t', () => [at(wing([[-1.35, .5], [1.35, .5], [1.2, -1.9], [0, -2.5], [-1.2, -1.9]], .4), 0, -.6, 1.5, -Math.PI / 2 - .1)]), L());
     P(l.hip, merged('c4t2', () => [at(wing([[-.85, .3], [.85, .3], [.75, -1.4], [0, -1.8], [-.75, -1.4]], .3), 0, -.65, 1.74, -Math.PI / 2 - .1)]), M());
   }
-  P(body, vloft([{z: 7.7, w: 4.4, h: 3.0, n: 3}, {z: 8.8, w: 6.0, h: 3.6, n: 3}, {z: 10, w: 4.4, h: 3.0, n: 3}]), D());
+  P(body, vloft([{z: 7.7, w: 4.4, h: 3.0, n: 3}, {z: 8.8, w: 6.0, h: 3.6, n: 3}, {z: 10, w: 4.4, h: 3.0, n: 3}, {z: 11.6, w: 4.2, h: 3.0, n: 3}]), D());
   P(body, merged('c4s', () => [at(wing([[-1.0, .8], [1.0, .8], [.7, -1.7], [0, -2.1], [-.7, -1.7]], .4), 0, 8.6, 2.0, -Math.PI / 2 - .1), at(wing([[-1.5, .8], [1.5, .8], [1.2, -2.4], [-1.2, -2.4]], .4), 0, 8.7, -1.95, -Math.PI / 2 + .12)]), L());
-  const T = G(); body.add(T);
+  const T = G(); T.position.y = 1.5; body.add(T); // the arms pass above the saddle when the torso turns
   P(T, merged('c4w', () => [0, 1, 2].map(i => at(cyl(2.0 - i * .08, 2.1 - i * .08, .5, 26), 0, 9.8 + i * .5, 0))), ME());
   P(T, vloft([{z: 10.6, w: 4.6, h: 3.2, n: 3}, {z: 11.6, w: 6.8, h: 4.4, n: 3}, {z: 13.6, w: 8.2, h: 5.0, n: 3}, {z: 15.2, w: 7.4, h: 4.6, n: 3}, {z: 16.1, w: 4.6, h: 3.2, n: 3}]), M());
   P(T, vloft([{z: 11.5, w: 4.0, h: 1.2, y: -1.95, n: 3}, {z: 13.2, w: 6.0, h: 1.5, y: -2.25, n: 3}, {z: 14.8, w: 5.6, h: 1.2, y: -2.1, n: 3}, {z: 15.5, w: 3.8, h: .9, y: -1.7, n: 3}]), L());
@@ -368,11 +368,11 @@ export function commander_t4() {
   P(gat, merged('c4gb', () => [...Array(6)].map((_, i) => at(barrel(.14, 3.6, 10), Math.cos(i * 1.047) * .44, Math.sin(i * 1.047) * .44))), ME());
   P(gat, merged('c4gd', () => [at(barrel(.72, .3, 22), 0, 0, .7), at(barrel(.68, .3, 22), 0, 0, 3.0), at(barrel(.16, 3.2))]), D());
   mzs.push(muzzle(gat, 0, 0, 3.8));
-  const sh = G(); sh.position.set(6.9, 10.7, 2.0); sh.rotation.y = .75; T.add(sh);
+  const sh = G(); sh.position.set(6.9, 12.3, 2.0); sh.scale.y = .86; sh.rotation.y = .75; T.add(sh);
   const sp = [[-2.1, 3.6], [0, 4.2], [2.1, 3.6], [2.3, -.4], [1.5, -3.2], [0, -4.4], [-1.5, -3.2], [-2.3, -.4]], sc = (k, d) => sp.map(([a, b]) => [a * k, b * k + d]);
   plate(sh, sp, .7, L(), 0, 0, 0); plate(sh, sc(.8, 0), .4, M(), 0, 0, .34); plate(sh, sc(.5, .1), .3, L(), 0, 0, .56);
   P(sh, merged('c4sg', () => [at(tor(.72, .16, 28), 0, .6, .78), at(cap(.09, 1.7), 0, -1.6, .72)]), GL()); P(sh, sph(.46, 16, 12), L(), 0, .6, .7);
-  P(sh, merged('c4sb', () => [at(cyl(.5, .5, 1.4, 16), 0, 0, -.8, Math.PI / 2), at(cyl(.8, .8, .3, 20), 0, 0, -.35, Math.PI / 2)]), D());
+  P(sh, merged('c4sb', () => [at(cyl(.5, .5, 1.4, 16), 0, -1.3, -.8, Math.PI / 2), at(cyl(.8, .8, .3, 20), 0, 0, -.35, Math.PI / 2)]), D());
   // back: reactor tower, twin siege guns over the shoulders, missile banks, twin counter-turning halos
   P(T, vloft([{z: 11.0, w: 4.6, h: 2.2, y: 3.0, n: 4}, {z: 11.5, w: 5.4, h: 2.8, y: 3.1, n: 4}, {z: 15.6, w: 5.6, h: 2.8, y: 3.1, n: 4}, {z: 16.4, w: 4.6, h: 2.2, y: 3.0, n: 4}]), D());
   P(T, merged('c4bg', () => both(s => [0, 1].map(i => at(cap(.13, 2.6), s * (.7 + i * 1.1), 13.5, -4.52)))), GL());
@@ -483,9 +483,9 @@ export function land_dreadnought() {
   const add = (o, k = 1) => { const q = gunHouse(g, o); turrets.push(q.tur); mzs.push(...q.mzs); sway.push([q.tur, o.ry || 0, k]); return q; };
   const barb = (y, z, r, h) => P(g, gc(`bb${r},${h}`, () => lathe([[0, 0], [r * 1.12, 0], [r * 1.12, h * .3], [r, h * .5], [r, h], [0, h]], 32)), D(), 0, y, z);
   // main battery: superfiring turret, bow turret, stern turret
-  barb(9.2, -.2, 3.0, 1.5); barb(7.4, 9.0, 3.0, .6); barb(7.4, -13.4, 3.0, .6);
-  const big = {w: 7.0, l: 7.8, h: 2.6, n: 3, gap: 1.55, cal: .46, blen: 9.6, glowRing: true};
-  const main = add({...big, y: 10.5, z: -.2}, .25); add({...big, y: 7.8, z: 9.0}, .25); add({...big, y: 7.8, z: -13.4, ry: Math.PI}, .25);
+  barb(9.2, .6, 2.8, 1.5); barb(7.4, 10.6, 2.8, .6); barb(7.4, -14.6, 2.8, .6); // no turret reaches the tower or its neighbour when it turns
+  const big = {w: 6.2, l: 6.4, h: 2.5, n: 3, gap: 1.45, cal: .46, blen: 9.6, glowRing: true};
+  const main = add({...big, y: 10.5, z: .6}, .25); add({...big, y: 7.8, z: 10.6}, .25); add({...big, y: 7.8, z: -14.6, ry: Math.PI}, .25);
   // side batteries
   for (const s of [-1, 1]) for (const z of [-7.6, 4.6]) { P(g, gc('ldsb', () => cyl(1.35, 1.5, .6, 24)), D(), s * 5.6, 7.7, z); add({w: 2.6, l: 3.0, h: 1.15, x: s * 5.6, y: 7.95, z, ry: s * .5, n: 2, gap: .62, cal: .17, blen: 3.4, roof: L()}, .5); }
   // command tower
@@ -500,8 +500,8 @@ export function land_dreadnought() {
   // reactor stacks beside the tower, missile cells and AA
   P(g, merged('lds', () => both(s => [0, 1].map(i => at(cyl(.62, .82, 3.4, 20), s * 3.9, 9.3, -9.6 + i * 1.8, -.12)))), ME());
   P(g, merged('ldsg', () => both(s => [0, 1].map(i => at(cyl(.5, .5, .12, 18), s * 3.9, 10.98, -9.8 + i * 1.8, -.12)))), GL());
-  for (const s of [-1, 1]) { mzs.push(cellBox(g, 2, 3, .8, s * 5.7, 8.7, -1.0, -.5, s * .1, D(), 2.6)); const A = aaMount(g, 1.75, s * 4.6, 7.6, 11.3); turrets.push(A.t); mzs.push(A.mz); sway.push([A.t, 0, 1.1]); }
-  const A = aaMount(main.tur, 1.75, 0, 2.6, -1.6); turrets.push(A.t); mzs.push(A.mz); sway.push([A.t, 0, 1.2]);
+  for (const s of [-1, 1]) { mzs.push(cellBox(g, 2, 3, .8, s * 5.7, 8.7, -1.0, -.5, s * .1, D(), 2.6)); const A = aaMount(g, 1.75, s * 5.9, 7.1, 12.7); turrets.push(A.t); mzs.push(A.mz); sway.push([A.t, 0, 1.1]); }
+  const A = aaMount(main.tur, 1.75, 0, 2.5, -1.4); turrets.push(A.t); mzs.push(A.mz); sway.push([A.t, 0, 1.2]);
   P(g, merged('ldv', () => both(s => [0, 1, 2, 3].map(i => at(loft([{z: -.3, w: 2.2, h: .2, n: 5}, {z: .3, w: 2.2, h: .2, n: 5}]), s * 4.2, 7.72, -16.0 + i * .0 + (i - 0) * .75 - 0)))), D());
   g.userData = {muzzle: main.mzs[0], muzzles: mzs, turret: main.tur, turrets, barrel: main.bar, anim: t => {
     sway.forEach(([q, r, k], i) => { q.rotation.y = r + Math.sin(t * (.25 + k * .3) + i * 1.9) * k; }); rad.rotation.y = t;

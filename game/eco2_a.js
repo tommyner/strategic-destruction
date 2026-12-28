@@ -186,7 +186,7 @@ export function apex_reactor() {
   P(g, cyl(.7, 1.6, 3, 24), ME(), 0, h + 6.4); P(g, cyl(1.5, .6, 3, 24), ME(), 0, h + 15.6);
   const star = P(g, sph(3.2, 30, 20), core, 0, cy); P(g, sph(3.6, 30, 20), shell(0xbff3ff), 0, cy);
   const rings = [], coil = tor(.72, .16, 14);
-  for (const [y, r, m] of [[-3.6, 4.8, L()], [0, 6.0, M()], [3.6, 4.8, L()]]) {
+  for (const [y, r, m] of [[-3.6, 4.8, L()], [0, 5.7, M()], [2.9, 3.6, L()]]) {
     const k = G(); k.position.y = cy + y; g.add(k); rings.push(k);
     P(k, tor(r, .5, 56), m, 0, 0, 0, PI / 2); P(k, tor(r - .48, .14, 56), core, 0, 0, 0, PI / 2);
     ring(8, (a, s, c) => P(k, coil, D(), s * r, 0, c * r, 0, a, 0));

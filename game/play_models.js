@@ -278,6 +278,32 @@ export class CutBatch {
   dispose() { if (this.m) { this.scene.remove(this.m); this.m.geometry.deleteAttribute('aCut'); this.m.dispose(); this.m = null; } }
 }
 
+// Guns rise over what stands in their way. For every tilting barrel: the lowest tilt per direction (CL steps round) at which it passes above the hull, the bridge and
+// the other mounts. More than CMAX would point visibly away from the target: there another mount fires (hold), or the gun keeps its aim.
+const TAU = Math.PI * 2, CL = 72, CMAX = .24, LOW = -.2;
+function clearance(p) {
+  const T = p.tur.filter(t => t.bar || t.sb); if (!T.length || !p.def?.weapons?.length) return; const v = new THREE.Vector3(), w = new THREE.Vector3(), I = new THREE.Matrix4(), at = n => n < 0 ? I : p.rest[n], sub = (n, o) => { for (let q = n < 0 ? null : p.dyn[n]; q; q = q.parent) if (q === o) return true; return false; }, S = Math.max(.5, p.box.getSize(w).length() * .012), PT = new Map();
+  const pts = i => { let l = PT.get(i); if (l) return l; const q = p.parts[i], A = q.geo.attributes.position, J = q.geo.index.array, M = at(q.node), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(); l = []; for (let j = 0; j < J.length; j += 3) { a.fromBufferAttribute(A, J[j]).applyMatrix4(M); b.fromBufferAttribute(A, J[j + 1]).applyMatrix4(M); c.fromBufferAttribute(A, J[j + 2]).applyMatrix4(M); const n = Math.min(24, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), a.distanceTo(c)) / S)); for (let x = 0; x <= n; x++) for (let y = 0; y <= n - x; y++) l.push(a.x + (b.x - a.x) * x / n + (c.x - a.x) * y / n, a.y + (b.y - a.y) * x / n + (c.y - a.y) * y / n, a.z + (b.z - a.z) * x / n + (c.z - a.z) * y / n); } PT.set(i, l); return l; };
+  for (const t of T) {
+    const bar = t.bar || t.sb, bi = p.dyn.indexOf(bar); if (bi < 0) continue; const el = t.bar ? t.elev || 0 : -bar.rotation.x, piv = v.setFromMatrixPosition(p.rest[bi]).clone(), ax = t.wpos, off = Math.hypot(piv.x - ax.x, piv.z - ax.z) * Math.sign((piv.x - ax.x) * Math.sin(t.bearing) + (piv.z - ax.z) * Math.cos(t.bearing) || 1);
+    // the barrel as slices along its line: half width and how far it hangs below the line
+    const N = 24, W = new Float32Array(N), D = new Float32Array(N), c0 = Math.cos(el), s0 = Math.sin(el); let len = 0; const own = []; p.parts.forEach((q, i) => { if (q.ol || q.mat.transparent || !sub(q.node, bar)) return; const l = pts(i), sb = Math.sin(t.bearing), cb = Math.cos(t.bearing); for (let k = 0; k < l.length; k += 3) { const x = l[k] - piv.x, y = l[k + 1] - piv.y, z = l[k + 2] - piv.z, f = x * sb + z * cb; own.push(Math.abs(x * cb - z * sb), y * c0 - f * s0, f * c0 + y * s0); } });
+    for (let k = 2; k < own.length; k += 3) len = Math.max(len, own[k]); if (len < .8) continue; for (let k = 0; k < own.length; k += 3) { const z = own[k + 2]; if (z < 0) continue; const i = Math.min(N - 1, z / len * N | 0); W[i] = Math.max(W[i], own[k]); D[i] = Math.max(D[i], -own[k + 1]); }
+    const lo = new Float32Array(CL).fill(LOW), no = new Uint8Array(CL), m = .05 / p.s; p.parts.forEach((q, i) => { if (q.ol || q.mat.transparent || sub(q.node, t.o)) return; const l = pts(i); // everything that does not turn with this mount
+      for (let k = 0; k < l.length; k += 3) { const x = l[k] - ax.x, z = l[k + 2] - ax.z, y = l[k + 1] - piv.y, r = Math.hypot(x, z); if (r - off > len || r < .3 || y < -len * .5 - 2) continue; const a = Math.atan2(x, z), span = Math.min(CL >> 1, Math.ceil(Math.asin(Math.min(1, (W[0] + 1) / r)) / TAU * CL) + 1), k0 = Math.round(a / TAU * CL);
+        for (let j = -span; j <= span; j++) { const h = (k0 + j) / CL * TAU, f = x * Math.sin(h) + z * Math.cos(h) - off, u = Math.abs(x * Math.cos(h) - z * Math.sin(h)); if (f < len * .06) continue; const R = Math.hypot(f, y), n = Math.min(N - 1, R / len * N | 0); if (R > len || u > W[n] + m) continue; const need = Math.atan2(y, f) + Math.asin(Math.min(1, (D[n] + m) / R)), g = ((k0 + j) % CL + CL) % CL; if (need > CMAX) no[g] = 1; else if (need > lo[g]) lo[g] = need; } } });
+    const wide = lo.slice(); for (let g = 0; g < CL; g++) wide[g] = Math.max(lo[g], lo[(g + 1) % CL], lo[(g + CL - 1) % CL]); for (let r = 0; r < 2; r++) for (let g = 0; g < CL * 2; g++) { const i = g % CL, j = (g + CL - 1) % CL, b = CL - 1 - i, e = (b + 1) % CL; wide[i] = Math.max(wide[i], wide[j] - .09); wide[b] = Math.max(wide[b], wide[e] - .09); } // it starts to rise before it gets there
+    if (wide.some(x => x > LOW + .01)) t.lo = wide; if (no.some(x => x) && !no.every(x => x)) t.no = no.map((x, g) => x || no[(g + 1) % CL] || no[(g + CL - 1) % CL] ? 1 : 0);
+  }
+  // blocked arcs count only where another mount of the same kind can take over; hold[i]: the direction this mount keeps while the target is in such an arc
+  const open = T.map(t => t.no); T.forEach((t, i) => { const A = open[i]; t.no = null; if (!A || Math.abs(t.wpos.x) > .8 || p.legs) return; const B = A.map((x, g) => x && T.some((q, j) => j !== i && q.main === t.main && q.own.length && !(open[j]?.[g])) ? 1 : 0); if (!B.some(x => x) || B.every(x => x)) return; t.no = B; t.hold = new Float32Array(CL);
+    for (let g = 0; g < CL; g++) { if (!B[g]) { t.hold[g] = 0; continue; } let a = 0, b = 0; while (B[(g - a + CL * 2) % CL]) a++; while (B[(g + b) % CL]) b++; const m = Math.min(1, Math.max(.3, 5 / (a + b))), k = Math.max(0, Math.min(1, (a / (a + b) - .5) / m + .5)); t.hold[g] = (-a - (CL - a - b) * k) / CL * TAU; } }); // in the middle of the arc it swings to the other edge, round the free side
+}
+// is direction a (own frame of the model) blocked for this mount, while another one is free to fire there?
+export const blocked = (t, a) => !!t.no && !!t.no[((Math.round(a / TAU * CL) % CL) + CL) % CL];
+const holdOf = (t, a) => { if (!t.no) return 0; const u = ((a / TAU * CL) % CL + CL) % CL, i = Math.floor(u), k = u - i; return t.hold[i % CL] + wrap(t.hold[(i + 1) % CL] - t.hold[i % CL]) * k; };
+const lowest = (t, a) => { if (!t.lo) return LOW; const u = ((a / TAU * CL) % CL + CL) % CL, i = Math.floor(u), k = u - i; return t.lo[i % CL] * (1 - k) + t.lo[(i + 1) % CL] * k; };
+
 export class ModelBank {
   constructor(scene, catalogs, getDef, maxShade = 1200) { // maxShade: most contact shadows at once (units and buildings of both sides)
     this.scene = scene; this.getDef = getDef; this.node = new Float32Array(NW * 8 * 12); this.nNode = 0; this.cat = new Map(); this.protos = new Map(); this.ghosts = new Map();
@@ -304,7 +330,7 @@ export class ModelBank {
     p.h = Math.max(1, p.box.max.y) * p.s; p.r = (def?.kind === 'building' ? Math.max(...def.footprint) * .5 : (p.ud.refLen || ext) * p.s * .5);
     p.contact = contactOf(p, def, wet);
     p.meshes = []; p.cap = p.n = p.nInk = 0; p.key = key;
-    this.pose(p, null); p.rest = p.mats.map(m => m.clone());
+    this.pose(p, null); p.rest = p.mats.map(m => m.clone()); try { clearance(p); } catch (e) { console.warn('no clearance', id, f, e); }
     this.protos.set(key, p); return p;
   }
   // refresh the matrices of the moving nodes. s: {t, walk, tr: main aim (rel. yaw), tp: pitch, sec: second aim | null, door, sun:[az, el], wind:[dir, k], aim: bool}
@@ -315,10 +341,11 @@ export class ModelBank {
       if (ud.anim && s.t !== undefined) try { ud.anim(s.t, s.walk || 0); } catch (e) { ud.anim = null; }
       if (s.hold) { for (const g of p.gun) { const z = g.o.rotation.z; g.o.position.copy(g.p); g.o.rotation.copy(g.r); g.o.scale.copy(g.s); if (s.fire) g.o.rotation.z = z; } for (const t of p.tur) for (const o of [t.o, t.bar]) if (o) { const r0 = o.userData.r0; o.rotation.x = r0.x; if (!s.fire) o.rotation.z = r0.z; if (o === t.bar) o.rotation.y = r0.y; } if (!s.aim) for (const t of p.tur) { t.o.rotation.y = t.rest; if (t.bar) t.bar.rotation.x = t.barRest; } } // guns never search on their own; barrels spin only while firing
       if (s.aim) for (const t of p.turO) {
-        const A = t.main || s.sec == null ? s.mA : s.sA, a = A ? Math.atan2(A.x - t.wpos.x, A.z - t.wpos.z) : t.main || s.sec == null ? s.tr : s.sec, ride = t.on ? t.on.o.rotation.y - t.on.rest : 0, rel = wrap(a - t.bearing - ride), lim = t === p.tur[0] || t.free ? 9 : 2.45;
+        const A = t.main || s.sec == null ? s.mA : s.sA, a = A ? Math.atan2(A.x - t.wpos.x, A.z - t.wpos.z) : t.main || s.sec == null ? s.tr : s.sec, ride = t.on ? t.on.o.rotation.y - t.on.rest : 0, rel = wrap(a + holdOf(t, a) - t.bearing - ride), lim = t === p.tur[0] || t.free ? 9 : 2.45;
         t.o.rotation.y = t.rest + (Math.abs(rel) > lim ? 0 : rel);
-        if (t.bar) t.bar.rotation.x = t.long ? t.barRest - (Math.max(-.2, s.idle ? t.elev : s.tp) - t.elev) : t.barRest;
-        else if (t.sb && s.mA) { const q = t.main ? s.tp : s.sp; if (q != null) t.sb.rotation.x = -Math.max(-.2, q); }
+        const low = lowest(t, t.bearing + ride + t.o.rotation.y - t.rest);
+        if (t.bar) t.bar.rotation.x = t.long ? t.barRest - (Math.max(low, s.idle ? t.elev : s.tp) - t.elev) : t.barRest - Math.max(0, low - (t.elev || 0));
+        else if (t.sb && s.mA) { const q = t.main ? s.tp : s.sp; if (q != null) t.sb.rotation.x = -Math.max(low, q); }
       }
       if (s.door !== undefined && ud.openDoors) ud.openDoors(s.door);
       if (s.unf !== undefined && ud.unfold) ud.unfold(s.unf);

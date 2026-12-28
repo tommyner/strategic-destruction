@@ -55,22 +55,22 @@ export function adv_fusion() {
   return g;
 }
 
-// Captive sun: a colossal upright ring, split into armoured arcs, with a small star in its eye. 28x28
+// Captive sun: a colossal upright arch of three armoured arcs between two buttresses, a small star free in its eye, two flat orbit rings round it. 28x28
 export function apex_reactor() {
-  const g = G(), hot = pulse(0xff7a2e), cy = 13.6, R = 10.6;
-  P(g, plate(26.6, 20, .7, 0, 6), GR()); P(g, plate(26.9, 20.3, .3, 0, 6.1), AU(), 0, .12); P(g, cached('xra', () => plan([[-10.6, -4.6], [-6, -7.6], [6, -7.6], [10.6, -4.6], [10.6, 4.6], [6, 7.6], [-6, 7.6], [-10.6, 4.6]], 1.5, .2)), M(), 0, .6); P(g, cached('xrb', () => plan([[-8.6, -3.4], [-5, -5.4], [5, -5.4], [8.6, -3.4], [8.6, 3.4], [5, 5.4], [-5, 5.4], [-8.6, 3.4]], 1.2, .2)), GR(), 0, 2); mir(s => P(g, cached('xrc', () => merge([-1, 0, 1].map(i => [box(2.4, .6, .2), i * 3.6, 0, 0]))), hot, 0, 1.4, s * 7.74));
-  const arc = (r, t, a0, a1, d) => { const n = 7, o = [], i = []; for (let k = 0; k <= n; k++) { const a = a0 + (a1 - a0) * k / n; o.push([cos(a) * r, sin(a) * r]); i.push([cos(a) * (r - t), sin(a) * (r - t)]); } return ext(o.concat(i.reverse()), d, .16); };
+  const g = G(), hot = pulse(0xff7a2e), cy = 13.8, R = 10.6, E = -.47; // E: height angle where the arch goes into its buttresses
+  P(g, plate(26.6, 20, .7, 0, 6), GR()); P(g, plate(26.9, 20.3, .3, 0, 6.1), AU(), 0, .12); P(g, cached('xra', () => plan([[-10.6, -4.6], [-6, -7.6], [6, -7.6], [10.6, -4.6], [10.6, 4.6], [6, 7.6], [-6, 7.6], [-10.6, 4.6]], 1.5, .2)), M(), 0, .6); P(g, cached('xrb', () => plan([[-8.6, -3.4], [-5, -5.4], [5, -5.4], [8.6, -3.4], [8.6, 3.4], [5, 5.4], [-5, 5.4], [-8.6, 3.4]], 1.2, .2)), GR(), 0, 2); mir(s => P(g, cached('xrc', () => merge([-1, 0, 1].map(i => [box(2.4, .6, .2), i * 3.6, 0, 0]))), hot, 0, 1.4, s * 7.68));
+  const arc = (r, t, a0, a1, d) => { const n = 8, o = [], i = []; for (let k = 0; k <= n; k++) { const a = a0 + (a1 - a0) * k / n; o.push([cos(a) * r, sin(a) * r]); i.push([cos(a) * (r - t), sin(a) * (r - t)]); } return ext(o.concat(i.reverse()), d, .16); }, W = (Math.PI - 2 * E) / 3, part = (r, t, d) => new THREE.TorusGeometry(r, t, d, 26, Math.PI - 2 * E).rotateZ(E);
   const rg = G(); rg.position.y = cy; g.add(rg);
-  P(rg, cached('xrg', () => merge([0, 1, 2, 3].map(k => [arc(R + 1, 2.2, k * TAU / 4 + .1 - TAU / 8, (k + 1) * TAU / 4 - .1 - TAU / 8, 3)]))), M()); P(rg, new THREE.TorusGeometry(R - .2, .7, 6, 28), GR()); P(rg, new THREE.TorusGeometry(R - 1.35, .16, 5, 28), hot);
-  P(rg, cached('xrs', () => merge([0, 1, 2, 3].map(k => { const a = k * TAU / 4 + TAU / 8; return [facet([[0, -2.4], [1, -.6], [1.3, .8], [.9, 1.6], [0, 2.6]], 6), cos(a) * (R + .4), sin(a) * (R + .4), 0, 0, 0, a - Math.PI / 2]; }))), AU());
-  P(rg, cached('xrf', () => merge([1, -1].flatMap(q => [0, 1, 2, 3].map(k => { const a0 = k * TAU / 4 - .34, a1 = k * TAU / 4 + .34; return [arc(R + .5, .5, a0, a1, .3), 0, 0, q * 1.62]; })))), AU());
-  mir(s => { // cheek buttresses holding the ring
-    const o = G(); o.position.set(s * 9.6, .6, 0); g.add(o); P(o, cached('xrk' + s, () => ext([[s * 3.2, 0], [s * 3.2, 5], [s * 2.9, 11], [s * 1.9, 11.4], [-s * .4, 5], [-s * 3.4, 2.4], [-s * 3.4, 0]], 5.4, .2)), DR()); P(o, cached('xrkg' + s, () => merge([-1, 1].flatMap(q => [0, 1, 2].map(i => [box(1.6, .5, .2), s * (1.4 + i * .3), 3.2 + i * 2.4, q * 2.74])))), hot);
-    for (const q of [-1, 1]) { P(g, cached(`xrt${s}${q}`, () => beam([s * 11.4, .8, q * 7], [s * 11, 8.6, q * 2], .8)), GR()); P(g, plate(2.4, 2.4, .8, 0, .6), AU(), s * 11.4, .6, q * 7); } });
-  const star = P(g, sph(3.6, 24, 16), hot, 0, cy); P(g, sph(4.3, 10, 7), shell(0xffc79a), 0, cy); P(g, cached('xrn', () => facet([[0, 0], [3.2, 0], [1.6, 1.6], [.7, 4.6], [0, 5]], 8)), GR(), 0, 3.1);
-  const r1 = G(), r2 = G(); r1.position.y = r2.position.y = cy; g.add(r1, r2); P(r1, new THREE.TorusGeometry(6.9, .34, 5, 10), AU()); P(r2, new THREE.TorusGeometry(5.7, .26, 5, 10), M());
-  mir(s => { for (const q of [-1, 1]) { P(g, cached('xrv', () => facet([[0, 0], [1.3, 0], [1.05, 2.2], [.76, 2.4], [0, 2.4]], 6)), M(), s * 5.4, .6, q * 8.4); P(g, cyl(.7, .7, .1, 6), hot, s * 5.4, 3.02, q * 8.4); } });
-  g.userData = {footprint: [28, 28], anim: t => { r1.rotation.set(1.2 + .3 * sin(t * .4), t * .6, 0); r2.rotation.set(t * .5, .4, t * .3); const k = .5 + .5 * sin(t * 2); star.scale.setScalar(.94 + .1 * k); setPulse(hot, .65 + .35 * k); }};
+  P(rg, cached('xrg', () => merge([0, 1, 2].map(k => [arc(R + 1, 2.2, E + k * W + .07, E + (k + 1) * W - .07, 3)]))), M()); P(rg, part(R - .2, .7, 6), GR()); P(rg, part(R - 1.3, .16, 5), hot);
+  P(rg, cached('xrs', () => merge([1, 2].map(k => { const a = E + k * W; return [facet([[0, -2.0], [1, -.6], [1.3, .8], [.9, 1.6], [0, 2.6]], 6), cos(a) * (R + .4), sin(a) * (R + .4), 0, 0, 0, a - Math.PI / 2]; }))), AU());
+  P(rg, cached('xrf', () => merge([1, -1].flatMap(q => [0, 1, 2].map(k => { const m = E + (k + .5) * W; return [arc(R + .5, .5, m - .34, m + .34, .3), 0, 0, q * 1.62]; })))), AU());
+  mir(s => { // buttresses: the arch ends in a gold shoe on their inner side
+    const o = G(); o.position.set(s * 9.6, .6, 0); g.add(o); P(o, cached('xrk' + s, () => ext([[s * 3.2, 0], [s * 3.2, 5], [s * 2.9, 10], [s * 1.6, 10.6], [-s * 1.9, 7.2], [-s * 3.2, 3.4], [-s * 3.2, 0]], 4.6, .2)), DR()); P(o, cached('xrkg' + s, () => merge([-1, 1].flatMap(q => [0, 1, 2].map(i => [box(1.6, .5, .2), s * (.9 + i * .3), 2.6 + i * 2.2, q * 2.34])))), hot);
+    P(g, cached('xrh' + s, () => box(3.4, 1.7, 3.9)), AU(), s * cos(E) * (R - .15), cy + sin(E) * (R - .15), 0, 0, 0, s * (E - .02)); });
+  const star = P(g, sph(3.5, 26, 18), hot, 0, cy); P(g, cached('xrn', () => facet([[0, 0], [3.4, 0], [2.6, 1.0], [1.5, 1.5], [0, 1.5]], 8)), GR(), 0, 3.1); P(g, cached('xrl', () => facet([[0, 0], [1.1, 0], [.7, .4], [0, .4]], 8)), hot, 0, 4.55);
+  const r1 = G(), r2 = G(); r1.position.y = r2.position.y = cy; g.add(r1, r2); P(r1, new THREE.TorusGeometry(6.6, .32, 6, 36).rotateX(Math.PI / 2), AU()); P(r1, cached('xro', () => merge([0, 1, 2].map(i => [octa(.62, 1.8), sin(i * TAU / 3) * 6.6, 0, cos(i * TAU / 3) * 6.6]))), hot); P(r2, new THREE.TorusGeometry(5.0, .26, 6, 32).rotateX(Math.PI / 2), M());
+  mir(s => { for (const q of [-1, 1]) { P(g, cached('xrv', () => facet([[0, 0], [1.3, 0], [1.05, 2.2], [.76, 2.4], [0, 2.4]], 6)), M(), s * 5.4, .6, q * 8.75); P(g, cyl(.7, .7, .1, 6), hot, s * 5.4, 3.02, q * 8.75); } });
+  g.userData = {footprint: [28, 28], anim: t => { r1.rotation.set(.34 * sin(t * .5), t * .6, .34 * cos(t * .5)); r2.rotation.set(-.5 * sin(t * .7), -t * .9, -.5 * cos(t * .7)); const k = .5 + .5 * sin(t * 2); star.scale.setScalar(.94 + .1 * k); setPulse(hot, .65 + .35 * k); }};
   return g;
 }
 

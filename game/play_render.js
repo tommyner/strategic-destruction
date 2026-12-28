@@ -10,7 +10,7 @@ import {U as FOW, patchFogOfWar} from './play_fow.js';
 import {UpgradeShow, BuildShow} from './play_upgrade.js';
 import {Foundations} from './play_found.js';
 import {paint} from './play_paint.js';
-import {hookShadows, used} from './play_models.js';
+import {hookShadows, used, blocked} from './play_models.js';
 import {hullBar, hullBox, workBar} from './play_bars.js';
 
 const V3 = THREE.Vector3, tmpQ = new THREE.Quaternion(), tmpE = new THREE.Euler(0, 0, 0, 'YXZ'), tmpV = new V3(), tmpV2 = new V3(), Mb = new THREE.Matrix4(), Mp = new THREE.Matrix4(), Mr = new THREE.Matrix4(), Ms = new THREE.Matrix4();
@@ -94,7 +94,7 @@ export class View {
     const main = wi === e.def.mainW, wty = e.def.weapons[wi]?.type; let c = M.filter(m => m.wt && m.wt.includes(wty)); const tagged = c.length > 0; if (!tagged) c = M.filter(m => main ? m.tur?.main : m.tur && !m.tur.main);
     if (!tagged && M.some(m => !m.wt)) { const q = c.filter(m => !m.wt); if (q.length) c = q; }
     if (!c.length) c = M.filter(m => !m.tur); if (!c.length) c = M;
-    const at = main ? r.st.tr : r.st.sec ?? r.st.tr; if (c.length > 1 && at !== undefined) { const q = c.filter(m => !m.tur || m.tur === p.tur[0] || m.tur.free || Math.abs(wrapA(at - m.tur.bearing)) < 2.45); if (q.length) c = q; }
+    const at = main ? r.st.tr : r.st.sec ?? r.st.tr; if (c.length > 1 && at !== undefined) { const q = c.filter(m => !m.tur || m.tur === p.tur[0] || m.tur.free || Math.abs(wrapA(at - m.tur.bearing)) < 2.45); if (q.length) c = q; const o = c.filter(m => !m.tur || !blocked(m.tur, at)); if (o.length) c = o; } // a mount with the bridge in its way leaves the shot to another
     if (e.def.weapons[wi]?.torp && c.length > 1) { const lo = Math.min(...c.map(m => m.w.y)); c = c.filter(m => m.w.y < lo + 1.5); }
     if (!main && to && c.length > 1) { // the mount on the side that faces the target
       const a = Math.atan2(to.x - e.x, to.z - e.z) - e.yaw, dx = Math.sin(a), dz = Math.cos(a), sc = c.map(m => m.w.x * dx + m.w.z * dz), mx = Math.max(...sc); c = c.filter((m, i) => sc[i] > mx - p.r * .35); }

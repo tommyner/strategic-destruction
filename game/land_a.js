@@ -221,8 +221,8 @@ export function aWheels(par, axles, x, r, w) {
   const k = [axles.join(), x, r, w].join('|'), all = f => axles.flatMap(z => [-1, 1].flatMap(s => f(s * x, z, s)));
   P(par, merged('wht' + k, () => all((q, z) => [at(wheelGeo(r, w), q, r, z)])), TR());
   P(par, merged('whl' + k, () => all((q, z) => [...Array(12)].map((_, i) => at(cyl(r * .055, r * .055, w * .8, 5), q, r + Math.cos(i * .524 + .26) * r * .985, z + Math.sin(i * .524 + .26) * r * .985, 0, 0, Math.PI / 2)))), TR(), 0, 0, 0, 0, 0, 0, false);
-  P(par, merged('whh' + k, () => [...all((q, z) => [at(hubGeo(r * .55, w * 1.04), q, r, z)]), ...axles.flatMap(z => [at(cyl(r * .16, r * .16, x * 2, 10), 0, r, z, 0, 0, Math.PI / 2), ...[-1, 1].map(s => at(cyl(r * .2, r * .16, r * .95, 8), s * x * .42, r * 1.4, z))])]), ME()); // hubs, axles and the struts up to the frame
-  P(par, merged('whc' + k, () => all((q, z, s) => [at(hubGeo(r * .2, w * 1.14), q, r, z), ...[0, 1, 2, 3, 4].map(i => at(sph(r * .06, 6, 5), q + s * w * .53, r + Math.cos(i * 1.257) * r * .38, z + Math.sin(i * 1.257) * r * .38))])), D());
+  P(par, merged('whh' + k, () => [...all((q, z) => [at(hubGeo(r * .55, w * 1.12), q, r, z)]), ...axles.flatMap(z => [at(cyl(r * .16, r * .16, x * 2, 10), 0, r, z, 0, 0, Math.PI / 2), ...[-1, 1].map(s => at(cyl(r * .2, r * .16, r * .95, 8), s * x * .42, r * 1.4, z))])]), ME()); // hubs, axles and the struts up to the frame
+  P(par, merged('whc' + k, () => all((q, z, s) => [at(hubGeo(r * .2, w * 1.2), q, r, z), ...[0, 1, 2, 3, 4].map(i => at(sph(r * .06, 6, 5), q + s * w * .57, r + Math.cos(i * 1.257) * r * .38, z + Math.sin(i * 1.257) * r * .38))])), D());
 }
 // closed radar dish with a receiver, facing +z; radius r
 export function dishOn(par, r) {
@@ -407,7 +407,7 @@ export function rocket_artillery() {
   const g = G();
   aWheels(g, [-2.3, -.9, 2.4], 1.45, .62, .55);
   P(g, loft([{z: -3.4, w: 2.2, h: .5, y: 1.05, n: 4}, {z: 3.6, w: 2.2, h: .5, y: 1.05, n: 4}]), D());
-  for (const sx of [-1, 1]) P(g, loft([{z: -3.3, w: .7, h: .18, y: 1.5, n: 4}, {z: 1.6, w: .7, h: .18, y: 1.5, n: 4}]), L(), sx * 1.45);
+  for (const sx of [-1, 1]) P(g, loft([{z: -3.3, w: .7, h: .22, y: 1.34, n: 4}, {z: 1.6, w: .7, h: .22, y: 1.34, n: 4}]), L(), sx * 1.4);
   // armoured cab
   const cab = P(g, loft([{z: 1.7, w: 2.7, h: 1.6, y: 2.05, n: 3.4}, {z: 3.2, w: 2.7, h: 1.6, y: 2.05, n: 3.4, tt: .1}, {z: 3.9, w: 2.5, h: .9, y: 1.7, n: 3.4}, {z: 4.15, w: 2.2, h: .4, y: 1.45, n: 3}]), M());
   glaze(g, cab, [2.5, 3.55, .7, .7, 2.0, .62], [2.34, 2.55, .9, .54]);
@@ -428,7 +428,9 @@ export function rocket_artillery() {
   P(bar, merged('rtp', () => [at(loft([{z: 1.9, w: 2.16, h: 1.14, n: 7}, {z: 2.1, w: 2.16, h: 1.14, n: 7}], 24), 0, .56, 0)]), D());
   P(bar, merged('rto', () => cells((x, y) => at(tor(.155, .03, 14), x, y, 2.1))), ME()); P(bar, merged('rth', () => cells((x, y) => at(cyl(.01, .12, .3, 10), x, y, 2.14, Math.PI / 2))), L());
   for (const sx of [-1, 1]) P(bar, cyl(.12, .12, 1.6, 10), ME(), sx * .9, -.3, 0, Math.PI / 2 - .4);
-  g.userData = {muzzle: muzzle(bar, 0, .6, 2.4), turret: tur, barrel: bar, anim: t => { tur.rotation.y = Math.sin(t * .4) * .35; bar.rotation.x = -.45 + Math.sin(t * .7) * .08; }};
+  // high trunnion on two arms, tubes a little forward: the rear end swings free above the bed
+  const mz = muzzle(bar, 0, .6, 2.4); for (const c of bar.children) c.position.z += .5; bar.position.y = 1.2; for (const s of [-1, 1]) P(tur, loft([{z: -.95, w: .22, h: 1.0, y: .7, n: 5}, {z: -.25, w: .22, h: 1.0, y: .7, n: 5}]), ME(), s * .75);
+  g.userData = {muzzle: mz, turret: tur, barrel: bar, anim: t => { tur.rotation.y = Math.sin(t * .4) * .35; bar.rotation.x = -.45 + Math.sin(t * .7) * .08; }};
   return g;
 }
 

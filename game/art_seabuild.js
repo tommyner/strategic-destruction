@@ -48,7 +48,7 @@ A.adv_builder_boat = () => {
   // material on deck
   k.hz(slab(1.7, 1.5, 1.1, .15, .05), -3.2, 2.4, -3.2); k.l(slab(1.7, 1.5, 1.1, .15, .05), -3.2, 2.4, -5.0); mir(s => k.d(bx(1.76, .14, .16, .02), -3.2, 3.52, -4.1 + s * .95)); for (const [x, y] of [[2.6, 2.65], [3.2, 2.65], [3.8, 2.65], [2.9, 3.15], [3.5, 3.15]]) k.me(turnZ([[.14, 0], [.28, 0], [.28, 3.6], [.14, 3.6]], 10), x, y, -5.6);
   k.d(turn([[0, 0], [1.5, 0], [1.5, .1], [0, .1]], 20), 0, 2.36, -5.2); k.g(ring(1.2, .09, 20), 0, 2.48, -5.2); mir(s => { k.d(turn([[0, 0], [.55, 0], [.45, 1.7], [0, 1.7]], 10), s * 3.4, 2.35, -11.6); k.rg(sph(.13, 7, 5), s * 4.1, 2.5, -13); }); k.end();
-  const c1 = jib(b, 0, 2.3, -1.2, 1), c2 = jib(b, 0, 2.3, -10.2, .82), rad = sub(b, 'a', -1.2, 5.75, 6.5, q => { q.d(tubeY(.1, .7, 8), 0, .35); q.l(bx(1.9, .3, .16, .04), 0, .8); });
+  const c1 = jib(b, 0, 2.3, -3.2, .9), c2 = jib(b, 0, 2.3, -10.2, .82), rad = sub(b, 'a', -1.2, 5.75, 6.5, q => { q.d(tubeY(.1, .7, 8), 0, .35); q.l(bx(1.9, .3, .16, .04), 0, .8); });
   g.userData = {refLen: 28, muzzle: c1.tip, muzzles: [c1.tip, c2.tip], nano: c1.tip, nanos: [c1.tip, c2.tip], turret: c1.t, turrets: [c1.t, c2.t], anim: t => { bob(b, t); rad.rotation.y = t * 1.8; c1.t.rotation.y = Math.sin(t * .4) * .5; c2.t.rotation.y = Math.sin(t * .33 + 2) * .7; }}; return g;
 };
 // Orbweaver: knife-bowed centre hull carried between two floats on arched struts, a glowing loom pit and two sting arms. 27 m

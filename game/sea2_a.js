@@ -268,9 +268,9 @@ export function flagship() {
   P(b, mg('fsSp', () => [-1, 1].flatMap(s => [8.6, -9.6].flatMap(z => [[lathe([[0, -4.4], [1.2, -4.0], [3.0, -1.2], [3.2, -.5], [3.2, .2], [0, .25]], 28), s * 6.9, dy, z]]))), HULL());
   P(b, mg('fsSr', () => [-1, 1].flatMap(s => [8.6, -9.6].map(z => [tor(3.2, .16, 32), s * 6.9, dy - .1, z, Math.PI / 2]))), M());
   for (const sx of [-1, 1]) for (const [z, ry] of [[8.6, .5], [-9.6, 2.5]]) sec.push(Object.assign(turret(b, sx * 7.2, dy + .2, z, sx * ry, 1.05, 2, 4.2), {ry: sx * ry}));
-  for (const sx of [-1, 1]) sec.push(Object.assign(turret(b, sx * 3.2, y2 - .02, 8.1, sx * 1.35, 1.0, 2, 3.4), {ry: sx * 1.35}));
+  for (const sx of [-1, 1]) sec.push(Object.assign(turret(b, sx * 3.5, y2 - .02, 8.45, sx * 1.35, .95, 2, 3.2), {ry: sx * 1.35}));
   for (const sx of [-1, 1]) { P(b, box(1.9, .22, 5.4), GLA(), sx * 3.3, y2 + .02, -6.9); vls(b, sx * 3.3, y2 + .05, -6.9, 3, 9, .56); }
-  for (const sx of [-1, 1]) { ciws(b, sx * 4.4, dy, 11.4).scale.setScalar(2.05); ciws(b, sx * 4.7, dy, -12.6).scale.setScalar(2.05); ciws(b, sx * 2.4, y3 - .2, -3.4).scale.setScalar(2.05); lifeboat(b, sx * 4.95, dy + 1.9, -4.5); lifeboat(b, sx * 4.95, dy + 1.9, -7.4); }
+  for (const sx of [-1, 1]) { ciws(b, sx * 4.9, dy, 11.9).scale.setScalar(2.05); ciws(b, sx * 5.2, dy, -13.0).scale.setScalar(2.05); ciws(b, sx * 2.9, y3 - .2, -3.6).scale.setScalar(2.05); lifeboat(b, sx * 4.95, dy + 1.9, -4.5); lifeboat(b, sx * 4.95, dy + 1.9, -7.4); }
   P(b, tor(1.8, .1, 28), GLA(), 0, dy + .14, -29.6, Math.PI / 2, 0, 0).scale.set(1, .7, 1);
   P(b, mg('fsBol', () => seq(5).flatMap(i => [-1, 1].map(s => [cap(.14, .3, 8), s * (4.7 - i * .1), .2, -28 + i * 1.6]))), D(), 0, dy, 0);
   for (const sx of [-1, 1]) dcRack(b, sx * 3.4, dy, -29.6, toon(0x59626f), YE(), 1.4);

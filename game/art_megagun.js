@@ -54,7 +54,7 @@ function megaV() { // Worldthorn: a ribbed thorn that grows out of a ring of hor
     k.d(horn([[...at(a, 16.6, .8), 2.2], [...at(a, 18, 5), 1.8], [...at(a, 18, 11), 1.2], [...at(a, 15.6, 16), .05]], 4, 4)); k.m(prism([[-2.9, 0], [2.9, 0], [1, 5], [0, 8], [-1, 5]], 1, 0).rotateX(-.06), s * 17.7, .9, c * 17.7, 0, a); k.on('g', [s * 26, 5.4, c * 26], [-s, 0, -c], .7, 6, {t: .1});
   }, Math.PI / 6);
   spin(6, (a, s, c) => { // charge core held by claws, tendon cable to the ring
-    k.d(turn([[2.1, 0], [1.2, 1.8]], 6), s * 15.8, 2, c * 15.8); k.g(turn([[.4, 0], [1.4, 2], [1.3, 3], [0, 5.6]], 6), s * 15.8, 3.4, c * 15.8);
+    k.d(turn([[2.1, 0], [1.2, 1.8], [0, 1.8]], 6), s * 15.8, 2, c * 15.8); k.g(turn([[.4, 0], [1.4, 2], [1.3, 3], [0, 5.6]], 6), s * 15.8, 3.4, c * 15.8);
     for (let j = 0; j < 3; j++) { const b = a + j * TAU / 3, S = Math.sin(b), C = Math.cos(b), p = (r, y, w) => [s * 15.8 + S * r, y, c * 15.8 + C * r, w]; k.l(horn([p(1.5, 2.2, .55), p(2.4, 5.6, .5), p(.7, 9.4, .04)], 3, 2)); }
     k.k(cable([at(a, 14.6, 4), at(a, 13.9, 4.8), at(a, 13.1, 3)], .5, 3, 4));
   });

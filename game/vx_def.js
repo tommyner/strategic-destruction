@@ -24,7 +24,7 @@ export function cannon_turret() {
 // Scourge: a tall keel between two outboard twin-coil guns, on a square bastion with four corner blades. 9.5x9.5
 export function heavy_cannon_turret() {
   const g = G(); P(g, plate(9.2, 9.2, .9, 0, 2.3), GR()); P(g, plate(9.4, 9.4, .3, 0, 2.4), AU(), 0, .15); P(g, cached('dhp', () => facet([[0, 0], [3.5, 0], [3.2, 1.0], [2.6, 1.3], [0, 1.3]], 8)), DR(), 0, .85);
-  P(g, cached('dhb', () => merge([-1, 1].flatMap(s => [-1, 1].map(q => [side([[-.8, 0], [.9, 0], [1.5, 1.9], [.9, 2.6]], .5, .08), s * 2.6, .8, q * 2.6, 0, Math.atan2(s, q)])))), M()); P(g, cached('dhg', () => around(box(1.8, .1, .2), 4, 4.2, .92)), GL());
+  P(g, cached('dhb', () => merge([-1, 1].flatMap(s => [-1, 1].map(q => [side([[-.8, 0], [.9, 0], [1.4, 1.3], [.8, 1.8]], .5, .08), s * 2.6, .8, q * 2.6, 0, Math.atan2(s, q)])))), M()); P(g, cached('dhg', () => around(box(1.8, .1, .2), 4, 4.2, .92)), GL());
   const tur = G(); tur.position.y = 2.15; g.add(tur); P(tur, cached('dht', () => cyl(2.3, 2.5, .4, 8)), D(), 0, .2);
   P(tur, cached('dhk', () => side([[-3, .3], [2.4, .3], [2.7, 1.2], [1.3, 2.4], [-.6, 3.1], [-2.2, 5], [-3.2, 5], [-3.4, 2]], 1.5, .2)), M()); P(tur, cached('dhe', () => merge([[beam([0, 1.25, 2.72], [0, 2.45, 1.4], .3)], [beam([0, 2.45, 1.4], [0, 3.15, -.5], .3)], [beam([0, 3.15, -.5], [0, 5.05, -2.1], .3)]])), AU()); P(tur, cached('dhv', () => merge([-1, 1].flatMap(s => [0, 1, 2].map(i => [box(.12, .22, 1), s * .77, 1.4 + i * .55, -1.6 - i * .2])))), GL());
   const bar = G(); bar.position.set(0, 1.55, .2); tur.add(bar); P(bar, cached('dhx', () => cyl(.5, .5, 3.4, 8).rotateZ(Math.PI / 2)), ME()); const muzzles = [];
