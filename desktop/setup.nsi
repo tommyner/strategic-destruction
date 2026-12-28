@@ -231,7 +231,7 @@ Function welcomeClick
   ${EndIf}
 FunctionEnd
 
-; the rail gun: one picture behind, the barrel on top of it, the progress bar in its glass tube
+; the battlefield: one picture behind, the strip that gets light on top of it, the progress bar in its glass tube
 !macro GUN un file
   FindWindow $R0 "#32770" "" $HWNDPARENT
   System::Call 'user32::MoveWindow(p $R0, i 0, i 0, i ${W}, i ${H}, i 0)'

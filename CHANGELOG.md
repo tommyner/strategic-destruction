@@ -1,5 +1,12 @@
 # What changed
 
+## v0.11.1 (28 December 2026)
+- New main menu picture: a battlefield on a moon, with craters, a crashed jet and wrecks half buried in the ground, a planet and the sun.
+- The background is alive but calm: the stars drift and twinkle, the sun breathes and the wreck glows.
+- The same scene is behind single player, multiplayer, settings and the save list.
+- The four menu buttons stand in one column. The title is smaller and its steel frame is gone.
+- The installer has the same scene and the same buttons. While the game is installed, daylight moves over the battlefield.
+
 ## v0.11.0 (28 December 2026)
 **Multiplayer**
 - New multiplayer screen: "Create a game" and "Join a game". The game connects to the usual server by itself; no address and no password.
