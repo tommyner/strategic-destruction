@@ -17,9 +17,9 @@ import {lobby} from './play_lobby.js';
 import {netMatch} from './play_netmatch.js';
 import {matchSim, matchAIs, resumeSim} from './play_net.js';
 import {describe} from './play_netsave.js';
-import {startPlaces} from './map_starts.js';
+import {startPlaces, maxTeams} from './map_starts.js';
 import {colourOf} from './play_lobby.js';
-import {paint} from './play_paint.js';
+import {paint, PRESETS, distance as paintGap} from './play_paint.js';
 import {freeze, thaw, squeeze, unsqueeze, store} from './play_save.js';
 import {Field} from './play_path.js';
 import {gameVersion} from './play_lobby.js';
@@ -113,6 +113,17 @@ export default async function create(ctx) {
     const o = JSON.parse(localStorage.getItem('sh-setup') || '{}'), ok = {faction: v => !!FACTIONS[v], map: v => MAPLIST.some(m => m.id === v), mapSize: v => Object.hasOwn(MAPSIZES, v), hud: v => STYLES.some(s => s.id === v), difficulty: v => Object.hasOwn(DIFFICULTY, v), mode: v => Object.hasOwn(MODES, v), unitCap: v => CAPS.includes(v), gfx: v => Object.hasOwn(GFX, v), autoplay: v => typeof v === 'boolean', reveal: v => typeof v === 'boolean', friendlyFire: v => typeof v === 'boolean', vol: v => !!v && Object.values(v).every(x => x >= 0 && x <= 1)};
     for (const k in ok) if (o && o[k] !== undefined && ok[k](o[k])) cfg[k] = o[k];
   } catch (e) { /* no storage */ }
+  // the computers of a single player match: f faction, d difficulty, s side (1 = with the player), c colour (number in PRESETS, or null: any free one)
+  const other = f => f === 'a' ? 'v' : 'a', cleanFoes = l => (Array.isArray(l) ? l : []).filter(q => q && FACTIONS[q.f] && Object.hasOwn(DIFFICULTY, q.d)).slice(0, 8).map(q => ({f: q.f, d: q.d, s: Math.min(9, Math.max(1, q.s | 0)), c: Number.isInteger(q.c) ? q.c % PRESETS.length : null}));
+  let sizeWish = cfg.mapSize;
+  function foesFit() { // at least one enemy, and a map size with room for everybody
+    let l = cleanFoes(cfg.foes); if (!l.some(q => q.s !== 1)) { if (l.length) l[l.length - 1].s = 2; else l = [{f: other(cfg.faction), d: cfg.difficulty, s: 2, c: null}]; }
+    if (sizeWish && maxTeams(cfg.map, sizeWish) > l.length) cfg.mapSize = sizeWish; // back to the size the player chose
+    if (maxTeams(cfg.map, cfg.mapSize) < l.length + 1) { const k = Object.keys(MAPSIZES).find(k => maxTeams(cfg.map, k) > l.length); if (k) cfg.mapSize = k; else { cfg.mapSize = Object.keys(MAPSIZES).pop(); l = l.slice(0, Math.max(1, maxTeams(cfg.map, cfg.mapSize) - 1)); if (!l.some(q => q.s !== 1)) l[l.length - 1].s = 2; } }
+    cfg.foes = l; cfg.difficulty = l.find(q => q.s !== 1).d;
+  }
+  const foeColours = () => { const own = paint.picked(cfg.faction), used = [own], far = h => Math.min(...used.map(u => paintGap(u, h))), out = cfg.foes.map(q => q.c === null ? null : PRESETS[q.c][1]); for (const h of out) if (h) used.push(h); const first = cfg.foes.findIndex((q, i) => q.s !== 1 && !out[i]); if (first >= 0) { const h = paint.picked(other(cfg.faction)); if (far(h) > .1) { out[first] = h; used.push(h); } } return [own, ...out.map(h => { if (!h) { h = PRESETS.map(q => q[1]).sort((a, b) => far(b) - far(a))[0]; used.push(h); } return h; })]; };
+  cfg.foes = cleanFoes((() => { try { return JSON.parse(localStorage.getItem('sh-setup') || '{}').foes; } catch { return null; } })()); foesFit();
   const vols = {...cfg.vol}; // sound sliders, kept on this device
   let mine = null; // the player's own choices while a Quick 1v1 runs with fixed ones: these are saved and come back after it
   const saveCfg = () => { if (!demo) try { localStorage.setItem('sh-setup', JSON.stringify({...cfg, ...mine})); } catch (e) { /* no storage */ } };
@@ -158,7 +169,8 @@ export default async function create(ctx) {
   // ---------- setup screen ----------
   const LB = lobby({store, cfg, STYLES, FACTIONS, DIFFICULTY, MODES, CAPS, MAPS: MAPLIST, SIZES: MAPSIZES, METALS, sideOf: mapSide, snd, play: () => netStart()});
   const MN = menu(setupEl, {lobby: LB, saves: () => store.list(), dropSave: id => store.remove(id), version: gameVersion, clock: t => fmtT(t), load: id => loadMatch(id).catch(e => { failed(e); MN.fail(/save/.test(e?.message) ? e.message : 'This save cannot be loaded. It may come from another version of the game.'); }), cfg, FACTIONS, DIFFICULTY, MODES, CAPS, UNIT_CAP, STYLES, GFX, MAPS: MAPLIST, SIZES: MAPSIZES, KINDS: MAPKINDS, METALS, sideOf: mapSide, perks: factionInfo, paintBox: el => paintBox(el),
-    set(k, v) { cfg[k] = v; if (k === 'faction') { paint.you(v); hudPaint(); } saveCfg(); }, volume(k, v) { if (v === undefined) return vols[k] ?? snd.getVolume?.(k) ?? 1; snd.setVolume?.(k, v); vols[k] = v; cfg.vol = {...vols}; saveCfg(); },
+    foes: l => { if (l) { cfg.foes = l; foesFit(); saveCfg(); } return cfg.foes; }, foeColours, room: (m, k) => maxTeams(m, k), PRESETS,
+    set(k, v) { const was = cfg.faction; cfg[k] = v; if (k === 'mapSize') sizeWish = v; if (k === 'faction' && cfg.foes.length === 1 && cfg.foes[0].f === other(was)) cfg.foes[0].f = other(was) === v ? other(v) : cfg.foes[0].f; if (k === 'difficulty') for (const q of cfg.foes) q.d = v; if (/^(faction|difficulty|map|mapSize)$/.test(k)) foesFit(); if (k === 'faction') { paint.you(v); hudPaint(); } saveCfg(); }, volume(k, v) { if (v === undefined) return vols[k] ?? snd.getVolume?.(k) ?? 1; snd.setVolume?.(k, v); vols[k] = v; cfg.vol = {...vols}; saveCfg(); },
     start(sandbox) { snd.init?.(); if (sandbox) mine = {autoplay: cfg.autoplay, reveal: cfg.reveal}; start(sandbox ? {autoplay: false, sandbox: true} : {sandbox: false}).catch(failed); }});
   const renderSetup = () => { paint.you(cfg.faction); MN.draw(); }, inMenu = () => { if (!demo) document.body.classList.toggle('in-menu', shown); }, full = on => { if (!demo) document.body.classList.toggle('play-full', on); };
   // ---------- team colours (play_paint.js) ----------
@@ -188,7 +200,7 @@ export default async function create(ctx) {
     const N = G; if (N?.net) return N.net.save(String(name || '')); if (!N || N.over) return false;
     try {
       const raw = freeze(N.sim, N.ais, saveKit()), c = N.input.cam, view = {cam: {x: c.x, z: c.z, dist: c.dist, yaw: c.yaw, pitch: c.pitch}, groups: N.input.groups, forms: [...N.input.forms], groupForm: N.input.groupForm, mem: [...N.view.mem], sleep: N.sleep, speed: N.speed, reveal: N.view.reveal, hint: hintDone};
-      const olds = auto ? (await store.list()).filter(q => q.auto && q.kind !== 'net') : [], info = {id: auto && olds.length > 1 ? olds[olds.length - 1].id : 's' + Date.now(), name: String(name || '').trim().slice(0, 60) || cfg.map, auto, when: Date.now(), map: cfg.map, mapName: N.wl.meta?.name || cfg.map, t: N.sim.t, faction: cfg.faction, units: N.sim.teams[N.team].units, version: await gameVersion(), cfg: Object.fromEntries(['faction', 'map', 'mapSize', 'difficulty', 'mode', 'autoplay', 'reveal', 'friendlyFire', 'unitCap', 'sandbox'].map(k => [k, cfg[k]])), view};
+      const olds = auto ? (await store.list()).filter(q => q.auto && q.kind !== 'net') : [], info = {id: auto && olds.length > 1 ? olds[olds.length - 1].id : 's' + Date.now(), name: String(name || '').trim().slice(0, 60) || cfg.map, auto, when: Date.now(), map: cfg.map, mapName: N.wl.meta?.name || cfg.map, t: N.sim.t, faction: cfg.faction, units: N.sim.teams[N.team].units, version: await gameVersion(), cfg: Object.fromEntries(['faction', 'map', 'mapSize', 'difficulty', 'mode', 'autoplay', 'reveal', 'friendlyFire', 'unitCap', 'sandbox', 'foes'].map(k => [k, cfg[k]])), view};
       const bytes = await squeeze(raw); info.bytes = bytes.length; await store.put(info, bytes); if (G === N) N.hud.message(auto ? 'Saved automatically' : `Saved: ${info.name}`, auto ? 'info' : 'good'); return true;
     } catch (e) { console.warn('save failed', e); if (G === N) N.hud.message(/quota/i.test(e?.name || '') ? 'No room for another save. Delete an old one first' : 'The match could not be saved', 'warn'); return false; }
   }
@@ -202,25 +214,27 @@ export default async function create(ctx) {
   }
   async function loadMatch(id) {
     { const q = await store.info(id); if (q?.kind === 'net') { MN.go('net'); LB.openSave(q); return; } }
-    const info = await store.info(id), bytes = await store.get(id); if (!info || !bytes) throw new Error('This save is gone'); mine ||= Object.fromEntries(Object.keys(info.cfg).map(k => [k, cfg[k]]));
+    const info = await store.info(id), bytes = await store.get(id); if (!info || !bytes) throw new Error('This save is gone'); mine ||= Object.fromEntries([...new Set([...Object.keys(info.cfg), 'foes', 'mapSize'])].map(k => [k, cfg[k]]));
     const load = {info, raw: await unsqueeze(bytes)}; return start({...info.cfg, load});
   }
   async function start({net, m, load, ...o} = {}) {
     if (net) { const s = m.settings, T = m.teams[m.team ?? 0]; mine ||= Object.fromEntries(['faction', 'map', 'mapSize', 'mode', 'friendlyFire', 'unitCap', 'autoplay', 'reveal'].map(k => [k, cfg[k]])); o = {faction: T.faction, map: s.map, mapSize: s.mapSize, mode: s.mode, friendlyFire: s.friendlyFire, unitCap: s.unitCap, autoplay: false, reveal: s.reveal || m.team === null, sandbox: false}; }
-    Object.assign(cfg, o); saveCfg(); stop(true); if (net) setupEl.hidden = false;
+    if (!net) { if (load) o.foes ||= [{f: other(o.faction), d: o.difficulty, s: 2, c: null}]; else if (!o.foes && (o.faction || o.difficulty)) o.foes = [{f: other(o.faction || cfg.faction), d: o.difficulty || cfg.difficulty, s: 2, c: null}]; }
+    Object.assign(cfg, o); if (!net) { sizeWish = cfg.mapSize; foesFit(); } saveCfg(); stop(true); if (net) setupEl.hidden = false;
     if (setupEl.hidden) { setupEl.hidden = false; renderSetup(); } /* "Play again": without this the screen stays empty while the map loads */ MN.loading();
     await new Promise(r => setTimeout(r, 30));
     const pic = net ? await LB.share.forMatch(m) : null, here = net ? new Set((await store.list().catch(() => [])).map(q => q.id)) : null; // pic: the state this network match starts from, when it does not start at zero
-    const wl = loadWorld(cfg.map, maps, {snd, size: cfg.mapSize, teams: net ? m.teams.length : undefined});
+    const crew = !net && cfg.foes.length > 1 ? [{faction: cfg.faction, name: 'You', side: 1, bonus: cfg.autoplay ? DIFFICULTY[cfg.difficulty].bonus : 1}, ...cfg.foes.map((q, i) => ({faction: q.f, name: `Computer ${i + 1}`, side: q.s, bonus: DIFFICULTY[q.d].bonus}))].map((t, i) => ({...t, team: i})) : null; // more than one against one
+    const wl = loadWorld(cfg.map, maps, {snd, size: cfg.mapSize, teams: net ? m.teams.length : crew ? crew.length : undefined});
     scene.add(wl.render.group); wl.render.apply?.(scene);
     if (!scene.background) scene.background = new THREE.Color(0x9fd6ff);
-    const enemy = cfg.faction === 'a' ? 'v' : 'a', team = net ? m.team ?? 0 : 0;
+    const enemy = net ? other(cfg.faction) : (cfg.foes.find(q => q.f !== cfg.faction && q.s !== 1) || cfg.foes.find(q => q.s !== 1)).f, team = net ? m.team ?? 0 : 0;
     const D = DIFFICULTY[cfg.difficulty] || DIFFICULTY.normal;
-    const sim = net ? matchSim({Sim, DIFFICULTY, startPlaces}, wl.world, m) : new Sim(wl.world, [{faction: cfg.faction, name: 'You'}, {faction: enemy, name: 'AI'}], {mode: cfg.mode, friendlyFire: cfg.friendlyFire, unitCap: cfg.unitCap, sandbox: cfg.sandbox ? team : -1, bonus: [cfg.autoplay ? D.bonus : 1, D.bonus]});
+    const sim = net ? matchSim({Sim, DIFFICULTY, startPlaces}, wl.world, m) : crew ? (at => new Sim(wl.world, crew.map((t, i) => ({...t, start: at[i]})), {mode: cfg.mode, friendlyFire: cfg.friendlyFire, unitCap: cfg.unitCap, sandbox: cfg.sandbox ? team : -1}))(startPlaces(wl.world, crew)) : new Sim(wl.world, [{faction: cfg.faction, name: 'You'}, {faction: enemy, name: 'AI'}], {mode: cfg.mode, friendlyFire: cfg.friendlyFire, unitCap: cfg.unitCap, sandbox: cfg.sandbox ? team : -1, bonus: [cfg.autoplay ? D.bonus : 1, D.bonus]});
     // a saved match: the computer players are made first, then everything takes the state of the save, before anything is drawn
-    let ais = null; if (load || pic) { if (pic) { ais = resumeSim({AI, thaw, kit: saveKit()}, sim, pic.raw, pic.save, m.teams, !pic.skip); pic.raw = null; if (pic.skip) net.skip(sim.tick / 2); } else { ais = [new AI(sim, 1, cfg.difficulty)]; if (cfg.autoplay) ais.push(new AI(sim, 0, cfg.difficulty)); thaw(load.raw, sim, ais, saveKit()); } const left = new Set(); for (const f of sim.features.values()) if (f.kind === 'tree') left.add(f.ti); const V = wl.veg || null; if (V) { (wl.world.trees || []).forEach((_, i) => { if (!left.has(i)) V.hide(i); }); for (const e of sim.list) if (e.def.kind === 'building' && !e.def.mine) { const [w, d] = sim.fp(e); V.clear?.(e.x, e.z, w + 3, d + 3); } } }
-    if (net) { const C = m.teams.map(t => colourOf(t.color)); paint.match(m.teams.map(t => t.faction), cfg.faction, C, C[team]); } else paint.match([cfg.faction, enemy]);
-    const bank = new ModelBank(scene, [uc?.CATALOG, sc?.CATALOG], getDef, sim.unitCap * 2 + 900);
+    let ais = null; if (load || pic) { if (pic) { ais = resumeSim({AI, thaw, kit: saveKit()}, sim, pic.raw, pic.save, m.teams, !pic.skip); pic.raw = null; if (pic.skip) net.skip(sim.tick / 2); } else { ais = cfg.foes.map((q, i) => new AI(sim, i + 1, q.d)); if (cfg.autoplay) ais.push(new AI(sim, 0, cfg.difficulty)); thaw(load.raw, sim, ais, saveKit()); } const left = new Set(); for (const f of sim.features.values()) if (f.kind === 'tree') left.add(f.ti); const V = wl.veg || null; if (V) { (wl.world.trees || []).forEach((_, i) => { if (!left.has(i)) V.hide(i); }); for (const e of sim.list) if (e.def.kind === 'building' && !e.def.mine) { const [w, d] = sim.fp(e); V.clear?.(e.x, e.z, w + 3, d + 3); } } }
+    if (net) { const C = m.teams.map(t => colourOf(t.color)); paint.match(m.teams.map(t => t.faction), cfg.faction, C, C[team]); } else if (crew || cfg.foes[0].f === cfg.faction) { const C = foeColours(); paint.match([cfg.faction, ...cfg.foes.map(q => q.f)], cfg.faction, C, C[0]); } else paint.match([cfg.faction, enemy]);
+    const bank = new ModelBank(scene, [uc?.CATALOG, sc?.CATALOG], getDef, Math.min(7000, sim.unitCap * Math.max(2, sim.teams.length) + 900));
     const fx = fxM?.FX ? new fxM.FX(scene, (x, z) => sim.ground(x, z), snd, {waterLevel: 0, isWater: (x, z) => wl.world.hasWater !== false && sim.ground(x, z) < 0, quality: .7}) : null;
     const fxSafe = fx || new Proxy({}, {get: (t, k) => k === 'snd' ? snd : k === 'after' ? (d, f) => setTimeout(f, d * 1000) : () => {}});
     const view = new View({renderer, scene, camera, sim, bank, fx: fxSafe, team, overlay: ov, worldLoad: wl});
@@ -235,7 +249,7 @@ export default async function create(ctx) {
     { const m = hud.message; hud.message = (t, k) => m(t, k, sim.t); } // messages carry the game clock
     // models and pictures of the own side are made ready before the match, so the build bar is complete from the first click and nothing pops in later
     if (hud.preload) { const own = [...bank.cat.keys()].filter(id => getDef(id, cfg.faction)).sort((a, b) => getDef(a, cfg.faction).tier - getDef(b, cfg.faction).tier).map(id => [id, cfg.faction]), n0 = performance.now(); await hud.preload(own, (i, n) => { MN.progress(i / n); if (net && performance.now() - (api.netT || 0) > 700) { api.netT = performance.now(); net.loading(i / n * 95); } }); api.loadMs = Math.round(performance.now() - n0); }
-    ais ||= net ? matchAIs({AI}, sim, m.teams) : [new AI(sim, 1, cfg.difficulty)]; if (!load && cfg.autoplay) ais.push(new AI(sim, 0, cfg.difficulty));
+    ais ||= net ? matchAIs({AI}, sim, m.teams) : cfg.foes.map((q, i) => new AI(sim, i + 1, q.d)); if (!load && cfg.autoplay) ais.push(new AI(sim, 0, cfg.difficulty));
     G = {auto: !!cfg.autoplay, sleep: !!cfg.sandbox, sim, wl, bank, fx, view, hud, ais, team, acc: 0, speed: 1, paused: false, hudT: 0, selSig: '', mm: null, warm, warmT: 3, flashes: [], fps: 0, frames: 0, fpsT: 0, sunI: wl.render.sun?.intensity ?? 2.4, hemiI: wl.render.hemi?.intensity ?? 1.2, over: false};
     const input = new Input({dom: renderer.domElement, overlay: ov, camera, view, sim, team, bank, scene, paused: () => G?.paused || G?.over,
       cb: {onPause: () => setPause(!G.paused), onSelect: () => { G.selSig = ''; updateHUD(true); }, onMode: m => { G.mode = m; updateHUD(true); }, onMsg: (t, k) => { hud.message(t, k); if (k === 'warn') G.audio?.ui('error'); },
@@ -256,7 +270,7 @@ export default async function create(ctx) {
     try { G.audio = createGameAudio({snd, sim, view, team, meta: wl.meta, autoplay: cfg.autoplay}); } catch (e) { console.warn('match audio off', e); }
     hud.onMinimap?.((x, y, e) => input.mini(x, y, e, hud.minimapCanvas?.clientWidth || 200));
     G.mm = minimap(sim, view, input, wl.render.raw); hud.setMinimap(G.mm);
-    if (net) hud.message(`${m.teams.length} players on ${wl.meta?.name || cfg.map}. Enter: chat`, 'info'); else if (load) hud.message(`Loaded: ${load.info.name}`, 'good'); else hud.message(`${FACTIONS[cfg.faction].name} vs ${FACTIONS[enemy].name} AI (${D.label}) on ${wl.meta?.name || cfg.map}`, 'info');
+    if (net) hud.message(`${m.teams.length} players on ${wl.meta?.name || cfg.map}. Enter: chat`, 'info'); else if (load) hud.message(`Loaded: ${load.info.name}`, 'good'); else if (crew) { const L = cfg.foes.filter(q => q.s === 1).length; hud.message(`${L ? `You and ${L} ${L > 1 ? 'friends' : 'friend'}` : 'You'} against ${cfg.foes.length - L} computers on ${wl.meta?.name || cfg.map}`, 'info'); } else hud.message(`${FACTIONS[cfg.faction].name} vs ${FACTIONS[enemy].name} AI (${D.label}) on ${wl.meta?.name || cfg.map}`, 'info');
     setupEl.hidden = true; full(true); tag.hidden = false;
     updateHUD(true);
     return api.debug();
@@ -311,10 +325,10 @@ export default async function create(ctx) {
   const fmtT = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
   function gameOver(w) {
     if (!G || G.over || G.free) return; G.input.dropDrag(); G.input.cancel(); G.over = true; G.speed = 1; markSpeed(); modal?.remove();
-    const win = w === G.team, st = G.sim.stats();
+    const mine = G.sim.teams[G.team].side, win = w >= 0 && G.sim.teams[w]?.side === mine, st = G.sim.stats(), many = G.sim.teams.length > 2;
     modal = document.createElement('div'); modal.className = 'pl-modal';
-    modal.innerHTML = `<div class="pl-card" role="dialog" aria-label="Game over"><h2>${G.auto ? `${FACTIONS[G.sim.teams[w]?.faction]?.name || 'Nobody'} wins` : win ? 'Victory' : w === -1 ? 'Draw' : 'Defeat'}</h2><p style="color:#e6d3c3">${w === -1 ? 'Both sides fell at the same moment.' : G.auto ? 'The other side has been destroyed.' : win ? 'The enemy has been destroyed.' : 'Your forces have been destroyed.'} Game time ${fmtT(st.t)}.</p>
-      <div class="pl-stats"><b></b><b>You</b><b>AI</b>${[['Kills', 'kills'], ['Losses', 'losses'], ['Units left', 'units'], ['Buildings left', 'buildings'], ['Tech tier', 'tech']].map(([n, k]) => `<span>${n}</span><span>${st.teams[0][k]}</span><span>${st.teams[1][k]}</span>`).join('')}</div>
+    modal.innerHTML = `<div class="pl-card" role="dialog" aria-label="Game over"><h2>${G.auto ? `${FACTIONS[G.sim.teams[w]?.faction]?.name || 'Nobody'} wins` : win ? 'Victory' : w === -1 ? 'Draw' : 'Defeat'}</h2><p style="color:#e6d3c3">${w === -1 ? 'Both sides fell at the same moment.' : G.auto ? 'The other side has been destroyed.' : win ? many ? 'All enemies have been destroyed.' : 'The enemy has been destroyed.' : 'Your forces have been destroyed.'} Game time ${fmtT(st.t)}.</p>
+      ${many ? `<div class="pl-stats" style="grid-template-columns:auto repeat(5,auto);gap:4px 14px"><b></b><b>Kills</b><b>Losses</b><b>Units</b><b>Buildings</b><b>Tier</b>${G.sim.teams.map((t, i) => `<span style="color:${paint.bright(i)}">${i === G.team ? 'You' : esc(t.name)}${i !== G.team && t.side === mine ? ' (friend)' : ''}</span>` + ['kills', 'losses', 'units', 'buildings', 'tech'].map(k => `<span>${st.teams[i][k]}</span>`).join('')).join('')}</div>` : ''}<div class="pl-stats" ${many ? 'hidden' : ''}><b></b><b>You</b><b>AI</b>${[['Kills', 'kills'], ['Losses', 'losses'], ['Units left', 'units'], ['Buildings left', 'buildings'], ['Tech tier', 'tech']].map(([n, k]) => `<span>${n}</span><span>${st.teams[0][k]}</span><span>${st.teams[1][k]}</span>`).join('')}</div>
       <button class="pl-btn pri" data-a="again">Play again</button><button class="pl-btn" data-a="watch">Keep watching</button><button class="pl-btn" data-a="quit">Exit to menu</button></div>`;
     modal.onclick = e => { const a = e.target.closest('button')?.dataset.a; if (a === 'again') start().catch(failed); else if (a === 'quit') stop(); else if (a === 'watch') { modal.remove(); modal = null; G.over = false; G.free = G.sim.free = true; } };
     root.appendChild(modal);
@@ -525,7 +539,7 @@ export default async function create(ctx) {
     const off = G.fx?.shakeOffset?.(); if (off) camera.position.add(off);
     thinShadow(camera); renderer.render(scene, camera); if (off) camera.position.sub(off);
     if ((G.hudT -= dt) <= 0) { G.hudT = .25; updateHUD(); tag.textContent = `${fmtT(sim.t)} · Units ${sim.teams[G.team].units}/${sim.unitCap}${G.speed !== 1 ? ' · ×' + G.speed : ''}${G.auto ? ' · autoplay' : ''}${sim.teams[G.team].short ? ` · not enough ${sim.teams[G.team].short}: work is slower` : ''}`; }
-    if ((G.sideT = (G.sideT || 0) - dt) <= 0) { G.sideT = .5; sidePanel(); G.net?.slow(); if (!G.net && !G.over && !G.free && sim.t > G.saveAt) { G.saveAt = sim.t + 300; saveMatch(`Automatic save, ${G.wl.meta?.name || cfg.map}`, true); } }
+    if ((G.sideT = (G.sideT || 0) - dt) <= 0) { G.sideT = .5; sidePanel(); G.net?.slow(); if (!G.net && !G.over && !G.free && !G.auto && !sim.teams[G.team].alive) { if (!sim.teams.some(t => t.alive && t.side === sim.teams[G.team].side)) gameOver(sim.teams.find(t => t.alive)?.i ?? -1); else if (!G.fell) { G.fell = true; hud.message('Your commander is lost. Your friends fight on', 'bad'); } } /* the others may still fight each other */ if (!G.net && !G.over && !G.free && sim.t > G.saveAt) { G.saveAt = sim.t + 300; saveMatch(`Automatic save, ${G.wl.meta?.name || cfg.map}`, true); } }
     strikeAlerts();
     if ((G.warmT -= dt) <= 0) { G.warmT = .3; while (G.warm.length) { const [id, f] = G.warm.shift(); if (!G.bank.protos.has(id + '|' + f)) { G.bank.proto(id, f); break; } if (f === G.sim.teams[G.team].faction && !G.bank.proto(id, f).flat) { G.view.blds.warm(id, f); break; } } }
     ease(dt);

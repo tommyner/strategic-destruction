@@ -8,8 +8,8 @@ const s_can = (inp, x, id) => !!x.def.builds?.includes(id) || inp.sim.sandbox ==
 export class Input {
   constructor(o) {
     Object.assign(this, o); // dom, overlay, camera, view, sim, team, bank, scene, cb: {onPause, onSelect, onMode, onMsg, onUpgrade, onSpeed, onFlash}
-    const w = this.sim.w;
-    this.cam = {x: w.starts[this.team].x, z: w.starts[this.team].z, dist: 150, yaw: 0, pitch: .95};
+    const w = this.sim.w, at = this.sim.teams[this.team].home || w.starts[this.team];
+    this.cam = {x: at.x, z: at.z, dist: 150, yaw: 0, pitch: .95};
     this.keys = new Set(); this.mouse = {x: -1, y: -1, in: false}; this.box = null; this.groups = {}; this.forms = new Map(); this.groupForm = {}; this.mode = null; this.place = null;
     this.lastClick = {t: 0, id: 0}; this.drag = null; this.active = true; this.ghost = null; this.edgePan = true;
     this.ray = new THREE.Raycaster(); this.alt = false; this.route = null; this.hint = new Hint(this); // hint: cursor sign and aiming marks

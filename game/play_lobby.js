@@ -5,7 +5,7 @@ import {SaveShare} from './play_netsave.js';
 import {maxTeams} from './map_starts.js';
 import {PRESETS} from './play_paint.js';
 
-const RELEASE = '0.9.9', RULES = ['play_sim', 'play_land', 'play_path', 'play_ai', 'play_data', 'play_form', 'play_world', 'play_net', 'play_save', 'play_hull', 'play_fow', 'play_roof', 'play_orbit', 'factory_bays', 'economy', 'dmath', 'map_reach', 'map_ramps', 'map_outside', 'maps', 'map_defs', 'map_new', 'map_starts', 'map_nodes', 'map_noise', 'map_veg'];
+const RELEASE = '0.10.0', RULES = ['play_sim', 'play_land', 'play_path', 'play_ai', 'play_data', 'play_form', 'play_world', 'play_net', 'play_save', 'play_hull', 'play_fow', 'play_roof', 'play_orbit', 'factory_bays', 'economy', 'dmath', 'map_reach', 'map_ramps', 'map_outside', 'maps', 'map_defs', 'map_new', 'map_starts', 'map_nodes', 'map_noise', 'map_veg'];
 // Two computers can only play together with the same rules. The version is therefore made from the files that decide a match, so nobody has to remember to raise a number
 let verP = null;
 export const gameVersion = () => verP ||= Promise.all(RULES.map(f => fetch(new URL(`./${f}.js`, import.meta.url)).then(r => r.ok ? r.text() : ''))).then(l => { let h = 2166136261; for (const s of l) for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); if (c !== 13) h = Math.imul(h ^ c, 16777619); } return `${RELEASE}-${(h >>> 0).toString(16).padStart(8, '0')}`; }).catch(() => RELEASE);

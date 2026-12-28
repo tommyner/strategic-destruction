@@ -1,5 +1,21 @@
 # What changed
 
+## v0.10.0 (2026-12-28)
+
+**Skirmish against up to 8 computers**
+- The single player page has a new Players panel: 1 to 8 computers, each with its own colour, faction, difficulty and team.
+- One click sets up 1 v 1, 1 v 2, 1 v 4, 1 v 8, 2 v 2, 4 v 4 or free for all. One row sets the difficulty of all computers at once.
+- Computers can play on your team. They fight on if your commander is lost.
+- The map grows by itself when more players need room, and goes back to your own choice with fewer players. The panel shows how many players the map can hold.
+- At the end a table shows kills, losses, units, buildings and tier for every player.
+- Saved games keep all players. Older saves still load.
+
+**Fixed**
+- The camera now starts at your own commander in matches with more than two players, multiplayer included.
+
+**For testing**
+- New: tools/qa_skirmish.py (setup page, a match with nine players, save and load, end table).
+
 ## v0.9.9 (December 28, 2026)
 **Installer**
 - Choose the folder for the game. The setup checks that there is room and that it may write there, moves an older copy, and removing the game only deletes its own files.
