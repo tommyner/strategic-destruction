@@ -1,5 +1,12 @@
 # What changed
 
+## v0.10.6 (2026-12-28)
+
+**Calmer top right corner**
+- Pause, game speed, clock, units and idle builders are one slim bar now. The speeds open when the mouse is on the current one (+ and − keys as before).
+- The guide for beginners shows only the next step, in one small line, instead of a box with a list.
+- The guide can be turned off: with its ✕, in Settings, or in the menu during a match. It can be turned on again in the same places.
+
 ## v0.10.5 (2026-12-28)
 
 **Back into a match after losing the connection**

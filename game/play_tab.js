@@ -51,8 +51,10 @@ body.play-full #panel{display:none}body.play-full #view,body.play-full #overlays
 .pl-btn{font:800 15px/1.1 Orbitron,system-ui,sans-serif;letter-spacing:.03em;color:#ffeedd;text-shadow:0 1px 2px #000;background:none;border-style:solid;border-color:transparent;border-width:16px 24px;border-image:url(${new URL('./ui/chip.webp', import.meta.url).href}) 20 26 fill;padding:0;cursor:pointer;margin:4px;height:48px;min-width:130px}
 .pl-btn:hover{filter:brightness(1.3)}.pl-btn.pri{border-image-source:url(${new URL('./ui/chipon.webp', import.meta.url).href});color:#ffb066;min-width:220px}
 .pl-stats{display:grid;grid-template-columns:auto 1fr 1fr;gap:4px 14px;text-align:left;margin:12px 0;font-size:13px}
-.pl-tag{position:static;align-self:flex-end;background:#0c1117cc;border:1px solid #2a3a4b;border-radius:6px;padding:4px 10px;font-size:12px;pointer-events:none;z-index:6;white-space:nowrap}
-.pl-side{position:absolute;right:10px;top:84px;display:flex;flex-direction:column;gap:6px;align-items:flex-end;z-index:7;pointer-events:none;max-width:250px}.pl-side[hidden]{display:none}
+/* top right: one slim bar (pause, speed, clock, units, idle builders), and under it the next step of the guide */
+.pl-bar{display:flex;align-items:center;height:30px;background:var(--pb);border:1px solid var(--pl);border-radius:min(var(--pr),8px);color:var(--pi);font-size:12.5px;pointer-events:auto;white-space:nowrap}.pl-bar>*+*{border-left:1px solid color-mix(in srgb,var(--pi) 14%,transparent)}
+.pl-tag{padding:0 11px;line-height:28px;font-variant-numeric:tabular-nums}.pl-tag i{font-style:normal;opacity:.35;margin:0 7px}.pl-tag span{opacity:.62}
+.pl-side{position:absolute;right:10px;top:84px;display:flex;flex-direction:column;gap:6px;align-items:flex-end;z-index:7;pointer-events:none;max-width:340px}.pl-side[hidden]{display:none}
 
 .pl-sandbar{display:grid;gap:5px;padding:7px 9px;width:250px;box-sizing:border-box;background:var(--pb);border:1px solid #3f9a68;border-radius:min(var(--pr),10px);color:var(--pi);font-size:12px;pointer-events:auto}.pl-sandbar[hidden]{display:none}
 .pl-sandbar{grid-template-columns:auto 1fr;align-items:center}.pl-sandbar b{grid-column:1/-1;color:#7df0ae;letter-spacing:.08em;font-size:11px}.pl-sandbar i{display:flex;gap:4px;font-style:normal}.pl-sandbar i:last-child{grid-column:1/-1}
@@ -60,16 +62,12 @@ body.play-full #panel{display:none}body.play-full #view,body.play-full #overlays
 .pl-root{--pb:#0c1117dd;--pl:#2a3a4b;--pi:#c9d6e2;--pa:#ffcf5a;--pt:#14181d;--pr:6px}
 .pl-root[data-hud=classic]{--pb:linear-gradient(#3d454f,#262c33);--pl:#0a0c0f;--pi:#dbe3ea;--pa:#ffc24a;--pr:2px}
 .pl-root[data-hud=modern]{--pb:rgba(18,24,32,.72);--pl:rgba(255,255,255,.16);--pi:#f3f6f9;--pa:#f3f6f9;--pr:17px}
-.pl-speed{display:flex;align-self:flex-end;background:var(--pb);border:1px solid var(--pl);border-radius:var(--pr);overflow:hidden;pointer-events:auto;height:34px}
-.pl-speed button{flex:none;width:32px;height:100%;display:grid;place-items:center;font:600 12px/1 inherit;font-family:inherit;color:var(--pi);background:none;border:0;border-left:1px solid color-mix(in srgb,var(--pi) 18%,transparent);padding:0;margin:0;cursor:pointer;font-variant-numeric:tabular-nums}
-.pl-speed button:first-child{border-left:0;font-size:11px;width:36px}.pl-speed button:hover{background:color-mix(in srgb,var(--pi) 18%,transparent)}.pl-speed button[aria-pressed=true]{background:var(--pa);color:var(--pt)}.pl-speed button:focus-visible{outline:2px solid #5fb0ff;outline-offset:-2px}
-.pl-root[data-hud] .pl-tag{background:var(--pb);border-color:var(--pl);border-radius:var(--pr);color:var(--pi)}.pl-root[data-hud] .pl-idle{background:var(--pb);border-color:var(--pa);border-radius:var(--pr);color:var(--pi)}
-.pl-root[data-hud] .pl-hint{background:var(--pb);border-color:var(--pl);border-left-color:var(--pa);border-radius:min(var(--pr),10px);color:var(--pi)}.pl-root[data-hud] .pl-hint :is(li,button){color:inherit}.pl-root[data-hud] .pl-hint li.ok{opacity:.55}
-.pl-idle{font:inherit;font-size:12px;color:#e2eaf2;background:#0c1117dd;border:1px solid #ffcf5a;border-radius:6px;padding:6px 10px;cursor:pointer;pointer-events:auto;min-height:32px}
-.pl-card h2{font-family:Orbitron,system-ui,sans-serif}.pl-idle:hover{filter:brightness(1.15)}.pl-idle kbd,.pl-hint kbd{font:600 11px Saira,monospace;background:#223040;border-radius:3px;padding:1px 5px;margin-left:4px}
-.pl-hint{background:#0c1117e6;border:1px solid #2a3a4b;border-left:3px solid #ffcf5a;border-radius:6px;padding:8px 10px;font-size:12px;pointer-events:auto;width:236px}
-.pl-hint b{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}.pl-hint button{font:inherit;color:#8ea0b2;background:none;border:0;cursor:pointer;padding:4px 6px}
-.pl-hint button:hover{color:#fff}.pl-hint li{margin:3px 0;list-style:none;color:#f0dfd0}.pl-hint li.ok{color:#6f8193;text-decoration:line-through}.pl-hint ul{margin:0;padding:0}
+.pl-speed{position:relative;display:flex;height:28px}.pl-speed button{height:28px;min-width:32px;display:grid;place-items:center;font:600 12px/1 inherit;font-family:inherit;color:inherit;background:none;border:0;padding:0 7px;margin:0;cursor:pointer;font-variant-numeric:tabular-nums;border-radius:4px}.pl-speed button[data-p]{font-size:10px;opacity:.8}.pl-speed button[data-cur]{padding:0 9px}
+.pl-speed button:hover{background:color-mix(in srgb,var(--pi) 16%,transparent);opacity:1}.pl-speed button:focus-visible{outline:2px solid #5fb0ff;outline-offset:-2px}.pl-speed div{position:absolute;right:0;top:28px;display:none;padding:3px;background:var(--pb);border:1px solid var(--pl);border-radius:min(var(--pr),8px);z-index:3;box-shadow:0 6px 18px #0008}
+.pl-speed:is(:hover,:focus-within,.open) div{display:flex}.pl-speed div button[aria-pressed=true]{background:var(--pa);color:var(--pt)}
+.pl-idle{font:inherit;color:inherit;background:none;border:0;height:28px;padding:0 9px;cursor:pointer;display:flex;align-items:center;gap:5px}.pl-idle[hidden]{display:none}.pl-idle:hover{background:color-mix(in srgb,var(--pi) 16%,transparent)}.pl-idle svg{width:13px;height:13px;color:#ffcf5a}
+.pl-card h2{font-family:Orbitron,system-ui,sans-serif}.pl-hint kbd{font:600 11px Saira,monospace;background:color-mix(in srgb,var(--pi) 18%,transparent);border-radius:3px;padding:0 5px;margin:0 1px}
+.pl-hint{display:flex;align-items:center;gap:8px;max-width:330px;padding:4px 4px 4px 11px;font-size:12.5px;line-height:1.3;color:var(--pi);background:var(--pb);border:1px solid var(--pl);border-radius:min(var(--pr),8px);opacity:.82;pointer-events:auto;transition:opacity .2s}.pl-hint[hidden]{display:none}.pl-hint:hover{opacity:1}.pl-hint small{font-size:11px;opacity:.6;font-variant-numeric:tabular-nums;white-space:nowrap}.pl-hint button{font:14px/1 system-ui;width:24px;height:24px;color:inherit;opacity:.55;background:none;border:0;border-radius:4px;cursor:pointer;flex:none}.pl-hint button:hover{opacity:1;background:color-mix(in srgb,var(--pi) 18%,transparent)}
 @media(max-width:900px){.pl-hint{display:none}}
 .pl-tip{position:absolute;left:50%;top:74px;transform:translateX(-50%);background:#0c1117dd;border:1px solid #ffcf5a;border-radius:6px;padding:6px 14px;font-size:13px;z-index:7;pointer-events:none;white-space:nowrap}
 .pl-fb{position:absolute;inset:0;pointer-events:none}.pl-fb>*{pointer-events:auto;position:absolute;background:#0c1117dd;border:1px solid #2a3a4b;border-radius:6px;padding:6px 8px;font-size:12px}
@@ -145,11 +143,11 @@ export default async function create(ctx) {
   const ov = document.createElement('canvas'); ov.className = 'pl-ov'; root.appendChild(ov);
   const hudRoot = document.createElement('div'); hudRoot.className = 'pl-hud'; root.appendChild(hudRoot);
   const SPEEDS = [.5, 1, 2, 3, 4, 6, 8], speedB = document.createElement('div'); speedB.className = 'pl-speed'; speedB.setAttribute('role', 'group'); speedB.setAttribute('aria-label', 'Game speed');
-  speedB.innerHTML = '<button data-p="1" title="Pause (Esc)" aria-label="Pause">❚❚</button>' + SPEEDS.map(v => `<button data-v="${v}" title="Game speed ×${v} (+ and − keys)">${v === .5 ? '½' : v}×</button>`).join('');
-  speedB.onclick = e => { const b = e.target.closest('button'); if (!b || !G) return; if (b.dataset.p) { if (G.net) G.net.pause(); else setPause(true); } else pickSpeed(+b.dataset.v); b.blur(); };
+  speedB.innerHTML = '<button data-p="1" title="Pause (Esc)" aria-label="Pause">❚❚</button><button data-cur title="Game speed (+ and − keys)" aria-label="Game speed">1×</button><div>' + SPEEDS.map(v => `<button data-v="${v}" title="Game speed ×${v} (+ and − keys)">${v === .5 ? '½' : v}×</button>`).join('') + '</div>';
+  speedB.onclick = e => { const b = e.target.closest('button'); if (!b || !G) return; if (b.dataset.cur !== undefined) { speedB.classList.toggle('open'); return; } speedB.classList.remove('open'); if (b.dataset.p) { if (G.net) G.net.pause(); else setPause(true); } else pickSpeed(+b.dataset.v); b.blur(); };
   const tag = document.createElement('div'); tag.className = 'pl-tag'; tag.hidden = true;
-  const side = document.createElement('div'); side.className = 'pl-side'; side.hidden = true; root.appendChild(side); side.append(speedB, tag);
-  const idleB = document.createElement('button'); idleB.className = 'pl-idle'; idleB.hidden = true; idleB.onclick = () => { G?.input.nextIdle(); idleB.blur(); }; side.appendChild(idleB);
+  const side = document.createElement('div'); side.className = 'pl-side'; side.hidden = true; root.appendChild(side); const bar = document.createElement('div'); bar.className = 'pl-bar'; bar.append(speedB, tag); side.append(bar);
+  const idleB = document.createElement('button'); idleB.className = 'pl-idle'; idleB.hidden = true; idleB.onclick = () => { G?.input.nextIdle(); idleB.blur(); }; bar.appendChild(idleB);
   // sandbox: what can be switched while testing
   const sand = document.createElement('div'); sand.className = 'pl-sandbar'; sand.hidden = true; side.appendChild(sand);
   sand.onclick = e => { const b = e.target.closest('button'); if (!b || !G) return; const t = G.sim.teams[G.team]; if (b.dataset.r) t.rush = +b.dataset.r; else if (b.dataset.a === 'foe') { G.sleep = !G.sleep; G.hud.message(G.sleep ? 'The enemy sleeps' : 'The enemy is awake', G.sleep ? 'info' : 'warn'); } else G.view.setReveal(!G.view.reveal); b.blur(); sandbar(); };
@@ -170,7 +168,7 @@ export default async function create(ctx) {
   const LB = lobby({store, cfg, STYLES, FACTIONS, DIFFICULTY, MODES, CAPS, MAPS: MAPLIST, SIZES: MAPSIZES, METALS, sideOf: mapSide, snd, play: () => netStart()});
   const MN = menu(setupEl, {lobby: LB, saves: () => store.list(), dropSave: id => store.remove(id), version: gameVersion, clock: t => fmtT(t), load: id => loadMatch(id).catch(e => { failed(e); MN.fail(/save/.test(e?.message) ? e.message : 'This save cannot be loaded. It may come from another version of the game.'); }), cfg, FACTIONS, DIFFICULTY, MODES, CAPS, UNIT_CAP, STYLES, GFX, MAPS: MAPLIST, SIZES: MAPSIZES, KINDS: MAPKINDS, METALS, sideOf: mapSide, perks: factionInfo, paintBox: el => paintBox(el),
     foes: l => { if (l) { cfg.foes = l; foesFit(); saveCfg(); } return cfg.foes; }, foeColours, room: (m, k) => maxTeams(m, k), PRESETS,
-    set(k, v) { const was = cfg.faction; cfg[k] = v; if (k === 'mapSize') sizeWish = v; if (k === 'faction' && cfg.foes.length === 1 && cfg.foes[0].f === other(was)) cfg.foes[0].f = other(was) === v ? other(v) : cfg.foes[0].f; if (k === 'difficulty') for (const q of cfg.foes) q.d = v; if (/^(faction|difficulty|map|mapSize)$/.test(k)) foesFit(); if (k === 'faction') { paint.you(v); hudPaint(); } saveCfg(); }, volume(k, v) { if (v === undefined) return vols[k] ?? snd.getVolume?.(k) ?? 1; snd.setVolume?.(k, v); vols[k] = v; cfg.vol = {...vols}; saveCfg(); },
+    set(k, v) { if (k === 'guide') { guide(v === 'on'); return; } const was = cfg.faction; cfg[k] = v; if (k === 'mapSize') sizeWish = v; if (k === 'faction' && cfg.foes.length === 1 && cfg.foes[0].f === other(was)) cfg.foes[0].f = other(was) === v ? other(v) : cfg.foes[0].f; if (k === 'difficulty') for (const q of cfg.foes) q.d = v; if (/^(faction|difficulty|map|mapSize)$/.test(k)) foesFit(); if (k === 'faction') { paint.you(v); hudPaint(); } saveCfg(); }, volume(k, v) { if (v === undefined) return vols[k] ?? snd.getVolume?.(k) ?? 1; snd.setVolume?.(k, v); vols[k] = v; cfg.vol = {...vols}; saveCfg(); },
     start(sandbox) { snd.init?.(); if (sandbox) mine = {autoplay: cfg.autoplay, reveal: cfg.reveal}; start(sandbox ? {autoplay: false, sandbox: true} : {sandbox: false}).catch(failed); }});
   const renderSetup = () => { paint.you(cfg.faction); MN.draw(); }, inMenu = () => { if (!demo) document.body.classList.toggle('in-menu', shown); }, full = on => { if (!demo) document.body.classList.toggle('play-full', on); };
   // ---------- team colours (play_paint.js) ----------
@@ -273,7 +271,7 @@ export default async function create(ctx) {
     if (net) hud.message(`${m.teams.length} players on ${wl.meta?.name || cfg.map}. Enter: chat`, 'info'); else if (load) hud.message(`Loaded: ${load.info.name}`, 'good'); else if (crew) { const L = cfg.foes.filter(q => q.s === 1).length; hud.message(`${L ? `You and ${L} ${L > 1 ? 'friends' : 'friend'}` : 'You'} against ${cfg.foes.length - L} computers on ${wl.meta?.name || cfg.map}`, 'info'); } else hud.message(`${FACTIONS[cfg.faction].name} vs ${FACTIONS[enemy].name} AI (${D.label}) on ${wl.meta?.name || cfg.map}`, 'info');
     full(true); tag.hidden = false; updateHUD(true); root.classList.add('pl-wait');
     // the loading page stays until the map has really been drawn a few times: the first pictures take long, and the interface alone looks broken. Nothing runs meanwhile
-    const N = G; N.cover = 4; await new Promise(ok => { N.shown = () => { if (!N.cover && N.done) return; N.cover = 0; N.done = true; root.classList.remove('pl-wait'); if (G === N) setupEl.hidden = true; ok(); }; setTimeout(N.shown, document.hidden || !shown ? 50 : 20000); });
+    const N = G; N.cover = 4; await new Promise(ok => { N.shown = () => { if (!N.cover && N.done) return; N.cover = 0; N.done = true; N.hudT = 0; root.classList.remove('pl-wait'); if (G === N) setupEl.hidden = true; ok(); }; setTimeout(N.shown, document.hidden || !shown ? 50 : 20000); });
     return api.debug();
   }
   function stop(silent) {
@@ -304,7 +302,7 @@ export default async function create(ctx) {
   function pixels() { const r = (G && shown ? GFX[cfg.gfx][1] : 1) * (G?.ez ? EASE[G.ez.l][3] : 1); if (renderer.getPixelRatio() !== r) renderer.setPixelRatio(r); }
   function setSpeed(d) { if (!G) return; let i = SPEEDS.indexOf(G.speed); i = Math.max(0, Math.min(SPEEDS.length - 1, i + d)); pickSpeed(SPEEDS[i]); }
   function pickSpeed(v) { if (!G || !SPEEDS.includes(v)) return; if (G.net) { G.net.speed(v); return; } if (G.speed !== v) G.spdSnd = true; G.speed = v; markSpeed(); }
-  function markSpeed() { for (const b of speedB.children) if (b.dataset.v) b.setAttribute('aria-pressed', String(+b.dataset.v === G?.speed)); }
+  function markSpeed() { for (const b of speedB.querySelectorAll('[data-v]')) b.setAttribute('aria-pressed', String(+b.dataset.v === G?.speed)); const v = G?.speed ?? 1; speedB.querySelector('[data-cur]').textContent = (v === .5 ? '½' : v) + '×'; }
   function setPause(v) {
     if (!G || (G.over && !G.free)) return; if (!G.net) G.paused = v; modal?.remove(); modal = null; if (!v) return; const N = G.net;
     modal = document.createElement('div'); modal.className = 'pl-modal';
@@ -313,12 +311,14 @@ export default async function create(ctx) {
       <label style="display:flex;align-items:center;gap:8px;margin:8px 0;color:#f0dfd0">Graphics <select data-gfx style="font:inherit;font-size:16px;padding:6px;background:#17212c;color:#e2eaf2;border:1px solid #2a3a4b;border-radius:6px">${Object.entries(GFX).map(([k, q]) => `<option value="${k}" ${k === cfg.gfx ? 'selected' : ''}>${q[0]}</option>`).join('')}</select></label>
       <fieldset style="border:1px solid #2a3a4b;border-radius:6px;margin:8px 0;padding:6px 10px;color:#f0dfd0"><legend>Sound</legend>${[['master', 'Overall'], ['effects', 'Battle'], ['units', 'Units and engines'], ['interface', 'Interface'], ['ambience', 'Surroundings']].map(([k, n]) => `<label style="display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;margin:3px 0">${n}<input type="range" min="0" max="1" step=".05" data-vol="${k}" value="${snd.getVolume?.(k) ?? 1}" style="width:170px"></label>`).join('')}</fieldset>
       <label style="display:flex;align-items:center;gap:8px;margin:8px 0;color:#f0dfd0">Unit badges (J) <select data-icons style="font:inherit;font-size:16px;padding:6px;background:#17212c;color:#e2eaf2;border:1px solid #2a3a4b;border-radius:6px">${icons.MODES.map(k => `<option value="${k}" ${k === icons.mode ? 'selected' : ''}>${ICON_LABEL[k]}</option>`).join('')}</select></label>
+      <label style="display:flex;align-items:center;gap:8px;margin:8px 0;color:#f0dfd0"><input type="checkbox" data-guide ${hintOff ? '' : 'checked'} style="width:18px;height:18px">Show the guide for beginners</label>
       <div data-paint></div>
       <div class="pl-foot">${N && !N.mayHost ? '' : `<form data-save style="display:flex;gap:8px;width:100%"><input name="name" maxlength="60" autocomplete="off" aria-label="Name of the save" value="${esc((G.wl.meta?.name || cfg.map) + ' ' + fmtT(G.sim.t))}" style="flex:1;min-width:0;font:inherit;font-size:16px;padding:8px;background:#120c0a;color:#f3e4d6;border:1px solid #8a6b52;border-radius:4px"><button class="pl-btn" type="submit">Save game</button></form>`}${N ? N.menu() : `<button class="pl-btn" data-a="reveal">${G.view.reveal ? 'Hide' : 'Reveal'} map</button><button class="pl-btn" data-a="quit">Exit to menu</button>`}</div></div>`;
     modal.onclick = e => { const nb = e.target.closest('[data-n]'); if (nb && N) { if (N.menuClick(nb.dataset.n, nb)) { modal?.remove(); modal = null; } return; } const a = e.target.closest('button')?.dataset.a; if (!a) return;
       if (a === 'resume') setPause(false); else if (a === 'quit') stop(); else if (a === 'reveal') { G.view.setReveal(!G.view.reveal); setPause(true); } };
     const sf = modal.querySelector('[data-save]'); if (sf) sf.onsubmit = async e => { e.preventDefault(); const b = sf.querySelector('button'); b.disabled = true; b.textContent = 'Saving…'; const ok = await saveMatch(sf.elements.name.value); b.textContent = ok ? 'Saved' : 'Not saved'; setTimeout(() => { b.disabled = false; b.textContent = 'Save game'; }, 1500); };
     for (const r of modal.querySelectorAll('[data-vol]')) r.oninput = () => { snd.setVolume?.(r.dataset.vol, +r.value); vols[r.dataset.vol] = +r.value; cfg.vol = {...vols}; saveCfg(); };
+    modal.querySelector('[data-guide]').onchange = e => guide(e.target.checked);
     modal.querySelector('[data-icons]').onchange = e => icons.set(e.target.value);
     modal.querySelector('[data-speed]').onchange = e => pickSpeed(+e.target.value); modal.querySelector('[data-gfx]').onchange = e => setGfx(e.target.value); if (!N) paintBox(modal.querySelector('[data-paint]'));
     root.appendChild(modal); modal.querySelector('button').focus();
@@ -367,12 +367,15 @@ export default async function create(ctx) {
     ['Upgrade a factory to T2 <kbd>' + ORDERS.upgrade[1] + '</kbd>, then build engineers', () => G.sim.teams[G.team].tech >= 2],
     ['Box-select your army, <kbd>' + ORDERS.attack[1] + '</kbd> + click to attack', () => G.sim.teams[G.team].kills > 0]];
   let hintDone = 0, hintOff = false; try { hintOff = localStorage.getItem('sh-hints') === 'off'; } catch (e) { /* private mode */ }
+  const hud0 = t => G?.hud.message(t, 'info');
+  // the guide for beginners, on or off for good: its own ✕, the settings page and the menu in a match
+  function guide(on) { hintOff = !on; cfg.guide = on ? 'on' : 'off'; try { localStorage.setItem('sh-hints', cfg.guide); } catch (e) { /* private mode */ } if (G) { const n = hintDone; startHints(); hintDone = n; updateHints(); } }
+  cfg.guide = hintOff ? 'off' : 'on';
   function startHints() { hintDone = 0; hint.dataset.n = ''; hint.hidden = demo || hintOff || cfg.autoplay || !!G.net && G.net.team === null; }
   function updateHints() {
     if (hint.hidden || !G) return; while (hintDone < HINTS.length && HINTS[hintDone][1]()) hintDone++;
     if (hint.dataset.n === String(hintDone)) return; hint.dataset.n = hintDone; if (hintDone >= HINTS.length) { hint.hidden = true; return; }
-    hint.innerHTML = `<b>First steps ${hintDone}/${HINTS.length}<button title="Hide these hints" aria-label="Hide hints">Hide</button></b><ul>${HINTS.map(([t], i) => i < hintDone - 1 || i > hintDone + 2 ? '' : `<li class="${i < hintDone ? 'ok' : ''}">${i === hintDone ? '▸ ' : ''}${typeof t === 'function' ? t() : t}</li>`).join('')}</ul>`;
-    hint.querySelector('button').onclick = () => { hint.hidden = true; hintOff = true; try { localStorage.setItem('sh-hints', 'off'); } catch (e) { /* private mode */ } };
+    { const t = HINTS[hintDone][0]; hint.innerHTML = `<small>${hintDone + 1}/${HINTS.length}</small><span>${typeof t === 'function' ? t() : t}</span><button title="Turn the guide off (on again in the settings)" aria-label="Turn the guide off">✕</button>`; hint.querySelector('button').onclick = () => { guide(false); hud0('The guide is off. Settings and the menu (Esc) turn it on again'); }; return; }
   }
 
   // ---------- HUD sync ----------
@@ -540,7 +543,7 @@ export default async function create(ctx) {
     drawFlashes(dt); G.net?.names(ov.getContext('2d'), camera);
     const off = G.fx?.shakeOffset?.(); if (off) camera.position.add(off);
     thinShadow(camera); renderer.render(scene, camera); if (off) camera.position.sub(off); if (G.cover && !--G.cover) G.shown();
-    if ((G.hudT -= dt) <= 0) { G.hudT = .25; updateHUD(); tag.textContent = `${fmtT(sim.t)} · Units ${sim.teams[G.team].units}/${sim.unitCap}${G.speed !== 1 ? ' · ×' + G.speed : ''}${G.auto ? ' · autoplay' : ''}${sim.teams[G.team].short ? ` · not enough ${sim.teams[G.team].short}: work is slower` : ''}`; }
+    if ((G.hudT -= dt) <= 0) { G.hudT = .25; updateHUD(); const h = `${fmtT(sim.t)}<i>|</i>${sim.teams[G.team].units}<span>/${sim.unitCap} units</span>${G.auto ? '<i>|</i><span>autoplay</span>' : ''}`; if (tag.innerHTML !== h && tag.dataset.h !== h) { tag.dataset.h = h; tag.innerHTML = h; } }
     if ((G.sideT = (G.sideT || 0) - dt) <= 0) { G.sideT = .5; sidePanel(); G.net?.slow(); if (!G.net && !G.over && !G.free && !G.auto && !sim.teams[G.team].alive) { if (!sim.teams.some(t => t.alive && t.side === sim.teams[G.team].side)) gameOver(sim.teams.find(t => t.alive)?.i ?? -1); else if (!G.fell) { G.fell = true; hud.message('Your commander is lost. Your friends fight on', 'bad'); } } /* the others may still fight each other */ if (!G.net && !G.over && !G.free && sim.t > G.saveAt) { G.saveAt = sim.t + 300; saveMatch(`Automatic save, ${G.wl.meta?.name || cfg.map}`, true); } }
     strikeAlerts();
     if ((G.warmT -= dt) <= 0) { G.warmT = .3; while (G.warm.length) { const [id, f] = G.warm.shift(); if (!G.bank.protos.has(id + '|' + f)) { G.bank.proto(id, f); break; } if (f === G.sim.teams[G.team].faction && !G.bank.proto(id, f).flat) { G.view.blds.warm(id, f); break; } } }
@@ -551,7 +554,7 @@ export default async function create(ctx) {
   function sidePanel() {
     // the side bar starts right below whatever the current style has in that corner
     { const s = root.dataset.hud, q = {classic: '.d-top', modern: '.d-tr'}[s], d = q && hudRoot.querySelector(q); if (!q) { if (G.sideY) { G.sideY = 0; side.style.top = ''; } } else if (d) { const y = Math.round(d.getBoundingClientRect().bottom - root.getBoundingClientRect().top + 12); if (y > 0 && y !== G.sideY) { G.sideY = y; side.style.top = y + 'px'; } } }
-    const {sim, input} = G, n = input.idleBuilders().length; idleB.hidden = !n || G.auto; idleB.innerHTML = `${n} idle builder${n > 1 ? 's' : ''}<kbd>${GLOBAL.idle[1]}</kbd>`; updateHints();
+    const {sim, input} = G, n = input.idleBuilders().length; idleB.hidden = !n || G.auto; { const t = `${n} idle builder${n > 1 ? 's' : ''} (${GLOBAL.idle[1]})`; if (idleB.title !== t) { idleB.title = t; idleB.setAttribute('aria-label', t); idleB.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M14.4 4.2 12 6.6 9.9 6.1 9.4 4l2.4-2.4a4 4 0 0 0-5.2 5L1.4 11.800a1.900 1.900 0 0 0 2.800 2.800l5.200-5.200a4 4 0 0 0 5-5.200z" fill="currentColor"/></svg>${n}`; } } updateHints();
     // dim the map's own markers where a node or vent is taken
     const raw = G.wl.render.raw; if (!raw?.setNodeUsed) return; const B = sim.list.filter(e => e.alive && (e.def.placement === 'node' || e.def.placement === 'vent') && sim.knows(G.team, e)), on = p => B.some(e => Math.abs(e.x - p.x) < 5 && Math.abs(e.z - p.z) < 5), used = G.used ||= new Map();
     sim.w.nodes.forEach((p, i) => { const u = on(p); if (used.get('n' + i) !== u) { used.set('n' + i, u); raw.setNodeUsed(i, u); } }); (sim.w.vents || []).forEach((p, i) => { const u = on(p); if (used.get('v' + i) !== u) { used.set('v' + i, u); raw.setVentUsed?.(i, u); } });

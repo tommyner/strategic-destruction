@@ -9,7 +9,7 @@ with game(out,(1300,1000)) as g:
     g.p.locator('.pl-opt[data-k=unitCap][data-v="100"]').scroll_into_view_if_needed();g.p.screenshot(path=out+'/setup.png')
     g.p.locator('.pl-opt[data-k=unitCap][data-v="200"]').focus();g.p.keyboard.press('Enter');ok(g.ev(on)=='200','keyboard selects 200')
     g.pick('unitCap',100);g.p.reload();g.p.click('[data-go=setup]');g.ev(HELP);ok(g.ev(on)=='100','the choice is remembered after a reload')
-    g.p.set_viewport_size({'width':1100,'height':680});g.pick('gfx','low');g.p.click('.pl-start');g.p.wait_for_function("document.body.classList.contains('play-full')");g.w(300);print('started',flush=True);ok(g.ev('S.unitCap')==100,'sim.unitCap is 100');t=g.ev(tag);ok('Units 1/100' in t,'HUD: '+t)
+    g.p.set_viewport_size({'width':1100,'height':680});g.pick('gfx','low');g.p.click('.pl-start');g.p.wait_for_function("document.body.classList.contains('play-full')");g.w(300);print('started',flush=True);ok(g.ev('S.unitCap')==100,'sim.unitCap is 100');t=g.ev(tag);ok('1/100 units' in t,'HUD: '+t)
     g.ev("(()=>{const c=cmd();for(let i=0;i<119;i++)S.spawn(0,'light_tank',c.x+30+i%12*7,c.z+30+(i/12|0)*7,1);A.select(mine('light_tank').map(e=>e.id))})()");g.w(400);print('selection of 119:',g.ev("document.querySelector('.pl-hud .b-sel')?.textContent.slice(0,80)"),'|',g.ev(tag));g.shot('hud')
     styles=g.ev('A.styles()')
     for st in styles:

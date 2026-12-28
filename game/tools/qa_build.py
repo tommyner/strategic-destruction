@@ -31,7 +31,7 @@ try:
       print('factory still beaming after unit done', g.evaluate("()=>{const a=preview.tab('play').api,s=a.game().sim,b=s.list.find(e=>e.type==='tank_factory_t1');a.fast(60);return [b.nanoOn,b.prod]}"));cam(-322,-322,200,0);g.wait_for_timeout(1500);g.screenshot(path=O+f+'3.png')
     # speed buttons
     print('speed bar',g.evaluate("[...document.querySelectorAll('.pl-speed button')].map(b=>b.textContent)"))
-    g.click('.pl-speed [data-v=\"3\"]');print('speed',g.evaluate("preview.tab('play').api.debug().speed"),g.evaluate("document.querySelector('.pl-speed [aria-pressed=true]').textContent"))
+    g.hover('.pl-speed');g.click('.pl-speed [data-v=\"3\"]');print('speed',g.evaluate("preview.tab('play').api.debug().speed"),g.evaluate("document.querySelector('.pl-speed [aria-pressed=true]').textContent"))
     g.keyboard.press('+');print('plus',g.evaluate("preview.tab('play').api.debug().speed"));t0=g.evaluate("preview.tab('play').api.debug().t");g.wait_for_timeout(3000);print('game s in 3 s',g.evaluate("preview.tab('play').api.debug().t")-t0)
     b.close()
 finally: srv.terminate();shutil.rmtree(site)

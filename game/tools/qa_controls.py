@@ -33,7 +33,7 @@ with game('/tmp/qa_controls_'+F,(1200,720)) as g:
     ev("S.spawn(0,'bot_lab_t2',C.x-60,C.z,1);S.spawn(0,'tank_factory_t2',C.x,C.z-60,1);A.fast(1);0")
     for t in ('builder_bot','builder_vehicle','builder_plane','builder_boat','adv_builder_bot','bot_lab_t2','tank_factory_t2','airfield_t1','naval_platform_t2'):
         ev(f"(()=>{{const e=S.spawn(0,'{t}',C.x+70,C.z,1);A.select([e.id]);window.X=e.id;S.teams[0].tech=2;A.fast(.05);S.teams[0].tech=2;A.select([]);A.select([e.id])}})()"); g.w(120)
-        if t=='builder_bot': g.p.click('.pl-speed [data-v="2"]'); g.p.click('.pl-speed [data-v="1"]')
+        if t=='builder_bot': g.p.hover('.pl-speed'); g.p.click('.pl-speed [data-v="2"]'); g.p.click('.pl-speed [data-v="1"]')
         keys(t); ev("S.kill(S.get(X),true)")
     ev("A.select([cmd().id])"); g.w(200); g.shot('keys'); clash=ev("(()=>{const o=[...document.querySelectorAll('.b-ord kbd,.og kbd')].map(e=>e.textContent),b=[...document.querySelectorAll('.b-build .bi kbd')].map(e=>e.textContent);return b.filter(k=>o.includes(k)||'WASDQEHIJ'.includes(k))})()"); ok(not clash,f'no letter twice {clash}')
     # patrol by mouse

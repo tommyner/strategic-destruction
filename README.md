@@ -32,6 +32,7 @@ What changed in each version, in full: [CHANGELOG.md](CHANGELOG.md)
 | v0.8.4 | Seaplane base, submarine yards under water, more sonar, the Cataclysm cannon, satellite scan and a unit limit you choose |
 | v0.8.5 | The satellite scan works without extra energy storage, the computer uses it too |
 | v0.9.0 | New name Strategic Destruction, sandbox mode, maps with their own character, new Cavex commander, satellite passes, sorted build bar |
+| v0.10.6 | One slim bar for speed, clock and units; guide in one line that can be turned off |
 | v0.10.5 | Rejoin after a crash, join running matches by invite, clicks hit exactly, instant response, server 1.4.0 |
 | v0.10.4 | Input delay in multiplayer cut to about a half or less, server 1.3.0 |
 | v0.10.3 | Computers on island and platform maps no longer get stuck at the start, walls stay above ground |
