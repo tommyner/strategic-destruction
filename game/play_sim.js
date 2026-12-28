@@ -1047,7 +1047,7 @@ export class Sim {
       e.helpT = this.t + .8 + this.rnd() * .4; let bd = r * r;
       // a factory at work within reach gets help too, but nobody walks over and blocks its exit
       this.near(e.x, e.z, e.def.air ? r : e.def.buildRange + 30, o => { if (!b && o.team === e.team && o.def.factory && o.prod && o.built >= 1 && !e.orders.length && this.dist(e, o) <= reach(o)) b = o; });
-      this.near(e.x, e.z, r, o => { const own = o.team === e.team; if ((own || this.ally(o.team, e.team) && o.built >= 1 && !o.upgrade && o.hp < o.def.hp * .97) && need(o) && o !== e && !(o.prod && !o.upgrade && o.hp >= o.def.hp * .97) && !(o.def.air && o.built >= 1 && o.down !== 1) && !(o.built < 1 && o.def.kind === 'unit')) { const q = (sq(o.x - e.x) + sq(o.z - e.z)) * (own ? 1 : 3); if (q < bd) { bd = q; b = o; } } }); // friends' damaged things get mended too, own work comes first
+      this.near(e.x, e.z, r, o => { const own = o.team === e.team; if ((own || this.ally(o.team, e.team) && (o.built >= 1 && !o.upgrade ? o.hp < o.def.hp * .97 : o.def.kind === 'building' && !this.teams[e.team].short)) && need(o) && o !== e && !(o.prod && !o.upgrade && o.hp >= o.def.hp * .97) && !(o.def.air && o.built >= 1 && o.down !== 1) && !(o.built < 1 && o.def.kind === 'unit')) { const q = (sq(o.x - e.x) + sq(o.z - e.z)) * (own ? 1 : 3); if (q < bd) { bd = q; b = o; } } }); // friends' damaged things, building sites and upgrades get a hand too, own work comes first
       e.help = b ? b.id : 0;
     }
     if (b) { if (e.stallT > 5) { e.help = 0; e.stallT = 0; e.helpT = this.t + 30; e.goal = null; return; } e.helpAt = this.t; this.workOn(e, b); }

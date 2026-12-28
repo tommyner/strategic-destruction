@@ -21,15 +21,16 @@ export class Hint {
   // {act, t, n, text} for the pointer position; the same rules as Input.command and Input.doMode
   think() {
     const i = this.i, s = i.sim, m = i.mouse, own = i.sel().filter(e => e.team === i.team); if (!m.in || i.place || !i.active || i.drag?.k === 'box' || i.drag?.k === 'rot' || !own.length || i.paused?.()) return null;
-    const md = i.mode, ctx = md === 'attack' || md === 'launch' || md === 'super' ? 'foe' : md === 'ground' || (!md && i.alt) ? 'force' : md && md !== 'move' && md !== 'patrol' ? 'own' : 'smart', en = md === 'move' || md === 'patrol' ? null : i.target(m.x, m.y, ctx), foe = en && en.team !== i.team, mode = i.mode, l = this.guns(), g = foe && !mode ? null : i.pick(m.x, m.y), dragging = i.fireLine(), fl = i.formLine(), force = !mode && i.alt && l.length;
+    const md = i.mode, ctx = md === 'attack' || md === 'launch' || md === 'super' ? 'foe' : md === 'ground' || (!md && i.alt) ? 'force' : md && md !== 'move' && md !== 'patrol' ? 'own' : 'smart', en = md === 'move' || md === 'patrol' ? null : i.target(m.x, m.y, ctx), foe = en && !i.pal(en), mode = i.mode, l = this.guns(), g = foe && !mode ? null : i.pick(m.x, m.y), dragging = i.fireLine(), fl = i.formLine(), force = !mode && i.alt && l.length;
     const aimed = (t, ground) => { const n = this.count(l, t), k = n.in + n.far + n.near; if (!k) return {act: 'no', t, n, text: ground ? 'These guns cannot fire at the ground' : `Cannot hit ${t.def.air ? 'aircraft' : t.layer === 'sub' ? 'something under water' : 'that'}`};
       const some = k > 1 && n.in < k ? ` (${n.in} of ${k})` : '', b = ground ? 'ground' : 'attack', all = n.in > 0; return {act: all ? b : n.drive ? b + 'Far' : 'no', t, n, text: all ? `In range${some}` : n.near === k ? 'Too close' : n.drive ? 'Out of range: moves closer' : `Out of range: ${Math.round(Math.min(...l.map(e => s.dist(e, t))))} m`}; };
     if (mode === 'launch' || mode === 'scan' || mode === 'super') return g ? {act: 'ground', t: null, text: ''} : null;
     if (fl) return {act: 'move', t: null, text: `${i.formName(fl.k)} · ${Math.round(fl.w)} m`, form: fl};
+    if (mode === 'patrol') return i.drag?.k === 'pt' || i.pointAt(m.x, m.y) ? {act: 'patrol', t: null, text: 'Pull to move this point'} : {act: 'patrol', t: null, text: i.route ? 'Click: next point · right-click: done' : 'Click where to patrol'};
     if (dragging) return {...aimed(s.spotAt(dragging[1].x, dragging[1].z), true), line: dragging};
     if (mode === 'ground' || force) { if (foe) return aimed(en); if (en && l.some(e => e !== en)) return s.ff ? {...aimed(en), own: true} : {act: 'no', t: en, text: 'Friendly fire is off'}; return g && l.length ? aimed(s.spotAt(g.x, g.z), true) : null; }
     if (mode === 'attack') return foe ? aimed(en) : g ? {act: 'attackFar', t: null, text: 'Attack-move'} : null;
-    if (mode) { const ok = mode === 'move' || mode === 'patrol' || mode === 'reclaim' || (en && !foe); return {act: ok ? mode : 'no', t: null, text: ok ? NAME[mode] || mode : `${NAME[mode] || mode}: pick something of your own`}; }
+    if (mode) { const ok = mode === 'move' || mode === 'patrol' || mode === 'reclaim' || (en && !foe); return {act: ok ? mode : 'no', t: null, text: ok ? NAME[mode] || mode : `${NAME[mode] || mode}: pick something of your own or of a friend`}; }
     if (foe) return l.length ? aimed(en) : null;
     const bl = own.filter(e => e.def.builder && e !== en);
     if (en && bl.length) { const d = en.def; if (d.builder || d.factory || en.built < 1 || en.upgrade) return {act: 'assist', t: null, text: 'Assist'}; if (en.hp < d.hp) return {act: 'repair', t: null, text: 'Repair'}; }
@@ -51,7 +52,7 @@ export class Hint {
       const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < 40 * dpr || dash) return; const ux = (q[0] - p[0]) / d, uy = (q[1] - p[1]) / d, x = (p[0] + q[0]) / 2, y = (p[1] + q[1]) / 2, s = 6 * dpr; c.fillStyle = BLU; c.beginPath(); c.moveTo(x + ux * s, y + uy * s); c.lineTo(x - ux * s - uy * s, y - uy * s + ux * s); c.lineTo(x - ux * s + uy * s, y - uy * s - ux * s); c.fill(); };
     for (const {pts, loop} of L) { for (let k = 1; k < pts.length; k++) seg(pts[k - 1], pts[k]); if (loop) seg(pts[pts.length - 1], pts[0]);
       pts.forEach((q, k) => { const p = this.at(v, q.x, q.z); if (!p) return; c.beginPath(); c.arc(p[0], p[1], 9 * dpr, 0, 7); c.fillStyle = '#0c1a24'; c.fill(); c.strokeStyle = BLU; c.lineWidth = 2 * dpr; c.stroke(); c.fillStyle = '#fff'; c.font = `700 ${11 * dpr}px Orbitron,system-ui,sans-serif`; c.textAlign = 'center'; c.fillText(String(k + 1), p[0], p[1] + 4 * dpr); c.textAlign = 'left'; }); }
-    if (!on) return; const s = i.stroke?.l; if (s?.length > 1 && i.drag) { for (let k = 1; k < s.length; k++) seg(s[k - 1].g, s[k].g, true); return; }
+    if (!on) return; if (i.drag?.k === 'pt') { const {r, k} = i.drag.at, g = i.pick(i.mouse.x, i.mouse.y), n = r.pts.length; if (g) { if (k || r.loop) seg(r.pts[(k + n - 1) % n], g, true); if (k < n - 1 || r.loop) seg(g, r.pts[(k + 1) % n], true); } return; } const s = i.stroke?.l; if (s?.length > 1 && i.drag) { for (let k = 1; k < s.length; k++) seg(s[k - 1].g, s[k].g, true); return; }
     const m = i.mouse, g = m.in ? i.pick(m.x, m.y) : null, e = i.sel()[0], l = i.route && L[0] ? L[0].pts[L[0].pts.length - 1] : e; if (g && l) seg(l, g, true);
   }
   update() {

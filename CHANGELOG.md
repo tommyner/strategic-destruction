@@ -1,5 +1,27 @@
 # What changed
 
+## v0.9.8 (December 28, 2026)
+**Multiplayer without Tailscale for your friends**
+- Invite links: press "Invite" in the room and send the link. A friend pastes it into "Invite link" and is in, without address or password.
+- The same link opens a web page where friends can download the game, if the installer lies on the server.
+- `online.sh` in the server package gives the game server an address on the internet. Nothing else on the machine is opened.
+
+**Patrol**
+- The units start with the first click and every further click adds a point. Right-click or Enter ends it.
+- Points can be pulled to another place. Hold Ctrl and right-click for a patrol without the button.
+
+**Computer players**
+- Their units no longer walk in circles: guards stand ready instead of doing rounds, waiting aircraft land, and the army keeps its place instead of going to and fro.
+- On all-metal maps they attack earlier and more often, and give up less easily.
+- They help friends with big building projects.
+
+**Friends**
+- Builders assist and repair a friend's buildings, factories and units, and other units can guard them. The helper pays for the work.
+- Idle builders also lend a hand at a friend's building sites.
+
+**Screen**
+- Thinner health bars, and smaller bars and badges when many units are on the screen.
+
 ## v0.9.7 (December 27, 2026)
 **Save and load**
 - Single player: "Save game" in the pause menu, "Load game" in the main menu, automatic save every five minutes (the last two are kept).

@@ -9,10 +9,15 @@ It passes the orders between the players. It does not run the game itself, so it
 The script makes a password on the first run, starts the server and shows its address. The server starts again by itself after a restart of the machine.
 
 ## Update an installed server
-Version 1.1.0 (protocol 2) can save and resume matches. Older servers still work for normal matches; the game then says that the server needs an update to resume saved matches. Running matches end with the update.
-1. Replace `server.mjs`, `room.mjs`, `rules.mjs`, `package.json` and `package-lock.json` in the server's folder with the new ones. Keep your `.env`.
+Version 1.2.0 (protocol 3) can save and resume matches and make invite links. Older servers still work for normal matches; the game then says that the server needs an update to resume saved matches. Running matches end with the update.
+1. Replace `server.mjs`, `room.mjs`, `rules.mjs`, `docker-compose.yml`, `online.sh`, `package.json` and `package-lock.json` in the server's folder with the new ones. Keep your `.env`.
 2. In that folder: `docker compose up -d --build`
 3. Check: `docker compose logs --tail 20` says "is ready".
+
+## Friends without Tailscale
+`sudo sh online.sh` gives the game server, and nothing else on this machine, an address on the internet (Tailscale Funnel, port 10000). `sudo sh online.sh off` closes it again. A password has to be set.
+In the game the host presses "Invite" and sends the link. It lets people in without the password, leads to that one room and works for a week. A new server password ends all old links.
+Put `Strategic-Destruction-Setup.exe` into the folder `download`: whoever has an invite link can then get the game from the server.
 
 ## Settings
 In the file `.env`, then run `sh install.sh` again.
@@ -21,6 +26,7 @@ In the file `.env`, then run `sh install.sh` again.
 - `PORT`: 27500 unless you change it.
 - `HOST`: leave it out. Then only your Tailscale network reaches the server. `HOST=0.0.0.0` opens it to every network the machine is in: only for a rented server with a firewall, and never without a password.
 
+- `PUBLIC_URL`: address that invite links use; online.sh fills it in.
 - `AUTOSAVE`: seconds between automatic saves on the players' computers, 300 unless you change it, 0 for none.
 - `SAVE_MEMORY_MB`: most memory for saved matches that are being resumed, 96 unless you change it. They are never written to the server's disk and are dropped when the room closes. One save has at most 12 MB.
 

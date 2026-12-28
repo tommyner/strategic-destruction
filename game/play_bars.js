@@ -14,7 +14,7 @@ const poly = (c, p) => { c.beginPath(); p.forEach((q, i) => c[i ? 'lineTo' : 'mo
 const body = (v, w, h) => v ? [[0, 0], [w, 0], [w - h * .5, h], [0, h]] : [[h * .5, 0], [w, 0], [w - h * .5, h], [0, h]];
 // frame with the empty bar
 function frame(v, team, w, h, u, hot) {
-  const m = Math.round(2 * u), cap = Math.round(h + 3 * u), H = h + m * 2;
+  const m = Math.max(1, Math.round(1.1 * u)), cap = Math.round(h + 3 * u), H = h + m * 2;
   const q = piece(`f${v}${team}${w}|${h}|${u}|${hot}`, cap + w + m * 3, H + 1, c => {
     const X = cap + m, R = X + w + m * 1.5;
     poly(c, v ? [[X - m, 0], [R, 0], [R - m, h * .55 + m], [R - m * 2.5, H], [X - m, H]] : [[X - m, 0], [R, 0], [R - H * .5, H], [X - m, H]]); c.fillStyle = 'rgba(9,12,17,.86)'; c.fill();
@@ -37,7 +37,7 @@ function upTo(c, im, x, y, w, h, v, a, b) {
   if (b <= a) return; const s = h * .5, W = w - s, l = a * W, r = b * W; c.save(); c.beginPath(); c.moveTo(x + (a > 0 || !v ? l + s : 0), y); c.lineTo(x + r + s, y); c.lineTo(x + r, y + h); c.lineTo(x + l, y + h); c.closePath(); c.clip(); c.drawImage(im, x, y); c.restore();
 }
 // x, y: top left of the bar. Returns nothing; size of the whole thing see hullBox
-export function hullBox(w, h, u) { const m = Math.round(2 * u), cap = Math.round(h + 3 * u); return {l: cap + m, t: m, w: cap + w + m * 3, h: h + m * 2}; }
+export function hullBox(w, h, u) { const m = Math.max(1, Math.round(1.1 * u)), cap = Math.round(h + 3 * u); return {l: cap + m, t: m, w: cap + w + m * 3, h: h + m * 2}; }
 export function hullBar(c, o) {
   const {x, y, w, h, v, team, f, lag, heat, u, hot, time} = o, fr = frame(v, team, w, h, u, hot); c.drawImage(fr, x - fr.ox, y - fr.oy);
   if (lag > f + .004) { c.globalAlpha = Math.max(.25, Math.min(1, heat)); upTo(c, fill(v, 9, w, h), x, y, w, h, v, f, Math.min(1, lag)); c.globalAlpha = 1; } // just lost: still glowing
@@ -46,7 +46,7 @@ export function hullBar(c, o) {
 const TAPE = {build: ['#ffc93f', '#2a2110', '#fff3c8'], up: ['#c884ff', '#25143a', '#f3dcff'], make: ['#62d3ff', '#0f2a38', '#e2f8ff']};
 // smooth bar with a welding point at its head. kind: build | up | make. slim: under a health bar, without text
 export function workBar(c, o) {
-  const {x, y, w, h, v, team, p, kind = 'build', u, time, text = '', slim = false, busy = true} = o, [A, B, C] = TAPE[kind], m = Math.round((slim ? 1 : 2) * u);
+  const {x, y, w, h, v, team, p, kind = 'build', u, time, text = '', slim = false, busy = true} = o, [A, B, C] = TAPE[kind], m = Math.max(1, Math.round((slim ? .7 : 1.2) * u));
   const bk = piece(`b${kind}${w}|${h}|${u}|${slim}${v}${slim ? '' : team}`, w + m * 2 + 1, h + m * 2 + 1, c => {
     const W = w + m * 2, H = h + m * 2, k = slim ? 0 : H * .32; poly(c, v ? [[0, 0], [W, 0], [W, H - k], [W - k, H], [k, H], [0, H - k]] : [[k, 0], [W, 0], [W, H - k], [W - k, H], [0, H], [0, k]]); c.fillStyle = 'rgba(9,12,17,.88)'; c.fill(); if (!slim) { c.strokeStyle = 'rgba(150,170,190,.3)'; c.lineWidth = Math.max(1, .8 * u); c.stroke(); }
     c.save(); c.beginPath(); c.rect(m, m, w, h); c.clip(); c.fillStyle = B; c.fillRect(m, m, w, h); c.restore();

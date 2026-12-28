@@ -1,7 +1,7 @@
 // Network client for multiplayer matches: no drawing, no game rules. Runs in the browser and in Node (tests).
 // How it works together with the simulation: see MULTIPLAYER.md and server/README.md. All names and chat lines come from other people: show them with textContent, never as HTML.
-// WIRE is said in the greeting and stays 1, so that old servers let us in. PROTOCOL: what both sides can do (net.proto: what the server can); 2 = saved matches
-export const WIRE = 1, PROTOCOL = 2, OLD_SERVER = 'The server needs an update to save and resume matches', PORT = 27500, TURN_TICKS = 2, HASH_TICKS = 20;
+// WIRE is said in the greeting and stays 1, so that old servers let us in. PROTOCOL: what both sides can do (net.proto: what the server can); 2 = saved matches, 3 = invite links
+export const WIRE = 1, PROTOCOL = 3, OLD_SERVER = 'The server needs an update to save and resume matches', PORT = 27500, TURN_TICKS = 2, HASH_TICKS = 20;
 export class NetError extends Error { constructor(code, text, more) { super(text); this.name = 'NetError'; this.code = code; Object.assign(this, more); } }
 
 // 'myserver' · '100.64.1.2' · 'myserver.tail1234.ts.net:27500' · '[fd7a::1]:27500' · 'ws://…' · 'wss://…' -> a WebSocket address
@@ -12,6 +12,8 @@ export function parseAddress(s) {
   if (!u.hostname || u.username || u.password || (!full && (u.pathname !== '/' || u.search))) bad(); u.hash = '';
   if (!full && !/:\d+$/.test(s)) u.port = PORT; return u.href;
 }
+// the link that the host copies: 'https://name:10000/j/CODE' -> {address, code}, or null
+export function parseInvite(s) { const m = /^(https?):\/\/([^\/\s?#@]{1,200})\/j\/([\w-]{10,60})\/?$/i.exec(String(s ?? '').trim()); return m && {address: `${m[1].toLowerCase() === 'https' ? 'wss' : 'ws'}://${m[2]}/`, code: m[3]}; }
 // '3v3', '1v3', '2v2v2', 'ffa 5' -> how many players each side has
 export function parseLayout(s) { const f = /^\s*ffa\s*(\d+)\s*$/i.exec(s), l = f ? Array(Math.min(12, +f[1])).fill(1) : String(s).split(/v/i).map(Number); return l.length >= 2 && l.every(n => Number.isInteger(n) && n > 0) && l.reduce((a, b) => a + b, 0) <= 12 ? l : null; }
 // the teams of the simulation, in order: the places that a human or an AI has
@@ -42,13 +44,15 @@ export class Net {
   get slot() { return this.room?.clients.find(c => c.id === this.id)?.slot ?? null; }
   get speedNow() { return this.play?.speed ?? 1; }
   get canSave() { return this.proto >= 2; }
+  get canInvite() { return this.proto >= 3; }
+  askInvite() { return this.#raw({t: 'invite'}); } // the answer is an 'invite' event with the link
   get paused() { return !!this.play?.paused; }
   #set(state, more = {}) { this.state = state; this.#emit('connection', {state, ...more}); }
   #open() {
     const gen = ++this.#gen; let ws; this.#set(this.#first ? 'connecting' : 'reconnecting', {attempt: this.#tries}); if (gen !== this.#gen) return;
     try { ws = new this.#WS(this.#url); } catch { this.#fail(new NetError('address', 'This address cannot be opened from here')); return; }
     this.#ws = ws; this.#quiet = 0; const mine = () => gen === this.#gen;
-    ws.onopen = () => { if (mine()) ws.send(JSON.stringify({t: 'hello', v: WIRE, version: this.#opts.version, name: this.#opts.name, password: this.#opts.password, resume: this.token || undefined, seed: this.match?.settings.seed, have: this.#recv})); };
+    ws.onopen = () => { if (mine()) ws.send(JSON.stringify({t: 'hello', v: WIRE, version: this.#opts.version, name: this.#opts.name, password: this.#opts.password, invite: this.#opts.invite, resume: this.token || undefined, seed: this.match?.settings.seed, have: this.#recv})); };
     ws.onmessage = e => { if (mine()) { this.#quiet = 0; let m; try { m = JSON.parse(e.data); } catch { return; } this.#take(m); } };
     ws.onclose = () => { if (mine()) this.#lost(); }; ws.onerror = () => {};
     clearInterval(this.#tick); this.#tick = setInterval(() => this.#beat(), 1000); this.#tick.unref?.();
@@ -74,7 +78,7 @@ export class Net {
     if (typeof m === 'number') { this.#turn(m, null); return; } if (Array.isArray(m)) { this.#turn(m[0], m[1]); return; }
     switch (m.t) {
       case 'welcome': {
-        this.id = m.id; this.token = m.token; this.name = m.name; this.server = m.server; this.proto = m.v || 1; this.rooms = m.rooms; this.#tries = 0; this.#downAt = 0; const lost = !m.resumed && this.room; if (!m.resumed) { this.#seq = 0; this.#sent = []; } else { if (m.seq > this.#seq) this.#seq = m.seq; this.#ack(m.seq); } this.#set('online', {id: m.id, server: m.server, resumed: m.resumed}); const f = this.#first; this.#first = null;
+        this.id = m.id; this.token = m.token; this.name = m.name; this.server = m.server; this.proto = m.v || 1; this.invited = m.invited ?? null; this.rooms = m.rooms; this.#tries = 0; this.#downAt = 0; const lost = !m.resumed && this.room; if (!m.resumed) { this.#seq = 0; this.#sent = []; } else { if (m.seq > this.#seq) this.#seq = m.seq; this.#ack(m.seq); } this.#set('online', {id: m.id, server: m.server, resumed: m.resumed}); const f = this.#first; this.#first = null;
         for (const p of this.#sent) this.#ws?.send(p.s); if (lost) { this.room = null; this.#endMatch(); this.#emit('left', {reason: 'gone'}); } this.#emit('rooms', this.rooms); f?.ok(this); if (this.match) { if (this.#loaded) this.#raw({t: 'loaded'}); if (this.#isOut) this.#raw({t: 'out'}); if (this.#won !== undefined) this.#raw({t: 'over', winner: this.#won}); } this.#told = 0; break;
       }
       case 'rooms': this.rooms = m.rooms; this.#emit('rooms', m.rooms); break;
@@ -82,6 +86,7 @@ export class Net {
       case 'room': { const was = this.room?.phase; this.room = m.room; if (m.room.phase === 'lobby' && was === 'ended') this.#endMatch(); this.#emit('room', m.room); break; }
       case 'left': this.room = null; this.#chatN = 0; this.#endMatch(); this.#emit('left', {reason: m.reason}); break;
       case 'chat': this.#chat(m); break;
+      case 'invite': { const u = new URL(this.#url); this.#emit('invite', {url: `${m.base || `${u.protocol === 'wss:' ? 'https' : 'http'}://${u.host}`}/j/${m.code}`, open: !!m.base || u.protocol === 'wss:'}); break; }
       case 'count': this.#emit('countdown', {seconds: m.s}); break;
       case 'match': { const drift = this.drift && this.match?.settings.seed === m.settings.seed; this.#endMatch(); this.drift = drift; this.#recv = this.#done = this.#told = m.settings.save ? m.settings.save.tick / TURN_TICKS : 0; this.match = {settings: m.settings, team: m.team, slot: m.slot, side: m.side, spectator: m.team === null, turn: m.turn, running: m.running, teams: matchTeams(m.settings)}; this.#emit('match', this.match); break; }
       case 'want': this.#emit('want', {from: m.from, to: m.to}); break; // the server asks the host for parts of a save

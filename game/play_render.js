@@ -328,12 +328,12 @@ export class View {
       if (show) bars.push([e, p, sel, (sel || id === this.hover ? 1e6 : 0) + (e.built < 1 || e.upgrade ? 1e5 : 0) + (e.def.commander ? 5e4 : 0) + p.gy]);
     }
     // the important ones first; a bar that would cover another one moves up, or is left out when there is no room
-    bars.sort((a, b) => b[3] - a[3]); const used = [], ups = bars.filter(b => b[0].upgrade && b[0].def.kind === 'building' && !b[0].def.factory), many = ups.length > 4, lead = ups[0]?.[0]; // a whole block upgrading: one text for all, the others on pointing at them
+    bars.sort((a, b) => b[3] - a[3]); const used = [], ups = bars.filter(b => b[0].upgrade && b[0].def.kind === 'building' && !b[0].def.factory), crowd = this.barCrowd = bars.length > (this.barCrowd > 1 ? 50 : 60) ? 2 : bars.length > (this.barCrowd ? 18 : 24) ? 1 : 0, many = ups.length > 4, lead = ups[0]?.[0]; // a whole block upgrading: one text for all, the others on pointing at them
     for (const [e, p, sel] of bars) {
       const id = e.id, bld = e.def.kind === 'building', hot = sel || id === this.hover, f = Math.max(0, e.hp / e.def.hp);
       // armour plates for the hull, hazard tape for work (play_bars.js). A site shows its tape alone, unless it was shot at
       const site = e.built < 1, big = bld || e.def.commander, now = this.time, v = e.f === 'v' ? 1 : 0, own = e.team === this.team, hurt = site ? e.hp < e.def.hp * e.built * .93 : f < .995, hull = !site || hurt, make = !site && !e.upgrade && e.def.factory && e.prod ? s.get(e.prod)?.built : null;
-      const h1 = Math.round((big ? 7 : 6) * dpr), bw = Math.round(Math.max((bld ? 42 : 27) * dpr, Math.min((bld ? 74 : e.def.commander || e.def.tier > 3 ? 54 : 42) * dpr, p.r * (bld ? 1.3 : 1.1)))), box = hullBox(bw, h1, dpr), h2 = Math.round((site ? bld ? 9 : 7 : 3) * dpr), gap = Math.round(2 * dpr), fh = (hull ? box.h : 0) + (site ? h2 + 4 * dpr : make != null ? h2 + gap : 0);
+      const thin = hot ? 0 : crowd, h1 = Math.max(2, Math.round((big ? [4.5, 4, 3] : [3.6, 3, 2.2])[thin] * dpr)), bw = Math.round([1, .9, .8][thin] * Math.max((bld ? 42 : 27) * dpr, Math.min((bld ? 74 : e.def.commander || e.def.tier > 3 ? 54 : 42) * dpr, p.r * (bld ? 1.3 : 1.1)))), box = hullBox(bw, h1, dpr), h2 = Math.max(1, Math.round((site ? bld ? 7 : 5 : [2.4, 2, 1.6][thin]) * dpr)), gap = Math.round(2 * dpr), fh = (hull ? box.h : 0) + (site ? h2 + 4 * dpr : make != null ? h2 + gap : 0);
       const x0 = Math.round(p.x - box.w / 2), y1 = Math.round(p.y - fh - Math.min(15 * dpr, 3 * dpr + p.r * .22)); let y = y1, free = false; for (let k = 0; k < 4 && !free; k++) { free = !used.some(q => x0 < q[0] + q[2] && x0 + box.w > q[0] && y < q[1] + q[3] && y + fh > q[1]); if (!free) y -= box.h + 1; }
       if (!free) y = y1; // no room: it stays above its unit and may touch another bar, but a damaged unit always shows its own
       if ((free || hot || site || (hurt && (own || f < .75))) && (!e.upgrade || hot || hurt)) {
@@ -342,7 +342,7 @@ export class View {
           const q = this.rs.get(id); let lag = f, heat = 0; if (q) { if (q.barT === undefined || now - q.barT > 1 || f >= q.barF) { q.barF = f; q.barW = 0; } else { q.barW = q.barL === f ? q.barW + now - q.barT : 0; if (q.barW > .3) q.barF = Math.max(f, q.barF - (now - q.barT) * .8); } q.barL = f; q.barT = now; lag = q.barF; heat = 1.2 - q.barW; }
           hullBar(c, {x: x0 + box.l, y: yy + box.t, w: bw, h: h1, v, team: paint.bright(e.team), f, lag, heat, hp: e.def.hp, u: dpr, hot, time: now}); if (hot) this.perkMark(e, x0 - 7 * dpr, yy + box.h / 2, dpr); yy += box.h + (site ? 2 * dpr : gap);
         }
-        if (site) workBar(c, {x: Math.round(p.x - bw / 2), y: Math.round(yy + 2 * dpr), w: bw, h: h2, v, team: paint.bright(e.team), p: e.built, u: dpr, time: now, text: bld && bw > 40 * dpr || hot ? Math.floor(e.built * 100) + '%' : ''});
+        if (site) workBar(c, {x: Math.round(p.x - bw / 2), y: Math.round(yy + 2 * dpr), w: bw, h: h2, v, team: paint.bright(e.team), p: e.built, u: dpr, time: now, text: bld && bw > 40 * dpr && !thin || hot ? Math.floor(e.built * 100) + '%' : ''});
         else if (make != null) workBar(c, {x: x0 + box.l, y: Math.round(yy), w: bw - Math.round(h1 * .5), h: h2, v, team: '', p: make, kind: 'make', u: dpr, time: now, slim: true});
       }
       if (e.upgrade && (!many || e.def.factory || e.def.kind === 'unit' || id === this.hover || e === lead)) this.upLabel(e, p.x, y - 2 * dpr, dpr, used, p.cd > 900);
@@ -369,9 +369,9 @@ export class View {
     { const B = this.badges ||= new Map(), dt = Math.min(.1, Math.max(0, this.time - (this.badgeT ?? this.time))), far = this.camera.position.distanceTo(this.focus || this.camera.position), ease = 1 - Math.exp(-dt * 10); this.badgeT = this.time;
       this.badgeFar = far > (this.badgeFar ? 128 : 146); const show = icons.mode === 'always' || (icons.mode === 'auto' && this.badgeFar), list = [];
       if (show || B.size) for (const [id, p] of this.screen) { if (!p.on || p.blip) continue; const e = s.ents.get(id); if (e?.def.kind === 'unit' && e.alive && e.built >= 1 && !e.leave) list.push([e, p]); }
-      list.sort((a, b) => (b[0].def.tier || 1) - (a[0].def.tier || 1) || a[0].id - b[0].id); const heads = new Map(), kinds = new Map();
+      list.sort((a, b) => (b[0].def.tier || 1) - (a[0].def.tier || 1) || a[0].id - b[0].id); const heads = new Map(), kinds = new Map(), bd = dpr * (this.badgeS = list.length > (this.badgeS < 1 ? 26 : 34) ? .76 : 1); // smaller signs in a crowd
       for (const [e, p] of list) {
-        const im = badge(e.def, paint.bright(e.team), dpr); let b = B.get(e.id); if (!b) { if (!show) continue; B.set(e.id, b = {lead: e.id, a: 0, dy: 0, ox: 0, oy: 0, up: 0, hid: false}); } b.seen = this.time;
+        const im = badge(e.def, paint.bright(e.team), bd); let b = B.get(e.id); if (!b) { if (!show) continue; B.set(e.id, b = {lead: e.id, a: 0, dy: 0, ox: 0, oy: 0, up: 0, hid: false}); } b.seen = this.time;
         const near = (h, k) => Math.abs(h.p.x - p.x) < im.width * k && Math.abs(h.p.y - p.y) < im.height * k; let h = heads.get(b.lead); if (!(h && h.im === im && near(h, 1.7))) h = (kinds.get(im) || []).find(q => near(q, 1));
         if (h && !e.def.commander) { b.lead = h.e.id; h.n++; h.x += p.x; h.y = Math.min(h.y, p.y); b.a += (0 - b.a) * ease; continue; }
         b.lead = e.id; h = {e, p, b, im, n: 1, x: p.x, y: p.y}; heads.set(e.id, h); if (kinds.has(im)) kinds.get(im).push(h); else kinds.set(im, [h]);

@@ -12,7 +12,7 @@ app.whenReady().then(() => {
     try { return new Response(await fs.promises.readFile(f), {headers: {'content-type': TYPES[path.extname(f)] || 'application/octet-stream'}}); } catch { return new Response('', {status: 404}); }
   });
   session.defaultSession.webRequest.onBeforeRequest((d, cb) => cb({cancel: /^(https?|ftp):/.test(d.url)}));
-  session.defaultSession.setPermissionRequestHandler((_, p, cb) => cb(p === 'fullscreen' || p === 'pointerLock'));
+  session.defaultSession.setPermissionRequestHandler((_, p, cb) => cb(p === 'fullscreen' || p === 'pointerLock' || p === 'clipboard-sanitized-write'));
   Menu.setApplicationMenu(null);
   const w = new BrowserWindow({width: 1600, height: 900, minWidth: 1024, minHeight: 640, show: false, backgroundColor: '#0c1117', title: 'Strategic Destruction', autoHideMenuBar: true, webPreferences: {autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false}});
   w.once('ready-to-show', () => { w.maximize(); w.show(); });

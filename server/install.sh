@@ -9,6 +9,7 @@ if [ ! -f .env ]; then
   printf 'PORT=27500\nSERVER_NAME=Strategic Destruction server\nSERVER_PASSWORD=%s\n' "$PW" > .env
   echo "A new password was made. It is in the file .env"
 fi
+mkdir -p download
 docker compose up -d --build
 sleep 3
 docker compose logs --tail 8
