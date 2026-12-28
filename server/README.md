@@ -9,7 +9,7 @@ It passes the orders between the players. It does not run the game itself, so it
 The script makes a password on the first run, starts the server and shows its address. The server starts again by itself after a restart of the machine.
 
 ## Update an installed server
-Version 1.2.0 (protocol 3) can save and resume matches and make invite links. Older servers still work for normal matches; the game then says that the server needs an update to resume saved matches. Running matches end with the update.
+Version 1.3.0 (protocol 4) sends the orders 20 times a second instead of 10, for less delay (game 0.10.4 or newer for everybody in the match; otherwise it plays as before). Version 1.2.0 (protocol 3) can save and resume matches and make invite links. Older servers still work for normal matches; the game then says that the server needs an update to resume saved matches. Running matches end with the update.
 1. Replace `server.mjs`, `room.mjs`, `rules.mjs`, `docker-compose.yml`, `online.sh`, `package.json` and `package-lock.json` in the server's folder with the new ones. Keep your `.env`.
 2. In that folder: `docker compose up -d --build`
 3. Check: `docker compose logs --tail 20` says "is ready".

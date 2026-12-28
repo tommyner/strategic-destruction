@@ -1,7 +1,7 @@
 // Network client for multiplayer matches: no drawing, no game rules. Runs in the browser and in Node (tests).
 // How it works together with the simulation: see MULTIPLAYER.md and server/README.md. All names and chat lines come from other people: show them with textContent, never as HTML.
-// WIRE is said in the greeting and stays 1, so that old servers let us in. PROTOCOL: what both sides can do (net.proto: what the server can); 2 = saved matches, 3 = invite links
-export const WIRE = 1, PROTOCOL = 3, OLD_SERVER = 'The server needs an update to save and resume matches', PORT = 27500, TURN_TICKS = 2, HASH_TICKS = 20;
+// WIRE is said in the greeting and stays 1, so that old servers let us in. PROTOCOL: what both sides can do (net.proto: what the server can); 2 = saved matches, 3 = invite links, 4 = turns of one step (50 ms) instead of TURN_TICKS
+export const WIRE = 1, PROTOCOL = 4, OLD_SERVER = 'The server needs an update to save and resume matches', PORT = 27500, TURN_TICKS = 2, HASH_TICKS = 20;
 export class NetError extends Error { constructor(code, text, more) { super(text); this.name = 'NetError'; this.code = code; Object.assign(this, more); } }
 
 // 'myserver' · '100.64.1.2' · 'myserver.tail1234.ts.net:27500' · '[fd7a::1]:27500' · 'ws://…' · 'wss://…' -> a WebSocket address
@@ -47,12 +47,12 @@ export class Net {
   get canInvite() { return this.proto >= 3; }
   askInvite() { return this.#raw({t: 'invite'}); } // the answer is an 'invite' event with the link
   get paused() { return !!this.play?.paused; }
-  #set(state, more = {}) { this.state = state; this.#emit('connection', {state, ...more}); }
+  #set(state, more = {}) { this.state = state; if (state !== 'online') this.#anew(); this.#emit('connection', {state, ...more}); }
   #open() {
     const gen = ++this.#gen; let ws; this.#set(this.#first ? 'connecting' : 'reconnecting', {attempt: this.#tries}); if (gen !== this.#gen) return;
     try { ws = new this.#WS(this.#url); } catch { this.#fail(new NetError('address', 'This address cannot be opened from here')); return; }
     this.#ws = ws; this.#quiet = 0; const mine = () => gen === this.#gen;
-    ws.onopen = () => { if (mine()) ws.send(JSON.stringify({t: 'hello', v: WIRE, version: this.#opts.version, name: this.#opts.name, password: this.#opts.password, invite: this.#opts.invite, resume: this.token || undefined, seed: this.match?.settings.seed, have: this.#recv})); };
+    ws.onopen = () => { if (mine()) ws.send(JSON.stringify({t: 'hello', v: WIRE, p: PROTOCOL, version: this.#opts.version, name: this.#opts.name, password: this.#opts.password, invite: this.#opts.invite, resume: this.token || undefined, seed: this.match?.settings.seed, have: this.#recv})); };
     ws.onmessage = e => { if (mine()) { this.#quiet = 0; let m; try { m = JSON.parse(e.data); } catch { return; } this.#take(m); } };
     ws.onclose = () => { if (mine()) this.#lost(); }; ws.onerror = () => {};
     clearInterval(this.#tick); this.#tick = setInterval(() => this.#beat(), 1000); this.#tick.unref?.();
@@ -72,7 +72,7 @@ export class Net {
   #fail(e) { this.#drop(); const f = this.#first; this.#first = null; this.#set('closed', {code: e.code, text: e.message}); if (f) f.no(e); else this.#emit('error', {code: e.code, text: e.message, fatal: true}); }
   close() { this.#drop(); const was = this.state !== 'closed', f = this.#first; this.#first = null; this.#endMatch(); this.#sent = []; this.#seq = 0; this.#chatN = 0; this.#downAt = 0; this.#reset(); f?.no(new NetError('closed', 'Closed')); if (was) this.#emit('connection', {state: 'closed', code: 'closed'}); }
   #raw(m) { if (this.state !== 'online' || this.#ws?.readyState !== 1) return false; this.#ws.send(JSON.stringify(m)); return true; }
-  #endMatch() { this.match = null; this.play = null; this.#turns.clear(); this.#recv = this.#done = this.#told = 0; this.#hashes = []; this.#from = 0; this.drift = false; this.#out = []; this.#loaded = this.#isOut = false; this.#won = undefined; }
+  #endMatch() { this.match = null; this.#per = TURN_TICKS; this.#key = ''; this.#keep = 30; this.#anew(); this.cushion = 0; this.play = null; this.#turns.clear(); this.#recv = this.#done = this.#told = 0; this.#hashes = []; this.#from = 0; this.drift = false; this.#out = []; this.#loaded = this.#isOut = false; this.#won = undefined; }
   // ---------- messages from the server ----------
   #take(m) {
     if (typeof m === 'number') { this.#turn(m, null); return; } if (Array.isArray(m)) { this.#turn(m[0], m[1]); return; }
@@ -88,11 +88,11 @@ export class Net {
       case 'chat': this.#chat(m); break;
       case 'invite': { const u = new URL(this.#url); this.#emit('invite', {url: `${m.base || `${u.protocol === 'wss:' ? 'https' : 'http'}://${u.host}`}/j/${m.code}`, open: !!m.base || u.protocol === 'wss:'}); break; }
       case 'count': this.#emit('countdown', {seconds: m.s}); break;
-      case 'match': { const drift = this.drift && this.match?.settings.seed === m.settings.seed; this.#endMatch(); this.drift = drift; this.#recv = this.#done = this.#told = m.settings.save ? m.settings.save.tick / TURN_TICKS : 0; this.match = {settings: m.settings, team: m.team, slot: m.slot, side: m.side, spectator: m.team === null, turn: m.turn, running: m.running, teams: matchTeams(m.settings)}; this.#emit('match', this.match); break; }
+      case 'match': { const drift = this.drift && this.match?.settings.seed === m.settings.seed; this.#endMatch(); this.drift = drift; this.#per = m.ticks === 1 ? 1 : TURN_TICKS; this.#recv = this.#done = this.#told = m.settings.save ? m.settings.save.tick / this.#per : 0; this.match = {settings: m.settings, team: m.team, slot: m.slot, side: m.side, spectator: m.team === null, turn: Math.floor(m.turn * this.#per / TURN_TICKS), running: m.running, teams: matchTeams(m.settings)}; this.#emit('match', this.match); break; }
       case 'want': this.#emit('want', {from: m.from, to: m.to}); break; // the server asks the host for parts of a save
       case 'sd': this.#emit('savedata', m); break;
-      case 'state': { const {t, ...s} = m; this.play = s; this.#emit('state', s); break; }
-      case 'hist': { if (m.from > this.#recv) { this.#drop(); this.#lost(); break; } for (const [n, c] of m.c) if (n >= this.#recv && n >= this.#from) this.#turns.set(n, c); this.#recv = Math.max(this.#recv, m.to); this.#emit('turns', this.#recv); break; }
+      case 'state': { const {t, ...s} = m, key = [s.speed, !!s.paused, !!s.waiting?.length, s.phase].join(); this.play = s; if (key !== this.#key) { this.#key = key; this.#anew(); } this.#emit('state', s); break; }
+      case 'hist': { if (m.from > this.#recv) { this.#drop(); this.#lost(); break; } for (const [n, c] of m.c) if (n >= this.#recv && n >= this.#from) this.#turns.set(n, c); this.#recv = Math.max(this.#recv, m.to); this.#anew(); this.#emit('turns', this.#recv); break; }
       case 'lat': this.players = m.l.map(([id, rtt, behind]) => ({id, rtt, behind})); this.#emit('latency', {rtt: this.rtt, players: this.players}); break;
       case 'pong': { const r = performance.now() - m.c; this.rtt = Math.round(this.rtt === null ? r : this.rtt * .7 + r * .3); this.#ack(m.s); break; }
       case 'desync': if (m.ids.includes(this.id)) this.drift = true; this.#emit('desync', {tick: m.tick, ids: m.ids, sure: m.sure, me: m.ids.includes(this.id)}); break;
@@ -102,10 +102,21 @@ export class Net {
     }
   }
   #chat(l) { if (l.n <= this.#chatN) return; this.#chatN = l.n; this.#emit('chat', {from: l.from || null, name: l.name || '', text: l.text, to: l.to, system: !!l.system, at: l.at, me: l.from === this.id}); }
-  #turnAt = 0; cushion = 0;
-  #turn(n, c) { if (n < this.#recv) return; if (n > this.#recv) { this.#drop(); this.#lost(); return; } if (c && n >= this.#from) this.#turns.set(n, c); this.#recv++; this.#uneven(performance.now()); this.#emit('turns', this.#recv); }
-  // An uneven connection (Wi-Fi) gives the turns in bunches: keep as many steps in hand as the longest recent wait needs, and let go of them slowly
-  #uneven(now) { const gap = now - this.#turnAt; this.#turnAt = now; if (gap > 1500 || this.paused) return; const late = Math.min(800, gap - TURN_TICKS * 50 / Math.max(.25, this.speedNow)); this.cushion = Math.max(late > 25 ? late : 0, this.cushion * (1 - Math.min(1, gap / 45e3))); }
+  #turn(n, c) { if (n < this.#recv) return; if (n > this.#recv) { this.#drop(); this.#lost(); return; } if (c && n >= this.#from) this.#turns.set(n, c); this.#recv++; this.#arrived(n, performance.now()); this.#emit('turns', this.#recv); }
+  // ---------- how much to keep in hand ----------
+  // Every turn has an ideal time, one turn length after the one before. #late: how far behind that the turns of the last 20 seconds came (a bunch after a pause of the radio counts once).
+  // The match plays so far behind the ideal times that ordinary unevenness is covered, and all but the worst pause in 20 seconds nearly so: one rare hiccup is one short hold, not lasting delay.
+  cushion = 0; #per = TURN_TICKS; #key = ''; #late = []; #t0 = 0; #n0 = -1; #cameAt = 0; #aim = 0; #aimAt = 0; #keep = 30; #at = null; #ranAt = 0; #frame = 16;
+  #anew() { if (this.#late.length) this.#keep = this.cushion; this.#late = []; this.#n0 = -1; this.#at = null; this.#aimAt = 0; } // the clock of the match has moved (pause, speed, break): the ideal times start again
+  #ideal(n) { return this.#t0 + (n - this.#n0) * this.#per * 50 / Math.max(.05, this.speedNow); }
+  #arrived(n, now) {
+    const gap = now - this.#cameAt, L = this.#late, turn = this.#per * 50 / Math.max(.05, this.speedNow); this.#cameAt = now; if (this.#ranAt && now - this.#ranAt > 250) return; // this program was busy (loading a map) or hidden: that says nothing about the connection
+    if (this.#n0 < 0) { this.#n0 = n; this.#t0 = now; } const late = now - this.#ideal(n), l = L.at(-1); if (l && now - l[0] < Math.min(25, turn / 2)) { l[1] = Math.max(l[1], late); return; } if (l && gap < turn / 2 && late < l[1]) return; L.push([now, late]);
+    if (now < this.#aimAt) return; this.#aimAt = now + (L.length < 40 ? 0 : 400); let k = 0; while (L[k][0] < now - 20e3) k++; if (k) L.splice(0, k);
+    const s = L.map(q => q[1]).sort((a, b) => b - a), mid = s[s.length >> 1], want = Math.max(s[Math.floor(s.length * .03)], s.length > 1 ? s[1] - 25 : 0) - mid;
+    this.cushion = Math.min(400, L[0][0] > now - 3e3 && L.length < 60 ? Math.max(want, this.#keep) : want) + 4; this.#aim = mid + this.cushion;
+  }
+  #played(n, now) { if (this.#n0 < 0) return; const x = now - this.#ideal(n); this.#at = this.#at === null || Math.abs(x - this.#at) > 45 ? x : this.#at + (x - this.#at) * .2; }
   #ack(s) { while (this.#sent.length && this.#sent[0].n <= s) this.#sent.shift(); }
   // ---------- lobby. What is not allowed comes back as an 'error' event {code, text, action} ----------
   listRooms() { return this.#raw({t: 'rooms'}); }
@@ -137,18 +148,21 @@ export class Net {
   // a command for the own team. It comes back through take() on every computer at the same tick, so do not run it here
   send(c) { if (!this.match || this.match.spectator || this.#out.length + this.#sent.length > 5000) return false; this.#out.push(c); if (!this.#flushing) { this.#flushing = true; queueMicrotask(() => { this.#flushing = false; this.#flush(); }); } return true; }
   #flush() { while (this.#out.length) { const l = []; let size = 0; while (this.#out.length && l.length < 200) { const s = JSON.stringify(this.#out[0]); if (s === undefined || s.length > 88e3) { this.#out.shift(); continue; } if (l.length && size + s.length > 48e3) break; size += s.length; l.push(s); this.#out.shift(); } if (!l.length) return; const n = ++this.#seq, s = `{"t":"c","s":${n},"c":[${l.join()}]}`; this.#sent.push({n, s}); if (this.state === 'online' && this.#ws?.readyState === 1) this.#ws.send(s); } }
-  ready(tick) { return Math.floor(tick / TURN_TICKS) < this.#recv; } // may the step from `tick` to tick + 1 be made?
-  behind(tick) { return Math.max(0, this.#recv * TURN_TICKS - tick); } // steps that are waiting to be made
+  ready(tick) { return Math.floor(tick / this.#per) < this.#recv; } // may the step from `tick` to tick + 1 be made?
+  behind(tick) { return Math.max(0, this.#recv * this.#per - tick); } // steps that are waiting to be made
   // the commands to run before the step from `tick`: [[team, c], ...]
-  take(tick) { if (tick % TURN_TICKS) return []; const n = tick / TURN_TICKS, c = this.#turns.get(n); if (n >= this.#recv) return []; if (c) this.#turns.delete(n); this.#done = Math.max(this.#done, n + 1); this.#progress(); return c || []; }
+  take(tick) { if (tick % this.#per) return []; const n = tick / this.#per, c = this.#turns.get(n); if (n >= this.#recv) return []; this.#played(n, performance.now()); if (c) this.#turns.delete(n); this.#done = Math.max(this.#done, n + 1); this.#progress(); return c || []; }
   hash(tick, h) { this.#hashes.push([tick, h >>> 0]); if (this.#hashes.length > 1900) this.#progress(true); }
   #progress(force = false) { if (!this.match || (this.#done === this.#told && !this.#hashes.length)) return; const now = performance.now(); if (!force && now - this.#toldAt < 400) return; if (this.#raw({t: 'p', n: this.#done, h: this.#hashes.length ? this.#hashes : undefined})) { this.#told = this.#done; this.#toldAt = now; this.#hashes = []; } }
-  // this computer starts from a picture of the match taken at the end of turn n's orders: everything up to and with them is already in it
-  skip(n) { this.#from = n + 1; for (const k of [...this.#turns.keys()]) if (k <= n) this.#turns.delete(k); this.#done = Math.max(this.#done, n); }
+  // this computer starts from a picture of the match taken at tick n * TURN_TICKS, after the orders of that turn: everything up to and with them is already in it
+  skip(n) { n *= TURN_TICKS / this.#per; this.#from = n + 1; for (const k of [...this.#turns.keys()]) if (k <= n) this.#turns.delete(k); this.#done = Math.max(this.#done, n); }
   saveMatch(name) { return this.canSave && this.#raw({t: 'save', name}); } // host: everybody takes the picture at the same tick and gets a 'save' event
   snap(c, sim, ais) { this.#emit('save', {id: c.id, name: c.name, auto: !!c.auto, sim, ais}); }
-  // how fast to run: 1 = normal match speed, a little more when steps pile up, far more after a break. Multiply it with speedNow
-  pace(tick) { const b = this.behind(tick) / Math.max(1, this.speedNow); const c = this.cushion / 50; return b > 60 ? 50 : b > 5 + c ? 1 + (b - 5 - c) * .06 : b < 1.5 + c ? .92 : 1; }
+  // how fast to run: 1 = normal match speed, a few percent more or less to keep the reserve right, far more after a break. Multiply it with speedNow
+  pace(tick) {
+    const now = performance.now(), b = this.behind(tick) / Math.max(1, this.speedNow); this.#frame += (Math.min(60, now - this.#ranAt) - this.#frame) * .05; this.#ranAt = now; if (b > 60) return 50; if (this.#at === null || !this.#aimAt) return b > 6 ? 1 + (b - 5) * .06 : 1;
+    const e = this.#at - this.#aim - this.#frame / 2; return e > 250 ? 1.08 + (e - 250) * .0012 : Math.max(e < -120 ? .85 : .93, Math.min(1.08, 1 + e / 900)); // e: ms too far behind; steps are made at the next picture, half a picture late on average
+  }
   pause(on = !this.paused) { return this.#raw({t: 'pause', on}); }
   speed(x) { return this.#raw({t: 'speed', x}); }
   resign() { return this.#raw({t: 'resign'}); }

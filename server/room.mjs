@@ -1,8 +1,8 @@
 // One room: the lobby, then the match. The server never runs the simulation. It puts the commands in order, hands them out as numbered turns
-// (100 ms of match time each), keeps all of them so that anybody can catch up, and compares the hashes that the computers report.
+// (50 ms of match time each, 100 ms when a game in the room is too old for that), keeps all of them so that anybody can catch up, and compares the hashes that the computers report.
 import {randomInt, randomBytes, createHash} from 'node:crypto';
 import {SAVE_CHUNK, MAX_SLOTS, Refusal, Bucket, int, text, defaults, emptySlot, defaultOptions, patchSettings, patchOptions, cleanMe, cleanSlot, cleanCommand} from './rules.mjs';
-export const TURN_MS = 100;
+export const STEP_MS = 50;
 const COUNT = 3, LOAD_LIMIT = 180e3, LOBBY_GRACE = 20e3, EMPTY_LOBBY = 30e3, EMPTY_MATCH = 300e3, MAX_CLIENTS = 24, HIST_MAX = 128e6, CHUNK = 128e3, HIGH_WATER = 1e6, PER_TURN = 200, WINDOW = 6, QUEUE_MAX = 3000;
 const need = (ok, code, msg) => { if (!ok) throw new Refusal(code, msg); };
 
@@ -28,7 +28,7 @@ export class Room {
   brief() { const S = this.settings.slots, n = k => S.filter(s => s.kind === k).length; return {id: this.id, name: this.name, version: this.version, phase: this.phase, host: this.clients.get(this.host)?.name || '', map: this.settings.map, mapSize: this.settings.mapSize, mode: this.settings.mode, humans: n('human'), ai: n('ai'), open: n('open'), spectators: [...this.clients.keys()].filter(id => this.slotOf(id) < 0).length, watch: this.options.spectators, saved: !!this.save}; }
   // ---------- coming and going ----------
   join(c, watch) {
-    need(!this.banned.has(c.key), 'banned', 'The host removed you from this room'); need(c.version === this.version, 'version', `This room plays version ${this.version || '?'}, you have ${c.version || '?'}`); need(this.clients.size < MAX_CLIENTS, 'full', 'This room is full'); need(!this.match || this.match.full, 'history', 'This match is too long to join now');
+    need(!this.banned.has(c.key), 'banned', 'The host removed you from this room'); need(c.version === this.version, 'version', `This room plays version ${this.version || '?'}, you have ${c.version || '?'}`); need(this.match?.ticks !== 1 || c.proto >= 4, 'version', 'Update the game to watch this match'); need(this.clients.size < MAX_CLIENTS, 'full', 'This room is full'); need(!this.match || this.match.full, 'history', 'This match is too long to join now');
     const open = this.phase === 'lobby' && !watch ? this.save ? this.oldSeat(c.wish) : this.settings.slots.findIndex(s => s.kind === 'open') : -1; need(open >= 0 || this.save || this.options.spectators || !this.clients.size, 'full', 'There is no free place in this room');
     const names = new Set([...this.clients.values()].map(q => q.name)), base = c.wish; c.name = base; for (let i = 2; names.has(c.name); i++) c.name = `${base} ${i}`;
     this.clients.set(c.id, c); c.room = this; c.enter(); c.hasSave = false; c.saveAt = 0; c.saveOn = false; if (open >= 0) this.seat(c, open);
@@ -123,23 +123,24 @@ export class Room {
   toLobby() { this.stop(); this.match = null; this.phase = 'lobby'; this.settings.slots.forEach((s, i) => { if (s.kind === 'human' && !this.clients.has(s.client)) this.free(i); }); for (const c of this.clients.values()) { c.enter(); if (!c.ws) this.leave(c, 'lost'); } this.changed(); }
   // ---------- match ----------
   load() {
-    this.phase = 'loading'; this.settings.seed = randomInt(0, 2 ** 32); const settings = structuredClone(this.settings), players = new Map(), base = this.save ? this.save.info.tick / 2 : 0; let team = 0; // base: the turn at which a saved match goes on
+    this.phase = 'loading'; this.settings.seed = randomInt(0, 2 ** 32); const settings = structuredClone(this.settings), players = new Map(), ticks = [...this.clients.values()].every(c => c.proto >= 4) ? 1 : 2, base = this.save ? this.save.info.tick / ticks : 0; let team = 0; // base: the turn at which a saved match goes on
     for (const [slot, s] of settings.slots.entries()) if (s.kind === 'human' || s.kind === 'ai') { if (s.kind === 'human') players.set(s.client, {id: s.client, name: s.name, slot, team, side: s.side, state: 'active', ack: base, held: 0, pauses: 0, queued: 0}); team++; }
-    this.match = {settings, players, teams: team, base, turn: base, saves: [], savedAt: 0, hist: new Map(), bytes: 0, full: true, queue: [], sys: [], speed: 1, pause: null, refs: new Map(), votes: new Map(), desync: new Set(), over: new Map(), overAt: 0, began: performance.now(), t0: 0, next: 0, last: 0, waiting: [], lastTurnAt: 0, sig: ''};
+    this.match = {ticks, settings, players, teams: team, base, turn: base, saves: [], savedAt: 0, hist: new Map(), bytes: 0, full: true, keep: 12000 / ticks, queue: [], sys: [], speed: 1, pause: null, refs: new Map(), votes: new Map(), desync: new Set(), over: new Map(), overAt: 0, began: performance.now(), t0: 0, next: 0, last: 0, waiting: [], lastTurnAt: 0, sig: ''};
     for (const c of this.clients.values()) { c.enter(); this.sendMatch(c); } this.hub.log(`room ${this.id}: match with ${players.size} players, ${team - players.size} AI, ${settings.map}`); this.changed(); this.state();
   }
-  sendMatch(c) { const M = this.match, p = M.players.get(c.id); c.sent = M.base; c.ack = M.base; c.loaded = false; c.pct = 0; c.stream = true; if (p) p.ack = M.base; if (!M.full) throw new Refusal('history', 'This match is too long to join again'); c.send({t: 'match', settings: M.settings, team: p && p.state !== 'resigned' ? p.team : null, slot: p ? p.slot : null, side: p ? p.side : null, turn: M.turn, running: this.phase !== 'loading'}); this.pump(c); }
+  sendMatch(c) { const M = this.match, p = M.players.get(c.id); c.sent = M.base; c.ack = M.base; c.loaded = false; c.pct = 0; c.stream = true; if (p) p.ack = M.base; if (!M.full) throw new Refusal('history', 'This match is too long to join again'); c.send({t: 'match', settings: M.settings, team: p && p.state !== 'resigned' ? p.team : null, slot: p ? p.slot : null, side: p ? p.side : null, turn: M.turn, ticks: M.ticks, running: this.phase !== 'loading'}); this.pump(c); }
   barrier() { // everybody has loaded the map: go. Someone without a connection, or with a very slow computer, is not waited for forever
     if (this.phase !== 'loading') return; const M = this.match, wait = performance.now() - M.began, late = [...M.players.values()].filter(p => { const c = this.clients.get(p.id); return p.state === 'active' && c && !c.loaded && (c.ws || wait < this.options.waitLimit * 1000); });
     const seen = [...this.clients.values()].some(c => c.ws && c.loaded); if ((late.length && wait < LOAD_LIMIT) || !seen) return; this.phase = 'playing'; M.t0 = M.last = M.next = M.lastTurnAt = performance.now(); this.changed(); this.state(); this.beat();
   }
-  stop() { clearTimeout(this.timer); clearTimeout(this.counter); }
-  soft() { return 20 * Math.max(1, this.match.speed); }
+  stop() { clearTimeout(this.timer); clearImmediate(this.now); clearTimeout(this.counter); }
+  soft() { return 40 / this.match.ticks * Math.max(1, this.match.speed); } // two seconds
   // The clock. A computer that falls behind first makes the turns come slower, down to a quarter, then holds them. Held for longer than the wait limit, the match goes on without it.
-  beat() { try { this.tick(); } catch (e) { this.hub.log(`error in room ${this.id}: ${e.stack}`); this.hub.close(this); } }
+  beat() { clearTimeout(this.timer); clearImmediate(this.now); this.now = setImmediate(() => this.run()); } // after the messages that are waiting now: an order that has just come goes into this turn
+  run() { try { this.tick(); } catch (e) { this.hub.log(`error in room ${this.id}: ${e.stack}`); this.hub.close(this); } }
   tick() {
     clearTimeout(this.timer); const M = this.match; if (!M || this.phase !== 'playing' || M.pause) return;
-    const now = performance.now(), dt = Math.min(1000, now - M.last), base = TURN_MS / M.speed, soft = this.soft(), hard = soft * 2.5, P = [...M.players.values()].filter(p => p.state === 'active'), on = [...this.clients.values()].some(c => c.ws); M.last = now;
+    const now = performance.now(), dt = Math.min(1000, now - M.last), base = STEP_MS * M.ticks / M.speed, soft = this.soft(), hard = soft * 2.5, P = [...M.players.values()].filter(p => p.state === 'active'), on = [...this.clients.values()].some(c => c.ws); M.last = now;
     if (!on) { M.next = now; this.timer = setTimeout(() => this.beat(), 250); return; }
     let worst = 0; for (const p of P) worst = Math.max(worst, M.turn - p.ack);
     if (worst >= hard) {
@@ -147,14 +148,14 @@ export class Room {
       M.next = now; if (now - M.lastTurnAt > 700) this.waitFor(P.filter(p => M.turn - p.ack >= hard && p.state === 'active')); this.timer = setTimeout(() => this.beat(), Math.min(50, base * 2)); return;
     }
     for (const p of P) p.held = Math.max(0, p.held - dt / 4); if (M.waiting.length) this.waitFor([]);
-    const gap = base * (1 + 3 * Math.max(0, (worst - soft) / (hard - soft))); let n = 0; while (now >= M.next && n < 25 && worst + n <= hard) { this.turn(); M.next += gap; n++; } if (now - M.next > gap * 5) M.next = now; M.lastTurnAt = n ? now : M.lastTurnAt;
+    const gap = base * (1 + 3 * Math.max(0, (worst - soft) / (hard - soft))); let n = 0; while (now >= M.next && n < 25 && worst + n <= hard) { this.turn(); M.next += gap; n++; } if (now - M.next > Math.max(500, gap * 5) || n === 25) M.next = now; M.lastTurnAt = n ? now : M.lastTurnAt;
     this.timer = setTimeout(() => this.beat(), Math.max(1, M.next - performance.now()));
   }
   turn() {
     const M = this.match, out = M.sys.splice(0), left = [], used = new Map(); let size = 0;
     for (const q of M.queue) { const n = used.get(q.p) || 0; if (n >= PER_TURN || size > 256e3) { used.set(q.p, PER_TURN); left.push(q); continue; } used.set(q.p, n + 1); q.p.queued--; size += q.s.length; out.push(`[${q.p.team},${q.s}]`); }
-    M.queue = left; const every = Math.round(this.hub.cfg.autoSave * 1000 / TURN_MS); if (every && M.turn > M.base && M.turn % every === 0) this.addSave('', true); out.push(...M.saves.splice(0)); // last in its turn: the picture is taken after all orders of the turn, at the same tick on every computer
-    if (out.length) { const s = `[${out.join()}]`; M.hist.set(M.turn, s); M.bytes += s.length; if (M.bytes > HIST_MAX && M.full) { M.full = false; this.note('This match is very long: a player who loses the connection for long cannot come back any more'); } if (!M.full) M.hist.delete(M.turn - 6000); }
+    M.queue = left; const every = Math.round(this.hub.cfg.autoSave * 1000 / STEP_MS / M.ticks); if (every && M.turn > M.base && M.turn % every === 0) this.addSave('', true); if (M.turn * M.ticks % 2 === 0) out.push(...M.saves.splice(0)); // a save has an even tick; last in its turn: the picture is taken after all orders of the turn, at the same tick on every computer
+    if (out.length) { const s = `[${out.join()}]`; M.hist.set(M.turn, s); M.bytes += s.length; if (M.bytes > HIST_MAX && M.full) { M.full = false; this.note('This match is very long: a player who loses the connection for long cannot come back any more'); } if (!M.full) M.hist.delete(M.turn - M.keep); }
     M.turn++; for (const c of this.clients.values()) this.pump(c);
   }
   addSave(name, auto) { this.match.saves.push(`[-1,${JSON.stringify({k: 'save', id: 'n' + randomBytes(9).toString('hex'), name, auto})}]`); }
@@ -171,7 +172,7 @@ export class Room {
     const M = this.match; M.queue = M.queue.filter(q => q.p !== p); p.queued = 0; p.held = 0; const ai = this.options.onLeave === 'ai'; if (p.state !== 'away') { M.sys.push(`[${p.team},${JSON.stringify(ai ? {k: 'ai', difficulty: this.options.leaveLevel} : {k: 'resign'})}]`); this.note(ai ? `The computer plays for ${p.name}` : `${p.name} gave up`); }
     p.state = why === 'left' ? 'left' : ai ? 'away' : 'resigned'; this.state();
   }
-  waitFor(l) { const M = this.match, now = performance.now(); M.waiting = l.map(p => { const c = this.clients.get(p.id); return {id: p.id, name: p.name, reason: !c?.ws ? 'gone' : c.fresh ? 'catchup' : 'slow', behind: +((M.turn - p.ack) * TURN_MS / 1000).toFixed(1), left: Math.max(0, Math.ceil(this.options.waitLimit - p.held / 1000))}; }); if (!l.length || now - (M.told || 0) > 1000) { M.told = l.length ? now : 0; this.state(); } }
+  waitFor(l) { const M = this.match, now = performance.now(); M.waiting = l.map(p => { const c = this.clients.get(p.id); return {id: p.id, name: p.name, reason: !c?.ws ? 'gone' : c.fresh ? 'catchup' : 'slow', behind: +((M.turn - p.ack) * M.ticks * STEP_MS / 1000).toFixed(1), left: Math.max(0, Math.ceil(this.options.waitLimit - p.held / 1000))}; }); if (!l.length || now - (M.told || 0) > 1000) { M.told = l.length ? now : 0; this.state(); } }
   state() {
     const M = this.match; if (!M) return; const now = performance.now();
     this.all({t: 'state', phase: this.phase, turn: M.turn, speed: M.speed, paused: M.pause ? {by: M.pause.id, name: M.pause.name, left: Math.max(0, Math.ceil((M.pause.until - now) / 1000))} : null, waiting: M.waiting, desync: [...M.desync],
@@ -188,15 +189,15 @@ export class Room {
       case 'p': { // progress: n turns done, h: [[tick, hash], ...]
         if (!int(m.n, 0, M.turn)) throw new Refusal('forged', 'Broken message'); if (m.n > c.ack) { c.ack = m.n; if (p) p.ack = m.n; } if (c.fresh && M.turn - c.ack < this.soft()) c.fresh = false;
         if (p?.state === 'away' && this.phase === 'playing' && M.turn - p.ack < this.soft() / 2) { p.state = 'active'; p.held = 0; M.sys.push(`[${p.team},{"k":"human"}]`); this.note(`${p.name} is back`); this.state(); }
-        if (Array.isArray(m.h)) for (const q of m.h.slice(0, 2000)) if (Array.isArray(q) && int(q[0], 20, M.turn * 2) && q[0] % 20 === 0 && int(q[1], 0, 2 ** 32 - 1)) this.vote(c, q[0], q[1]); return;
+        if (Array.isArray(m.h)) for (const q of m.h.slice(0, 2000)) if (Array.isArray(q) && int(q[0], 20, M.turn * M.ticks) && q[0] % 20 === 0 && int(q[1], 0, 2 ** 32 - 1)) this.vote(c, q[0], q[1]); return;
       }
       case 'loading': if (int(m.pct, 0, 100)) { c.pct = m.pct; this.changed(); } return;
       case 'loaded': c.loaded = true; c.pct = 100; this.changed(); this.barrier(); return;
       case 'pause': {
         need(this.phase === 'playing' && p, 'phase', 'You cannot pause now'); if (!!M.pause === (m.on === true)) return; if (M.pause) { this.note(`${c.name} continued the match`); this.unpause(); return; }
-        need(p.pauses < this.options.pauses, 'pauses', 'You have no pauses left'); p.pauses++; clearTimeout(this.timer); M.pause = {id: c.id, name: c.name, until: performance.now() + this.options.pauseLimit * 1000}; this.note(`${c.name} paused the match`); this.state(); return;
+        need(p.pauses < this.options.pauses, 'pauses', 'You have no pauses left'); p.pauses++; clearTimeout(this.timer); clearImmediate(this.now); M.pause = {id: c.id, name: c.name, until: performance.now() + this.options.pauseLimit * 1000}; this.note(`${c.name} paused the match`); this.state(); return;
       }
-      case 'save': this.hostOnly(c); need(this.phase === 'playing', 'phase', 'There is nothing to save now'); need(!M.savedAt || performance.now() - M.savedAt > 5e3, 'rate', 'One moment'); M.savedAt = performance.now(); this.addSave(text(m.name, 60), false); if (M.pause) this.turn(); return;
+      case 'save': this.hostOnly(c); need(this.phase === 'playing', 'phase', 'There is nothing to save now'); need(!M.savedAt || performance.now() - M.savedAt > 5e3, 'rate', 'One moment'); M.savedAt = performance.now(); this.addSave(text(m.name, 60), false); while (M.pause && M.saves.length) this.turn(); return;
       case 'speed': this.hostOnly(c); need(this.phase === 'playing' && typeof m.x === 'number' && m.x >= .25 && m.x <= this.hub.cfg.maxSpeed, 'bad', `Speed goes from 0.25 to ${this.hub.cfg.maxSpeed}`); M.speed = m.x; M.next = performance.now(); this.state(); this.beat(); return;
       case 'resign': need(p && p.state === 'active' && this.phase === 'playing', 'phase', 'You cannot give up now'); M.queue = M.queue.filter(q => q.p !== p); p.queued = 0; M.sys.push(`[${p.team},{"k":"resign"}]`); p.state = 'resigned'; this.note(`${c.name} gave up`); this.state(); return;
       case 'out': if (p?.state === 'active' && this.phase === 'playing') { p.state = 'out'; this.state(); } return; // defeated: watches, is not waited for
@@ -210,7 +211,7 @@ export class Room {
   vote(c, tick, h) {
     const M = this.match, ref = M.refs.get(tick); if (M.desync.has(c.id)) return; if (ref !== undefined) { if (ref !== h) this.differs(tick, [c.id], true); return; }
     let v = M.votes.get(tick); if (!v) M.votes.set(tick, v = new Map()); v.set(c.id, h);
-    const W = this.voters(); for (const [t, q] of M.votes) if (W.every(w => q.has(w.id) || M.desync.has(w.id)) || t < M.turn * 2 - 20 * this.soft()) this.settle(t, q);
+    const W = this.voters(); for (const [t, q] of M.votes) if (W.every(w => q.has(w.id) || M.desync.has(w.id)) || t < (M.turn - 10 * this.soft()) * M.ticks) this.settle(t, q);
   }
   settle(tick, v) { // the majority is right. One against one nobody can tell: then the host's state counts
     const M = this.match, n = new Map(); M.votes.delete(tick); for (const h of v.values()) n.set(h, (n.get(h) || 0) + 1); const top = Math.max(...n.values()), best = [...n].filter(q => q[1] === top).map(q => q[0]), ref = best.length > 1 && best.includes(v.get(this.host)) ? v.get(this.host) : best[0];
@@ -221,7 +222,7 @@ export class Room {
     const M = this.match; if (this.phase !== 'playing' || !M.over.size) return; const W = this.voters().filter(c => !M.desync.has(c.id)), n = new Map(); let all = W.length > 0; for (const c of W) { const w = M.over.get(c.id); if (w === undefined) all = false; else n.set(w, (n.get(w) || 0) + 1); } if (!n.size) return;
     const [w, k] = [...n].sort((a, b) => b[1] - a[1])[0]; if ((all && n.size === 1) || (performance.now() - M.overAt > 10e3 && k * 2 > W.length)) this.finish(w, 'won');
   }
-  finish(winner, reason) { this.stop(); const M = this.match; M.pause = null; M.waiting = []; this.phase = 'ended'; this.all(M.result = {t: 'over', winner, reason, turns: M.turn, seconds: M.turn * TURN_MS / 1000}); this.hub.log(`room ${this.id}: over after ${(M.turn / 600).toFixed(1)} min (${reason})`); this.unready(); this.state(); this.changed(); }
+  finish(winner, reason) { this.stop(); const M = this.match; M.pause = null; M.waiting = []; this.phase = 'ended'; this.all(M.result = {t: 'over', winner, reason, turns: M.turn, seconds: M.turn * M.ticks * STEP_MS / 1000}); this.hub.log(`room ${this.id}: over after ${(M.turn * M.ticks / 1200).toFixed(1)} min (${reason})`); this.unready(); this.state(); this.changed(); }
   // ---------- once a second ----------
   second(now) {
     const on = [...this.clients.values()].filter(c => c.ws); if (on.length) this.emptyAt = 0; else { this.emptyAt ||= now; if (now - this.emptyAt > (this.match ? EMPTY_MATCH : EMPTY_LOBBY)) { this.hub.close(this); return; } }

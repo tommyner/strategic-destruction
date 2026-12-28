@@ -1,5 +1,19 @@
 # What changed
 
+## v0.10.4 (2026-12-28)
+
+**Much less input delay in multiplayer**
+- From an order to the moment it is carried out, measured with made-up connections against the real server: cable 147 to 48 ms, Wi-Fi 208 to 80 ms, poor Wi-Fi 391 to 210 ms, invite link through the relay 224 to 116 ms.
+- The game keeps only as much in reserve as the connection needs, and gets rid of the delay after a hiccup at once instead of within a minute.
+- The server sends the orders 20 times a second instead of 10 (server 1.3.0).
+- Price: on Wi-Fi there can be a few very short holds a minute.
+
+**Works with older versions**
+- The game still plays on server 1.2.0, with a little more delay. The full gain needs server 1.3.0 and this version for everybody in the match.
+
+**For testing**
+- New: tools/mp_delay.mjs (delay and holds on different connections), tools/mp_pace.mjs.
+
 ## v0.10.3 (2026-12-28)
 
 **Fixed**

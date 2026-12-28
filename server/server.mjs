@@ -17,7 +17,7 @@ const list = () => [...rooms.values()].map(r => r.brief());
 
 // One player, for as long as the server remembers them. The connection (ws) may change underneath.
 class Client {
-  constructor(name, version) { this.id = 'p' + randomBytes(5).toString('hex'); this.token = randomBytes(24).toString('base64url'); this.key = this.id; this.name = this.wish = name; this.version = version; this.ws = null; this.room = null; this.offAt = 0; this.rtt = null; this.seq = 0; this.msgB = new Bucket(60, 600); this.byteB = new Bucket(48e3, 2e6); this.credit = 0; /* bytes of a save that the server has asked for: they do not count as too much */ this.chatB = new Bucket(1, 6); this.roomB = new Bucket(.2, 5); this.enter(); }
+  constructor(name, version) { this.id = 'p' + randomBytes(5).toString('hex'); this.token = randomBytes(24).toString('base64url'); this.key = this.id; this.name = this.wish = name; this.version = version; this.ws = null; this.room = null; this.offAt = 0; this.rtt = null; this.proto = 1; this.seq = 0; this.msgB = new Bucket(60, 600); this.byteB = new Bucket(48e3, 2e6); this.credit = 0; /* bytes of a save that the server has asked for: they do not count as too much */ this.chatB = new Bucket(1, 6); this.roomB = new Bucket(.2, 5); this.enter(); }
   enter() { this.ready = false; this.loaded = false; this.pct = 0; this.sent = 0; this.ack = 0; this.stream = false; this.fresh = false; }
   raw(s) { if (this.ws?.readyState === 1) this.ws.send(s); }
   send(m) { this.raw(JSON.stringify(m)); }
@@ -33,8 +33,9 @@ function hello(ws, m, ip) {
   const version = cleanVersion(m.version); if (cfg.game && version !== cfg.game) return refuse(ws, 'version', `This server plays version ${cfg.game}, you have ${version || '?'}`, {need: cfg.game});
   let c = old; if (old) { if (old.version !== version) return refuse(ws, 'version', 'The game was updated since. Join again', {need: old.version}); if (old.ws) { const o = old.ws; old.ws = null; o.client = null; refuse(o, 'replaced', 'You connected from somewhere else'); } }
   else { if (sessions.size >= cfg.maxClients) return refuse(ws, 'full', 'The server is full'); c = new Client(text(m.name, 24) || 'Player', version); sessions.set(c.token, c); }
+  c.proto = int(m.p, 1, 1000) ? m.p : 1; if (c.room?.match?.ticks === 1 && c.proto < 4) return refuse(ws, 'version', 'Update the game to come back into this match');
   c.ws = ws; ws.client = c; c.offAt = 0; c.send({t: 'welcome', v: PROTOCOL, id: c.id, token: c.token, name: c.name, server: cfg.name, resumed: !!old, seq: c.seq, rooms: list(), ...(guest && {invited: rooms.has(guest) ? guest : ''})});
-  const M = c.room?.match; if (M) { if (m.seed === M.settings.seed && int(m.have, M.base, M.turn) && (M.full || m.have > M.turn - 6000)) c.sent = m.have; else { c.sent = M.base; c.fresh = true; } } if (c.room) c.room.resumed(c); log(`${c.id} ${old ? 'came back' : 'connected'} (${sockets.size} connections)`);
+  const M = c.room?.match; if (M) { if (m.seed === M.settings.seed && int(m.have, M.base, M.turn) && (M.full || m.have > M.turn - M.keep)) c.sent = m.have; else { c.sent = M.base; c.fresh = true; } } if (c.room) c.room.resumed(c); log(`${c.id} ${old ? 'came back' : 'connected'} (${sockets.size} connections)`);
 }
 function message(c, m) {
   if (m.t === 'ping') { if (typeof m.rtt === 'number' && m.rtt >= 0 && m.rtt < 60e3) c.rtt = Math.round(m.rtt); c.send({t: 'pong', c: typeof m.c === 'number' ? m.c : 0, s: c.seq}); return; }

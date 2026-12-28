@@ -1,7 +1,7 @@
 // Everything a client sends goes through these checks. They return a clean copy or null / throw a Refusal with a text for the player.
 import os from 'node:os';
-// WIRE: the greeting, the same since the first release, so old and new games get in. PROTOCOL: what this server can do; 2 = saved matches, 3 = invite links
-export const WIRE = 1, PROTOCOL = 3, SAVE_MAX = 12e6, SAVE_CHUNK = 60000, MAX_SLOTS = 12, LEVELS = ['beginner', 'easy', 'normal', 'hard', 'expert', 'brutal'], SIZES = ['standard', 'large', 'huge'], MODES = ['commander', 'annihilation'];
+// WIRE: the greeting, the same since the first release, so old and new games get in. PROTOCOL: what this server can do; 2 = saved matches, 3 = invite links, 4 = turns of one step
+export const WIRE = 1, PROTOCOL = 4, SAVE_MAX = 12e6, SAVE_CHUNK = 60000, MAX_SLOTS = 12, LEVELS = ['beginner', 'easy', 'normal', 'hard', 'expert', 'brutal'], SIZES = ['standard', 'large', 'huge'], MODES = ['commander', 'annihilation'];
 export class Refusal extends Error { constructor(code, text, more) { super(text); this.code = code; this.more = more; } }
 export const int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
 const obj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
