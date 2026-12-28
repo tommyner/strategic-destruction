@@ -105,11 +105,11 @@ export function heavy_amphibious_tank() {
   P(g, loft([{z: 5.7, w: 4.3, h: .24, y: y + .48, n: 5}, {z: 7.2, w: 3.9, h: .2, y: y + .34, n: 5}]), AU()); // brow over the tubes
   const t = [-1, 1].map(s => [vTubes(g, 1, .34, 2.4, s * 1.35, y - .15, 5.0), vTubes(g, 1, .34, 2.4, s * .46, y - .15, 5.0)]).flat();
   P(g, merged('V5ha5e', () => both(s => [0, 1, 2].map(i => at(sph(.17, 10, 8), s * 2.3, y + .42, 2.6 + i * .85)))), GL());
-  P(g, merged('V5ha5s', () => both(s => [at(fin([[0, -2.6], [2.8, -5.0], [3.0, -5.6], [2.8, -6.6], [0, -5.8]], .5), s * 1.5, y + .55, 0, 0, 0, s * -.42)])), M2());
-  P(g, merged('V5ha5n', () => both(s => [at(cyl(.17, .2, 1.5, 12), s * 2.55, y + 3.5, -5.7), at(cap(.22, .35, 12), s * 2.55, y + 4.25, -5.55, Math.PI / 2)])), ME());
+  P(g, merged('V5ha5s', () => both(s => [at(fin([[0, -2.9], [1.95, -5.0], [2.1, -5.6], [1.95, -6.8], [0, -5.8]], .5), s * 1.5, y + .55, 0, 0, 0, s * -.42)])), M2());
+  P(g, merged('V5ha5n', () => both(s => [at(cyl(.17, .2, .9, 12), s * 2.2, y + 2.15, -5.8), at(cap(.22, .35, 12), s * 2.2, y + 2.55, -5.65, Math.PI / 2)])), ME());
   P(g, merged('V5ha5r', () => both(s => [at(lathe([[.7, -.3], [.86, -.3], [.92, 0], [.82, .34], [.7, .34], [.7, -.3]], 26), s * 1.0, y + .1, -6.8, Math.PI / 2)])), GR());
   const rot = [-1, 1].map(s => { const r = G(); r.position.set(s * 1.0, y + .1, -6.8); g.add(r); P(r, merged('V5hvrb', () => [at(sph(.2, 10, 8)), at(barrel(.1, 1.8, 8)), ...[0, 1, 2, 3, 4].map(i => at(at(wing([[-.14, .08], [.1, .08], [.26, .66], [-.16, .66]], .07), 0, 0, 0, Math.PI / 2 + .4), 0, 0, 0, 0, 0, i * 1.257))]), AU()); return r; });
-  const T = vGun(g, {w: 2.9, l: 4.0, h: 1.2, y: y + .95, z: -.6, n: 2, gap: .85, cal: .19, blen: 5.4, mat: GR(), fins: false}); P(g, tor(1.3, .18, 30), D(), 0, y + 1.0, -.6, Math.PI / 2);
+  const T = vGun(g, {w: 2.9, l: 4.0, h: 1.2, y: y + 1.75, z: -.6, n: 2, gap: .85, cal: .19, blen: 5.4, mat: GR(), fins: false}); P(g, gc('V5ha5t', () => lathe([[0, 0], [1.7, 0], [1.4, .4], [1.25, .95], [0, .95]], 28)), D(), 0, y + .85, -.6);
   const mg = G(); mg.position.set(0, 1.18, -.6); T.tur.add(mg); P(mg, merged('V5ha5g', () => [at(cyl(.3, .36, .3, 14), 0, .1), at(loft([{z: -.45, w: .4, h: .4}, {z: .3, w: .45, h: .42}, {z: .5, w: .25, h: .25}], 14), 0, .4)]), D()); P(mg, merged('V5ha5gb', () => both(s => [at(barrel(.05, 1.2, 8), s * .12, .42, .3)])), ME());
   g.userData = {muzzle: T.mzs[0], muzzles: [...T.mzs, ...t, muzzle(mg, 0, .42, 1.6)], turret: T.tur, turrets: [mg], barrel: T.bar, anim: k => { T.tur.rotation.y = Math.sin(k * .5) * .4; mg.rotation.y = Math.sin(k) * .9; for (const r of rot) r.rotation.z = k * 7; }};
   return g;

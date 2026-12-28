@@ -248,22 +248,23 @@ export function battleship() {
   for (const sx of [-1, 1]) P(rf, cyl(.3, .3, .2, 12), D(), sx * 2.2, .3, 0, 0, 0, Math.PI / 2);
   P(b, vloft([{z: 0, w: 1.3, h: 1.3}, {z: 4.2, w: .45, h: .45}]), D(), 0, dy + 8.1, 1.6);
   mast(b, 0, dy + 12.2, 1.6, 1.6, 3.6);
-  const rad = radarBar(b, 0, dy + 12.6, 1.6, 3.2);
+  const rad = radarBar(b, 0, dy + 12.8, 1.6, 3.2);
   const fun = G(); fun.position.set(0, dy + 2.6, -3.6); fun.rotation.x = -.12; b.add(fun);
   P(fun, vloft([{z: 0, w: 2.6, h: 3.4}, {z: 4.2, w: 2.2, h: 3.0}, {z: 4.6, w: 2.1, h: 2.9}]), M());
   P(fun, vloft([{z: 4.5, w: 2.15, h: 2.95}, {z: 4.9, w: 2.0, h: 2.8}]), D());
   for (const sx of [-1, 1]) P(fun, cyl(.06, .06, 4.6, 6), D(), sx * 1.15, 2.3, -1.3);
-  const A = turret(b, 0, dy, 15.6, 0, 1.45, 3, 7.2);
-  P(b, cyl(2.1, 2.2, 1.4, 28), HULL(), 0, dy + .7, 9.8);
-  const B2 = turret(b, 0, dy + 1.4, 9.8, 0, 1.45, 3, 7.2);
-  const X = turret(b, 0, dy, -14.8, Math.PI, 1.45, 3, 7.2);
+  P(b, cyl(2.1, 2.2, .5, 28), HULL(), 0, dy + .16, 15.6); P(b, cyl(2.1, 2.2, .5, 28), HULL(), 0, dy + .16, -14.8);
+  const A = turret(b, 0, dy + .45, 15.6, 0, 1.45, 3, 7.2);
+  P(b, cyl(2.1, 2.2, 1.9, 28), HULL(), 0, dy + .92, 9.8);
+  const B2 = turret(b, 0, dy + 1.9, 9.8, 0, 1.45, 3, 7.2);
+  const X = turret(b, 0, dy + .45, -14.8, Math.PI, 1.45, 3, 7.2);
   const sec = [];
-  for (const sx of [-1, 1]) for (const z of [7.4, -8.6]) sec.push(turret(b, sx * 3.75, dy, z > 0 ? 8.0 : z, sx * Math.PI / 2, .8, 2, 2.6));
-  ciws(b, 0, dy + 4.7, -1.7).scale.setScalar(1.5);
-  for (const sx of [-1, 1]) { lifeboat(b, sx * 2.7, dy + 2.6, -6.0); P(b, cyl(.3, .3, .5, 12), glow(0xfff4c0), sx * 2.7, dy + 7.0, 4.2, Math.PI / 2); }
+  for (const sx of [-1, 1]) for (const z of [7.4, -8.6]) { P(b, cyl(1.1, 1.2, .4, 20), HULL(), sx * 3.75, dy + .1, z > 0 ? 8.0 : z); const q = turret(b, sx * 3.75, dy + .28, z > 0 ? 8.0 : z, sx * Math.PI / 2, .8, 2, 2.6); q.t.userData.arc = z > 0 ? [sx * 1.33, 1.5] : [sx * 1.85, 1.6]; sec.push(q); }
+  const aa = ciws(B2.t, 0, 2.05, -.5); aa.scale.setScalar(1.4); // on the roof of the raised turret: free all round
+  for (const sx of [-1, 1]) { lifeboat(b, sx * 2.7, dy + 2.6, -4.3); P(b, cyl(.3, .3, .5, 12), glow(0xfff4c0), sx * 2.7, dy + 7.0, 4.2, Math.PI / 2); }
   const crane = G(); crane.position.set(0, dy, -10.8); b.add(crane);
   P(crane, mg('bbCrane', () => [[cyl(.4, .5, 2.2, 12), 0, 1.1], [cyl(.12, .2, 3.76, 8), 0, 2.8, -1.7, -1.13]]), D());
-  g.userData = {muzzle: A.ms[1], muzzles: [...A.ms, ...B2.ms, ...X.ms, ...sec.flatMap(s => s.ms)], turret: A.t, barrel: A.bg, turrets: [A.t, B2.t, X.t, ...sec.map(s => s.t)], anim: t => {
+  g.userData = {muzzle: A.ms[1], muzzles: [...A.ms, ...B2.ms, ...X.ms, ...sec.flatMap(s => s.ms)], turret: A.t, barrel: A.bg, turrets: [A.t, B2.t, X.t, ...sec.map(s => s.t), aa], anim: t => {
     roll(b, t, .6); rad.rotation.y = t * 1.2;
     const a = Math.sin(t * .4) * .45; A.t.rotation.y = a; B2.t.rotation.y = a; X.t.rotation.y = Math.PI - a;
     const e = Math.max(0, Math.sin(t * .7)) * .2; A.bg.rotation.x = -e; B2.bg.rotation.x = -e; X.bg.rotation.x = -e;

@@ -158,13 +158,14 @@ export function carrier() {
   const tw = [{z: -11.6, w: 2.0, h: 1.8, y: dt + 6.9, n: 3}, {z: -10.4, w: 3.2, h: 2.4, y: dt + 7.0, n: 3, tt: .5}, {z: -8.0, w: 3.0, h: 2.2, y: dt + 6.9, n: 3, tt: .5}, {z: -7.0, w: 1.2, h: 1.1, y: dt + 6.5, n: 3}];
   P(b, loft(tw), GR()); belt(b, tw, dt + 7.0, .24, WIN(), .05, -9);
   pyramid(b, 0, dt + 7.9, -9.4, 1.0, 2.8, .2); const ring = sensorRing(b, 0, dt + 11.0, -9.4, 1.5);
-  const rings = [-1, 1].map(sx => { P(b, cyl(.5, .7, .5, 6), D(), sx * 4.2, dt + 6.3, -9.3); return sensorRing(b, sx * 4.2, dt + 7.2, -9.3, 1.4); });
+  P(b, mg('vcSt', () => [-1, 1].map(s => [cyl(.4, .7, 1.1, 6), s * 4.2, 0, 0])), D(), 0, dt + 6.6, -9.3);
+  const rings = [-1, 1].map(sx => {  return sensorRing(b, sx * 4.2, dt + 7.2, -9.3, 1.4); });
   // air defence
   const aa = [];
   for (const [x, z, ry] of [[8.7, 16.6, .3], [-8.7, 16.6, -.3], [8.8, -22.6, Math.PI - .4], [-8.8, -22.6, Math.PI + .4]]) { P(b, cyl(1.9, 1.0, .9, 6), GR(), x, fy + .05, z); const q = turret(b, x, dt, z, ry, 1.0, 2, 3.0); q.t.userData.ry = ry; q.bg.rotation.x = -.3; aa.push(q); }
-  for (const sx of [-1, 1]) { P(b, cyl(1.6, .9, .8, 6), GR(), sx * 9.9, fy + .1, -2.4); ciws(b, sx * 9.9, dt, -2.4, 1.8); vls(b, sx * 9.0, dt - .02, -13.8, 2, 5); ciws(b, sx * 5.0, dt + 6.05, -8.2, 1.7); }
+  for (const sx of [-1, 1]) { P(b, cyl(1.6, .9, .8, 6), GR(), sx * 9.9, fy + .1, -2.4); ciws(b, sx * 9.9, dt, -2.4, 1.8); vls(b, sx * 9.0, dt - .02, -13.8, 2, 5); P(b, cyl(.9, 1.0, .5, 6), D(), sx * 5.3, dt + 6.2, -7.9); ciws(b, sx * 5.3, dt + 6.4, -7.9, 1.5).userData.arc = [sx * .9, 1.75]; }
   // parking places: small ones as gold hexagons, large ones as glowing bars (same spots as DECK in play_land.js, model units)
-  P(b, mg('vcPk', () => [[-5.6, -22.8], [5.6, -19.6], [-5.6, 2.6], [5.6, 3.7], [-4.7, 13.4], [4.4, 14.5]].flatMap(([x, z]) => [[tor(1.6, .1, 6).rotateX(Math.PI / 2), x, 0, z], [box(.22, .05, 1.7), x, 0, z + 2.6]])), AU(), 0, dt + .02, 0, 0, 0, 0, false);
+  P(b, mg('vcPk', () => [[-5.6, -22.8], [5.6, -19.6], [-5.6, 2.6], [5.6, 3.7], [-4.7, 13.4], [4.4, 14.5]].flatMap(([x, z]) => [[tor(1.6, .1, 6).rotateX(Math.PI / 2), x, 0, z], [box(.22, .05, 1.7), x, 0, z + 2.6]])), AU(), 0, dt + .05, 0, 0, 0, 0, false);
   P(b, mg('vcPl', () => [-24, 5.1, 22.1].map(z => [box(3.4, .05, .14), 0, 0, z])), GL(), 0, dt + .02, 0);
   for (const sx of [-1, 1]) P(b, box(1.6, 1.0, .1), GL(), sx * 5.0, 2.3, -26.0);
   g.userData = {muzzle: aa[0].ms[0], muzzles: [...aa.flatMap(q => q.ms), mz(b, 9, dt + 1, -13), mz(b, -9, dt + 1, -13)], turret: aa[0].t, barrel: aa[0].bg, turrets: aa.map(q => q.t), exit: mz(b, 0, dt + 1, 16), pad: mz(b, 0, dt, 0), anim: t => {
@@ -197,7 +198,7 @@ export function flagship() {
     P(b, fin([[0, 3.2], [5.6, -2.2], [6.4, -4.2], [2.4, -3.8], [0, -3.4]], .3), GR(), sx * 1.6, y3 + .6, -2.2, 0, 0, -sx * .42);   // citadel blades
     P(b, fin([[4.9, -1.55], [5.62, -2.22], [6.42, -4.22], [5.4, -4.1]], .34), AU(), sx * 1.6, y3 + .6, -2.2, 0, 0, -sx * .42);
     for (const z of [-5.0, -2.2, .6]) slit(b, sx * 2.72, y2 + 1.7, z, 1.5, .1, 0, 0, sx * .4);
-    ciws(b, sx * 2.9, y2 - .15, 4.6, 1.9); P(b, box(1.0, .8, .12), GL(), sx * 3.0, dy + 1.5, -12.55);
+    ciws(b, sx * 3.05, y2 - .2, 6.3, 1.7).userData.arc = [sx * .85, 1.5]; P(b, box(1.0, .8, .12), GL(), sx * 3.0, dy + 1.5, -12.55);
   }
   // crown lance: a plasma sphere held by three prongs
   const cr = G(); cr.position.set(0, y4 + 1.6, .2); b.add(cr); P(cr, cyl(.9, 1.3, 1.0, 6), D(), 0, .3);
@@ -205,10 +206,11 @@ export function flagship() {
   const orb = P(cr, sph(.8, 20, 14), HOT(), 0, 2.2); const halo = G(); halo.position.y = 2.2; cr.add(halo); P(halo, tor(1.95, .09, 36), GL(), 0, 0, 0, Math.PI / 2);
   P(halo, mg('vfsT', () => seq(4).map(i => { const a = i * Math.PI / 2; return [box(.7, .5, .12), Math.sin(a) * 1.95, 0, Math.cos(a) * 1.95, 0, a, 0]; })), D());
   // exhaust stacks aft
-  P(b, loft([{z: -11.6, w: 3.4, h: 2.4, y: y2 + .4, n: 3.4, tt: .3}, {z: -8.0, w: 3.8, h: 3.0, y: y2 + .6, n: 3.4, tt: .3}]), GR()); P(b, mg('vfsE', () => seq(4).map(i => [box(2.0, .1, .42), 0, -i * .012 , -11 + i * .8])), GL(), 0, y2 + 1.95, 0);
+  P(b, loft([{z: -11.6, w: 3.4, h: 2.4, y: y2 + .4, n: 3.4, tt: .3}, {z: -8.0, w: 3.8, h: 3.0, y: y2 + .6, n: 3.4, tt: .3}]), GR()); P(b, mg('vfsE', () => seq(4).map(i => [box(2.0, .1, .42), 0, -.26 + i * .1, -10.8 + i * .8])), GL(), 0, y2 + 1.95, 0);
   // main battery
   const S = 1.85, A = turret(b, 0, dy, 22.0, 0, S, 3, 9.0); P(b, cyl(2.6, 3.0, 2.5, 6), HULL(), 0, dy + 1.25, 14.0, 0, Math.PI / 6);
-  const B = turret(b, 0, dy + 2.5, 14.0, 0, S, 3, 9.0), X = turret(b, 0, dy, -20.0, Math.PI, S, 3, 8.4), main = [A, B, X];
+  const B = turret(b, 0, dy + 2.5, 14.0, 0, S, 3, 9.0), X = turret(b, 0, dy + 1.25, -20.0, Math.PI, S, 3, 8.4), main = [A, B, X];
+  P(b, cyl(2.6, 3.0, 1.3, 6), HULL(), 0, dy + .58, -20.0, 0, Math.PI / 6);
   main.forEach(q => { P(q.t, cg('vfsS', () => wing([[-1.0, 1.0], [1.0, 1.0], [1.3, -1.6], [-1.3, -1.6]], .12)), M(), 0, 1.2 * S, -.1); q.bg.rotation.x = -.05; });
   vls(b, 0, dy, -14.4, 5, 3, .6); P(b, tor(2.2, .1, 6), GL(), 0, dy + .1, -27.3, Math.PI / 2);
   for (const sx of [-1, 1]) dcRack(b, sx * 1.9, dy, -27.6, GR(), GL(), 1.3);

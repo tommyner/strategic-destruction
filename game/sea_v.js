@@ -155,7 +155,7 @@ export function battleship() {
   P(b, cyl(1.9, 2.1, 1.3, 6), HULL(), 0, dy + .65, 9.6, 0, Math.PI / 6);
   const B2 = turret(b, 0, dy + 1.3, 9.6, 0, 1.35, 3, 6.4);
   const X = turret(b, 0, dy, -14.0, Math.PI, 1.35, 3, 6.4);
-  vls(b, 0, dy, -10.0, 4, 2); vls(b, 0, dy, 12.2, 3, 2);
+  vls(b, 0, dy, -10.0, 4, 2); vls(b, 0, dy - .1, 12.2, 3, 2);
   P(b, tor(1.6, .06, 6), GL(), 0, dy + .12, -18.6, Math.PI / 2);
   g.userData = {muzzle: A.ms[1], muzzles: [...A.ms, ...B2.ms, ...X.ms], turret: A.t, barrel: A.bg, turrets: [A.t, B2.t, X.t], anim: t => {
     roll(b, t, .5); crown.rotation.y = t * 1.5;

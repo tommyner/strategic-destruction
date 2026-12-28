@@ -111,7 +111,7 @@ export function aLeg(par, x, hipY, s, o = {}) {
   const knee = G(); knee.position.y = -u; hip.add(knee);
   P(knee, sph(.46 * s), ME());
   P(knee, sph(.5 * s, 16, 10), o.pad || L(), 0, .12 * s, .32 * s).scale.set(1, 1.15, .75);
-  P(knee, vloft([{z: -lo + .1, w: .62 * s, h: .7 * s}, {z: -lo * .7, w: .82 * s, h: 1.05 * s, n: 3, y: -.08 * s}, {z: -lo * .25, w: .9 * s, h: 1.15 * s, n: 3, y: -.1 * s}, {z: -.1, w: .65 * s, h: .8 * s, n: 3}]), o.shin || M());
+  P(knee, vloft([{z: -lo + .14 * s, w: .54 * s, h: .56 * s}, {z: -lo * .7, w: .82 * s, h: 1.05 * s, n: 3, y: -.08 * s}, {z: -lo * .25, w: .9 * s, h: 1.15 * s, n: 3, y: -.1 * s}, {z: -.1, w: .65 * s, h: .8 * s, n: 3}]), o.shin || M());
   if (o.spike) P(knee, cyl(.001, .22 * s, .8 * s, 10), D(), 0, .2 * s, .75 * s, Math.PI / 2);
   const foot = G(); foot.position.y = -lo; knee.add(foot);
   P(foot, sph(Math.min(.36 * s, fh * .97)), ME());
@@ -338,7 +338,7 @@ function commander(tier) {
       mzs.push(muzzle(c, 0, 0, 5.2));
     }
     halo = P(torso, tor(2.0, .11, 44), GL(), 0, 9.6, -2.0);
-    for (const sx of [-1, 1]) plate(torso, [[-.6, .2], [.6, .2], [.5, -1.6], [-.5, -1.6]], .2, L(), sx * .8, 4.75, -.86, -.12, Math.PI);
+    for (const sx of [-1, 1]) plate(body, [[-.6, .2], [.6, .2], [.45, -.75], [-.45, -.75]], .2, L(), sx * .8, 4.75, -1.0, -.34, Math.PI);
   }
   g.userData = {muzzle: lm[0], muzzles: mzs, turret: torso, barrel: lance, anim: (t, w = 1) => {
     torso.rotation.y = Math.sin(t * .9) * .12; gait(body, legs, t, 2.4, .32, w, false, torso); lances.forEach((l, i) => { l.rotation.x = Math.sin(t * .7 + i) * .06; });

@@ -1,5 +1,21 @@
 # What changed
 
+## v0.10.2 (2026-12-28)
+
+**The big units no longer cut into themselves**
+- Reworked, Cavex: titan, apex walker, land dreadnought, flagship, battleship, carrier, heavy amphibious tank, commanders of tier 2 to 4.
+- Reworked, Argan: flagship, land dreadnought, battleship, apex walker, carrier, heavy amphibious tank, commanders of tier 3 and 4.
+- Turrets stand higher, legs and arms have room to move, and commanders have real ankles. The number of guns is the same.
+- A gun at the side of a hull no longer turns through the hull; another gun fires instead.
+- The titan's plasma gun and the Cavex dreadnought's machine guns point much closer to where they shoot.
+- Total fault score of all 336 models: 59 (1442 before 0.10.1).
+
+**Known**
+- Small overlaps are left in some commander joints, the Argan titan, the cruisers, the sky fortress and the Cavex doomsday silo.
+
+**For testing**
+- New: tools/model_shot.mjs (pictures of models without a browser).
+
 ## v0.10.1 (2026-12-28)
 
 **Models that cut into themselves**

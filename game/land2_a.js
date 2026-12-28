@@ -314,11 +314,11 @@ export function commander_t4() {
   P(body, merged('c4q', () => [...both(s => [at(cyl(.5, .62, .7, 16), s * 1.2, 10.1, -5.6), at(sph(1.35, 18, 12), s * 2.9, 9.0, 2.3), at(sph(1.35, 18, 12), s * 2.9, 9.0, -4.7)]), at(loft([{z: -.12, w: 3.0, h: 1.4, n: 5}, {z: .12, w: 3.0, h: 1.4, n: 5}]), 0, 9.1, -7.1)]), D());
   P(body, merged('c4qg', () => both(s => [at(cyl(.4, .4, .08, 14), s * 1.2, 10.47, -5.6), ...[0, 1, 2].map(i => at(cap(.12, 1.2, 8), s * 2.62, 9.5, -3 + i * 1.7, Math.PI / 2))])), GL());
   for (const l of legs) { // layered greaves, knee cops and thigh guards
-    P(l.knee, merged('c4g', () => [at(wing([[-1.0, 1.0], [1.0, 1.0], [1.15, -.6], [0, -2.0], [-1.15, -.6]], .4), 0, -1.6, 1.42, -Math.PI / 2 + .06)]), L());
-    P(l.knee, merged('c4gl', () => [at(cap(.09, 1.3), 0, -1.55, 1.72, .06)]), GL());
+    P(l.knee, merged('c4g', () => [at(wing([[-1.0, 1.0], [1.0, 1.0], [1.1, -.35], [0, -1.05], [-1.1, -.35]], .4), 0, -1.6, 1.42, -Math.PI / 2 + .06)]), L());
+    P(l.knee, merged('c4gl', () => [at(cap(.09, 1.0), 0, -1.35, 1.72, .06)]), GL());
     P(l.knee, merged('c4k', () => both(s => [at(cyl(.62, .62, .5, 18), s * 1.05, .1, 0, 0, 0, Math.PI / 2)])), D());
-    P(l.hip, merged('c4t', () => [at(wing([[-1.35, .5], [1.35, .5], [1.2, -1.9], [0, -2.5], [-1.2, -1.9]], .4), 0, -.6, 1.5, -Math.PI / 2 - .1)]), L());
-    P(l.hip, merged('c4t2', () => [at(wing([[-.85, .3], [.85, .3], [.75, -1.4], [0, -1.8], [-.75, -1.4]], .3), 0, -.65, 1.74, -Math.PI / 2 - .1)]), M());
+    P(l.hip, merged('c4t', () => [at(wing([[-1.35, 0], [1.35, 0], [1.2, -1.9], [0, -2.5], [-1.2, -1.9]], .4), 0, -.6, 1.5, -Math.PI / 2 - .1)]), L());
+    P(l.hip, merged('c4t2', () => [at(wing([[-.85, -.15], [.85, -.15], [.75, -1.4], [0, -1.8], [-.75, -1.4]], .3), 0, -.65, 1.74, -Math.PI / 2 - .1)]), M());
   }
   P(body, vloft([{z: 7.7, w: 4.4, h: 3.0, n: 3}, {z: 8.8, w: 6.0, h: 3.6, n: 3}, {z: 10, w: 4.4, h: 3.0, n: 3}, {z: 11.6, w: 4.2, h: 3.0, n: 3}]), D());
   P(body, merged('c4s', () => [at(wing([[-1.0, .8], [1.0, .8], [.7, -1.7], [0, -2.1], [-.7, -1.7]], .4), 0, 8.6, 2.0, -Math.PI / 2 - .1), at(wing([[-1.5, .8], [1.5, .8], [1.2, -2.4], [-1.2, -2.4]], .4), 0, 8.7, -1.95, -Math.PI / 2 + .12)]), L());
@@ -402,10 +402,10 @@ export function apex_walker() {
   const g = G(), body = G(); g.add(body);
   const legs = [-1, 1].map(sx => aLeg(body, sx * 4.4, 13.2, 3.9, {pad: L(), toe: L()}));
   for (const l of legs) {
-    P(l.knee, merged('awg', () => [at(wing([[-1.5, 1.4], [1.5, 1.4], [1.8, -1.2], [1.1, -3.4], [-1.1, -3.4], [-1.8, -1.2]], .55), 0, -2.0, 2.35, -Math.PI / 2 + .04), ...both(s => [at(wing([[-1.4, 1.2], [1.4, 1.2], [1.3, -3.0], [-1.3, -3.0]], .5), s * 1.75, -2.0, .2, -Math.PI / 2, 0, -s * Math.PI / 2)])]), L());
+    P(l.knee, merged('awg', () => [at(wing([[-1.5, 1.4], [1.5, 1.4], [1.8, -.8], [1.1, -2.1], [-1.1, -2.1], [-1.8, -.8]], .55), 0, -2.0, 2.35, -Math.PI / 2 + .04), ...both(s => [at(wing([[-1.4, 1.2], [1.4, 1.2], [1.2, -2.3], [-1.2, -2.3]], .5), s * 1.75, -2.0, .2, -Math.PI / 2, 0, -s * Math.PI / 2)])]), L());
     P(l.knee, merged('awgl', () => both(s => [at(cap(.13, 1.9), s * .7, -2.2, 2.75, .04)])), GL());
-    P(l.knee, merged('awk', () => both(s => [at(cyl(1.1, 1.1, .7, 22), s * 1.65, .1, 0, 0, 0, Math.PI / 2), at(cyl(.5, .5, .9, 16), s * 1.7, .1, 0, 0, 0, Math.PI / 2)])), D());
-    P(l.hip, merged('awt', () => [at(wing([[-1.9, .6], [1.9, .6], [1.7, -3.0], [0, -3.8], [-1.7, -3.0]], .55), 0, -.9, 2.3, -Math.PI / 2 - .08)]), L());
+    P(l.knee, merged('awk', () => both(s => [at(cyl(1.1, 1.1, .86, 22), s * 1.65, .1, 0, 0, 0, Math.PI / 2), at(cyl(.5, .5, .9, 16), s * 1.7, .1, 0, 0, 0, Math.PI / 2)])), D());
+    P(l.hip, merged('awt', () => [at(wing([[-1.9, 0], [1.9, 0], [1.7, -3.0], [0, -3.8], [-1.7, -3.0]], .55), 0, -.9, 2.3, -Math.PI / 2 - .08)]), L());
     P(l.hip, merged('awh', () => both(s => [rod(V3(s * 1.5, -.8, -1.3), V3(s * 1.4, -4.9, -1.5), .3, 12)])), ME());
     P(l.foot, merged('awf', () => both(s => [at(loft([{z: -2.4, w: .7, h: 1.0, n: 3}, {z: 3.2, w: .7, h: .9, n: 3}, {z: 4.2, w: .5, h: .5, y: -.2, n: 3}]), s * 2.1, -.88)])), M());
   }
@@ -442,8 +442,8 @@ export function apex_walker() {
     P(r, merged('awub', () => [...Array(6)].map((_, i) => at(barrel(.19, 4.2, 10), Math.cos(i * 1.047) * .58, Math.sin(i * 1.047) * .58))), ME());
     P(r, merged('awud', () => [at(barrel(.92, .4, 24), 0, 0, .8), at(barrel(.86, .4, 24), 0, 0, 3.5), at(barrel(.2, 3.8))]), D());
     mzs.push(muzzle(r, 0, 0, 4.4));
-    mzs.push(cellBox(T, 3, 3, .8, s * 2.6, 21.6, 1.0, -.55, 0, D(), 2.6));
-    const A = aaMount(T, 1.25, s * 3.3, 20.6, -2.2); turrets.push(A.t); mzs.push(A.mz);
+    mzs.push(cellBox(T, 3, 3, .8, s * 2.6, 21.6, 1.2, -.55, 0, D(), 1.7));
+    const A = aaMount(T, 1.15, s * 3.6, 20.65, -2.85); turrets.push(A.t); mzs.push(A.mz);
   }
   // chin beam emitter
   const chin = G(); chin.position.set(0, 16.2, 8.3); T.add(chin);
@@ -487,7 +487,7 @@ export function land_dreadnought() {
   const big = {w: 6.2, l: 6.4, h: 2.5, n: 3, gap: 1.45, cal: .46, blen: 9.6, glowRing: true};
   const main = add({...big, y: 10.5, z: .6}, .25); add({...big, y: 7.8, z: 10.6}, .25); add({...big, y: 7.8, z: -14.6, ry: Math.PI}, .25);
   // side batteries
-  for (const s of [-1, 1]) for (const z of [-7.6, 4.6]) { P(g, gc('ldsb', () => cyl(1.35, 1.5, .6, 24)), D(), s * 5.6, 7.7, z); add({w: 2.6, l: 3.0, h: 1.15, x: s * 5.6, y: 7.95, z, ry: s * .5, n: 2, gap: .62, cal: .17, blen: 3.4, roof: L()}, .5); }
+  for (const s of [-1, 1]) for (const z of [-7.7, 3.9]) { P(g, gc('ldsb', () => cyl(1.2, 1.35, .6, 24)), D(), s * 6.1, 7.7, z); add({w: 2.5, l: 2.8, h: 1.15, x: s * 6.1, y: 7.95, z, ry: s * (z < 0 ? 1.0 : .5), n: 2, gap: .62, cal: .17, blen: 3.4, roof: L()}, .3).tur.userData.arc = z < 0 ? [s * 1.57, 1.8] : [s * 1.2, 2.05]; }
   // command tower
   P(g, vloft([{z: 9.2, w: 6.2, h: 5.4, y: 6.6, n: 3.6}, {z: 12.6, w: 5.2, h: 4.6, y: 6.6, n: 3.6}, {z: 13.2, w: 4.4, h: 3.8, y: 6.6, n: 3.6}]), M());
   P(g, vloft([{z: 13.0, w: 5.9, h: 4.6, y: 6.5, n: 3.6}, {z: 13.4, w: 6.3, h: 5.0, y: 6.4, n: 3.6}, {z: 15.2, w: 5.8, h: 4.6, y: 6.5, n: 3.6}, {z: 15.8, w: 4.6, h: 3.6, y: 6.6, n: 3.4}]), L());
@@ -498,9 +498,9 @@ export function land_dreadnought() {
   P(rad, merged('awr', () => [at(loft([{z: -.12, w: 3.6, h: .95, n: 4}, {z: .12, w: 3.6, h: .95, n: 4}]), 0, .3, .1), at(cyl(.24, .24, .4, 12), 0, -.1, 0)]), L());
   P(rad, merged('awrg', () => [-.2, .2].map(y => at(cap(.05, 2.8), 0, .3 + y, .26, 0, 0, Math.PI / 2))), GL());
   // reactor stacks beside the tower, missile cells and AA
-  P(g, merged('lds', () => both(s => [0, 1].map(i => at(cyl(.62, .82, 3.4, 20), s * 3.9, 9.3, -9.6 + i * 1.8, -.12)))), ME());
-  P(g, merged('ldsg', () => both(s => [0, 1].map(i => at(cyl(.5, .5, .12, 18), s * 3.9, 10.98, -9.8 + i * 1.8, -.12)))), GL());
-  for (const s of [-1, 1]) { mzs.push(cellBox(g, 2, 3, .8, s * 5.7, 8.7, -1.0, -.5, s * .1, D(), 2.6)); const A = aaMount(g, 1.75, s * 5.9, 7.1, 12.7); turrets.push(A.t); mzs.push(A.mz); sway.push([A.t, 0, 1.1]); }
+  P(g, merged('lds', () => both(s => [0, 1].map(i => at(cyl(.55, .68, 3.2, 20), s * 3.05, 10.75, -8.7 + i * 1.6, -.1)))), ME());
+  P(g, merged('ldsg', () => both(s => [0, 1].map(i => at(cyl(.44, .44, .12, 18), s * 3.05, 12.33, -8.86 + i * 1.6, -.1)))), GL());
+  for (const s of [-1, 1]) { const sw = G(); sw.position.set(s * 5.75, 8.95, -1.5); g.add(sw); P(sw, cyl(.5, .75, 1.3, 18), M(), 0, -.65); mzs.push(cellBox(sw, 2, 3, .7, 0, .9, .8, -.5, 0, D(), 1.7)); /* launcher on its own swivel */ const A = aaMount(g, 1.75, s * 6.0, 7.0, 13.4); A.t.userData.arc = [s * 1.12, 2.4]; turrets.push(A.t); mzs.push(A.mz); sway.push([A.t, 0, 1.1]); }
   const A = aaMount(main.tur, 1.75, 0, 2.5, -1.4); turrets.push(A.t); mzs.push(A.mz); sway.push([A.t, 0, 1.2]);
   P(g, merged('ldv', () => both(s => [0, 1, 2, 3].map(i => at(loft([{z: -.3, w: 2.2, h: .2, n: 5}, {z: .3, w: 2.2, h: .2, n: 5}]), s * 4.2, 7.72, -16.0 + i * .0 + (i - 0) * .75 - 0)))), D());
   g.userData = {muzzle: main.mzs[0], muzzles: mzs, turret: main.tur, turrets, barrel: main.bar, anim: t => {

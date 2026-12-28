@@ -139,7 +139,7 @@ export function bake(root, def) {
   }
   // chain of objects whose matrices must be refreshed to pose the moving nodes (parents first)
   const chain = [], seen = new Set(); for (const o of dyn) { const up = []; for (let p = o; p && p !== root; p = p.parent) if (!seen.has(p)) { seen.add(p); up.unshift(p); } chain.push(...up); }
-  const wm = new Map(chain.map(o => [o, new THREE.Matrix4()]));
+  const wm = new Map(chain.map(o => [o, new THREE.Matrix4()])), still = chain.filter(o => !idx.has(o)).map(o => ({o, p: o.position.clone(), r: o.rotation.clone(), s: o.scale.clone()})); // drawn as part of the fixed body: a slight sway of such a group must not move the mounts on it
   // turrets: rest yaw, tilting barrel group, size class (main battery or secondary)
   const point = m => { const n = owner(m), w = m.getWorldPosition(new THREE.Vector3()); return {p: n >= 0 ? w.applyMatrix4(inv[n]) : w.clone(), node: n, w: m.getWorldPosition(new THREE.Vector3())}; };
   const mz = (ud.muzzles?.length ? ud.muzzles : ud.muzzle ? [ud.muzzle] : []).filter(m => m?.isObject3D).map(m => { const q = point(m); q.obj = m; q.wt = m.userData.wt || null; return q; });
@@ -173,7 +173,7 @@ export function bake(root, def) {
   const gb = new THREE.Box3(), gs = box.getSize(new THREE.Vector3()).length(); for (const o of [...turrets, ud.barrel]) if (o?.isObject3D) o.userData.r0 = o.rotation.clone();
   const gun = def?.weapons?.length ? dyn.filter(o => !turrets.includes(o) && o !== ud.barrel && (under(o) ? !legs || inside(o, M0) : inside(o, M0) && !inside(o, turrets) && gb.setFromObject(o).getSize(new THREE.Vector3()).length() < gs * .5)).map(o => ({o, p: o.position.clone(), r: o.rotation.clone(), s: o.scale.clone()})) : [];
   const pt = o => o?.isObject3D ? point(o) : null, u0 = ud.nanos?.[0] || ud.nano;
-  return {root, ud, parts, dyn, chain, wm, tur, turO: [...tur].sort((a, b) => { const k = t => { let n = 0; for (let q = t.on; q; q = q.on) n++; return n; }; return k(a) - k(b); }), gun, legs, // turO: a mount that rides on another one is posed after it
+  return {root, ud, parts, dyn, chain, still, wm, tur, turO: [...tur].sort((a, b) => { const k = t => { let n = 0; for (let q = t.on; q; q = q.on) n++; return n; }; return k(a) - k(b); }), gun, legs, // turO: a mount that rides on another one is posed after it
     stride, muzzles: mz, nano: pt(u0), nanos: (ud.nanos || []).map(pt).filter(Boolean), bay: pt(ud.bombBay?.isObject3D ? ud.bombBay : null), box, footprint: ud.footprint || null,
     animated: !!ud.anim && dyn.some(o => !turrets.includes(o) && o !== ud.barrel) || !!ud.sunTrack || !!ud.setWind, spin: typeof ud.spin === 'number' ? ud.spin : 0,
     mats: dyn.map(() => new THREE.Matrix4()), rest: null, hasPivot: tur.length > 0};
@@ -296,9 +296,15 @@ function clearance(p) {
     if (wide.some(x => x > LOW + .01)) t.lo = wide; if (no.some(x => x) && !no.every(x => x)) t.no = no.map((x, g) => x || no[(g + 1) % CL] || no[(g + CL - 1) % CL] ? 1 : 0);
   }
   // blocked arcs count only where another mount of the same kind can take over; hold[i]: the direction this mount keeps while the target is in such an arc
-  const open = T.map(t => t.no); T.forEach((t, i) => { const A = open[i]; t.no = null; if (!A || Math.abs(t.wpos.x) > .8 || p.legs) return; const B = A.map((x, g) => x && T.some((q, j) => j !== i && q.main === t.main && q.own.length && !(open[j]?.[g])) ? 1 : 0); if (!B.some(x => x) || B.every(x => x)) return; t.no = B; t.hold = new Float32Array(CL);
-    for (let g = 0; g < CL; g++) { if (!B[g]) { t.hold[g] = 0; continue; } let a = 0, b = 0; while (B[(g - a + CL * 2) % CL]) a++; while (B[(g + b) % CL]) b++; const m = Math.min(1, Math.max(.3, 5 / (a + b))), k = Math.max(0, Math.min(1, (a / (a + b) - .5) / m + .5)); t.hold[g] = (-a - (CL - a - b) * k) / CL * TAU; } }); // in the middle of the arc it swings to the other edge, round the free side
+  const open = T.map(t => t.no); T.forEach((t, i) => { const A = open[i]; t.no = null; if (!A || Math.abs(t.wpos.x) > .8 || p.legs) return; const B = A.map((x, g) => x && T.some((q, j) => j !== i && q.main === t.main && q.own.length && !(open[j]?.[g])) ? 1 : 0); if (!B.some(x => x) || B.every(x => x)) return; t.no = B;
+    t.hold = holds(B); });
 }
+// hold angles of a blocked arc: near its edges the mount waits there, in the middle it swings to the other edge, round the free side
+function holds(B) { const H = new Float32Array(CL);
+    for (let g = 0; g < CL; g++) { if (!B[g]) continue; let a = 0, b = 0; while (B[(g - a + CL * 2) % CL]) a++; while (B[(g + b) % CL]) b++; const m = Math.min(1, Math.max(.3, 5 / (a + b))), k = Math.max(0, Math.min(1, (a / (a + b) - .5) / m + .5)); H[g] = (-a - (CL - a - b) * k) / CL * TAU; } return H;
+}
+// A side mount with a fixed arc of its own: the model says userData.arc = [middle, half width] (own frame). Outside it another mount fires.
+function arcs(p) { for (const t of p.tur) { const q = t.o.userData.arc; if (!q) continue; const B = new Uint8Array(CL).map((_, g) => Math.abs(wrap(g / CL * TAU - q[0])) > q[1] || t.no?.[g] ? 1 : 0); if (!B.some(x => x) || B.every(x => x)) continue; t.no = B; t.hold = holds(B); } }
 // is direction a (own frame of the model) blocked for this mount, while another one is free to fire there?
 export const blocked = (t, a) => !!t.no && !!t.no[((Math.round(a / TAU * CL) % CL) + CL) % CL];
 const holdOf = (t, a) => { if (!t.no) return 0; const u = ((a / TAU * CL) % CL + CL) % CL, i = Math.floor(u), k = u - i; return t.hold[i % CL] + wrap(t.hold[(i + 1) % CL] - t.hold[i % CL]) * k; };
@@ -330,7 +336,7 @@ export class ModelBank {
     p.h = Math.max(1, p.box.max.y) * p.s; p.r = (def?.kind === 'building' ? Math.max(...def.footprint) * .5 : (p.ud.refLen || ext) * p.s * .5);
     p.contact = contactOf(p, def, wet);
     p.meshes = []; p.cap = p.n = p.nInk = 0; p.key = key;
-    this.pose(p, null); p.rest = p.mats.map(m => m.clone()); try { clearance(p); } catch (e) { console.warn('no clearance', id, f, e); }
+    this.pose(p, null); p.rest = p.mats.map(m => m.clone()); try { clearance(p); } catch (e) { console.warn('no clearance', id, f, e); } arcs(p);
     this.protos.set(key, p); return p;
   }
   // refresh the matrices of the moving nodes. s: {t, walk, tr: main aim (rel. yaw), tp: pitch, sec: second aim | null, door, sun:[az, el], wind:[dir, k], aim: bool}
@@ -339,9 +345,10 @@ export class ModelBank {
     if (s) {
       if (s.sun && ud.sunTrack) ud.sunTrack(s.sun[0], s.sun[1]); if (s.wind && ud.setWind) ud.setWind(s.wind[0], s.wind[1]);
       if (ud.anim && s.t !== undefined) try { ud.anim(s.t, s.walk || 0); } catch (e) { ud.anim = null; }
+      for (const q of p.still) { q.o.position.copy(q.p); q.o.rotation.copy(q.r); q.o.scale.copy(q.s); }
       if (s.hold) { for (const g of p.gun) { const z = g.o.rotation.z; g.o.position.copy(g.p); g.o.rotation.copy(g.r); g.o.scale.copy(g.s); if (s.fire) g.o.rotation.z = z; } for (const t of p.tur) for (const o of [t.o, t.bar]) if (o) { const r0 = o.userData.r0; o.rotation.x = r0.x; if (!s.fire) o.rotation.z = r0.z; if (o === t.bar) o.rotation.y = r0.y; } if (!s.aim) for (const t of p.tur) { t.o.rotation.y = t.rest; if (t.bar) t.bar.rotation.x = t.barRest; } } // guns never search on their own; barrels spin only while firing
       if (s.aim) for (const t of p.turO) {
-        const A = t.main || s.sec == null ? s.mA : s.sA, a = A ? Math.atan2(A.x - t.wpos.x, A.z - t.wpos.z) : t.main || s.sec == null ? s.tr : s.sec, ride = t.on ? t.on.o.rotation.y - t.on.rest : 0, rel = wrap(a + holdOf(t, a) - t.bearing - ride), lim = t === p.tur[0] || t.free ? 9 : 2.45;
+        const A = t.main || s.sec == null ? s.mA : s.sA, a = A ? Math.atan2(A.x - t.wpos.x, A.z - t.wpos.z) : t.main || s.sec == null ? s.tr : s.sec, ride = t.on ? t.on.o.rotation.y - t.on.rest : 0, rel = wrap(a + holdOf(t, a) - t.bearing - ride), lim = t === p.tur[0] || t.free || t.no ? 9 : 2.45;
         t.o.rotation.y = t.rest + (Math.abs(rel) > lim ? 0 : rel);
         const low = lowest(t, t.bearing + ride + t.o.rotation.y - t.rest);
         if (t.bar) t.bar.rotation.x = t.long ? t.barRest - (Math.max(low, s.idle ? t.elev : s.tp) - t.elev) : t.barRest - Math.max(0, low - (t.elev || 0));

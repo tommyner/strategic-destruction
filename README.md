@@ -32,6 +32,7 @@ What changed in each version, in full: [CHANGELOG.md](CHANGELOG.md)
 | v0.8.4 | Seaplane base, submarine yards under water, more sonar, the Cataclysm cannon, satellite scan and a unit limit you choose |
 | v0.8.5 | The satellite scan works without extra energy storage, the computer uses it too |
 | v0.9.0 | New name Strategic Destruction, sandbox mode, maps with their own character, new Cavex commander, satellite passes, sorted build bar |
+| v0.10.2 | Reworked big units: titan, apex walkers, dreadnoughts, flagships and commanders no longer cut into themselves |
 | v0.10.1 | Repaired models: far fewer parts that cut into each other, rebuilt Cavex top reactor |
 | v0.10.0 | Skirmish against up to 8 computers, with teams, colours and difficulty for each |
 | v0.9.9 | Choose the install folder, guns that aim where they fire, off switch for energy guns, pull the map with the mouse, new deposits and typeface |

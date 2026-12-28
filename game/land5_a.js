@@ -116,12 +116,12 @@ export function heavy_amphibious_tank() {
   P(g, merged('A5ha5p', () => both(s => [0, 1, 2, 3].map(i => at(sph(.16, 12, 8), s * (X + 1.32), 3.2, 1 + i * 1.0)))), GL());
   P(g, merged('A5ha5s', () => both(s => [at(lathe([[.8, -.3], [.95, -.34], [1.0, 0], [.92, .36], [.8, .38], [.8, -.3]], 24), s * X, 2.85, -7.5, Math.PI / 2), ...[0, 1].map(i => at(bx(.12, 1.9, .5), s * X, 2.85, -7.4, 0, 0, i * Math.PI / 2))])), L());
   const rot = [-1, 1].map(s => { const r = G(); r.position.set(s * X, 2.85, -7.75); g.add(r); P(r, merged('A5ha5sc', () => [at(sph(.22, 10, 8)), at(barrel(.11, .8, 8)), ...[0, 1, 2, 3].map(i => at(at(wing([[-.16, .1], [.12, .1], [.28, .74], [-.18, .74]], .08), 0, 0, 0, Math.PI / 2 + .4), 0, 0, 0, 0, 0, i * 1.571))]), ME()); return r; });
-  P(g, gc('A5ha5f', () => vloft([{z: 3.4, w: 1.7, h: 3.2, n: 2.3}, {z: 5.6, w: 1.4, h: 2.6, n: 2.3}, {z: 6.1, w: .9, h: 1.7, n: 2.3}])), M(), 0, 0, -3.6);
-  P(g, merged('A5ha5w', () => [at(bx(4.6, .2, .9), 0, 5.0, -3.5)]), M2()); // fin planes
-  P(g, gc('A5ha5g', () => vloft([{z: 5.25, w: 1.56, h: 2.8, n: 2.3}, {z: 5.5, w: 1.5, h: 2.7, n: 2.3}])), GL(), 0, 0, -3.6);
-  snorkel(g, 1.9, .2, 0, 5.9, -4.2);
-  const T = gunHouse(g, {w: 3.5, l: 3.6, h: 1.3, y: 3.8, z: .2, n: 2, gap: .85, cal: .25, blen: 4.6});
-  P(g, tor(1.6, .2, 32), TR(), 0, 3.84, .2, Math.PI / 2);
+  P(g, gc('A5ha5f', () => vloft([{z: 3.4, w: 1.7, h: 3.0, n: 2.3}, {z: 4.95, w: 1.4, h: 2.5, n: 2.3}, {z: 5.35, w: .9, h: 1.7, n: 2.3}])), M(), 0, 0, -4.6);
+  P(g, merged('A5ha5w', () => [at(bx(4.6, .2, .9), 0, 4.4, -4.7)]), M2()); // fin planes
+  P(g, gc('A5ha5g', () => vloft([{z: 4.65, w: 1.56, h: 2.7, n: 2.3}, {z: 4.88, w: 1.5, h: 2.6, n: 2.3}])), GL(), 0, 0, -4.6);
+  snorkel(g, 1.9, .2, X, 3.7, -6.4);
+  const T = gunHouse(g, {w: 3.5, l: 3.6, h: 1.3, y: 4.75, z: .4, n: 2, gap: .85, cal: .25, blen: 4.6});
+  P(g, gc('A5ha5b', () => lathe([[0, 0], [1.9, 0], [1.65, .4], [1.5, 1.1], [0, 1.1]], 30)), D(), 0, 3.7, .4); // gun ring above the pressure hulls and the fin
   const A = aaMount(T.tur, .62, 0, 1.36, -.7);
   g.userData = {muzzle: T.mzs[0], muzzles: [...T.mzs, ...t, A.mz], turret: T.tur, turrets: [A.t], barrel: T.bar, anim: k => { T.tur.rotation.y = Math.sin(k * .45) * .35; A.t.rotation.y = Math.sin(k) * 1.1; for (const r of rot) r.rotation.z = k * 6; }};
   return g;

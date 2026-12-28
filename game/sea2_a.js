@@ -185,7 +185,7 @@ export function carrier() {
   // hangar deck, with openings lit from inside
   const hg = [{z: -26, w: 9.6, h: 2.8, y: dy + 1.3, n: 6}, {z: 14, w: 9.8, h: 2.8, y: dy + 1.3, n: 6}, {z: 22, w: 5.6, h: 2.8, y: dy + 1.3, n: 5}, {z: 25.5, w: 2.4, h: 2.6, y: dy + 1.3, n: 4}];
   P(b, loft(hg), HULL());
-  for (const sx of [-1, 1]) { P(b, mg('cvOp', () => [-18, -9, 0, 9].map(z => [box(.12, 1.3, 5.4), 0, 0, z])), D(), sx * 4.9, dy + 1.25, 0); P(b, mg('cvOl', () => [-18, -9, 0, 9].map(z => [box(.14, .16, 4.8), 0, .35, z])), LAMP(), sx * 4.92, dy + 1.25, 0); }
+  for (const sx of [-1, 1]) { P(b, mg('cvOp', () => [-18, -9, 0, 9].map(z => [box(.12, 1.3, 5.4), 0, 0, z])), D(), sx * 4.9, dy + 1.25, 0); P(b, mg('cvOl', () => [-18, -9, 0, 9].map(z => [box(.1, .16, 4.8), 0, .35, z])), LAMP(), sx * 4.95, dy + 1.25, 0); }
   // flight deck (angled extension to port = +x)
   const fy = dy + 3.0;
   P(b, wing([[-6.6, -28.4], [6.0, -28.4], [6.6, -24], [9.4, -14], [9.4, 4], [5.4, 13], [4.4, 27.6], [-4.4, 27.6], [-5.4, 16], [-7.0, 10], [-7.0, -26]], .7), D(), 0, fy - .1);
@@ -206,20 +206,20 @@ export function carrier() {
   const i2 = [{z: -3.0, w: 2.8, h: 2.0, y: dt + 3.7, n: 5}, {z: 1.9, w: 2.8, h: 2.0, y: dt + 3.7, n: 5}, {z: 2.8, w: 2.0, h: 1.5, y: dt + 3.6, n: 4}];
   P(b, loft(i2), L(), ix); belt(b, i2, dt + 4.05, .45, WIN(), .06).position.x = ix; P(b, box(3.6, .16, 6.6), M(), ix, dt + 4.75, -.4);
   const i3 = [{z: -1.6, w: 2.0, h: 1.4, y: dt + 5.5, n: 5}, {z: 1.2, w: 2.0, h: 1.4, y: dt + 5.5, n: 5}, {z: 1.8, w: 1.4, h: 1.0, y: dt + 5.4, n: 4}];
-  P(b, loft(i3), L(), ix); belt(b, i3, dt + 5.7, .3, GLA(), .06).position.x = ix;
+  P(b, loft(i3), L(), ix); belt(b, i3, dt + 5.7, .3, GLA(), .06, -1.5, 1.7).position.x = ix;
   P(b, vloft([{z: 0, w: 1.7, h: 2.6}, {z: 3.0, w: 1.4, h: 2.2}]), M(), ix, dt + 2.7, -5.0); P(b, vloft([{z: 0, w: 1.5, h: 2.3}, {z: .35, w: 1.35, h: 2.1}]), D(), ix, dt + 5.6, -5.0);
   arrayPanel(b, ix - 1.42, dt + 3.6, -1.4, -Math.PI / 2, .7); arrayPanel(b, ix + 1.42, dt + 3.6, -1.4, Math.PI / 2, .7);
   mast(b, ix, dt + 6.1, -.3, 3.4, 3.0); const rad = radarBar(b, ix, dt + 9.4, -.3, 3.0);
   const dish = G(); dish.position.set(ix, dt + 4.9, -2.9); b.add(dish);
   P(dish, cyl(.2, .3, .8, 10), D(), 0, .3); P(dish, cg('cvDish', () => lathe([[0, 0], [1.0, .25], [1.15, .5], [.95, .4], [0, .14]], 22).rotateX(Math.PI / 2.4)), L(), 0, 1.0, 0);
   // air defence on sponsons below the deck edge
-  const sp = (x, z) => P(b, cg('cvSp', () => lathe([[0, -1.6], [.7, -1.4], [1.7, -.2], [1.7, .1], [0, .1]], 20)), HULL(), x, fy - .15, z);
+  const sp = (x, z) => P(b, cg('cvSp', () => lathe([[0, -1.6], [.7, -1.4], [1.7, -.2], [1.7, .56], [0, .56]], 20)), HULL(), x, fy - .15, z);
   const aa = [];
-  for (const [x, z, ry] of [[6.1, 15.4, .3], [-6.9, 13.8, -.3], [7.6, -22.0, Math.PI - .4], [-7.9, -22.5, Math.PI + .4]]) { sp(x, z); const q = turret(b, x, fy - .05, z, ry, 1.0, 2, 2.8); q.t.userData.ry = ry; q.bg.rotation.x = -.35; aa.push(q); }
-  for (const [x, z] of [[9.9, -5.5], [-7.8, -15]]) { sp(x, z); ciws(b, x, fy - .05, z).scale.setScalar(1.7); }
+  for (const [x, z, ry] of [[6.1, 15.4, .3], [-6.9, 13.8, -.3], [7.6, -22.0, Math.PI - .4], [-7.9, -22.5, Math.PI + .4]]) { sp(x, z); const q = turret(b, x, dt + .1, z, ry, 1.0, 2, 2.8); q.t.userData.ry = ry; q.bg.rotation.x = -.35; aa.push(q); }
+  for (const [x, z] of [[9.9, -5.5], [-7.8, -15]]) { sp(x, z); ciws(b, x, dt, z).scale.setScalar(1.7); }
   const cells = [];
   for (const [x, z] of [[10.0, 1.2], [-7.9, 4.6]]) {
-    sp(x, z); const bx = G(); bx.position.set(x, fy, z); bx.rotation.y = Math.sign(x) * .7; b.add(bx);
+    sp(x, z); const bx = G(); bx.position.set(x, dt, z); bx.rotation.y = Math.sign(x) * .7; b.add(bx);
     P(bx, cyl(.35, .45, .5, 12), D(), 0, .2); P(bx, box(1.5, 1.0, 2.0), L(), 0, 1.05, 0, -.4);
     P(bx, mg('cvMb', () => [-.36, .36].flatMap(a => [-.22, .22].map(c => [cyl(.17, .17, .1, 10), a, c, 1.0, Math.PI / 2]))), TIP(), 0, 1.05, 0, -.4); cells.push(mz(bx, 0, 1.6, 1.2));
   }
@@ -258,21 +258,22 @@ export function flagship() {
   }
   // main battery
   const S = 1.95, main = [];
-  main.push(turret(b, 0, dy, 22.4, 0, S, 3, 9.4));
+  P(b, cyl(2.9, 3.1, .9, 30), HULL(), 0, dy + .3, 22.4); main.push(turret(b, 0, dy + .78, 22.4, 0, S, 3, 9.4));
   P(b, cyl(2.9, 3.1, 2.8, 30), HULL(), 0, dy + 1.4, 14.2); main.push(turret(b, 0, dy + 2.8, 14.2, 0, S, 3, 9.4));
   P(b, cyl(2.9, 3.1, 2.8, 30), HULL(), 0, dy + 1.4, -15.0); main.push(turret(b, 0, dy + 2.8, -15.0, Math.PI, S, 3, 9.4));
-  main.push(turret(b, 0, dy, -23.2, Math.PI, S, 3, 9.4));
+  P(b, cyl(2.9, 3.1, .5, 30), HULL(), 0, dy + .12, -23.2); main.push(turret(b, 0, dy + .4, -23.2, Math.PI, S, 3, 9.4));
   main.forEach(q => { P(q.t, cg('fsSt', () => box(3.6, .1, .3)), GLA(), 0, 1.44 * S, -.2); q.bg.rotation.x = -.07; });
   // secondaries on the first deck shoulders, launch cells beside the funnels
   const sec = [];
   P(b, mg('fsSp', () => [-1, 1].flatMap(s => [8.6, -9.6].flatMap(z => [[lathe([[0, -4.4], [1.2, -4.0], [3.0, -1.2], [3.2, -.5], [3.2, .2], [0, .25]], 28), s * 6.9, dy, z]]))), HULL());
   P(b, mg('fsSr', () => [-1, 1].flatMap(s => [8.6, -9.6].map(z => [tor(3.2, .16, 32), s * 6.9, dy - .1, z, Math.PI / 2]))), M());
-  for (const sx of [-1, 1]) for (const [z, ry] of [[8.6, .5], [-9.6, 2.5]]) sec.push(Object.assign(turret(b, sx * 7.2, dy + .2, z, sx * ry, 1.05, 2, 4.2), {ry: sx * ry}));
-  for (const sx of [-1, 1]) sec.push(Object.assign(turret(b, sx * 3.5, y2 - .02, 8.45, sx * 1.35, .95, 2, 3.2), {ry: sx * 1.35}));
-  for (const sx of [-1, 1]) { P(b, box(1.9, .22, 5.4), GLA(), sx * 3.3, y2 + .02, -6.9); vls(b, sx * 3.3, y2 + .05, -6.9, 3, 9, .56); }
-  for (const sx of [-1, 1]) { ciws(b, sx * 4.9, dy, 11.9).scale.setScalar(2.05); ciws(b, sx * 5.2, dy, -13.0).scale.setScalar(2.05); ciws(b, sx * 2.9, y3 - .2, -3.6).scale.setScalar(2.05); lifeboat(b, sx * 4.95, dy + 1.9, -4.5); lifeboat(b, sx * 4.95, dy + 1.9, -7.4); }
+  for (const sx of [-1, 1]) for (const [z, ry] of [[8.6, .5], [-9.6, 2.5]]) sec.push(Object.assign(turret(b, sx * 7.2, dy + .2, z, sx * ry, 1.05, 2, 4.2), {ry: sx * ry})), sec.at(-1).t.userData.arc = [sx * 1.6, 1.72]; // over its own side
+  for (const sx of [-1, 1]) sec.push(Object.assign(turret(b, sx * 3.5, y2 - .02, 8.45, sx * 1.35, .95, 2, 3.2), {ry: sx * 1.35})), sec.at(-1).t.userData.arc = [sx * 1.5, 1.4];
+  for (const sx of [-1, 1]) { P(b, box(2.12, .22, 5.76), GLA(), sx * 3.3, y2 + .02, -6.9); vls(b, sx * 3.3, y2 + .05, -6.9, 3, 9, .56); }
+  for (const sx of [-1, 1]) { for (const [x, y, z, a, h] of [[4.9, dy, 11.9, 1.31, 1.55], [5.2, dy, -13.0, 1.75, 1.65], [3.15, y3 - .6, -3.6, 1.6, 1.3]]) { P(b, cyl(1.15, 1.3, .7, 18), HULL(), sx * x, y + .35, z); const c = ciws(b, sx * x, y + .65, z); c.scale.setScalar(1.9); c.userData.arc = [sx * a, h]; }
+    lifeboat(b, sx * 4.95, dy + 1.9, -4.5); lifeboat(b, sx * 4.95, dy + 1.9, -7.4); }
   P(b, tor(1.8, .1, 28), GLA(), 0, dy + .14, -29.6, Math.PI / 2, 0, 0).scale.set(1, .7, 1);
-  P(b, mg('fsBol', () => seq(5).flatMap(i => [-1, 1].map(s => [cap(.14, .3, 8), s * (4.7 - i * .1), .2, -28 + i * 1.6]))), D(), 0, dy, 0);
+  P(b, mg('fsBol', () => seq(5).flatMap(i => [-1, 1].map(s => [cap(.14, .4, 8), s * (2.5 + i * .15), .16, -28 + i * 1.6]))), D(), 0, dy, 0);
   for (const sx of [-1, 1]) dcRack(b, sx * 3.4, dy, -29.6, toon(0x59626f), YE(), 1.4);
   g.userData = {muzzle: main[0].ms[1], muzzles: [...main.flatMap(q => q.ms), ...sec.flatMap(q => q.ms), mz(b, 3.3, y2 + 1, -6.9), mz(b, -3.3, y2 + 1, -6.9)], turret: main[0].t, barrel: main[0].bg, turrets: [...main, ...sec].map(q => q.t), anim: t => {
     roll(b, t, .4); rad.rotation.y = t; rf.rotation.y = Math.sin(t * .35) * .6;

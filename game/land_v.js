@@ -119,10 +119,10 @@ export function wLeg(par, x, hipY, s) {
   P(knee, cyl(.4 * s, .4 * s, 1.0 * s, 16), D(), 0, 0, 0, 0, 0, Math.PI / 2);
   // knee guard: a pointed shield with a gold rim, seated on the greave
   P(knee, mg('wlk' + s, () => [at(vloft([{z: -.62 * s, w: .2 * s, h: .16 * s, n: 3}, {z: -.1 * s, w: .92 * s, h: .34 * s, n: 3.4}, {z: .34 * s, w: .8 * s, h: .3 * s, n: 3.4}, {z: .52 * s, w: .4 * s, h: .18 * s, n: 3}]), 0, .02 * s, .56 * s, -.06)]), AU());
-  P(knee, mg('wlg' + s, () => [vloft([{z: -lo + .06 * s, w: 1.34 * s, h: 1.44 * s, n: 3.6}, {z: -lo * .72, w: 1.2 * s, h: 1.32 * s, n: 3.6}, {z: -lo * .3, w: 1.0 * s, h: 1.12 * s, n: 3.6}, {z: -.12 * s, w: .74 * s, h: .84 * s, n: 3.2}])]), M());
-  P(knee, mg('wlr' + s, () => [vloft([{z: -lo + .02 * s, w: 1.38 * s, h: 1.48 * s, n: 3.6}, {z: -lo + .2 * s, w: 1.36 * s, h: 1.46 * s, n: 3.6}])]), GR());
-  P(knee, mg('wlv' + s, () => [at(loft([{z: -.05 * s, w: .15 * s, h: lo * .36, n: 4}, {z: .05 * s, w: .15 * s, h: lo * .34, n: 4}], 12), 0, -lo * .62, .645 * s, -.12)]), GL());
-  const foot = G(); foot.position.y = -lo; knee.add(foot);
+  P(knee, mg('wlg' + s, () => [vloft([{z: -lo + .42 * s, w: 1.26 * s, h: 1.34 * s, n: 3.6}, {z: -lo * .68, w: 1.2 * s, h: 1.32 * s, n: 3.6}, {z: -lo * .3, w: 1.0 * s, h: 1.12 * s, n: 3.6}, {z: -.2 * s, w: .68 * s, h: .76 * s, n: 3.2}])]), M());
+  P(knee, mg('wlr' + s, () => [vloft([{z: -lo + .36 * s, w: 1.3 * s, h: 1.38 * s, n: 3.6}, {z: -lo + .54 * s, w: 1.3 * s, h: 1.38 * s, n: 3.6}])]), GR());
+  P(knee, mg('wlv' + s, () => [at(loft([{z: -.05 * s, w: .15 * s, h: lo * .26, n: 4}, {z: .05 * s, w: .15 * s, h: lo * .24, n: 4}], 12), 0, -lo * .52, .6 * s, -.12)]), GL());
+  const foot = G(); foot.position.y = -lo; knee.add(foot); P(foot, cyl(.38 * s, .46 * s, .44 * s, 14), D(), 0, .1 * s); // ankle: the boot tilts under it
   P(foot, mg('wlb' + s, () => [loft([{z: -.92 * s, w: .84 * s, h: fh * .62, y: -fh * .67, n: 4}, {z: -.6 * s, w: 1.22 * s, h: fh * .98, y: -fh * .5, n: 4}, {z: .55 * s, w: 1.24 * s, h: fh * .98, y: -fh * .5, n: 4}, {z: 1.2 * s, w: 1.08 * s, h: fh * .62, y: -fh * .68, n: 4}, {z: 1.5 * s, w: .84 * s, h: fh * .36, y: -fh * .81, n: 4}])]), GR());
   P(foot, mg('wlc' + s, () => [loft([{z: .74 * s, w: 1.28 * s, h: fh * .5, y: -fh * .66, n: 4}, {z: 1.22 * s, w: 1.14 * s, h: fh * .54, y: -fh * .7, n: 4}, {z: 1.6 * s, w: .8 * s, h: fh * .34, y: -fh * .8, n: 4}])]), M());
   return {hip, knee, foot};
@@ -166,7 +166,7 @@ export function commander(tier) {
     P(pg, mg('wpa', () => [vloft([{z: -.5, w: 1.62, h: 2.0, n: 4}, {z: .1, w: 1.6, h: 1.96, n: 4}, {z: .5, w: 1.2, h: 1.5, n: 3.6}, {z: .72, w: .6, h: .8, n: 3}])]), M());
     P(pg, mg('wpe', () => [vloft([{z: -.6, w: 1.7, h: 2.08, n: 4}, {z: -.42, w: 1.72, h: 2.1, n: 4}])]), AU());
     P(pg, mg('wpl', () => [vloft([{z: -1.0, w: 1.2, h: 1.5, n: 4}, {z: -.5, w: 1.46, h: 1.8, n: 4}])]), GR());
-    P(pg, mg('wps' + tier + sx, () => (tier === 1 ? [0] : tier === 2 ? [-.42, .42] : tier === 4 ? [-.75, .75] : [-.6, 0, .6]).map((z, i) => at(cyl(.001, .2, z || tier === 1 ? .85 : 1.15, 8), sx * .22, .92, z, 0, 0, sx * -.32))), AU());
+    P(pg, mg('wps' + tier + sx, () => (tier === 1 ? [0] : tier === 2 ? [-.42, .42] : tier === 4 ? [-.75, .75] : [-.6, 0, .6]).map((z, i) => at(cyl(.001, .2, z || tier === 1 ? .85 : 1.15, 8), sx * (tier === 4 ? .62 : .22), tier === 4 ? .78 : .92, z, 0, 0, sx * -.32))), AU());
     P(torso, sph(.56), D(), sx * 2.15, 6.85, 0);
     P(torso, mg('wau' + sx, () => [at(vloft([{z: -.75, w: .72, h: .8, n: 3}, {z: 0, w: .94, h: 1.0, n: 3.4}, {z: .6, w: .8, h: .86, n: 3}]), sx * 2.42, 6.1, .02)]), GR());
     P(torso, sph(.47), D(), sx * 2.5, 5.3, .1);
@@ -197,7 +197,7 @@ export function commander(tier) {
     P(pod, tier === 2 ? cyl(.26, .4, 1.1, 12) : mg('wpq', () => [rod(V3(0, -.2, 0), V3(0, -2.35, .75), .34, 12)]), D(), 0, tier === 2 ? -.75 : 0, 0);
     P(pod, loft([{z: -1.0, w: .8, h: .7, n: 3.6}, {z: -.6, w: 1.2, h: 1.0, n: 3.8}, {z: .9, w: 1.1, h: .92, n: 3.8}, {z: 1.25, w: .7, h: .6, n: 3.4}]), M());
     P(pod, mg('wpt', () => [loft([{z: .3, w: 1.24, h: 1.05, n: 3.8}, {z: .52, w: 1.22, h: 1.03, n: 3.8}])]), AU());
-    P(pod, barrel(.2, 1.9), GR(), 0, 0, 1.0); P(pod, mg('wpm', () => [at(barrel(.3, .5), 0, 0, 2.35)]), D()); P(pod, mg('wpg', () => [at(cyl(.17, .17, .08, 12), 0, 0, 2.86, Math.PI / 2)]), GL());
+    P(pod, barrel(.2, 1.7), GR(), 0, 0, 1.0); P(pod, mg('wpm', () => [at(barrel(.3, .5), 0, 0, 2.35)]), D()); P(pod, mg('wpg', () => [at(cyl(.17, .17, .08, 12), 0, 0, 2.86, Math.PI / 2)]), GL());
     mzs.push(muzzle(pod, 0, 0, 2.95));
   }
   if (tier > 1) {
@@ -247,21 +247,22 @@ export function builder_bot() {
 export function titan() {
   const g = G(), body = G(); g.add(body);
   const hb = 7.5;
-  const legs = [.6, 1.57, 2.5, -.6, -1.57, -2.5].map(a => spiderLeg(body, a, 3.2, hb, 3.6, 2.6, 3.0, M(), .24));
+  const legs = [.85, 1.57, 2.2, -.85, -1.57, -2.2].map((a, i) => { const l = spiderLeg(body, a, 3.2, hb, 2.3, 3.4, 2.8, M(), .24); l.hip.position.set(Math.sign(a) * 3.3, hb, [3.0, 0, -3.0][i % 3]); return l; }); // hips in two rows: the knees stay clear of the tail and below the gun
   P(body, loft([{z: -5.5, w: 4, h: 3, y: hb, tt: .3}, {z: -4.2, w: 7.2, h: 4.4, y: hb + .2, tt: .35, n: 2.5}, {z: 2.8, w: 7.0, h: 4.2, y: hb + .2, tt: .4, n: 2.5}, {z: 5.2, w: 4.6, h: 2.6, y: hb, tt: .4}, {z: 6.4, w: 1.4, h: .8, y: hb - .3}]), M());
-  P(body, gc('vta', () => abdomen(3.5)), GR(), 0, hb + .6, -4.4);
-  P(body, gc('vtag', () => loft([{z: -1.95, w: .5, h: .4, y: .12}, {z: -1.4, w: 1.45, h: 1.1, y: .05}, {z: 0, w: 1.6, h: 1.15}]).scale(3.5, 3.5, 3.5)), GL(), 0, hb + .6, -4.4);
-  P(body, merged('vtsp', () => [0, 1, 2].map(i => at(fin([[0, .5], [1.3 - i * .25, -.5], [1.3 - i * .25, -1.0], [0, -.6]], .22), 0, hb + 3.15 - i * .3, -5.6 - i * 1.75))), AU());
+  P(body, gc('vta', () => abdomen(3.5)), GR(), 0, hb + .1, -5.1).scale.x = .84;
+  P(body, gc('vtag', () => loft([{z: -1.95, w: .5, h: .4, y: .12}, {z: -1.4, w: 1.45, h: 1.1, y: .05}, {z: 0, w: 1.6, h: 1.15}]).scale(2.94, 3.5, 3.5)), GL(), 0, hb + .1, -5.1);
+  P(body, merged('vtsp', () => [0, 1, 2].map(i => at(fin([[0, .5], [1.3 - i * .25, -.5], [1.3 - i * .25, -1.0], [0, -.6]], .22), 0, hb + 2.65 - i * .3, -6.3 - i * 1.75))), AU());
   P(body, loft([{z: 3.4, w: 3.6, h: .7, y: hb + .9, n: 3}, {z: 5.4, w: 2.6, h: .5, y: hb + .4, n: 3}]), CAN());
   for (const sx of [-1, 1]) {
     for (let i = 0; i < 4; i++) P(body, cap(.1, 1.4), GL(), sx * 3.55, hb + .4, -2.5 + i * 1.3, Math.PI / 2);
     seg(body, V3(sx * 1.5, hb - .6, 5.6), V3(sx * .6, hb - 1.8, 7.6), .7, .6, AU(), .3);
   }
-  const T = vTurret(body, {w: 4.4, l: 5.6, h: 1.9, y: hb + 2.2, z: 1.8, kind: 'plasma', blen: 7.5, cal: .48, rings: 3, mat: GR(), fin: false});
+  P(body, gc('vtpd', () => lathe([[0, 0], [2.3, 0], [1.9, .9], [1.75, 2.0], [0, 2.0]], 26)), D(), 0, hb + 1.9, 1.2);
+  const T = vTurret(body, {w: 4.4, l: 5.6, h: 1.9, y: hb + 3.8, z: 1.2, kind: 'plasma', blen: 7.5, cal: .48, rings: 3, mat: GR(), fin: false});
   const mzs = [...T.mzs], sec = [];
   for (const sx of [-1, 1]) {
-    const s = vTurret(body, {w: 1.6, l: 2.0, h: .8, y: hb + 1.6, z: -3.0, kind: 'rail', blen: 2.6, cal: .1, mat: M(), fin: false});
-    s.tur.position.x = sx * 2.4; sec.push(s.tur); mzs.push(...s.mzs);
+    const s = vTurret(body, {w: 1.6, l: 2.0, h: .8, y: hb + 2.4, z: -2.8, kind: 'rail', blen: 2.0, cal: .1, mat: M(), fin: false});
+    s.tur.position.x = sx * 2.1; P(body, cyl(.7, .9, .7, 16), D(), sx * 2.1, hb + 2.1, -2.8); sec.push(s.tur); mzs.push(...s.mzs);
   }
   g.userData = {muzzle: mzs[0], muzzles: mzs, turret: T.tur, barrel: T.bar, anim: (t, w = 1) => {
     spiderWalk(legs, t, 1.6, w); body.position.y = Math.sin(t * 3.2) * .12 * w;
