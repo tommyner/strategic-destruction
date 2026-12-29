@@ -2,6 +2,7 @@
 // userData.recoil = metres the barrel slides back after a shot (play_models.pose), userData.unfold(k) = 0 marching .. 1 ready to fire.
 import {sub, mir, spin, mzl, Kit, G, side, plan, bx, slab, turn, turnZ, tubeX, tubeZ, ring, ringZ, bar, rod, gun, prism, TAU, HP} from './art_kit.js';
 import {DEFS} from './economy.js';
+import {MARCH} from './art_march.js';
 
 const base = (g, f, r, h, seg) => { const k = new Kit(g, f); // stepped foot, kerb in paint, steel race
   k.c2(turn([[0, 0], [r, 0], [r, h * .4], [r * .96, h * .5], [0, h * .5]], seg)); k.co(turn([[0, 0], [r * .88, 0], [r * .8, h * .5], [0, h * .5]], seg), 0, h * .48);
@@ -67,19 +68,6 @@ function worldV() { // Nightfall lance: three spines converge on a chain of grow
     for (let i = 0; i < 3; i++) { const a = i * TAU / 3 + HP, c = Math.cos(a), s = Math.sin(a); k.d(bar([c * 1.8, s * 1.8, 2], [c * 1.35, s * 1.35, 56], .7, .9)); k.l(bar([c * 2.5, s * 2.5, 4], [c * 1.8, s * 1.8, 34], .35)); } for (let i = 0; i < 9; i++) k[i % 3 ? 'm' : 'l'](turnZ([[1.5, 0], [2.3 + i * .09, .1], [2.3 + i * .09, .9], [1.5, 1]], 6), 0, 0, 9 + i * 5.4); });
   return done(g, tur, bG, 57.5, 30, .4, 3.6);
 }
-// ---------- tier 3 on the march: lies flat while driving, spreads its feet and raises the barrel to fire ----------
-function march(f) {
-  const g = G(), A = f === 'a', k = new Kit(g, f), H = A ? 2.5 : 2.3;
-  if (A) { mir(s => { for (const z of [-5.4, 5]) { k.d(side([[z - 4, .7], [z - 3.2, 0], [z + 3.2, 0], [z + 4, .7], [z + 3.4, 1.9], [z - 3.4, 1.9]], 1.5, .12), s * 2.9); for (let i = 0; i < 4; i++) k.me(tubeX(.6, 1.5, 10), s * 3.02, .75, z - 2.4 + i * 1.6); k.m(bx(1.9, .3, 7, .08), s * 2.9, 2.05, z); } }); k.m(slab(4.6, 19, 1, .8, .12), 0, 1.4, -.2); k.l(bx(3.6, 1.7, 2.6, .3), 0, 3.1, 7.6); k.gs(bx(3, .7, .2, .05), 0, 3.4, 8.9); }
-  else { mir(s => { for (const z of [-6, 5.4]) { k.d(plan([[-1.5, -2.6], [1.5, -2.6], [1.8, 1.4], [0, 3.6], [-1.8, 1.4]], .8, .15), s * 3, .6, z); k.g(plan([[-1.1, -2], [1.1, -2], [1.3, 1.2], [0, 2.8], [-1.3, 1.2]], .2, .04), s * 3, .4, z); k.l(bar([s * 1, 2, z], [s * 3, 1.3, z], .7)); } }); k.m(plan([[0, 10], [2, 6], [1.5, -3], [2.5, -9.6], [-2.5, -9.6], [-1.5, -3], [-2, 6]], 1, .15), 0, 1.4); k.gs(bx(1.5, .5, 1.8, .15), 0, 2.6, 6.6); }
-  k.end();
-  const feet = []; for (const s of [-1, 1]) for (const z of [-7.4, .4]) { const o = sub(g, f, s * 2.2, 2, z, k => { k[A ? 'l' : 'm'](bar([0, 0, 0], [s * 4.6, 0, 0], .8)); k.d(bar([s * 4.4, .3, 0], [s * 4.4, -1.1, 0], .9)); k.d(bx(1.9, .4, 2.4, .1), s * 4.4, -1.2, 0); }); feet.push([o, s]); }
-  const tur = sub(g, f, 0, H, -3.4, k => { k.d(turn([[0, 0], [2, 0], [1.9, .4], [0, .4]], A ? 20 : 6)); mir(s => k[A ? 'l' : 'm'](side([[-2.6, .3], [1.8, .3], [.7, 2.4], [-.8, 2.6]], .5, .1), s * 1.35)); });
-  const bG = sub(tur, f, 0, 1.9, 0, k => { k.me(tubeX(.4, 3)); if (A) { k.m(bx(1.7, 1.6, 3.6, .3), 0, 0, -1.2); k.me(gun(17.5, .42, {seg: 12}), 0, 0, .5); k.l(turnZ([[0, 0], [.8, 0], [.7, 5], [0, 5]], 12), 0, 0, .5); mir(s => k.d(tubeZ(.17, 6), s * .6, .6, -.5)); } else { k.d(turnZ([[0, 0], [.9, .6], [1.1, 2], [.7, 5], [0, 5]], 6), 0, 0, -3); mir(s => k.d(side([[1, -.5], [16, -.2], [18, 0], [16, .3], [1, .6]], .26, .05), s * .4)); k.g(tubeZ(.12, 15), 0, 0, 1.4); for (let i = 0; i < 4; i++) k.l(bx(1.3, 1.4, .5, .2), 0, 0, 3 + i * 3.6); } });
-  const unfold = q => { for (const [o, s] of feet) { o.rotation.z = s * (1 - q) * 1.45; o.position.y = 2 - q * .55; } }; unfold(0);
-  g.userData = {muzzle: mzl(bG, 0, 0, 18), turret: tur, barrel: bG, recoil: 1.8, refLen: 20, unfold, anim: t => { const q = Math.min(1, Math.max(0, 1.2 * Math.sin(t * .5) + .5)); unfold(q); bG.rotation.x = -.6 * q; }}; return g;
-}
-
 const E = (id, cat, tier, label, a, v, build, o = {}) => ({id, cat, tier, label, ...o, a: {name: a[0], role: a[1], stats: a[2], size: a[3] || `Footprint ${(DEFS[id].footprint || []).join('×')}`, build: build[0]}, v: {name: v[0], role: v[1], stats: v[2], size: v[3] || a[3] || `Footprint ${(DEFS[id].footprint || []).join('×')}`, build: build[1]}});
 const LR = 'Long-range guns', AP = 'Apex weapons';
 export const CATALOG = [
@@ -88,4 +76,4 @@ export const CATALOG = [
   E('highspan_cannon', AP, 4, 'Highspan cannon', ['Highspan tower gun', 'Fires over a large map. Two towers carry the barrel, a counterweight balances it.', [4, 0, 5, 1]], ['Stormneedle', 'Fires over a large map. A long needle hangs in a standing ring.', [3, 0, 5, 1]], [highA, highV], {sc: .24}),
   E('worldspan_cannon', AP, 4, 'Worldspan cannon', ['Worldspan bridge gun', 'The longest gun there is. Side chambers along a bridge girder push the shell on; it drinks a power plant dry.', [5, 0, 5, 1]], ['Nightfall lance', 'The longest gun there is. Three spines and nine rings throw a shell across an ocean.', [4, 0, 5, 1]], [worldA, worldV], {sc: .16})
 ];
-export const UNITS = [E('march_artillery', 'Artillery', 3, 'March gun', ['Drover march gun', 'Drives with the barrel flat, spreads four feet and raises it to fire. Cannot shoot while it moves.', [3, 1, 5, 1], '≈ 28 m with barrel'], ['Outrider lance', 'Hovers with the barrel flat, sets down four feet and raises it to fire. Cannot shoot while it moves.', [2, 2, 5, 1]], [() => march('a'), () => march('v')])];
+export const UNITS = [E('march_artillery', 'Artillery', 3, 'March gun', ['Drover march gun', 'Drives with the barrel flat, spreads four feet and raises it to fire. Cannot shoot while it moves.', [3, 1, 5, 1], '≈ 28 m with barrel'], ['Outrider lance', 'Hovers with the barrel flat, sets down four feet and raises it to fire. Cannot shoot while it moves.', [2, 2, 5, 1]], MARCH)];

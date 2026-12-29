@@ -599,10 +599,14 @@ export class View {
   }
   outline(q, fill, line, dpr) { const c = this.ctx, w = this.overlay.width, h = this.overlay.height; c.beginPath(); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const x = q.x + a * q.w / 2, z = q.z + b * q.d / 2; tmpV.set(x, this.sim.surf(x, z) + .4, z).project(this.camera); if (tmpV.z >= 1) return; c.lineTo((tmpV.x * .5 + .5) * w, (-tmpV.y * .5 + .5) * h); } c.closePath(); c.fillStyle = fill; c.strokeStyle = line; c.lineWidth = 1.5 * dpr; c.fill(); c.stroke(); }
   label(x, z, text, colr = '#fff', dy = 0) { const c = this.ctx, w = this.overlay.width, h = this.overlay.height, dpr = w / Math.max(1, this.overlay.clientWidth); tmpV.set(x, this.sim.surf(x, z) + 1, z).project(this.camera); if (tmpV.z > 1) return; const X = (tmpV.x * .5 + .5) * w, Y = (-tmpV.y * .5 + .5) * h + dy * dpr; c.font = `600 ${12 * dpr}px Saira,system-ui,sans-serif`; c.textAlign = 'center'; c.lineWidth = 3 * dpr; c.strokeStyle = 'rgba(0,0,0,.75)'; c.strokeText(text, X, Y); c.fillStyle = colr; c.fillText(text, X, Y); c.textAlign = 'left'; }
-  rangesOf(d, x, z, names, mul = 1, faint = false) {
+  // every reach of a thing: [metres, colour, name, dash]
+  reach(d, mul = 1) {
     const L0 = d.weapons.filter(w => !w.strategic && w.trigger !== 'proximity'), mx = l => l.reduce((a, w) => Math.max(a, w.range), 0), g = mx(L0.filter(w => w.ground)), a = mx(L0.filter(w => w.air)), t = mx(L0.filter(w => !w.ground && !w.air && (w.sea || w.sub))), mn = L0.reduce((q, w) => Math.max(q, w.minRange || 0), 0), ic = d.weapons.find(w => w.interceptor);
     const L = [[g * mul, '#ff6a5a', mul > 1 ? 'steady range' : 'range'], [a * mul, '#ffd24a', 'anti-air'], [t * mul, '#5aa8ff', L0.some(w => w.torp) ? 'torpedo' : 'against submarines'], [mn, '#ff6a5a88', 'minimum', [4, 5]], [d.radar, '#6fe08a', 'radar', [10, 6]], [d.sonar, '#5ad0ff', 'sonar', [10, 6]], [d.jam, '#c58cff', 'jamming', [3, 4]], [d.shield?.radius || 0, '#8fe6ff', 'shield'], [ic ? ic.range : 0, '#9fe6ff', 'missile defence']];
+    return L.filter(([R]) => R > 0 && R < 50000);
+  }
+  rangesOf(d, x, z, names, mul = 1, faint = false) {
     const cy = this.camYaw ?? 0; let k = 0;
-    for (const [R, c, nme, dash] of L) if (R > 0 && R < 50000) { this.ring(x, z, R, faint ? c.slice(0, 7) + '42' : c, dash, faint ? 1 : 1.6); if (names) { const q = cy + (k++ % 3 - 1) * .5; this.label(x + Math.sin(q) * R, z + Math.cos(q) * R, `${nme} ${Math.round(R)}`, c); } }
+    for (const [R, c, nme, dash] of this.reach(d, mul)) { this.ring(x, z, R, faint ? c.slice(0, 7) + '42' : c, dash, faint ? 1 : 1.6); if (names) { const q = cy + (k++ % 3 - 1) * .5; this.label(x + Math.sin(q) * R, z + Math.cos(q) * R, `${nme} ${Math.round(R)}`, c); } }
   }
 }

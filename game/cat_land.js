@@ -5,8 +5,9 @@ import * as V0 from './land_v.js';
 import * as A5 from './land5_a.js';
 import * as V5 from './land5_v.js';
 import {A as NA, V as VN} from './art_land.js';
+import {A as FA, V as FV} from './art_flak.js';
 import {wrap} from './land5_tags.js';
-const A = {...A0, ...A5, ...NA}, V = {...V0, ...V5, ...VN}; // the newest design wins
+const A = {...A0, ...A5, ...NA, ...FA}, V = {...V0, ...V5, ...VN, ...FV}; // the newest design wins
 const E = (id, cat, tier, label, a, v) => ({id, cat, tier, label, a: wrap(id, {...a, build: A[id]}, 'a'), v: wrap(id, {...v, build: V[id]}, 'v')});
 export const CATALOG = [
   E('commander_t1', 'Commander', 1, 'Commander Mk I',
@@ -31,12 +32,18 @@ export const CATALOG = [
   E('flak_bot', 'Robots', 1, 'Flak robot',
     {name: 'Drumhead flak robot', role: 'Air targets only. Four short flak barrels burst in the middle of tight groups; short reach, cheap.', stats: [2, 2, 2, 2]},
     {name: 'Bristle flak strider', role: 'Air targets only. A fan of four needle guns over the shoulders; short reach, good against groups.', stats: [1, 4, 2, 4]}),
+  E('missile_bot', 'Robots', 2, 'Missile robot',
+    {name: 'Lantern missile robot', role: 'Air targets only. Three large missiles on each shoulder and a search panel; long reach.', stats: [3, 2, 4, 2]},
+    {name: 'Thornback missile strider', role: 'Air targets only. Six long missiles stand in a fan on its back; long reach.', stats: [2, 3, 4, 3]}),
   E('heavy_bot', 'Robots', 2, 'Heavy assault robot',
     {name: 'Bulwark brawler', role: 'Slab-shouldered brute with two rotary cannons and two rocket mortars on its back.', stats: [5, 1, 2, 1]},
     {name: 'Mauler strider', role: 'Wall of armour with twin shoulder plasma cannons and rocket fists.', stats: [3, 3, 3, 3]}),
   E('sniper_bot', 'Robots', 2, 'Sniper robot',
     {name: 'Sightline marksman', role: 'Lean hooded walker with a rifle longer than itself. Slow shots, huge damage.', stats: [1, 2, 5, 2]},
     {name: 'Heron marksman', role: 'Tall one-eyed walker with a long rail gun, sees over hills.', stats: [1, 3, 5, 3]}),
+  E('aa_walker', 'Robots', 3, 'Anti-air walker',
+    {name: 'Parapet anti-air walker', role: 'Air targets only. Two pairs of heavy flak guns as arms and eight missiles on the back.', stats: [4, 1, 5, 1], size: '≈ 12 m tall'},
+    {name: 'Stormcrown', role: 'Air targets only. Horned giant with a half ring of missiles behind the shoulders and coil flak guns on the arms.', stats: [3, 2, 5, 2], size: '≈ 12 m tall'}),
   E('titan', 'Robots', 3, 'Titan walker',
     {name: 'Citadel quad-walker', role: 'Walking fortress: twin heavy turret, side guns and a missile box.', stats: [5, 1, 4, 1], size: '≈ 17 m tall'},
     {name: 'Arachnae siege walker', role: 'Six-legged giant with a dorsal plasma beam cannon.', stats: [4, 2, 4, 2], size: '≈ 14 m tall'}),
@@ -57,6 +64,12 @@ export const CATALOG = [
   E('light_tank', 'Tanks', 1, 'Light tank',
     {name: 'Picket light tank', role: 'Cheap, fast for an Argan tank, short gun.', stats: [3, 3, 2, 3]},
     {name: 'Glaive light hover tank', role: 'Dart-shaped hover tank with one slim rail gun.', stats: [2, 5, 2, 5]}),
+  E('flak_tank', 'Tanks', 2, 'Flak tank',
+    {name: 'Rampart flak tank', role: 'Air targets only. Tracked hull with four long flak guns and its own radar.', stats: [4, 2, 4, 2]},
+    {name: 'Cinder flak skimmer', role: 'Air targets only. Hover sled with two pairs of coil flak guns on a high yoke.', stats: [3, 4, 4, 4]}),
+  E('aa_tank', 'Tanks', 3, 'Heavy anti-air tank',
+    {name: 'Skyward battery', role: 'Air targets only. Twin heavy flak, twelve missile cells and a large radar on four track units.', stats: [5, 1, 5, 1], size: '≈ 15 m long'},
+    {name: 'Tempest', role: 'Air targets only. Broad hover ray with forked flak batteries and a ring of missiles on its spine.', stats: [4, 2, 5, 2], size: '≈ 15 m long'}),
   E('main_tank', 'Tanks', 2, 'Main battle tank',
     {name: 'Rampart battle tank', role: 'Long skirted hull, arrowhead turret, long gun and smoke dischargers.', stats: [4, 2, 4, 2]},
     {name: 'Scythe hover tank', role: 'Two-pronged hull with twin rail guns; hovers over land and water.', stats: [3, 4, 3, 4]}),

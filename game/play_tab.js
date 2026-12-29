@@ -489,6 +489,11 @@ export default async function create(ctx) {
         c.fillStyle = v === 1 ? '#ffffffaa' : view.selected.has(e.id) ? '#ffffff' : e.off && e.team === G.team ? '#8791a0' : paint.bright(e.team);
         if (e.def.kind === 'building') c.fillRect(x - r / 2, y - r / 2, r, r); else { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
       }
+      // reach of the selection and of a building that is being placed: weapons, radar, sonar, shields. One colour each; the circles of a group melt into one area
+      { const kinds = new Map(), put = (d, x, z, mul) => { for (const [R, col, n, dash] of view.reach(d, mul)) if (n !== 'minimum') { const k = n === 'steady range' ? 'range' : n; let q = kinds.get(k); if (!q) kinds.set(k, q = {col: col.slice(0, 7), dash, l: []}); q.l.push([(x - sim.w.x0) * sx, (z - sim.w.z0) * sz, R * sx]); } }; let n = 0;
+        for (const id of view.selected) { const e = view.now(sim.get(id)); if (!e?.alive || e.built < 1 || !view.vis(e) || ++n > 60) continue; put(e.def, e.x, e.z, e.def.weapons.length ? sim.rangeMul(e, e.def.weapons[0]) : 1); }
+        const p = input.place; if (p?.def && Number.isFinite(p.x)) put(p.def, p.x, p.z, 1);
+        for (const q of kinds.values()) { c.beginPath(); for (const [x, y, r] of q.l) { c.moveTo(x + r, y); c.arc(x, y, r, 0, 7); } c.fillStyle = q.col + '1c'; c.fill(); if (q.l.length <= 8) { c.strokeStyle = '#000000b0'; c.lineWidth = Math.max(1, w / 220) * 3; c.stroke(); } c.strokeStyle = q.col + (q.l.length > 8 ? '55' : 'e0'); c.lineWidth = Math.max(1, w / 220) * (q.l.length > 8 ? .8 : 1.2); c.setLineDash((q.dash || []).map(v => v * .5)); c.stroke(); c.setLineDash([]); } }
       view.sats.mini(c, x => (x - sim.w.x0) * sx, z => (z - sim.w.z0) * sz, sx, Math.max(1, w / 220), view.selected);
       // upgrades: a double chevron in a dark ring, drawn over everything else
       for (const e of sim.list) if (e.alive && e.upgrade && view.vis(e) === 2) { const x = (e.x - sim.w.x0) * sx, y = (e.z - sim.w.z0) * sz, k = 5 + .8 * Math.sin(t * 5); c.fillStyle = '#1a1028e6'; c.beginPath(); c.arc(x, y, k + 2, 0, 7); c.fill(); c.strokeStyle = paint.bright(e.team); c.lineWidth = 1; c.stroke(); view.chevrons(x, y, k * .55, '#ffe28a', 1.6, c); }

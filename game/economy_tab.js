@@ -386,7 +386,7 @@ export default async function create(ctx) {
   rulesEl.addEventListener('input', calc);
   function srcTable() {
     const rows = [['solar_tracker', '25–100% (sun)', .55], ['adv_solar', '25–100% (sun)', .55], ['solar_tower', '25–100% (sun)', .55], ['wind_turbine', '0–100% (wind, height)', .6], ['adv_wind_turbine', '0–100% (wind, height)', .6], ['giant_wind_turbine', '0–100% (wind, height)', .6], ['tidal_generator', '80–100% (tide)', .9],
-      ['geothermal_plant', '100% (vent only)', 1], ['fusion_reactor', '100% anywhere', 1], ['adv_fusion', '100% anywhere', 1], ['apex_reactor', '100% anywhere', 1]];
+      ['steam_generator', '100% (steam vent)', 1], ['geothermal_plant', '100% (steam vent)', 1], ['fusion_reactor', '100% anywhere', 1], ['adv_fusion', '100% anywhere', 1], ['apex_reactor', '100% anywhere', 1]];
     let h = '<table class="mul"><tr><th>Source</th><th>Tier</th><th class="n">Energy/s at best</th><th>Availability</th><th class="n">Metal</th><th class="n">Build time, commander</th><th class="n">Metal per energy/s</th></tr>';
     for (const [id, av, avg] of rows) { const d = E.DEFS[id]; h += `<tr><td>${chip(id)}</td><td>T${d.tier}</td><td class="n">${fmt(d.income.e)}</td><td>${av}</td><td class="n">${fmt(d.cost.m)}</td><td class="n">${fmt(d.buildTime / 300)}</td><td class="n">${(d.cost.m / (d.income.e * avg)).toFixed(1)}</td></tr>`; }
     const mm = E.DEFS.metal_maker, am = E.DEFS.adv_metal_maker;
@@ -398,7 +398,7 @@ export default async function create(ctx) {
   // ---------- factions ----------
   const pc = x => Math.round(x * 100) + '%', up = x => (x >= 1 ? '+' : '−') + Math.abs(Math.round((x - 1) * 100)) + '%';
   const BIG = { // the one number that says most about each perk
-    dug_in: p => '−' + pc(p.reduction), steady_aim: p => up(p.rangeMult), deep_veins: p => '+' + pc(p.maxBonus), masonry: p => +(p.regenFrac * 100).toFixed(2) + '%/s', long_watch: p => up(p.radarMult), early_dome: p => 'Tier ' + p.shieldTier,
+    dug_in: p => '−' + pc(p.reduction), steady_aim: p => up(p.rangeMult), deep_veins: p => '+' + pc(p.maxBonus), masonry: p => +(p.regenFrac * 100).toFixed(2) + '%/s', long_watch: p => up(p.radarMult), early_dome: p => '+' + pc(p.shieldHpMult - 1),
     slipstream: p => '−' + pc(p.reduction), first_blood: p => up(p.dmgMult), scavengers: p => up(p.reclaimMult), quick_rise: p => up(p.factoryPowerMult), low_signature: p => up(p.detectMult), skimmers: p => up(p.boostMult)
   };
   function renderBalance() {

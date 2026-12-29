@@ -2,7 +2,8 @@
 // Lifting arms are turrets: they swing to the building site, nanos[0] is where the build beam starts. Everything clears the doors in factory_bays.js.
 import {Kit, sub, mir, spin, mzl, G, sph, loft, side, plan, bx, slab, turn, turnZ, tubeX, tubeY, ring, ringZ, bar, rod, hose, horn, gun, tubeZ, prism, HP} from './art_kit.js';
 import {wrap} from './land5_tags.js';
-const A = {}, V = {};
+import {BOMBARD} from './art_bombard.js';
+const A = {artillery_ship: BOMBARD.a}, V = {artillery_ship: BOMBARD.v};
 const lamp = (k, x, y, z) => { k.d(bx(.5, .42, .4, .06), x, y, z); k.g(bx(.36, .28, .06, .02), x, y, z + .22); };
 const bob = (b, t, a = 1) => { b.position.y = Math.sin(t * .8) * .12 * a; b.rotation.z = Math.sin(t * .55) * .012 * a; b.rotation.x = Math.sin(t * .47) * .006 * a; };
 
@@ -125,32 +126,6 @@ V.hunter_sub = () => {
   k.l(side([[-3.4, 1.0], [2.8, 1.1], [.6, 2.3], [-2.0, 3.1], [-3.6, 3.1]], .4, .08)); k.gs(bx(.46, .3, .9, .06), 0, 1.75, 1.0); k.rg(sph(.11, 7, 5), 0, 3.2, -2.9); k.end();
   const pr = [-1, 1].map(s => screw(b, 'v', s * .85, 0, -11.4, .6)), M = [-1, 1].flatMap(s => [.1, -.45].map(y => mzl(b, s * 3.4, y, 5.8, 'torpedo')));
   g.userData = {refLen: 25, muzzle: M[0], muzzles: M, anim: t => { bob(b, t, 1.3); pr.forEach((p, i) => { p.rotation.z = (i ? -10 : 10) * t; }); }}; return g;
-};
-// ---------- tier 3: bombardment ships. One giant gun, folding side floats that steady the hull while it fires (unfold) ----------
-const floats = (g, f, list, fn) => { const P = list.map(([s, z]) => [sub(g, f, s * 4.1, 2.0, z, k => fn(k, s)), s]), set = q => { for (const [o, s] of P) o.rotation.z = s * (1 - q) * 1.5; }; set(0); return set; };
-// Breakwater: low broad monitor with armoured bulges, a round gun house forward and a tall range tower aft. 40 m
-A.artillery_ship = () => {
-  const g = G(), b = G(); g.add(b); const k = new Kit(b, 'a');
-  k.m(loft([{z: -19.8, w: 6.4, h: 3.8, y: .2, n: 4, tb: .4}, {z: -13, w: 10.6, h: 4.4, y: .1, n: 4.5, tb: .4}, {z: 6, w: 11.4, h: 4.4, y: .1, n: 4.5, tb: .4}, {z: 14, w: 7.4, h: 4.6, y: .3, n: 3.6, tb: .6}, {z: 20, w: .6, h: 4.4, y: .9, n: 3, tb: .8}], 26));
-  mir(s => { k.m2(loft([{z: -14, w: .6, h: 1.0}, {z: -10, w: 2.2, h: 2.2, n: 3}, {z: 8, w: 2.2, h: 2.2, n: 3}, {z: 12.5, w: .4, h: .8}], 14), s * 5.4, .1); k.l(bar([s * 5.0, 2.2, -14], [s * 5.4, 2.2, 6], .2, .34)); k.l(bar([s * 5.4, 2.2, 6], [s * 3.6, 2.5, 13.8], .2, .34)); k.g(bx(.08, .16, 4, .01), s * 6.5, .7, -2); });
-  k.co(plan([[-3.6, -18.6], [3.6, -18.6], [5.0, -13], [5.3, 6], [3.4, 13.6], [1.4, 16.6], [-1.4, 16.6], [-3.4, 13.6], [-5.3, 6], [-5.0, -13]], .3, .06), 0, 2.05); k.hz(ring(4.7, .12, 32), 0, 2.4, 2.5);
-  k.l(slab(6.4, 6.6, 2.2, 1.0, .14), 0, 2.3, -12.2); k.m(slab(4.4, 4.6, 2.6, .8, .12), 0, 4.5, -12.4); k.l(slab(3.2, 3.2, 2.8, .7, .12), 0, 7.1, -12.6); k.gs(bx(3.0, .6, .12, .03), 0, 6.3, -10.06); k.gs(bx(2.3, .5, .12, .03), 0, 9.1, -11.0); k.m(slab(3.8, 3.8, .3, .8, .06), 0, 9.9, -12.6); k.d(tubeX(.5, 5.4, 14), 0, 10.9, -12.6); mir(s => { k.l(tubeX(.62, .5, 14), s * 2.6, 10.9, -12.6); k.g(turnZ([[0, 0], [.36, 0], [0, .06]], 12), s * 2.6, 10.9, -12.0); }); k.d(rod([0, 10.2, -13.6], [0, 13.6, -13.6], .1)); k.rg(sph(.17, 8, 6), 0, 13.7, -13.6);
-  k.d(turn([[0, 0], [1.0, 0], [.8, 3.2], [0, 3.2]], 12), 0, 2.3, -16.6); for (const [x, z] of [[-3.4, -7.4], [3.4, -7.4]]) { k.d(slab(1.6, 2.2, 1.2, .2, .06), x, 2.35, z); k.hz(bx(1.64, .2, 2.24, .03), x, 3.3, z); } k.end();
-  const set = floats(b, 'a', [[-1, -8.5], [1, -8.5], [-1, 8.5], [1, 8.5]], (q, s) => { q.hz(bar([0, 0, 0], [s * 5.0, -.6, 0], .5, .6)); q.d(sph(.5, 10, 8)); q.l(loft([{z: -2.2, w: .3, h: .3}, {z: -1.4, w: 1.3, h: 1.2}, {z: 1.4, w: 1.3, h: 1.2}, {z: 2.2, w: .3, h: .3}], 12), s * 5.2, -1.3); });
-  const t = sub(b, 'a', 0, 2.4, 2.5, q => { q.d(turn([[0, 0], [4.4, 0], [4.4, .5], [3.9, .8], [0, .8]], 28)); mir(s => { q.m(side([[-4.6, .7], [3.4, .7], [2.6, 3.6], [.6, 4.6], [-3.4, 4.4], [-4.8, 2.6]], 1.5, .16), s * 2.4); q.l(side([[-3.6, 1.2], [1.8, 1.2], [1.2, 3.2], [-3.2, 3.4]], .2, .06), s * 3.2); q.d(tubeX(.8, .5, 14), s * 3.3, 3.0, 0); }); q.m2(slab(3.4, 3.2, 2.4, .5, .1), 0, .7, -3.6); });
-  const bG = sub(t, 'a', 0, 3.0, 0, q => { q.d(tubeX(1.0, 3.2, 16)); q.m(bx(2.7, 2.5, 5.0, .4), 0, 0, -1.4); q.me(gun(23, .78, {seg: 16})); q.l(turnZ([[0, 0], [1.35, 0], [1.35, 3.8], [1.15, 4.2], [0, 4.2]], 16), 0, 0, 1.0); q.l(turnZ([[.8, 0], [1.1, .1], [1.1, 1.0], [.8, 1.1]], 16), 0, 0, 11); mir(s => q.d(tubeZ(.26, 8), s * .95, 1.05, -1)); });
-  g.userData = {refLen: 40, muzzle: mzl(bG, 0, 0, 23.2, 'shell'), turret: t, barrel: bG, recoil: 2.2, unfold: set, anim: T => { bob(b, T, .7); const q = Math.min(1, Math.max(0, 1.2 * Math.sin(T * .5) + .5)); set(q); t.rotation.y = Math.sin(T * .3) * .3; bG.rotation.x = -.5 * q; }}; return g;
-};
-// Longsting: arrow hull between two outer blades, an open twin-rail lance held in a horned cradle. 40 m
-V.artillery_ship = () => {
-  const g = G(), b = G(); g.add(b); const k = new Kit(b, 'v');
-  k.d(loft([{z: -19.4, w: 4.4, h: 3.0, y: .4, n: 3, tb: .4}, {z: -10, w: 6.6, h: 3.9, y: .3, n: 3, tb: .5}, {z: 5, w: 6.2, h: 4.0, y: .4, n: 3, tb: .6}, {z: 20, w: .16, h: 2.6, y: 1.4, n: 3, tb: .8}], 22)); k.m(loft([{z: -19, w: 4.0, h: .9, y: 2.0, n: 4}, {z: -10, w: 6.8, h: 1.0, y: 2.3, n: 4}, {z: 6, w: 6.4, h: 1.0, y: 2.4, n: 4}, {z: 18.6, w: .6, h: .6, y: 2.6, n: 3}], 18));
-  mir(s => { k.m2(loft([{z: -18, w: .8, h: 1.6, y: .4, n: 3}, {z: -12, w: 1.8, h: 2.6, y: .3, n: 3, tb: .5}, {z: 0, w: 1.7, h: 2.6, y: .4, n: 3, tb: .5}, {z: 11, w: .14, h: 1.6, y: .9, n: 3}], 16), s * 6.2); for (const z of [-11.5, -1.5]) k.m(plan([[s * 2.4, z + 1.8], [s * 6.0, z + .5], [s * 6.0, z - 1.4], [s * 2.4, z - 2.0]], .6, .12), 0, 1.4); k.l(bar([s * 7.08, 1.0, -14], [s * 7.05, 1.2, 2], .12, .26)); k.g(bx(.08, .18, 4.4, .01), s * 7.1, .5, -6); k.l(side([[-17.8, 1.4], [-14.8, 1.4], [-17.4, 6.4], [-18.8, 6.4]], .3, .06), s * 6.2); });
-  k.m(loft([{z: -18.4, w: 1.6, h: 1.4, y: 3.2, n: 3}, {z: -14.6, w: 3.8, h: 3.4, y: 4.0, n: 3, tt: .4}, {z: -11, w: 3.4, h: 3.0, y: 3.9, n: 3, tt: .4}, {z: -9, w: 1.2, h: 1.0, y: 3.2, n: 3}], 16)); k.gs(loft([{z: -12.8, w: 3.74, h: 3.34, y: 3.95, n: 3, tt: .395}, {z: -11, w: 3.54, h: 3.14, y: 3.9, n: 3, tt: .395}, {z: -9.6, w: 2.04, h: 1.76, y: 3.42, n: 3, tt: .12}], 12)); k.l(side([[-17, 4.2], [-13.4, 5.2], [-16.6, 9.0], [-17.8, 9.0]], .3, .06)); k.rg(sph(.17, 8, 6), 0, 9.2, -17.2); k.g(ring(3.7, .1, 6), 0, 2.98, 1.0); k.end();
-  const set = floats(b, 'v', [[-1, -6.4], [1, -6.4], [-1, 6.0], [1, 6.0]], (q, s) => { q.m(horn([[0, 0, 0, .5], [s * 3.4, .9, 0, .42], [s * 6.4, -.4, 0, .24]], 8, 10)); q.l(plan([[s * 5.4, -1.5], [s * 7.0, -.3], [s * 7.0, .5], [s * 5.4, 2.4]], .5, .1), 0, -1.0); q.g(sph(.26, 8, 6), s * 6.3, -.2, 0); });
-  const t = sub(b, 'v', 0, 2.8, 1.0, q => { q.d(turn([[0, 0], [3.5, 0], [2.8, .8], [0, .8]], 6)); mir(s => { q.m(horn([[s * 2.2, .5, -1.8, .8], [s * 2.9, 2.6, -1.2, .7], [s * 2.2, 5.0, .4, .5], [s * 1.7, 6.4, 2.6, .12]], 8, 14)); q.l(side([[-4.6, .7], [-1.4, .7], [-1.0, 3.0], [-3.6, 4.2]], .4, .08), s * 1.5); }); q.g(turn([[0, 0], [1.0, 0], [.4, .8], [0, .8]], 6), 0, .8, -2.6); });
-  const bG = sub(t, 'v', 0, 3.2, 0, q => { q.me(tubeX(.7, 4.6, 6)); q.d(turnZ([[0, 0], [1.2, .8], [1.7, 3.4], [1.1, 7], [0, 7]], 6), 0, 0, -4.4); mir(s => { q.d(side([[1, -.8], [20, -.3], [23, .05], [20, .45], [1, .9]], .4, .08), s * .62); q.l(side([[1.6, .7], [13, .42], [14, .62], [1.6, 1.2]], .3, .05), s * .64); }); q.g(tubeZ(.2, 20), 0, 0, 1.6); for (let i = 0; i < 5; i++) q[i % 2 ? 'l' : 'm'](turnZ([[.9, 0], [1.5 - i * .07, .1], [1.5 - i * .07, .7], [.9, .8]], 6), 0, 0, 3.4 + i * 3.7); });
-  g.userData = {refLen: 40, muzzle: mzl(bG, 0, 0, 23, 'shell'), turret: t, barrel: bG, recoil: 1.8, unfold: set, anim: T => { bob(b, T, .7); const q = Math.min(1, Math.max(0, 1.2 * Math.sin(T * .5) + .5)); set(q); t.rotation.y = Math.sin(T * .3) * .3; bG.rotation.x = -.5 * q; }}; return g;
 };
 // ---------- tier 4: strategic missile submarines. Two launch wells whose lids open before a launch (openDoors, as in the silo) ----------
 const well = (k, x, y, z, r) => { k.d(turn([[0, 0], [r, 0], [r, .5], [r * .86, .5], [r * .82, .1], [0, .1]], 20), x, y, z); k.rg(ring(r * .93, .07, 20), x, y + .5, z); };

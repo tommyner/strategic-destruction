@@ -1,5 +1,24 @@
 # What changed
 
+## v0.13.0 (2026-12-29)
+
+**New units: heavier anti-air on the ground**
+- Bot lab: Missile robot (tier 2, long reach) and Anti-air walker (tier 3, heavy flak and missiles).
+- Tank factory: Flak tank (tier 2, wide bursts) and Heavy anti-air tank (tier 3, flak, missiles and radar).
+- All four have their own model for Argan and Cavex. They only shoot at aircraft. Computer players build them too.
+
+**New building: Steam generator**
+- Stands on a steam vent (the smoking holes with an orange ring) and can be built from the start. 110 energy per second, day and night.
+- Can be upgraded in place to the tier 2 Geothermal plant (300 energy per second). Computer players use the vents as well.
+
+**New models**
+- March gun and bombardment ship of both sides are rebuilt from scratch: real tracks and wheels, cabs, folding legs and floats, detailed guns.
+
+**Changes**
+- Shield generators can only be built at tier 3, by both sides and by every builder. Argan had them at tier 2; its "Strong Dome" advantage is now a cheaper, stronger and faster recharging shield.
+- The minimap shows the reach of what you have selected: weapons red, anti-air yellow, radar green, sonar blue. It also shows the reach of a building while you place it.
+- The loading screen has a new sharp picture (2560 x 1440) of every map.
+
 ## v0.12.1 (2026-12-29)
 
 **New installer picture**

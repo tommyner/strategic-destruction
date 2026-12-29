@@ -186,4 +186,4 @@ V.sniper_bot = () => {
   const rif = sub(tor, 'v', 0, 1.75, -.3, k => { k.d(bx(.5, .5, 1.9, .1), 0, 0, -.2); k.m(side([[-1.75, -.22], [-1.0, -.32], [-.4, -.32], [-.4, .32], [-1.6, .3]], .58, .06)); mir(s => k.d(side([[.6, -.2], [6.2, -.13], [6.6, 0], [6.2, .13], [.6, .2]], .11, .02), s * .18)); k.g(tubeZ(.06, 5.4, 6), 0, 0, .7); for (let i = 0; i < 4; i++) k.l(ringZ(.26, .06, 6), 0, 0, 1.5 + i * 1.25); k.d(tubeZ(.11, .9, 8), 0, .34, -.1); k.g(turnZ([[0, 0], [.09, 0], [0, .05]], 8), 0, .34, .8); });
   g.userData = {muzzle: mzl(rif, 0, 0, 6.8), turret: tor, barrel: rif, anim: (t, w = 1) => { tor.rotation.y = Math.sin(t * .5) * .12; gait(body, legs, t, 2.5, .3, w, false, tor, .6); }}; return g;
 };
-export {A, V};
+export {A, V, legA, pelvis, girdleV, chestV, hoodV};

@@ -169,7 +169,7 @@ export class Sim {
     }
     if (pl === 'vent') {
       let best = null, bd = 24 * 24; for (const n of W.vents || []) { const q = sq(n.x - x) + sq(n.z - z); if (q < bd) { bd = q; best = n; } }
-      if (!best) return {ok: false, x, z, reason: 'Needs a geothermal vent'}; x = best.x; z = best.z;
+      if (!best) return {ok: false, x, z, reason: 'Needs a steam vent (orange ring)'}; x = best.x; z = best.z;
     }
     // shipyards turn themselves so that the slipway points at open water
     const ships = def.factory && def.produces.some(p => getDef(p, def.f)?.sea);
@@ -182,10 +182,10 @@ export class Sim {
     const no = (reason, o = {}) => ({ok: false, x, z, yaw, reason, ...o});
     if (!this.inBounds(x, z, Math.max(w, d) / 2 + 4)) return no('Too close to the edge of the map');
     const blds = scan ? this.scan.seen.get(this.scanKey(x, z)) || [] : this.list;
-    // upgrading an own extractor by building the better one on top of it
-    if (def.extractor) for (const o of blds) if (o.alive && o !== ignore && o.def.extractor && Math.abs(o.x - x) < 5 && Math.abs(o.z - z) < 5 && (scan || (this.knows(team, o) && !this.goingAway(o, team)))) {
+    // upgrading an own extractor or steam generator by building the better one on top of it
+    if (def.extractor || pl === 'vent') for (const o of blds) if (o.alive && o !== ignore && (def.extractor ? o.def.extractor : o.def.placement === 'vent') && Math.abs(o.x - x) < 5 && Math.abs(o.z - z) < 5 && (scan || (this.knows(team, o) && !this.goingAway(o, team)))) {
       if (o.team === team && o.built >= 1 && !o.upgrade && o.def.upgradeTo === id) return {ok: true, x: o.x, z: o.z, yaw: 0, yieldF: o.yieldF, over: o.id, y: o.y};
-      return no(o.team === team ? (o.upgrade ? 'Already upgrading' : 'Already has an extractor') : this.ally(o.team, team) ? 'An ally has an extractor here' : 'Enemy extractor here');
+      return no(o.team === team ? (o.upgrade ? 'Already upgrading' : def.extractor ? 'Already has an extractor' : 'This steam vent is already in use') : this.ally(o.team, team) ? 'An ally is already here' : 'The enemy is already here');
     }
     // no spot may lie under more than two domes of one side: three circles share a spot when a middle or a crossing point of two lies in all three
     if (def.shield && (!ignore || ignore.def?.shield === undefined)) {
@@ -258,7 +258,7 @@ export class Sim {
     if (spots) {
       const rr = Math.max(R, 70), l = (spots || []).filter(n => D(n) < rr && !plan.some(p => Math.abs(p.x - n.x) < 5 && Math.abs(p.z - n.z) < 5)).sort((a, b) => D(a, prev?.x === a.x && prev?.z === a.z ? 6 : 0) - D(b, prev?.x === b.x && prev?.z === b.z ? 6 : 0));
       let why = null; for (const n of l) { const r = at(n.x, n.z); if (r.ok) return done(r); why ||= r; }
-      return {ok: false, x: cx, z: cz, yaw, reason: why ? why.reason : def.placement === 'vent' ? 'No free vent near here' : 'No free metal deposit near here'};
+      return {ok: false, x: cx, z: cz, yaw, reason: why ? why.reason : def.placement === 'vent' ? 'No free steam vent near here' : 'No free metal deposit near here'};
     }
     let [w, d] = this.fp({yaw}, def); const near = plan.map(p => ({...p}));
     for (const o of this.list) if (o.alive && o.def.kind === 'building' && !o.def.mine && Math.abs(o.x - cx) < 90 && Math.abs(o.z - cz) < 90 && this.knows(team, o) && !this.goingAway(o, team)) { const [ow, od] = this.fp(o); near.push({x: o.x, z: o.z, w: ow, d: od, ex: o.def.extractor, wall: o.def.wall, own: o.team === team, up: o.def.extractor && o.def.upgradeTo === id, def: o.def, yaw: o.yaw || 0}); }

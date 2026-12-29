@@ -8,7 +8,7 @@ import {MAT, Kit, bx, turn, tubeZ, mzl} from './art_kit.js';
 
 const BUILDER = /builder/, V3 = THREE.Vector3;
 // per model: no = left alone, hull = part of the model length from which a body gets plates, only = parts of the scheme, top = most plates sit on these many bodies
-const OPT = {v: {sky_fortress: {hull: .3}, laser_buggy: {hull: .7}, flagship: {no: 1}, carrier: {no: 1}, apex_walker: {no: 1}, laser_gunship: {no: 1}}, a: {}};
+const OPT = {v: {missile_bot: {no: 1}, flak_tank: {no: 1}, aa_walker: {no: 1}, aa_tank: {no: 1}, march_artillery: {no: 1}, artillery_ship: {no: 1}, sky_fortress: {hull: .3}, laser_buggy: {hull: .7}, flagship: {no: 1}, carrier: {no: 1}, apex_walker: {no: 1}, laser_gunship: {no: 1}}, a: {}};
 const PLAIN = /^(laser_|beam_tank|sonar_|patrol_seaplane|hunter_sub|attack_sub|nuclear_sub|apex_sub|heavy_sub)/; // Argan models that were bare
 const BOT = /_bot$|^commander|^titan$/;
 

@@ -207,6 +207,7 @@ export class AI {
     if (tier >= 4 && T.mIn > 260 && this.tryBuild(b, 'apex_reactor', site, R)) return true;
     if (tier >= 3 && T.mIn > 85 && this.tryBuild(b, 'adv_fusion', site, R)) return true;
     if (tier >= 2 && rnd() < .6 && this.tryBuild(b, 'geothermal_plant', this.home, 260)) return true;
+    if (tier < 2 && s.hasVents && s.t > 60 && rnd() < .5 && this.tryBuild(b, 'steam_generator', this.home, 220)) return true;
     if (tier >= 2 && T.mIn > (this.windMean > .5 ? 60 : 42) && !(c.dark && small < 58 && this.windMean > .25) && this.tryBuild(b, 'fusion_reactor', site, R)) return true;
     if (tier >= 3 && small < 60 && T.mIn > 45 && !b.def.sea && (this.windMean > .24 && this.tryBuild(b, 'giant_wind_turbine', site, R) || this.tryBuild(b, 'solar_tower', site, R))) return true;
     //  once engineers build reactors: spend the time elsewhere
@@ -487,7 +488,7 @@ export class AI {
   // shield domes: over what is worth most and not covered yet (core, factories, power, further bases, the guns in front). The rules allow two domes over
   // the same ground, so a place that a dome covers already counts for nothing, and a refused place is left alone for some minutes
   dome(b, c) {
-    const {s, T, count} = c, id = 'shield_generator'; if (T.tech < 2 || !this.legal.has(id) || b.def.sea || s.t - (this.domeT || 0) < 20) return false; this.domeT = s.t; const d = getDef(id, this.f), n = count(id), R = d.shield.radius;
+    const {s, T, count} = c, id = 'shield_generator'; if (T.tech < 3 || !this.legal.has(id) || b.def.sea || s.t - (this.domeT || 0) < 20) return false; this.domeT = s.t; const d = getDef(id, this.f), n = count(id), R = d.shield.radius;
     if (n >= Math.min(6, (T.mIn > 40 ? 1 : 0) + Math.floor(T.mIn / 110)) || d.cost.m > T.mIn * 80 + T.m * .5 || T.eIn < T.eOut + d.upkeep.e * 1.1 && T.e < T.eMax * .7 || c.blds.some(e => e.def.shield && e.built < 1)) return false;
     const have = [...c.blds, ...c.plans].filter(e => e.def.shield), big = c.done.filter(e => !e.def.wall && !e.def.mine && !e.def.shield && e.def.cost.m >= 60), L = [this.home, ...this.sites.slice(1), ...c.facs, ...big.filter(e => e.def.income?.e >= 900 || e.def.armed && e.def.cost.m > 2500 || e.def.silo)], bad = this.domeBad ??= []; let best = null, bv = d.cost.m * .5;
     for (const p of L) { if (s.ground(p.x, p.z) < .5 || bad.some(q => dist(q, p) < 25 && s.t - q.t < 240) || have.filter(q => dist(q, p) < R * 1.2).length > 1) continue; let v = 0; for (const e of big) if (dist(e, p) < R * .8 && !have.some(q => dist(q, e) < R * .9)) v += e.def.cost.m * (e.def.factory || e.def.income?.e >= 900 ? 1.3 : 1); if (v > bv) { bv = v; best = p; } }
