@@ -1,5 +1,11 @@
 # What changed
 
+## v0.12.1 (2026-12-29)
+
+**New installer picture**
+- The two flying rockets and their smoke are gone from the installer background. Only the two jets are left; the moon, planets and sun are the same.
+- The game itself is the same as v0.12.0, so players with v0.12.0 and v0.12.1 can play together.
+
 ## v0.12.0 (2026-12-28)
 
 **The whole "Maps and units" page is new and much easier to browse**

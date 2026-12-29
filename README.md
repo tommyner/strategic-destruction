@@ -32,6 +32,7 @@ What changed in each version, in full: [CHANGELOG.md](CHANGELOG.md)
 | v0.8.4 | Seaplane base, submarine yards under water, more sonar, the Cataclysm cannon, satellite scan and a unit limit you choose |
 | v0.8.5 | The satellite scan works without extra energy storage, the computer uses it too |
 | v0.9.0 | New name Strategic Destruction, sandbox mode, maps with their own character, new Cavex commander, satellite passes, sorted build bar |
+| v0.12.1 | Installer picture with only the two jets, no rockets. Same game as v0.12.0 |
 | v0.12.0 | New Maps and units page: picture cards, groups, search, previous / next, simple sections and plain words |
 | v0.11.2 | Grey steel menus matched to the moon picture, three planets, installer with two jets and missiles |
 | v0.11.1 | Moon battlefield behind all menus and in the installer, menu buttons in one column, smaller title |
