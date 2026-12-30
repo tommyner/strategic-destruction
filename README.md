@@ -32,7 +32,7 @@ What changed in each version, in full: [CHANGELOG.md](CHANGELOG.md)
 | v0.8.4 | Seaplane base, submarine yards under water, more sonar, the Cataclysm cannon, satellite scan and a unit limit you choose |
 | v0.8.5 | The satellite scan works without extra energy storage, the computer uses it too |
 | v0.9.0 | New name Strategic Destruction, sandbox mode, maps with their own character, new Cavex commander, satellite passes, sorted build bar |
-| v0.14.0 | Worn steel match screen, missile display with the real missiles, stronger computer players with fleets, buildings right beside factories, radar and sonar show everything |
+| v0.14.0 | Worn steel match screen, missile display with the real missiles, stronger computer players with fleets, buildings right beside factories, radar and sonar show everything, full screen |
 | v0.13.0 | Four new anti-air units, steam generator for the vents, rebuilt march guns and bombardment ships, ranges on the minimap, sharp loading pictures, shields at tier 3 |
 | v0.12.1 | Installer picture with only the two jets, no rockets. Same game as v0.12.0 |
 | v0.12.0 | New Maps and units page: picture cards, groups, search, previous / next, simple sections and plain words |

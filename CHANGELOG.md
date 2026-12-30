@@ -9,6 +9,9 @@
 - Text in the menus, the lobby and the match keeps clear of the frames and is at least 12 pixels high. Names in the build list are no longer cut off.
 - F10 opens the menu, Escape closes it. A click on a locked building says why it is locked.
 
+**Full screen (Windows)**
+- The game starts in full screen. Settings > Screen, F11 or Alt+Enter switch between full screen and a window at any time, and the game remembers it.
+
 **Computer players**
 - Take metal deposits steadily and retake lost ones, start with power, build more factories and bigger armies.
 - On water maps they build shipyards earlier and send fleets in waves, without waiting for an army on land.
