@@ -26,7 +26,7 @@ export const CSS = `
 .gk-nav .now div{padding:7px 18px;min-width:210px;text-align:center}.gk-nav .now b{display:block;font:700 18px/1.2 Orbitron,system-ui,sans-serif;color:var(--ink)}.gk-nav .now span{font-size:13px;color:var(--dim)}
 .gk-nav .gk-seg{background:#14161ce6;border-radius:6px;align-self:flex-start}.gk-nav .gk-seg button{min-height:44px;padding:8px 16px;flex:auto;white-space:nowrap}
 .gk-info{background:#14161cee;border:1px solid var(--line);border-top:4px solid var(--c,var(--acc));border-radius:8px;padding:13px 17px 15px;font-size:14px;color:#d5d9e0;box-shadow:0 8px 22px #0009}
-.gk-info h3{margin:0;font:700 19px/1.2 Saira,system-ui,sans-serif;color:var(--ink)}.gk-info .f{font-weight:700;color:var(--c,var(--acc));font-size:13px}.gk-info p{margin:5px 0 9px;line-height:1.42}
+.gk-info h3{margin:0;font:700 19px/1.2 Saira,system-ui,sans-serif;color:var(--ink)}.gk-info .f{font-weight:700;color:var(--c,var(--acc));font-size:13px}.gk-info p{margin:5px 0 9px;line-height:1.42}.gk-info :is(p,.good,.bad),.gk-card span.t,.wl span{text-wrap:pretty}
 .gk-info .good,.gk-info .bad{display:flex;gap:8px;margin:3px 0;line-height:1.35}.gk-info .good b{color:#8fdc92}.gk-info .bad b{color:#ff9c8f}.gk-info .good b,.gk-info .bad b{flex:none;width:104px}
 .gk-facts{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 10px}.gk-facts div{line-height:1.2}.gk-facts b{display:block;font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums}.gk-facts span{font-size:12px;color:var(--dim)}
 `;

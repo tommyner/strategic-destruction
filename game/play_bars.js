@@ -11,16 +11,16 @@ const BAND = [['#d9fff0', '#5fe0b0', '#1f8f74'], ['#fff2c4', '#ffbf3d', '#b56a10
 export const bandOf = f => f > .6 ? 0 : f > .3 ? 1 : 2;
 const poly = (c, p) => { c.beginPath(); p.forEach((q, i) => c[i ? 'lineTo' : 'moveTo'](q[0], q[1])); c.closePath(); };
 // outline of the bar inside w x h
-const body = (v, w, h) => v ? [[0, 0], [w, 0], [w - h * .5, h], [0, h]] : [[h * .5, 0], [w, 0], [w - h * .5, h], [0, h]];
+const body = (v, w, h) => [[0, 0], [w, 0], [w, h], [0, h]];
 // frame with the empty bar
 function frame(v, team, w, h, u, hot) {
   const m = Math.max(1, Math.round(1.1 * u)), cap = Math.round(h + 3 * u), H = h + m * 2;
   const q = piece(`f${v}${team}${w}|${h}|${u}|${hot}`, cap + w + m * 3, H + 1, c => {
     const X = cap + m, R = X + w + m * 1.5;
-    poly(c, v ? [[X - m, 0], [R, 0], [R - m, h * .55 + m], [R - m * 2.5, H], [X - m, H]] : [[X - m, 0], [R, 0], [R - H * .5, H], [X - m, H]]); c.fillStyle = 'rgba(9,12,17,.86)'; c.fill();
+    poly(c, [[X - m, 0], [X + w + m, 0], [X + w + m, H], [X - m, H]]); c.fillStyle = 'rgba(9,12,17,.86)'; c.fill();
     c.strokeStyle = hot ? 'rgba(255,255,255,.85)' : 'rgba(150,170,190,.34)'; c.lineWidth = Math.max(1, .8 * u); c.stroke();
     // emblem plate: whose it is
-    poly(c, v ? [[cap, 0], [cap * .45, 0], [0, H * .62], [cap * .3, H * .5], [cap * .52, H], [cap, H]] : [[0, 0], [cap, 0], [cap, H], [cap * .5, H], [0, H * .55]]); c.fillStyle = '#080b10'; c.fill(); c.save(); c.clip();
+    poly(c, [[0, 0], [cap, 0], [cap, H], [0, H]]); c.fillStyle = '#080b10'; c.fill(); c.save(); c.clip();
     const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, team); g.addColorStop(1, team + '99'); c.fillStyle = g; c.fillRect(0, 0, cap, H); c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(0, 0, cap, Math.max(1, .9 * u)); c.restore();
     c.strokeStyle = 'rgba(8,11,16,.9)'; c.lineWidth = Math.max(1, 1.3 * u); c.beginPath(); if (v) { c.moveTo(cap * .8, H * .22); c.lineTo(cap * .56, H * .5); c.lineTo(cap * .74, H * .82); } else { c.moveTo(cap * .22, H * .3); c.lineTo(cap * .52, H * .62); c.lineTo(cap * .82, H * .3); } c.stroke();
     c.translate(X, m); poly(c, body(v, w, h)); c.fillStyle = 'rgba(120,138,155,.2)'; c.fill();
@@ -32,15 +32,12 @@ function fill(v, b, w, h) {
     c.fillStyle = g; poly(c, body(v, w, h)); c.fill();
   });
 }
-// part of the bar from share a to b, cut along its slant
-function upTo(c, im, x, y, w, h, v, a, b) {
-  if (b <= a) return; const s = h * .5, W = w - s, l = a * W, r = b * W; c.save(); c.beginPath(); c.moveTo(x + (a > 0 || !v ? l + s : 0), y); c.lineTo(x + r + s, y); c.lineTo(x + r, y + h); c.lineTo(x + l, y + h); c.closePath(); c.clip(); c.drawImage(im, x, y); c.restore();
-}
+// part of the bar from share a to b, cut straight
+function upTo(c, im, x, y, w, h, v, a, b) { if (b <= a) return; const l = Math.round(a * w), r = Math.max(l + 1, Math.round(b * w)); c.drawImage(im, l, 0, r - l, h, x + l, y, r - l, h); }
 // x, y: top left of the bar. Returns nothing; size of the whole thing see hullBox
 export function hullBox(w, h, u) { const m = Math.max(1, Math.round(1.1 * u)), cap = Math.round(h + 3 * u); return {l: cap + m, t: m, w: cap + w + m * 3, h: h + m * 2}; }
 export function hullBar(c, o) {
-  const {x, y, w, h, v, team, f, lag, heat, u, hot, time} = o, fr = frame(v, team, w, h, u, hot); c.drawImage(fr, x - fr.ox, y - fr.oy);
-  if (lag > f + .004) { c.globalAlpha = Math.max(.25, Math.min(1, heat)); upTo(c, fill(v, 9, w, h), x, y, w, h, v, f, Math.min(1, lag)); c.globalAlpha = 1; } // just lost: still glowing
+  const {x, y, w, h, v, team, f, u, hot, time} = o, fr = frame(v, team, w, h, u, hot); c.drawImage(fr, x - fr.ox, y - fr.oy);
   const b = bandOf(f), im = fill(v, b, w, h); if (b === 2) c.globalAlpha = .72 + .28 * Math.sin(time * 7); if (f > .995) c.drawImage(im, x, y); else if (f > 0) upTo(c, im, x, y, w, h, v, 0, Math.max(f, 1.5 / w)); c.globalAlpha = 1;
 }
 const TAPE = {build: ['#ffc93f', '#2a2110', '#fff3c8'], up: ['#c884ff', '#25143a', '#f3dcff'], make: ['#62d3ff', '#0f2a38', '#e2f8ff']};
@@ -48,7 +45,7 @@ const TAPE = {build: ['#ffc93f', '#2a2110', '#fff3c8'], up: ['#c884ff', '#25143a
 export function workBar(c, o) {
   const {x, y, w, h, v, team, p, kind = 'build', u, time, text = '', slim = false, busy = true} = o, [A, B, C] = TAPE[kind], m = Math.max(1, Math.round((slim ? .7 : 1.2) * u));
   const bk = piece(`b${kind}${w}|${h}|${u}|${slim}${v}${slim ? '' : team}`, w + m * 2 + 1, h + m * 2 + 1, c => {
-    const W = w + m * 2, H = h + m * 2, k = slim ? 0 : H * .32; poly(c, v ? [[0, 0], [W, 0], [W, H - k], [W - k, H], [k, H], [0, H - k]] : [[k, 0], [W, 0], [W, H - k], [W - k, H], [0, H], [0, k]]); c.fillStyle = 'rgba(9,12,17,.88)'; c.fill(); if (!slim) { c.strokeStyle = 'rgba(150,170,190,.3)'; c.lineWidth = Math.max(1, .8 * u); c.stroke(); }
+    const W = w + m * 2, H = h + m * 2, k = 0; poly(c, [[0, 0], [W, 0], [W, H], [0, H]]); c.fillStyle = 'rgba(9,12,17,.88)'; c.fill(); if (!slim) { c.strokeStyle = 'rgba(150,170,190,.3)'; c.lineWidth = Math.max(1, .8 * u); c.stroke(); }
     c.save(); c.beginPath(); c.rect(m, m, w, h); c.clip(); c.fillStyle = B; c.fillRect(m, m, w, h); c.restore();
     if (!slim) { const t = Math.max(2, 1.6 * u), L = h * .55; c.fillStyle = team; c.fillRect(0, 0, L, t); c.fillRect(0, 0, t, L); c.fillRect(W - L, H - t, L, t); c.fillRect(W - t, H - L, t, L); } // corner brackets in team colour
   }); c.drawImage(bk, x - m, y - m);

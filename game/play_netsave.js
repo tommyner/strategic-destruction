@@ -39,7 +39,7 @@ export class SaveShare {
   }
   // the newest picture of this very match, to come back without playing everything again. A computer that was out of step does not trust its own
   async latest(m) {
-    if (this.net.drift) return null; const P = this.pic; if (P?.done) { await P.done; this.pic = null; if (P.info.seed === m.settings.seed && P.info.tick / 2 <= m.turn && Array.isArray(P.info.net?.ais)) try { return {save: {tick: P.info.tick, hash: P.info.hash, ais: P.info.net.ais}, info: P.info, raw: await open(P.bytes), skip: true}; } catch { /* then the long way */ } }
+    const P = this.pic; if (P?.done) { await P.done; this.pic = null; if (P.info.seed === m.settings.seed && P.info.tick / 2 <= m.turn && Array.isArray(P.info.net?.ais)) try { return {save: {tick: P.info.tick, hash: P.info.hash, ais: P.info.net.ais}, info: P.info, raw: await open(P.bytes), skip: true}; } catch { /* then the long way */ } } if (this.net.drift) return null; // the own ones may be from after the mistake; the one of another computer is good
     const l = (await this.store.list().catch(() => [])).filter(q => q.kind === 'net' && q.seed === m.settings.seed && q.tick / 2 <= m.turn).sort((a, b) => b.tick - a.tick); if (!l.length || (m.settings.save && l[0].tick <= m.settings.save.tick)) return null;
     try { return {save: {tick: l[0].tick, hash: l[0].hash, ais: l[0].net.ais}, info: l[0], raw: await open(await this.store.get(l[0].id)), skip: true}; } catch { return null; }
   }

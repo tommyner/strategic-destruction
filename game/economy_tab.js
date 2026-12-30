@@ -21,12 +21,12 @@ const TGTN = {ground: 'ground', sea: 'sea', air: 'air', sub: 'submarine'};
 const CSS = `
 .eco{max-width:1320px;margin:0 auto;padding:22px 26px 60px;color:var(--ink)}
 .eco h1{font-size:24px;margin:0 0 4px;letter-spacing:.2px}.eco .sub{color:var(--dim);margin:0 0 18px;max-width:820px}
-.eco section{margin:0}.eco section[hidden]{display:none}
+.eco section{margin:0}.eco p{text-wrap:pretty}.eco section[hidden]{display:none}
 .eco h2{font:700 25px/1.2 Orbitron,system-ui,sans-serif;margin:0 0 6px;color:var(--acc)}.eco h2+p{color:#c9ceda;margin:0 0 18px;max-width:860px;font-size:16px}
 .eco h3{font-size:14px;margin:0 0 8px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:8px}
 .kpi{background:#151618e6;border:1px solid var(--line);border-radius:8px;padding:10px 12px}.kpi b{display:block;font-size:20px}.kpi span{color:var(--dim);font-size:13.5px}
-.tree{display:grid;grid-template-columns:104px repeat(4,minmax(176px,1fr));gap:8px 18px;align-items:stretch;min-width:860px}
+.tree{display:grid;grid-template-columns:96px repeat(4,minmax(158px,1fr));gap:8px 18px;align-items:stretch;min-width:800px}
 .tree .th{border-top:4px solid var(--tc);background:#151618e6;border-radius:6px;padding:7px 10px;font-size:14px;font-weight:700;color:var(--tc)}.tree .th small{display:block;font-weight:400;font-size:13px;color:var(--dim)}
 .tree .rl{font-weight:600;font-size:13.5px;padding-top:9px;color:#e6eeff}.tree .rl small{display:block;font-weight:400;font-size:13px;color:var(--dim);margin-top:2px}
 .tree .band{grid-column:1/-1;font-size:13.5px;letter-spacing:.6px;color:var(--dim);border-bottom:1px solid var(--line);padding:12px 2px 4px}

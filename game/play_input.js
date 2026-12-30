@@ -132,7 +132,8 @@ export class Input {
     if (e.button === 1) { e.preventDefault(); this.drag = e.altKey || e.ctrlKey ? {k: 'rot', x: p.x, y: p.y, yaw: this.aim.yaw, pitch: this.aim.pitch} : {k: 'pull', x: p.x, y: p.y, g: this.planeAt(p.x, p.y)}; this.aim.glide = null; if (this.drag.k === 'pull') this.dom.style.cursor = 'grabbing'; return; }
     if (e.button === 2) { this.drag = {k: 'r', x: p.x, y: p.y, g: this.pick(p.x, p.y), alt: e.altKey, pat: e.ctrlKey || e.metaKey, en: this.target(p.x, p.y, 'smart')?.id}; return; } // what was under the pointer when the button went down counts
     if (e.button !== 0) return;
-    // a click right on another own building or factory while a ghost hangs on the cursor means: go there. The builder keeps the work it has.
+    // a click right on the middle of another own building while a ghost hangs on the cursor means: go there. The builder keeps the work it has.
+    // Its rim, or the ground behind that its roof covers, still belongs to the ghost: that is where the next building goes in a packed base.
     if (this.place && !e.shiftKey && this.overOwn(p)) { this.cancel(); this.drag = {k: 'box', x: p.x, y: p.y, t: performance.now(), en: this.target(p.x, p.y, 'sel')?.id}; return; }
     if (this.place) { const g = this.pick(p.x, p.y); if (!g) return; this.updateGhost(); const pl = this.place, row = !pl.def?.wall; this.drag = {k: 'wall', row, x: p.x, y: p.y, gx: row && pl.ok ? pl.x : g.x, gz: row && pl.ok ? pl.z : g.z, yaw: pl.face, sx: g.x, sz: g.z, block: this.blocky(pl.def), t: e.timeStamp || performance.now(), seen: new Map()}; return; } // a click places one, a drag a row
     if (this.mode === 'ground') { this.drag = {k: 'fire', x: p.x, y: p.y, g: this.pick(p.x, p.y)}; return; }
@@ -184,7 +185,7 @@ export class Input {
     this.lastClick = {t: now, id: en.id, x: d.x, y: d.y};
   }
   // an own finished building under the pointer that the ghost would not replace or upgrade
-  overOwn(p) { const b = this.target(p.x, p.y, 'sel'), q = this.place; return !!b && b.team === this.team && b.def.kind === 'building' && !b.def.wall && !(q?.ok && Math.abs(q.x - b.x) < 3 && Math.abs(q.z - b.z) < 3); }
+  overOwn(p) { const b = this.target(p.x, p.y, 'sel'), q = this.place; if (!b || b.team !== this.team || b.def.kind !== 'building' || b.def.wall) return false; const g = this.pick(p.x, p.y), [w, d] = this.sim.fp(b); if (q?.ok && g && (Math.abs(g.x - b.x) > w * .3 || Math.abs(g.z - b.z) > d * .3)) return false; return !(q?.ok && Math.abs(q.x - b.x) < 3 && Math.abs(q.z - b.z) < 3); }
   // F2 / F3: step through the factories / builders, busy ones too. Only the selection changes; Shift steps back.
   cycle(kind, back) {
     const l = this.sim.list.filter(e => e.alive && e.team === this.team && e.built >= 1 && (kind === 'factory' ? e.def.factory : e.def.builder && e.def.kind === 'unit')).sort((a, b) => a.id - b.id); if (!l.length) { this.cb.onMsg?.(kind === 'factory' ? 'No factory yet' : 'No builder', 'info'); return; }
@@ -333,8 +334,10 @@ export class Input {
   }
   // ---------- building placement ----------
   // may it stand here? Land builders stay out of the water; the switch is only on during the question, so a match stays in step
-  can(...a) { const s = this.sim; s.dryOnly = !!this.place?.dry; try { return (this.pend?.view || s).canPlace(this.team, ...a); } finally { s.dryOnly = false; } }
-  can2(...a) { const s = this.sim; s.dryOnly = !!this.place?.dry; try { return (this.pend?.view || s).snapSpot(this.team, ...a); } finally { s.dryOnly = false; } }
+  // the plan where the own factories will grow (sim.roomPlan) is kept for half a second while the ghost glides along; the sim itself always works it out afresh
+  room(x, z) { const s = this.sim, now = performance.now(), P = this.roomP; if (!P || P.s !== s || now - P.t > 500 || Math.abs(P.x - x) > 60 || Math.abs(P.z - z) > 60) this.roomP = {s, t: now, x, z, plan: (this.pend?.view || s).roomPlan(this.team, x, z, 340, null, true)}; return this.roomP.plan; }
+  can(...a) { const s = this.sim; s.dryOnly = !!this.place?.dry; const v = this.pend?.view || s; try { v.roomP = this.room(a[1], a[2]); return v.canPlace(this.team, ...a); } finally { s.dryOnly = false; v.roomP = null; } }
+  can2(...a) { const s = this.sim; s.dryOnly = !!this.place?.dry; const v = this.pend?.view || s; try { v.roomP = this.room(a[1], a[2]); return v.snapSpot(this.team, ...a); } finally { s.dryOnly = false; v.roomP = null; } }
   // wall segments every 4 m in straight runs, so neighbours always touch
   wallLine(d, g) {
     const sn = v => Math.round(v / 4) * 4, x0 = sn(d.gx), z0 = sn(d.gz), out = []; let x1 = sn(g.x), z1 = sn(g.z); const ax = Math.abs(x1 - x0) >= Math.abs(z1 - z0); if (ax ? Math.abs(z1 - z0) < Math.abs(x1 - x0) * .3 : Math.abs(x1 - x0) < Math.abs(z1 - z0) * .3) { if (ax) z1 = z0; else x1 = x0; } // nearly straight becomes straight
@@ -405,7 +408,7 @@ export class Input {
   }
   // "9 × Solar panel, 1.3k metal", or why the first cell is refused
   placeText() {
-    const pl = this.place, l = this.wall; if (!pl || !l || l.length < 2) return null; const n = l.filter(q => q.ok).length, m = n * pl.def.cost.m; return n ? `${n} × ${pl.def.label}, ${m < 1000 ? Math.round(m) : +(m / 1000).toFixed(1) + 'k'} metal` : l[0].reason || 'blocked';
+    const pl = this.place, l = this.wall; if (!pl) return null; if (!l || l.length < 2) return pl.why || null; const n = l.filter(q => q.ok).length, m = n * pl.def.cost.m; return n ? `${n} × ${pl.def.label}, ${m < 1000 ? Math.round(m) : +(m / 1000).toFixed(1) + 'k'} metal` : l[0].reason || 'blocked';
   }
   // take back a building that is ordered but not begun
   unplanAt(p) { const g = this.pick(p.x, p.y), q = g && this.sim.cmd(this.team, {k: 'unplan', x: g.x, z: g.z}); if (q) this.cb.onMsg?.(`${q.def.label} removed from the plan`, 'info'); return !!q; }
@@ -434,13 +437,16 @@ export class Input {
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3)); for (let i = 0; i < n; i++) { const a = i * 2, b = (i + 1) % n * 2; idx.push(a, b, a + 1, a + 1, b, b + 1); } geo.setIndex(idx);
     const band = new THREE.Mesh(geo, mat), lg = new THREE.BufferGeometry(), lm = new THREE.LineBasicMaterial({color: 0xffffff, transparent: true, opacity: .75, depthTest: false, toneMapped: false}); lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3)); const line = new THREE.Line(lg, lm), own = [geo, mat, lg, lm]; let arrow = null;
     if (def.factory) { const s = new THREE.BufferGeometry(); s.setAttribute('position', new THREE.Float32BufferAttribute([-2.6, 0, 0, 2.6, 0, 0, 0, 0, 3.6], 3)); arrow = new THREE.Mesh(s, mat); own.push(s); g.add(arrow); }
-    g.add(band, line); g.traverse(o => { o.renderOrder = 6; o.frustumCulled = false; }); return {g, n, geo, mat, lg, line, arrow, own};
+    const zg = new THREE.BufferGeometry(), zm = new THREE.LineBasicMaterial({color: 0xffb648, transparent: true, opacity: .55, depthTest: false, toneMapped: false}); zg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(8 * 32 * 2 * 3), 3)); zg.setDrawRange(0, 0); const zones = new THREE.LineSegments(zg, zm); own.push(zg, zm); g.add(zones);
+    g.add(band, line); g.traverse(o => { o.renderOrder = 6; o.frustumCulled = false; }); return {g, n, geo, mat, lg, line, arrow, own, zg};
   }
   drawFrame(px, pz, yaw, cx, cz) {
     const F = this.frame, s = this.sim, [w, d] = s.fp({yaw}, this.place.def), P = F.geo.attributes.position, wide = Math.max(.35, Math.min(1.1, this.cam.dist * .0028)), k = F.n / 4, y = (x, z) => s.surf(x, z) + .35;
     for (let i = 0; i < F.n; i++) { const e = Math.floor(i / k), t = (i % k) / k * 2 - 1, u = e === 0 ? t : e === 1 ? 1 : e === 2 ? -t : -1, v = e === 0 ? -1 : e === 1 ? t : e === 2 ? 1 : -t; for (const o of [0, 1]) { const x = px + u * (w / 2 + o * wide), z = pz + v * (d / 2 + o * wide); P.setXYZ(i * 2 + o, x, y(x, z), z); } }
     P.needsUpdate = true; F.mat.color.set(this.place.ok ? 0x7dff8a : 0xff5a48);
     if (F.arrow) { const q = this.place.def.footprint[1] / 2 + 2.2, x = px + Math.sin(yaw) * q, z = pz + Math.cos(yaw) * q; F.arrow.position.set(x, y(x, z), z); F.arrow.rotation.y = yaw; }
+    // thin amber outlines: the ground that own factories close by keep for their last tier
+    { const def = this.place.def, L = F.zg.attributes.position, R = Math.max(w, d) / 2 + 34; let n = 0, m = 0; if (!def.wall && !def.mine) for (const [o, q] of this.room(cx, cz).S) { if (!q || m > 7 || !o.def.upgradeTo || Math.min(Math.hypot(o.x - cx, o.z - cz), Math.hypot(o.x - px, o.z - pz)) > R) continue; m++; const at = k => { const e = k >> 3 & 3, t = (k & 7) / 4 - 1, u = e === 0 ? t : e === 1 ? 1 : e === 2 ? -t : -1, v = e === 0 ? -1 : e === 1 ? t : e === 2 ? 1 : -t, x = q.x + u * q.w / 2, z = q.z + v * q.d / 2; L.setXYZ(n++, x, y(x, z), z); }; for (let k = 0; k < 32; k++) { at(k); at(k + 1); } } F.zg.setDrawRange(0, n); L.needsUpdate = true; }
     const far = this.place.ok && Math.hypot(px - cx, pz - cz) > Math.max(6, Math.min(w, d) * .6); F.line.visible = far; if (far) { const L = F.lg.attributes.position; L.setXYZ(0, cx, y(cx, cz), cz); L.setXYZ(1, px, y(px, pz) + 1, pz); L.needsUpdate = true; }
   }
   // The game looks for the right spot itself: the ghost stands on the nearest legal place around the cursor.
@@ -450,7 +456,8 @@ export class Input {
     if (!dt || !pl.at || pl.atYaw !== pl.yaw || Math.abs(pl.at.x - g.x) + Math.abs(pl.at.z - g.z) > .6 || now - pl.atT > 250) {
       let r = pl.def.wall ? this.can( pl.id, sn(g.x), sn(g.z), pl.yaw) : this.can2( pl.id, g.x, g.z, pl.yaw, pl.atYaw === pl.yaw ? pl.last : null);
       if (pl.def.factory && !pl.turned) r = this.sim.doorYaw(this.team, pl.id, r, pl.yaw); // the camera side is blocked: the door takes a free side
-      pl.at = {x: g.x, z: g.z}; pl.atYaw = pl.yaw; pl.atT = now; pl.last = r.ok ? {x: r.x, z: r.z} : null; Object.assign(pl, {x: r.x ?? g.x, z: r.z ?? g.z, face: r.yaw ?? pl.yaw, ok: r.ok, reason: r.reason, yieldF: r.yieldF}); pl.y = r.y ?? this.sim.padHeight(pl.def, pl.x, pl.z, pl.face); this.bank.setGhostOk(this.ghost, r.ok);
+      pl.at = {x: g.x, z: g.z}; pl.atYaw = pl.yaw; pl.atT = now; pl.last = r.ok ? {x: r.x, z: r.z} : null; Object.assign(pl, {x: r.x ?? g.x, z: r.z ?? g.z, face: r.yaw ?? pl.yaw, ok: r.ok, reason: r.reason, yieldF: r.yieldF}); pl.y = r.y ?? this.sim.padHeight(pl.def, pl.x, pl.z, pl.face); this.bank.setGhostOk(this.ghost, r.ok); pl.why = null;
+      if (r.ok && !pl.def.wall && Math.hypot(pl.x - g.x, pl.z - g.z) > 4) { const q = this.can(pl.id, Math.round(g.x), Math.round(g.z), pl.yaw); if (!q.ok && !/stands here/.test(q.reason)) pl.why = q.reason; } // the ghost stands elsewhere for a reason that nobody can see: say it
     }
     // glide to the spot instead of jumping
     const p = this.ghost.position, k = dt && pl.shown ? 1 - Math.exp(-dt * 22) : 1; pl.shown = true; p.set(p.x + (pl.x - p.x) * k, p.y + (pl.y - p.y) * k, p.z + (pl.z - p.z) * k); this.ghost.rotation.y = pl.face; this.drawFrame(p.x, p.z, pl.face, g.x, g.z);
@@ -461,7 +468,7 @@ export class Input {
     const b = this.sel().filter(x => x.team === this.team && x.def.builder && s_can(this, x, pl.id));
     if (!b.length) { this.cancel(); return; }
     this.sim.cmd(this.team, {k: 'order', ids: b.map(x => x.id), o: {type: 'build', id: pl.id, x: pl.x, z: pl.z, yaw: pl.face}, queue: shift});
-    this.cb.onFlash?.(pl.x, pl.z, '#7dff8a'); pl.last = null; pl.at = null;
+    this.cb.onFlash?.(pl.x, pl.z, '#7dff8a'); pl.last = null; pl.at = null; this.roomP = null;
     if (!shift) this.cancel();
   }
   cancel() { this.place = null; this.mode = null; this.route = null; this.stroke = null; this.wall = null; if (this.drag?.k === 'wall' || this.drag?.k === 'pat' || this.drag?.k === 'pt') this.drag = null; this.clearGhost(); this.cb.onMode?.(null); }

@@ -53,21 +53,21 @@ body.play-full #panel{display:none}body.play-full #view,body.play-full #overlays
 .pl-stats{display:grid;grid-template-columns:auto 1fr 1fr;gap:4px 14px;text-align:left;margin:12px 0;font-size:13px}
 /* top right: one slim bar (pause, speed, clock, units, idle builders), and under it the next step of the guide */
 .pl-bar{display:flex;align-items:center;height:30px;background:var(--pb);border:1px solid var(--pl);border-radius:min(var(--pr),8px);color:var(--pi);font-size:12.5px;pointer-events:auto;white-space:nowrap}.pl-bar>*+*{border-left:1px solid color-mix(in srgb,var(--pi) 14%,transparent)}
-.pl-tag{padding:0 11px;line-height:28px;font-variant-numeric:tabular-nums}.pl-tag i{font-style:normal;opacity:.35;margin:0 7px}.pl-tag span{opacity:.62}
+.pl-tag{padding:0 11px;line-height:28px;font-variant-numeric:tabular-nums}.pl-tag i{font-style:normal;opacity:.35;margin:0 7px}.pl-tag span{opacity:.85}
 .pl-side{position:absolute;right:10px;top:84px;display:flex;flex-direction:column;gap:6px;align-items:flex-end;z-index:7;pointer-events:none;max-width:340px}.pl-side[hidden]{display:none}
 
 .pl-sandbar{display:grid;gap:5px;padding:7px 9px;width:250px;box-sizing:border-box;background:var(--pb);border:1px solid #3f9a68;border-radius:min(var(--pr),10px);color:var(--pi);font-size:12px;pointer-events:auto}.pl-sandbar[hidden]{display:none}
-.pl-sandbar{grid-template-columns:auto 1fr;align-items:center}.pl-sandbar b{grid-column:1/-1;color:#7df0ae;letter-spacing:.08em;font-size:11px}.pl-sandbar i{display:flex;gap:4px;font-style:normal}.pl-sandbar i:last-child{grid-column:1/-1}
+.pl-sandbar{grid-template-columns:auto 1fr;align-items:center}.pl-sandbar b{grid-column:1/-1;color:#7df0ae;letter-spacing:.08em;font-size:12px}.pl-sandbar i{display:flex;gap:4px;font-style:normal}.pl-sandbar i:last-child{grid-column:1/-1}
 .pl-sandbar button{flex:1;font:inherit;font-weight:600;min-height:30px;padding:2px 6px;color:inherit;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:6px;cursor:pointer;white-space:nowrap}.pl-sandbar button:hover{background:rgba(255,255,255,.18)}.pl-sandbar button[aria-pressed=true]{background:#2f8a5a;color:#fff}
 .pl-root{--pb:#0c1117dd;--pl:#2a3a4b;--pi:#c9d6e2;--pa:#ffcf5a;--pt:#14181d;--pr:6px}
 .pl-root[data-hud=classic]{--pb:linear-gradient(#3d454f,#262c33);--pl:#0a0c0f;--pi:#dbe3ea;--pa:#ffc24a;--pr:2px}
 .pl-root[data-hud=modern]{--pb:rgba(18,24,32,.72);--pl:rgba(255,255,255,.16);--pi:#f3f6f9;--pa:#f3f6f9;--pr:17px}
-.pl-speed{position:relative;display:flex;height:28px}.pl-speed button{height:28px;min-width:32px;display:grid;place-items:center;font:600 12px/1 inherit;font-family:inherit;color:inherit;background:none;border:0;padding:0 7px;margin:0;cursor:pointer;font-variant-numeric:tabular-nums;border-radius:4px}.pl-speed button[data-p]{font-size:10px;opacity:.8}.pl-speed button[data-cur]{padding:0 9px}
+.pl-speed{position:relative;display:flex;height:28px}.pl-speed button{height:28px;min-width:32px;display:grid;place-items:center;font:600 12px/1 inherit;font-family:inherit;color:inherit;background:none;border:0;padding:0 7px;margin:0;cursor:pointer;font-variant-numeric:tabular-nums;border-radius:4px}.pl-speed button[data-p]{font-size:12px}.pl-speed button[data-cur]{padding:0 9px}
 .pl-speed button:hover{background:color-mix(in srgb,var(--pi) 16%,transparent);opacity:1}.pl-speed button:focus-visible{outline:2px solid #5fb0ff;outline-offset:-2px}.pl-speed div{position:absolute;right:0;top:28px;display:none;padding:3px;background:var(--pb);border:1px solid var(--pl);border-radius:min(var(--pr),8px);z-index:3;box-shadow:0 6px 18px #0008}
 .pl-speed:is(:hover,:focus-within,.open) div{display:flex}.pl-speed div button[aria-pressed=true]{background:var(--pa);color:var(--pt)}
 .pl-idle{font:inherit;color:inherit;background:none;border:0;height:28px;padding:0 9px;cursor:pointer;display:flex;align-items:center;gap:5px}.pl-idle[hidden]{display:none}.pl-idle:hover{background:color-mix(in srgb,var(--pi) 16%,transparent)}.pl-idle svg{width:13px;height:13px;color:#ffcf5a}
-.pl-card h2{font-family:Orbitron,system-ui,sans-serif}.pl-hint kbd{font:600 11px Saira,monospace;background:color-mix(in srgb,var(--pi) 18%,transparent);border-radius:3px;padding:0 5px;margin:0 1px}
-.pl-hint{display:flex;align-items:center;gap:8px;max-width:330px;padding:4px 4px 4px 11px;font-size:12.5px;line-height:1.3;color:var(--pi);background:var(--pb);border:1px solid var(--pl);border-radius:min(var(--pr),8px);opacity:.82;pointer-events:auto;transition:opacity .2s}.pl-hint[hidden]{display:none}.pl-hint:hover{opacity:1}.pl-hint small{font-size:11px;opacity:.6;font-variant-numeric:tabular-nums;white-space:nowrap}.pl-hint button{font:14px/1 system-ui;width:24px;height:24px;color:inherit;opacity:.55;background:none;border:0;border-radius:4px;cursor:pointer;flex:none}.pl-hint button:hover{opacity:1;background:color-mix(in srgb,var(--pi) 18%,transparent)}
+.pl-card h2{font-family:Orbitron,system-ui,sans-serif}.pl-hint kbd{font:600 12px Saira,monospace;background:color-mix(in srgb,var(--pi) 18%,transparent);border-radius:3px;padding:0 5px;margin:0 1px}
+.pl-hint{display:flex;align-items:center;gap:8px;max-width:330px;padding:4px 4px 4px 11px;font-size:12.5px;line-height:1.3;color:var(--pi);background:var(--pb);border:1px solid var(--pl);border-radius:min(var(--pr),8px);opacity:.96;pointer-events:auto;transition:opacity .2s}.pl-hint[hidden]{display:none}.pl-hint:hover{opacity:1}.pl-hint small{font-size:12px;opacity:.85;font-variant-numeric:tabular-nums;white-space:nowrap}.pl-hint button{font:14px/1 system-ui;width:24px;height:24px;color:inherit;opacity:.85;background:none;border:0;border-radius:4px;cursor:pointer;flex:none}.pl-hint button:hover{opacity:1;background:color-mix(in srgb,var(--pi) 18%,transparent)}
 @media(max-width:900px){.pl-hint{display:none}}
 .pl-tip{position:absolute;left:50%;top:74px;transform:translateX(-50%);background:#0c1117dd;border:1px solid #ffcf5a;border-radius:6px;padding:6px 14px;font-size:13px;z-index:7;pointer-events:none;white-space:nowrap}
 .pl-fb{position:absolute;inset:0;pointer-events:none}.pl-fb>*{pointer-events:auto;position:absolute;background:#0c1117dd;border:1px solid #2a3a4b;border-radius:6px;padding:6px 8px;font-size:12px}
@@ -242,11 +242,12 @@ export default async function create(ctx) {
     for (const t of sim.teams) bank.proto('commander_t1', t.faction);
     for (const id of ['metal_extractor', 'solar_tracker', 'wind_turbine', 'bot_lab_t1', 'tank_factory_t1', 'builder_bot', 'builder_vehicle']) bank.proto(id, cfg.faction);
     // the other models of the first two tiers are prepared one by one in quiet moments, so new types do not stutter in
-    const warm = [...bank.cat.keys()].map(id => [id, getDef(id, cfg.faction)?.tier ?? 9]).filter(q => q[1] <= 2).sort((a, b) => a[1] - b[1]).flatMap(q => [[q[0], cfg.faction], [q[0], enemy]]);
+    const warm = [...bank.cat.keys()].map(id => [id, getDef(id, cfg.faction)?.tier ?? 9]).filter(q => q[1] <= 4).sort((a, b) => a[1] - b[1]).flatMap(q => [[q[0], cfg.faction], [q[0], enemy]]);
     const hud = hudM ? hudM.createHUD(hudRoot, cfg.hud, {faction: cfg.faction, renderer, bank, onMenu: a => { if (a === 'quit') stop(); else if (a === 'resume') setPause(false); else setPause(true); }}) : fallbackHUD(hudRoot);
     { const m = hud.message; hud.message = (t, k) => m(t, k, sim.t); } // messages carry the game clock
     // models and pictures of the own side are made ready before the match, so the build bar is complete from the first click and nothing pops in later
-    if (hud.preload) { const own = [...bank.cat.keys()].filter(id => getDef(id, cfg.faction)).sort((a, b) => getDef(a, cfg.faction).tier - getDef(b, cfg.faction).tier).map(id => [id, cfg.faction]), n0 = performance.now(); await hud.preload(own, (i, n) => { MN.progress(i / n); if (net && performance.now() - (api.netT || 0) > 700) { api.netT = performance.now(); net.loading(i / n * 95); } }); api.loadMs = Math.round(performance.now() - n0); }
+    if (hud.preload) { const own = [...bank.cat.keys()].filter(id => getDef(id, cfg.faction)).sort((a, b) => getDef(a, cfg.faction).tier - getDef(b, cfg.faction).tier).map(id => [id, cfg.faction]), n0 = performance.now(); await hud.preload(own, (i, n) => { MN.progress(i / n * (demo ? 1 : .65)); if (net && performance.now() - (api.netT || 0) > 700) { api.netT = performance.now(); net.loading(i / n * 95); } }); api.loadMs = Math.round(performance.now() - n0); }
+    if (!demo) { const rest = await bank.preload(warm, pic ? 3000 : 12000, k => { MN.progress(.65 + k * .35); if (net && performance.now() - (api.netT || 0) > 700) { api.netT = performance.now(); net.loading(95 + k * 4); } }); warm.splice(0, warm.length, ...rest); } // of both sides: made during the match, each of them stopped the picture for a moment
     ais ||= net ? matchAIs({AI}, sim, m.teams) : cfg.foes.map((q, i) => new AI(sim, i + 1, q.d)); if (!load && cfg.autoplay) ais.push(new AI(sim, 0, cfg.difficulty));
     G = {auto: !!cfg.autoplay, sleep: !!cfg.sandbox, sim, wl, bank, fx, view, hud, ais, team, acc: 0, speed: 1, paused: false, hudT: 0, selSig: '', mm: null, warm, warmT: 3, flashes: [], fps: 0, frames: 0, fpsT: 0, sunI: wl.render.sun?.intensity ?? 2.4, hemiI: wl.render.hemi?.intensity ?? 1.2, over: false};
     const input = new Input({dom: renderer.domElement, overlay: ov, camera, view, sim, team, bank, scene, paused: () => G?.paused || G?.over,
@@ -271,6 +272,7 @@ export default async function create(ctx) {
     if (net) hud.message(`${m.teams.length} players on ${wl.meta?.name || cfg.map}. Enter: chat`, 'info'); else if (load) hud.message(`Loaded: ${load.info.name}`, 'good'); else if (crew) { const L = cfg.foes.filter(q => q.s === 1).length; hud.message(`${L ? `You and ${L} ${L > 1 ? 'friends' : 'friend'}` : 'You'} against ${cfg.foes.length - L} computers on ${wl.meta?.name || cfg.map}`, 'info'); } else hud.message(`${FACTIONS[cfg.faction].name} vs ${FACTIONS[enemy].name} AI (${D.label}) on ${wl.meta?.name || cfg.map}`, 'info');
     full(true); tag.hidden = false; updateHUD(true); root.classList.add('pl-wait');
     // the loading page stays until the map has really been drawn a few times: the first pictures take long, and the interface alone looks broken. Nothing runs meanwhile
+    if (!demo) await view.rehearse(); if (!G || G.view !== view) return; // left meanwhile
     const N = G; N.cover = 4; await new Promise(ok => { N.shown = () => { if (!N.cover && N.done) return; N.cover = 0; N.done = true; N.hudT = 0; root.classList.remove('pl-wait'); if (G === N) setupEl.hidden = true; ok(); }; setTimeout(N.shown, document.hidden || !shown ? 50 : 20000); });
     return api.debug();
   }
@@ -332,7 +334,7 @@ export default async function create(ctx) {
       ${many ? `<div class="pl-stats" style="grid-template-columns:auto repeat(5,auto);gap:4px 14px"><b></b><b>Kills</b><b>Losses</b><b>Units</b><b>Buildings</b><b>Tier</b>${G.sim.teams.map((t, i) => `<span style="color:${paint.bright(i)}">${i === G.team ? 'You' : esc(t.name)}${i !== G.team && t.side === mine ? ' (friend)' : ''}</span>` + ['kills', 'losses', 'units', 'buildings', 'tech'].map(k => `<span>${st.teams[i][k]}</span>`).join('')).join('')}</div>` : ''}<div class="pl-stats" ${many ? 'hidden' : ''}><b></b><b>You</b><b>AI</b>${[['Kills', 'kills'], ['Losses', 'losses'], ['Units left', 'units'], ['Buildings left', 'buildings'], ['Tech tier', 'tech']].map(([n, k]) => `<span>${n}</span><span>${st.teams[0][k]}</span><span>${st.teams[1][k]}</span>`).join('')}</div>
       <button class="pl-btn pri" data-a="again">Play again</button><button class="pl-btn" data-a="watch">Keep watching</button><button class="pl-btn" data-a="quit">Exit to menu</button></div>`;
     modal.onclick = e => { const a = e.target.closest('button')?.dataset.a; if (a === 'again') start().catch(failed); else if (a === 'quit') stop(); else if (a === 'watch') { modal.remove(); modal = null; G.over = false; G.free = G.sim.free = true; } };
-    root.appendChild(modal);
+    root.appendChild(modal); modal.querySelector('.pri').focus();
   }
   function upgradeSel() {
     if (!G) return; let n = 0;
@@ -418,7 +420,7 @@ export default async function create(ctx) {
       const mine = sel.filter(e => e.team === team && !e.def.commander), doomed = mine.filter(e => e.doom), blds = mine.filter(e => e.def.kind === 'building');
       if (doomed.length && !btns.some(b => b.id === 'stop')) btns.push({id: 'stop', label: 'Stop', key: ORDERS.stop[1]});
       if (blds.length && sim.wreckers(blds[0]).length) { const m = Math.round(blds.reduce((a, e) => a + sim.scrapValue(e), 0)); btns.push({id: 'dismantle', icon: 'reclaim', label: `Dismantle +${m < 1e4 ? m : (m / 1000).toFixed(1) + 'k'}`, key: ORDERS.dismantle[1], active: blds.every(e => e.tear), title: `Dismantle: builders take ${blds.length > 1 ? `these ${blds.length} buildings` : 'it'} apart and return ${m.toLocaleString('en-US')} metal. Within a minute of completion all the metal comes back. The ground can be planned on at once. Press again to stop`}); }
-      if (mine.length) { const all = doomed.length === mine.length, bang = mine.some(e => e.def.kind === 'building' && (e.def.deathAoe || e.def.deathBoom)); btns.push({id: 'destroy', icon: 'stop', label: all ? `Keep (${Math.max(1, Math.ceil(Math.min(...doomed.map(e => e.doom)) - sim.t))})` : 'Destroy', key: ORDERS.destroy[1], active: doomed.length > 0, title: all ? 'Cancel the destruction' : `Destroy: blows up after 3 seconds, no metal back, clear ground. Press again to cancel. Unfinished buildings go at once and are refunded${bang ? '. WARNING: the explosion damages everything near it' : ''}`}); }
+      if (mine.length) { const all = doomed.length === mine.length, bang = mine.some(e => e.def.kind === 'building' && (e.def.deathAoe || e.def.deathBoom)); btns.push({id: 'destroy', icon: 'destroy', label: all ? `Keep (${Math.max(1, Math.ceil(Math.min(...doomed.map(e => e.doom)) - sim.t))})` : 'Destroy', key: ORDERS.destroy[1], active: doomed.length > 0, title: all ? 'Cancel the destruction' : `Destroy: blows up after 3 seconds, no metal back, clear ground. Press again to cancel. Unfinished buildings go at once and are refunded${bang ? '. WARNING: the explosion damages everything near it' : ''}`}); }
       for (const b of btns) if (b.id === G.input.mode) b.active = true; G.btns = btns;
       hud.setOrders(btns, G.pickOrder = id => { if (id === 'stop') { sim.cmd(G.team, {k: 'order', ids: [...G.view.selected], o: {type: 'stop'}}); } else if (id === 'upgrade') upgradeSel(); else if (id === 'power') powerSel(); else if (id === 'form') G.input.nextForm(); else if (id === 'perch') { const l = selection().filter(e => e.team === G.team && e.def.air); sim.cmd(G.team, {k: 'stay', ids: l.map(e => e.id), on: !l.some(e => e.stay)}); G.selSig = ''; updateHUD(); } else if (id === 'destroy') destroySel(); else if (id === 'dismantle') dismantleSel(); else G.input.setMode(id); });
     }
@@ -528,10 +530,10 @@ export default async function create(ctx) {
     view.rate = G.paused ? 0 : G.speed;
     if (G.net) { const v = G.speed; G.net.step(); if (G.speed !== v) markSpeed(); } else if (!G.paused && !G.cover) {
       G.acc += dt * G.speed; let n = 0; const t0 = performance.now(); // a slow computer gets a slower game, not a frozen picture
-      while (G.acc >= STEP && n < 12 && (!n || performance.now() - t0 < 60)) { stepSim(1); G.acc -= STEP; n++; }
-      if (G.acc >= STEP) G.acc = 0;
+      const room = Math.max(12, 30 - (G.drawMs || 0)); while (G.acc >= STEP && n < 12 && (!n || performance.now() - t0 < room)) { stepSim(1); G.acc -= STEP; n++; } // steps may take what the picture leaves of about 33 ms
+      if (G.acc >= STEP) G.acc = STEP * .999; // what was not done is dropped: the clock goes slower for a moment
     }
-    G.audio?.update(dt, {x: input.cam.x, z: input.cam.z, dist: input.cam.dist, yaw: input.cam.yaw, speed: G.speed, paused: G.paused}); if (G.spdSnd) { G.spdSnd = false; G.audio?.ui('speed'); } // after update(): its pitch follows the speed
+    const drawAt = performance.now(); G.audio?.update(dt, {x: input.cam.x, z: input.cam.z, dist: input.cam.dist, yaw: input.cam.yaw, speed: G.speed, paused: G.paused}); if (G.spdSnd) { G.spdSnd = false; G.audio?.ui('speed'); } // after update(): its pitch follows the speed
     let ev = sim.events; sim.events = []; if (G.net) ev = ev.filter(q => q.k !== 'over'); view.events(ev, false); if (G.audio) for (const q of ev) G.audio.event(q);
     input.update(dt);
     // day / night lighting on the map's sun
@@ -550,10 +552,11 @@ export default async function create(ctx) {
     drawFlashes(dt); G.net?.names(ov.getContext('2d'), camera);
     const off = G.fx?.shakeOffset?.(); if (off) camera.position.add(off);
     thinShadow(camera); renderer.render(scene, camera); if (off) camera.position.sub(off); if (G.cover && !--G.cover) G.shown();
+    G.drawMs = (G.drawMs || 0) * .9 + (performance.now() - drawAt) * .1;
     if ((G.hudT -= dt) <= 0) { G.hudT = .25; updateHUD(); const h = `${fmtT(sim.t)}<i>|</i>${sim.teams[G.team].units}<span>/${sim.unitCap} units</span>${G.auto ? '<i>|</i><span>autoplay</span>' : ''}`; if (tag.innerHTML !== h && tag.dataset.h !== h) { tag.dataset.h = h; tag.innerHTML = h; } }
     if ((G.sideT = (G.sideT || 0) - dt) <= 0) { G.sideT = .5; sidePanel(); G.net?.slow(); if (!G.net && !G.over && !G.free && !G.auto && !sim.teams[G.team].alive) { if (!sim.teams.some(t => t.alive && t.side === sim.teams[G.team].side)) gameOver(sim.teams.find(t => t.alive)?.i ?? -1); else if (!G.fell) { G.fell = true; hud.message('Your commander is lost. Your friends fight on', 'bad'); } } /* the others may still fight each other */ if (!G.net && !G.over && !G.free && sim.t > G.saveAt) { G.saveAt = sim.t + 300; saveMatch(`Automatic save, ${G.wl.meta?.name || cfg.map}`, true); } }
     strikeAlerts();
-    if ((G.warmT -= dt) <= 0) { G.warmT = .3; while (G.warm.length) { const [id, f] = G.warm.shift(); if (!G.bank.protos.has(id + '|' + f)) { G.bank.proto(id, f); break; } if (f === G.sim.teams[G.team].faction && !G.bank.proto(id, f).flat) { G.view.blds.warm(id, f); break; } } }
+    if ((G.warmT -= dt) <= 0) { G.warmT = .8; while (G.warm.length) { const [id, f] = G.warm.shift(); if (!G.bank.protos.has(id + '|' + f)) { G.bank.proto(id, f); break; } if (f === G.sim.teams[G.team].faction && !G.bank.proto(id, f).flat) { G.view.blds.warm(id, f); break; } } }
     ease(dt);
     G.frames++; G.fpsT += dt; if (G.fpsT > 1) { G.fps = G.frames / G.fpsT; G.frames = 0; G.fpsT = 0; }
   }
@@ -569,9 +572,9 @@ export default async function create(ctx) {
   // mode tip and countdown banners for strategic missiles, driven by game time
   function strikeAlerts() {
     const {sim, hud, input} = G, L = G.alerts ||= new Map(), m = input.place ? (input.place.def?.wall ? 'wall' : input.blocky(input.place.def) ? 'block' : 'place') : input.mode || ''; tip.hidden = !m; if (tip.dataset.m !== m) { tip.dataset.m = m; tip.textContent = MODE_TIP[m] || ''; }
-    if (!hud.alert) return;
-    for (const q of sim.strikes) { const mine = q.team === G.team, left = Math.max(0, q.hit - sim.t); if (!L.has(q.id)) L.set(q.id, hud.alert(q.doom ? 'Doomsday missile' : 'Strategic missile', left, {kind: mine ? 'friendly' : 'danger', id: 'strike' + q.id, sub: mine ? 'Our missile is on its way' : q.doom ? 'Impact area is marked on the map. Move out!' : 'Incoming!', hold: true})); L.get(q.id)?.set?.(left); }
-    for (const [id, a] of L) if (!sim.strikes.some(q => q.id === id)) { a?.close?.(); L.delete(id); }
+    // missiles in the top bar: every strike that is under way, or else our own missile in production
+    if (hud.setStrikes && (sim.strikes.length || G.strkOn || sim.t - (G.strkT ?? -9) > .5)) { G.strkT = sim.t; const silos = []; for (const e of sim.list) if (e.alive && e.team === G.team && e.def.silo && e.built >= 1) { const w = sim.strikeWeapon(e); if (w) silos.push({id: e.id, f: sim.teams[e.team].faction, doom: !!w.doomsday, ready: e.ammo >= 1, off: !!e.noStock, build: e.ammo >= 1 ? 1 : Math.max(0, Math.min(1, e.ammoP || 0))}); } silos.sort((a, b) => b.ready - a.ready || b.build - a.build);
+      hud.setStrikes({t: sim.t, silos, strikes: sim.strikes.map(q => ({id: q.id, doom: !!q.doom, own: sim.ally(q.team, G.team), f: sim.teams[q.team].faction, who: sim.side(q.team), t0: q.t0, lift: q.lift, hit: q.hit, ints: q.ints?.length || 0}))}); if (sim.strikes.length) G.strkOn = performance.now(); else if (G.strkOn && performance.now() - G.strkOn > 3000) G.strkOn = 0; }
   }
   function drawFlashes(dt) {
     const c = ov.getContext('2d'), v = new THREE.Vector3();

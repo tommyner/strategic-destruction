@@ -54,7 +54,8 @@ export function netMatch(o) {
     G.acc = Math.min(G.acc, k.STEP * (far ? 400 : 6)); if (far) sim.events.length = 0;
   }
   // without pictures (window hidden, another tab) the match goes on, or everybody else would have to wait
-  const idle = setInterval(() => { if (performance.now() - frameAt < 400) return; run(300); sim.events.length = 0; status(); }, 200);
+  // The browser slows down the timers of a hidden window, to one call a minute after a while. Messages from the server still come on time, so they drive the match then
+  const away = () => { run(300); sim.events.length = 0; }, idle = setInterval(() => { if (performance.now() - frameAt < 400) return; away(); status(); }, 200); on('turns', () => { const n = performance.now(); if (n - frameAt > 400 && n - last > 90) away(); });
 
   // ---------- messages on the screen ----------
   const ban = el('nt-ban'); ban.setAttribute('role', 'status'); ban.hidden = true; const banner = (t, s = '') => { const q = t + '|' + s; if (ban.dataset.q === q) return; ban.dataset.q = q; ban.hidden = !t; ban.textContent = t; if (s) { const d = document.createElement('small'); d.textContent = s; ban.append(d); } };

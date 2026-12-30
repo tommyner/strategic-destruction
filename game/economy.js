@@ -210,10 +210,10 @@ export const DEFS = {
     weapons: [W('missile', 900, 300, 9, 's', {aoe: 14, salvo: 6}), W('flak', 34, 160, .8, 'a', {aoe: 8})], note: 'Races just above the waves and empties six heavy missiles into a ship. Hits only what floats. Wide turns: it needs open sea.'}),
 
   // ===== Ships (naval platform) =====
-  builder_boat: U({label: 'Builder boat', group: 'builder', domain: 'sea', tier: 1, cost: {m: 185, e: 1680}, buildTime: 40, hp: 1200, speed: 7, turn: 1.0, sight: 140, buildPower: 150,
+  builder_boat: U({label: 'Builder boat', group: 'builder', domain: 'sea', tier: 1, size: 12, cost: {m: 185, e: 1680}, buildTime: 40, hp: 1200, speed: 7, turn: 1.0, sight: 140, buildPower: 150,
     weapons: [], buildsByTier: byTier([...ECO1W, ...WDEF1, ...SEA1, ...FAC1W], [...ECO2W, ...WDEF2, ...SEA2, 'coastal_gun'], [...ECO3W, ...WDEF3], [...ECO4]),
     note: 'Also builds the higher-tier water structures, slower than an engineer ship.'}),
-  adv_builder_boat: U({label: 'Engineer ship', group: 'builder', domain: 'sea', tier: 2, size: 28, cost: {m: 620, e: 9200}, buildTime: 115, hp: 3600, speed: 6.5, turn: .8, sight: 160, buildPower: 340,
+  adv_builder_boat: U({label: 'Engineer ship', group: 'builder', domain: 'sea', tier: 2, size: 18, cost: {m: 620, e: 9200}, buildTime: 115, hp: 3600, speed: 6.5, turn: .8, sight: 160, buildPower: 340,
     weapons: [], buildsByTier: byTier([]), note: 'Builds tier 2 to 4 on the water and on the shore, and sets up the big guns out at sea.'}), // its list: SEA_ENG below
   patrol_boat: U({label: 'Patrol boat', group: 'ship', domain: 'sea', tier: 1, cost: {m: 150, e: 1700}, buildTime: 25, hp: 1100, speed: 11, turn: 1.4, sight: 180, sonar: 160,
     weapons: [W('mg', 10, 110, .2, 'gsa'), W('cannon', 60, 140, 1.6, 'gs'), W('depth_charge', 120, 80, 4, 'u'), W('torpedo', 150, 130, 7, 'su')], note: 'Light escort with guns, depth charges and one torpedo tube.'}),
@@ -251,7 +251,7 @@ export const DEFS = {
     weapons: [W('torpedo', 1200, 230, 3.5, 'su', {salvo: 2}), W('missile', 900, 460, 12, 'gs', {aoe: 18, salvo: 2})]}),
   // lieStill: sonar does not find it while it does not move. A launch takes `surface` seconds on the surface, in sight of everybody
   nuclear_sub: U({label: 'Nuclear submarine', group: 'sub', domain: 'sub', tier: 4, size: 44, cost: {m: 12500, e: 175000}, buildTime: 1900, hp: 24000, speed: 3.8, turn: .6, sight: 170, sonar: 220, deathAoe: 120, lieStill: true,
-    weapons: [W('torpedo', 380, 180, 4.5, 'su'), W('nuke', 10000, 1800, 0, 'gs', {aoe: 115, surface: 8, stockpile: {m: 1500, e: 30000, buildTime: 300, max: 2}})], note: 'Builds up to two strategic missiles. Surfaces for 8 s to launch, seen by everybody. Sonar misses it while it lies still.'}),
+    weapons: [W('torpedo', 380, 180, 4.5, 'su'), W('nuke', 10000, 1800, 0, 'gs', {aoe: 115, surface: 8, stockpile: {m: 1500, e: 30000, buildTime: 300, max: 2}})], note: 'Builds up to two strategic missiles. Surfaces for 8 s to launch, seen by everybody. While it lies still, sonar only finds it at half the reach.'}),
   apex_sub: U({label: 'Apex submarine', group: 'sub', domain: 'sub', tier: 4, size: 50, cost: {m: 20000, e: 325000}, buildTime: 3150, hp: 120000, speed: 4.5, turn: .5, sight: 200, sonar: 450, deathAoe: 180,
     weapons: [W('torpedo', 2600, 280, 3, 'su', {salvo: 4}), W('missile', 3000, 620, 12, 'gs', {aoe: 34, salvo: 4}), W('missile', 200, 260, 2, 'a', {salvo: 2, surfaceOnly: true})], note: 'Silent heavy missile platform; surfaces to use its anti-air cells.'}),
 

@@ -10,13 +10,13 @@ import {U as FOW, patchFogOfWar} from './play_fow.js';
 import {UpgradeShow, BuildShow} from './play_upgrade.js';
 import {Foundations} from './play_found.js';
 import {paint} from './play_paint.js';
-import {hookShadows, used, blocked} from './play_models.js';
+import {hookShadows, used, blocked, CutBatch} from './play_models.js';
 import {hullBar, hullBox, workBar} from './play_bars.js';
 
 const V3 = THREE.Vector3, tmpQ = new THREE.Quaternion(), tmpE = new THREE.Euler(0, 0, 0, 'YXZ'), tmpV = new V3(), tmpV2 = new V3(), Mb = new THREE.Matrix4(), Mp = new THREE.Matrix4(), Mr = new THREE.Matrix4(), Ms = new THREE.Matrix4();
 const Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), S = new V3(), Pv = new V3();
 const OFFCOL = new THREE.Color(.36, .39, .45), WHITE = new THREE.Color(1, 1, 1), FRAME = new THREE.Color(.45, 1, .62), WRECK = new THREE.Color(.125, .115, .105), MEMORY = new THREE.Color(.42, .46, .54);
-const UP = new V3(0, 1, 0);
+const UP = new V3(0, 1, 0), AIRPTS = [[0, 0, 0], [.45, 0, .02], [-.45, 0, .02], [.9, 0, .22], [-.9, 0, .22], [0, .5, .12], [0, -.5, .12], [0, .92, .3], [0, -.92, .3]]; // belly, nose, tail and wing tips: along, across, height
 const ORDC = {build: '#ffd24a', fight: '#ff6a5a', attack: '#ff6a5a', reclaim: '#c58cff', repair: '#6fd8ff', patrol: '#6fd8ff', guard: '#6fd8ff', assist: '#78e1ff'};
 const wrapA = a => { a = (a + Math.PI) % (Math.PI * 2); if (a < 0) a += Math.PI * 2; return a - Math.PI; };
 
@@ -29,7 +29,7 @@ const deckV = new THREE.Vector3();
 export class View {
   constructor(o) {
     Object.assign(this, o); // renderer, scene, camera, sim, bank, fx, snd, team, overlay (canvas), worldLoad
-    const s = this.sim; hookShadows(this.renderer);
+    const s = this.sim; hookShadows(this.renderer); if (this.renderer.debug) this.renderer.debug.checkShaderErrors = false; /* asking after errors makes the program wait for the driver */ this.scene.updateMatrix(); this.scene.matrixAutoUpdate = false; // else three.js takes everything below it for moved in every picture
     this.rs = new Map(); this.screen = new Map(); this.selected = new Set(); this.hover = 0; this.reveal = false; this.time = 0;
     // team / selection rings
     const rg = new THREE.RingGeometry(.89, 1, 40).rotateX(-Math.PI / 2);
@@ -59,8 +59,15 @@ export class View {
     this.queue = []; this.fogT = 0; this.ctx = this.overlay.getContext('2d');
     this.lastSnd = {};
   }
+  // before the match, behind the loading page: every program of the graphics card that a battle can need is made now (see ModelBank.samples)
+  async rehearse(ms = 20000) {
+    const t0 = performance.now(), cam = this.camera, M = new THREE.Matrix4().makeScale(1e-5, 1e-5, 1e-5).setPosition(this.focus?.x || 0, 1, this.focus?.z || 0); this.lines ||= new GroundLines(this.scene, (x, z) => this.sim.surf(x, z));
+    const B = [...[this.ups.fr, this.blds.fr].flatMap(f => [f.bar, f.wall]), ...this.ups.drones('a'), ...this.ups.drones('v')], ghost = new CutBatch(this.scene, this.blds.fr.bar.src, this.blds.gm), wg = new THREE.InstancedBufferGeometry(), wire = new THREE.LineSegments(wg, this.blds.wm); wg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3)); wg.setAttribute('iM', new THREE.InstancedBufferAttribute(new Float32Array(16), 16)); wg.setAttribute('iC', new THREE.InstancedBufferAttribute(new Float32Array(4), 4)); wg.instanceCount = 1; wire.frustumCulled = false; this.scene.add(wire); // sites and upgrades: frames, drones, drawings
+    for (const b of [...B, ghost]) { b.add(M, WHITE); b.end(); } const over = () => { for (const b of B) { b.n = 0; b.end(); } ghost.dispose(); this.scene.remove(wire); wg.dispose(); };
+    const done = this.bank.samples(M), dome = this.keepDome ||= this.fx.shieldDome?.(new V3(0, -900, 0), .01, 0x7fe6ff); try { cam.updateMatrixWorld(); await Promise.race([this.renderer.compileAsync(this.scene, cam), new Promise(r => setTimeout(r, ms))]); this.renderer.render(this.scene, cam); } catch (e) { console.warn('programs not made ahead', e); } finally { done(); over(); if (dome) dome.visible = false; } this.rehearsed = Math.round(performance.now() - t0);
+  }
   dispose() {
-    this.lines?.dispose();
+    this.lines?.dispose(); if (this.keepDome) this.fx.removeDome?.(this.keepDome);
     FOW.on.value = 0; this.ups.dispose(); this.blds.dispose(); this.found.dispose(); this.sats.dispose();
     for (const m of this.domes.values()) this.fx.removeDome?.(m); this.domes.clear();
     for (const o of [this.rings, this.pads, this.fogMesh, this.trees.group]) { this.scene.remove(o); o.geometry?.dispose?.(); if (o.isInstancedMesh) o.dispose(); }
@@ -116,9 +123,9 @@ export class View {
 
   frame(dt, alpha) {
     this.time += dt; const s = this.sim, bank = this.bank, fx = this.fx, env = s.env; this.fN = (this.fN || 0) + 1; this.alpha = alpha; this.clock0 = s.t + (alpha - 0) * .05 - dt * this.rate; // clock0: game time at which this frame's effects start
-    bank.begin(); let nr = 0, np = 0, nrL = 0, npL = 0;
+    bank.ppu = this.renderer.domElement.height / 2 / Math.tan(this.camera.fov * Math.PI / 360); bank.begin(); let nr = 0, np = 0, nrL = 0, npL = 0;
     const rings = this.rings, col = new THREE.Color();
-    this.screen.clear();
+    this.screen.clear(); (this.VP ||= new THREE.Matrix4()).multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
     const w = this.overlay.width, h = this.overlay.height, camP = this.camera.position;
     for (const e of s.list) {
       if (!e.alive) continue;
@@ -151,7 +158,7 @@ export class View {
       if (d.air && k >= 1 && !e.leave && e.dock?.k !== 'sea') { // close to the ground: belly, nose, tail and wing tips stay above it, whatever the slope and however large the picture is
         const low = Pv.y + p.box.min.y * ps, g0 = s.surf(Pv.x, Pv.z); if (low - g0 < d.size * .5 + 6) {
           const sn = Math.sin(r.ry), cs = Math.cos(r.ry), len = p.r * r.fit * r.zm, wid = Math.max(p.box.max.x, -p.box.min.x) * ps, tall = (p.box.max.y - p.box.min.y) * ps, D = e.dock, deck = D?.k === 'host' && Math.hypot(D.x - Pv.x, D.z - Pv.z) < d.size ? D.y : null; let need = 0;
-          for (const [f, l, h] of [[0, 0, 0], [.45, 0, .02], [-.45, 0, .02], [.9, 0, .22], [-.9, 0, .22], [0, .5, .12], [0, -.5, .12], [0, .92, .3], [0, -.92, .3]]) { const q = f * len, w = l * wid, y = low + h * tall - Math.sin(pitch) * q + Math.sin(roll) * w; need = Math.max(need, (deck ?? s.surf(Pv.x + sn * q + cs * w, Pv.z + cs * q - sn * w)) + .06 - y); }
+          for (const [f, l, h] of AIRPTS) { const q = f * len, w = l * wid, y = low + h * tall - Math.sin(pitch) * q + Math.sin(roll) * w; need = Math.max(need, (deck ?? s.surf(Pv.x + sn * q + cs * w, Pv.z + cs * q - sn * w)) + .06 - y); }
           r.up = need > (r.up || 0) ? need : (r.up || 0) + (need - (r.up || 0)) * Math.min(1, dt * this.rate * 3); } else r.up = (r.up || 0) * Math.max(0, 1 - dt * this.rate * 3); Pv.y += r.up;
       }
       if (r.zm > 1.01 && e.pitch !== undefined && !d.air && !d.sea && d.domain !== 'sub') { // the bigger picture needs more room on uneven ground: it stands on its own highest contact point
@@ -204,7 +211,7 @@ export class View {
       if (look) { (r.foot ||= new V3()).set(Pv.x, Pv.y - base, Pv.z); r.footN = this.fN; }
       if (e.upgrade && inView) this.ups.show(e, tmpV2.set(Pv.x, Pv.y - base, Pv.z), Q.setFromEuler(E), this.time, look);
       else if (k < 1 && inView && this.blds.show(e, tmpV2.set(Pv.x, Pv.y - base, Pv.z), Q.setFromEuler(E), this.time, look)) { /* drawn as blueprint + rising model */ }
-      else if (inView) bank.add(p, Mb, mats, col, cd > (this.inkFar || 1500) || (this.inkFar && cd > 170 && p.r < cd * .012), e.team);
+      else if (inView) bank.add(p, Mb, mats, col, cd > (this.inkFar || 1500) || (this.inkFar && cd > 170 && p.r < cd * .012), e.team, cd);
       // team / selection rings
       if (nr + nrL < this.maxRing && np + npL < this.maxRing && (d.kind === 'unit' ? k >= 1 && !(e.leave && !e.leave.out) : this.selected.has(e.id)) && scr.on) {
         const sel = this.selected.has(e.id), rr = Math.max(2.5, p.r * r.zm * (d.kind === 'building' ? 1.15 : .75)) * (sel ? 1.1 : 1);
@@ -222,20 +229,20 @@ export class View {
     for (const [id, q] of this.mem) {
       if (this.reveal) break; const e = s.get(id); if (s.teams[this.team].vis[q.cell]) { if (!e) this.mem.delete(id); if (!e || this.vis(e) === 2) continue; }
       if (camP.distanceToSquared(tmpV.set(q.x, 0, q.z)) > 1e6) continue; const p = bank.proto(q.type, q.f), sy = q.k < 1 ? .08 + .92 * q.k : 1; E.set(0, q.yaw, 0); Q.setFromEuler(E); S.set(p.s, p.s * sy, p.s);
-      Mb.compose(tmpV.set(q.x, q.y + p.yOff * sy, q.z), Q, S); bank.add(p, Mb, p.rest, MEMORY, true, q.team);
+      Mb.compose(tmpV.set(q.x, q.y + p.yOff * sy, q.z), Q, S); bank.add(p, Mb, p.rest, MEMORY, true, q.team, camP.distanceTo(tmpV));
     }
     // shot-down aircraft tumble to the ground
     if (this.falls?.length) this.falls = this.falls.filter(q => {
       const k = (s.t - q.t0 + (alpha - 1) * .05) / q.T; if (k >= 1 || k < -.5) return false; const u = Math.max(0, k), p = bank.proto(q.type, q.f);
       q.x = q.a.x + (q.b.x - q.a.x) * u; q.z = q.a.z + (q.b.z - q.a.z) * u; q.y = q.a.y + (q.b.y - q.a.y) * u * u; E.set(u * u * .9, q.yaw + u * q.spin * .4, u * q.spin); Q.setFromEuler(E); S.setScalar(p.s);
-      Mb.compose(tmpV.set(q.x, q.y + p.yOff, q.z), Q, S); bank.add(p, Mb, p.rest, WRECK, true, q.team); return true;
+      Mb.compose(tmpV.set(q.x, q.y + p.yOff, q.z), Q, S); bank.add(p, Mb, p.rest, WRECK, true, q.team, camP.distanceTo(tmpV)); return true;
     });
     // what goes down at sea: a list to one side, bow or stern first, down to the bottom, where it lies for a while and settles into the mud
     if (this.sinks?.length) this.sinks = this.sinks.filter(q => {
       const t = s.t - q.t0 + (alpha - 1) * .05, k = t / q.T; if (t > q.T + 95) return false; if (t < 0) return true; const p = bank.proto(q.type, q.f), u = Math.min(1, k), e = u * u * (1.6 - .6 * u), out = Math.max(0, t - q.T - 75) / 20;
       const wob = Math.sin(t * 1.3 + q.id) * .05 * (1 - u), y = q.y + (q.bed - q.y) * e - out * (q.high + 1); if (!this.reveal && !this.sim.teams[this.team].seen[s.cell(q.x, q.z)]) return true;
       E.set(q.pitch * Math.sin(Math.min(1, u * 1.15) * Math.PI) + q.lie[0] * u, q.yaw + q.turn * u, q.roll * Math.min(1, u * 1.8) * (1 - .35 * u) + q.lie[1] * u + wob); Q.setFromEuler(E); S.setScalar(p.s);
-      Mb.compose(tmpV.set(q.x + q.dx * u, y + p.yOff, q.z + q.dz * u), Q, S); bank.add(p, Mb, p.rest, WRECK, true, q.team); q.px = q.x + q.dx * u; q.py = y; q.pz = q.z + q.dz * u; return true;
+      Mb.compose(tmpV.set(q.x + q.dx * u, y + p.yOff, q.z + q.dz * u), Q, S); bank.add(p, Mb, p.rest, WRECK, true, q.team, camP.distanceTo(tmpV)); q.px = q.x + q.dx * u; q.py = y; q.pz = q.z + q.dz * u; return true;
     });
     // wrecks
     this.wreckM ||= new Map(); if (this.fN % 600 === 0) this.wreckM.clear();
@@ -247,7 +254,7 @@ export class View {
         const o = {pitch: 0, roll: 0}, y0 = s.rest?.(f.x, f.z, a, [-(f.size || p.r * 2) * .48, (f.size || p.r * 2) * .48, -(f.size || p.r * 2) * .3, (f.size || p.r * 2) * .3], o); f.lay = y0 !== undefined && s.ground(f.x, f.z) > -5 ? [o.pitch + .04, o.roll + .04, y0 - .3] : [-Math.atan2(F - B, 2 * q) + .06, Math.atan2(R - L, 2 * q) + .05, Math.max(g(f.x, f.z), (F + B) / 2, (R + L) / 2) - .4];
       }
       E.set(f.pitch ?? f.lay[0], f.yaw || 0, f.roll ?? f.lay[1]); Q.setFromEuler(E); const y = f.lay[2] + p.yOff; S.set(p.s, p.s * .7, p.s);
-      Mb.compose(tmpV.set(f.x, y, f.z), Q, S); bank.add(p, Mb, p.rest, WRECK, true, f.team ?? -1); const wm = this.wreckM.get(f.id); wm ? wm.copy(Mb) : this.wreckM.set(f.id, Mb.clone());
+      Mb.compose(tmpV.set(f.x, y, f.z), Q, S); bank.add(p, Mb, p.rest, WRECK, true, f.team ?? -1, camP.distanceTo(tmpV)); const wm = this.wreckM.get(f.id); wm ? wm.copy(Mb) : this.wreckM.set(f.id, Mb.clone());
     }
     bank.end(); this.fx.sprays = this.nanos;
         for (const [m, n] of [[this.pads, np], [rings, nr], [this.padsL, npL], [this.ringsL, nrL]]) { m.count = n; m.visible = n > 0; used(m.instanceMatrix, n); used(m.instanceColor, n); }
@@ -296,15 +303,16 @@ export class View {
     }
     if (d.domain === 'amphib' && fx.underwaterTrail) { const under = e.layer === 'sub' && near; if (under && !r.wake) { const q = new V3(); r.wake = fx.underwaterTrail(() => q.set(e.x, e.y + 1, e.z), {w: d.size * .16}); } else if (!under && r.wake) { r.wake.stop?.(); r.wake = null; } }
   }
+  // the answer is kept with the unit and written over in the next picture
   project(e, a, hgt, w, h, blip) {
-    this.pos(e, a, tmpV); tmpV.y += hgt; tmpV.project(this.camera);
+    const o = this.st(e).scr ||= {x: 0, y: 0, gx: 0, gy: 0, r: 0, on: false, blip: false, nx: 0, ny: 0, front: false, cd: undefined}, V = this.VP;
+    this.pos(e, a, tmpV); const px = tmpV.x, py = tmpV.y, pz = tmpV.z, dist = this.camera.position.distanceTo(tmpV); tmpV.y += hgt; tmpV.applyMatrix4(V);
     const on = tmpV.z < 1 && tmpV.x > -1.1 && tmpV.x < 1.1 && tmpV.y > -1.1 && tmpV.y < 1.1;
     const x = (tmpV.x * .5 + .5) * w, y = (-tmpV.y * .5 + .5) * h;
-    this.pos(e, a, tmpV2); tmpV2.project(this.camera);
+    tmpV2.set(px, py, pz).applyMatrix4(V);
     const gx = (tmpV2.x * .5 + .5) * w, gy = (-tmpV2.y * .5 + .5) * h;
-    const dist = this.camera.position.distanceTo(this.pos(e, a, tmpV));
     const rpx = Math.max(6, (e.def.size || 6) * .7 / dist * h * 1.2);
-    return {x, y, gx, gy, r: rpx, on, blip, nx: tmpV2.x, ny: tmpV2.y, front: tmpV2.z < 1};
+    o.x = x; o.y = y; o.gx = gx; o.gy = gy; o.r = rpx; o.on = on; o.blip = blip; o.nx = tmpV2.x; o.ny = tmpV2.y; o.front = tmpV2.z < 1; o.cd = undefined; return o;
   }
   updateFog() {
     const s = this.sim, t = s.teams[this.team], d = this.fogTex.image.data, N = s.fogN;

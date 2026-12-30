@@ -167,6 +167,16 @@ export class Room {
   }
   stop() { clearTimeout(this.timer); clearImmediate(this.now); clearTimeout(this.counter); }
   soft() { return 40 / this.match.ticks * Math.max(1, this.match.speed); } // two seconds
+  // A computer that is too slow for this match: everybody then plays at the speed that it can manage, so that it is half a second behind and not two or more (its orders would come that late).
+  // Once a second: whoever was behind for the last two seconds without a break sets the speed, from the turns that it has really made; after that it goes up again, little by little. A short hiccup does not count
+  drag(P, now) {
+    const M = this.match; if (now < (M.dragAt || 0)) return; M.dragAt = now + 500; let want = 0; M.pull ??= 1;
+    for (const p of P) {
+      const L = p.track ??= []; if (L.length && now - L.at(-1)[0] > 2000) L.length = 0; L.push([now, p.ack, M.turn - p.ack - (this.clients.get(p.id)?.rtt || 0) * M.speed / STEP_MS / M.ticks]); if (L.length > 9) L.shift(); if (L.length < 5) continue;
+      if (Math.min(...L.slice(-5).map(q => q[2])) > 10 / M.ticks * Math.max(1, M.speed)) want = Math.max(want, (now - L[0][0]) * M.speed / STEP_MS / M.ticks / Math.max(1, p.ack - L[0][1]) * 1.07);
+    }
+    M.pull = want > 1.09 ? Math.min(4, want) : Math.max(1, M.pull * .99);
+  }
   // The clock. A computer that falls behind first makes the turns come slower, down to a quarter, then holds them. Held for longer than the wait limit, the match goes on without it.
   beat() { clearTimeout(this.timer); clearImmediate(this.now); this.now = setImmediate(() => this.run()); } // after the messages that are waiting now: an order that has just come goes into this turn
   run() { try { this.tick(); } catch (e) { this.hub.log(`error in room ${this.id}: ${e.stack}`); this.hub.close(this); } }
@@ -174,13 +184,13 @@ export class Room {
     clearTimeout(this.timer); const M = this.match; if (!M || this.phase !== 'playing' || M.pause) return;
     const now = performance.now(), dt = Math.min(1000, now - M.last), base = STEP_MS * M.ticks / M.speed, soft = this.soft(), hard = soft * 2.5, P = [...M.players.values()].filter(p => p.state === 'active'), on = [...this.clients.values()].some(c => c.ws); M.last = now;
     if (!on) { M.next = now; this.timer = setTimeout(() => this.beat(), 250); return; }
-    let worst = 0; for (const p of P) worst = Math.max(worst, M.turn - p.ack);
+    let worst = 0; for (const p of P) worst = Math.max(worst, M.turn - p.ack); this.drag(P, now);
     if (worst >= hard) {
       for (const p of P) if (M.turn - p.ack >= hard && (p.held += dt) > this.options.waitLimit * 1000) this.replace(p, 'away');
       M.next = now; if (now - M.lastTurnAt > 700) this.waitFor(P.filter(p => M.turn - p.ack >= hard && p.state === 'active')); this.timer = setTimeout(() => this.beat(), Math.min(50, base * 2)); return;
     }
     for (const p of P) p.held = Math.max(0, p.held - dt / 4); if (M.waiting.length) this.waitFor([]);
-    const gap = base * (1 + 3 * Math.max(0, (worst - soft) / (hard - soft))); let n = 0; while (now >= M.next && n < 25 && worst + n <= hard) { this.turn(); M.next += gap; n++; } if (now - M.next > Math.max(500, gap * 5) || n === 25) M.next = now; M.lastTurnAt = n ? now : M.lastTurnAt;
+    const gap = base * Math.min(4, Math.max(1 + 3 * Math.max(0, (worst - soft) / (hard - soft)), M.pull)); let n = 0; while (now >= M.next && n < 25 && worst + n <= hard) { this.turn(); M.next += gap; n++; } if (now - M.next > Math.max(500, gap * 5) || n === 25) M.next = now; M.lastTurnAt = n ? now : M.lastTurnAt;
     this.timer = setTimeout(() => this.beat(), Math.max(1, M.next - performance.now()));
   }
   turn() {
@@ -241,7 +251,7 @@ export class Room {
       case 'resign': need(!p?.co, 'phase', 'Only the owner of this army can give up'); need(p && p.state === 'active' && this.phase === 'playing', 'phase', 'You cannot give up now'); M.queue = M.queue.filter(q => q.p !== p); p.queued = 0; M.sys.push(`[${p.team},{"k":"resign"}]`); p.state = 'resigned'; this.note(`${c.name} gave up`); this.state(); return;
       case 'out': if (p?.state === 'active' && this.phase === 'playing') { p.state = 'out'; this.state(); } return; // defeated: watches, is not waited for
       case 'over': if (this.phase === 'playing' && int(m.winner, -1, MAX_SLOTS - 1)) { M.over.set(c.id, m.winner); M.overAt ||= performance.now(); this.checkOver(); } return;
-      case 'resync': need(!c.resyncAt || performance.now() - c.resyncAt > 20e3, 'rate', 'One moment'); c.resyncAt = performance.now(); M.desync.delete(c.id); c.fresh = true; this.sendMatch(c); this.state(); return;
+      case 'resync': need(!c.resyncAt || performance.now() - c.resyncAt > 20e3, 'rate', 'One moment'); if (c.pic) return; c.resyncAt = performance.now(); M.desync.delete(c.id); this.bring(c); this.state(); return; // a picture from a computer that is in step, or the whole match again when there is none
       default: throw new Refusal('forged', 'Unknown message');
     }
   }

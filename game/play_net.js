@@ -52,7 +52,7 @@ export class Net {
   #open() {
     const gen = ++this.#gen; let ws; this.#set(this.#first ? 'connecting' : 'reconnecting', {attempt: this.#tries}); if (gen !== this.#gen) return;
     try { ws = new this.#WS(this.#url); } catch { this.#fail(new NetError('address', 'This address cannot be opened from here')); return; }
-    this.#ws = ws; this.#quiet = 0; const mine = () => gen === this.#gen;
+    this.#ws = ws; this.#quiet = 0; this.#pings = []; const mine = () => gen === this.#gen;
     ws.onopen = () => { if (mine()) ws.send(JSON.stringify({t: 'hello', v: WIRE, p: PROTOCOL, version: this.#opts.version, name: this.#opts.name, password: this.#opts.password, invite: this.#opts.invite, resume: this.token || undefined, seed: this.match?.settings.seed, have: this.#recv})); };
     ws.onmessage = e => { if (mine()) { this.#quiet = 0; let m; try { m = JSON.parse(e.data); } catch { return; } this.#take(m); } };
     ws.onclose = () => { if (mine()) this.#lost(); }; ws.onerror = () => {};
@@ -96,7 +96,7 @@ export class Net {
       case 'state': { const {t, ...s} = m, key = [s.speed, !!s.paused, !!s.waiting?.length, s.phase].join(); this.play = s; if (key !== this.#key) { this.#key = key; this.#anew(); } this.#emit('state', s); break; }
       case 'hist': { if (m.from > this.#recv) { this.#drop(); this.#lost(); break; } for (const [n, c] of m.c) if (n >= this.#recv && n >= this.#from) this.#turns.set(n, c); this.#recv = Math.max(this.#recv, m.to); this.#anew(); this.#emit('turns', this.#recv); break; }
       case 'lat': this.players = m.l.map(([id, rtt, behind]) => ({id, rtt, behind})); this.#emit('latency', {rtt: this.rtt, players: this.players}); break;
-      case 'pong': { const r = performance.now() - m.c; this.rtt = Math.round(this.rtt === null ? r : this.rtt * .7 + r * .3); this.#ack(m.s); break; }
+      case 'pong': { const r = performance.now() - m.c; const P = this.#pings; P.push(r); if (P.length > 5) P.shift(); this.rtt = Math.round([...P].sort((a, b) => a - b)[P.length - 1 >> 1]); this.#ack(m.s); break; }
       case 'desync': if (m.ids.includes(this.id)) this.drift = true; this.#emit('desync', {tick: m.tick, ids: m.ids, sure: m.sure, me: m.ids.includes(this.id)}); break;
       case 'over': this.#emit('over', {winner: m.winner, reason: m.reason, turns: m.turns, seconds: m.seconds}); break;
       case 'bye': break; // the server stops or restarts: we try to come back
@@ -108,16 +108,25 @@ export class Net {
   // ---------- how much to keep in hand ----------
   // Every turn has an ideal time, one turn length after the one before. #late: how far behind that the turns of the last 20 seconds came (a bunch after a pause of the radio counts once).
   // The match plays so far behind the ideal times that ordinary unevenness is covered, and all but the worst pause in 20 seconds nearly so: one rare hiccup is one short hold, not lasting delay.
-  cushion = 0; #per = TURN_TICKS; #key = ''; #late = []; #t0 = 0; #n0 = -1; #cameAt = 0; #aim = 0; #aimAt = 0; #keep = 30; #at = null; #ranAt = 0; #frame = 16;
-  #anew() { if (this.#late.length) this.#keep = this.cushion; this.#late = []; this.#n0 = -1; this.#at = null; this.#aimAt = 0; } // the clock of the match has moved (pause, speed, break): the ideal times start again
-  #ideal(n) { return this.#t0 + (n - this.#n0) * this.#per * 50 / Math.max(.05, this.speedNow); }
+  cushion = 0; #per = TURN_TICKS; #key = ''; #late = []; #t0 = 0; #n0 = -1; #cameAt = 0; #aim = 0; #aimAt = 0; #keep = 30; #at = null; #ranAt = 0; #frame = 16; #pings = []; #rate = 1; #marks = [];
+  #anew() { if (this.#late.length) this.#keep = this.cushion; this.#late = []; this.#n0 = -1; this.#at = null; this.#aimAt = 0; this.#rate = 1; this.#marks = []; } // the clock of the match has moved (pause, speed, break): the ideal times start again
+  #ideal(n) { return this.#t0 + (n - this.#n0) * this.#per * 50 / Math.max(.05, this.speedNow * this.#rate); }
+  // The server makes the turns come slower while a computer in the match cannot keep up. Then everybody plays evenly at that speed and does not run and stand still in turns
+  #measure(n, now) {
+    const M = this.#marks; if (M.length && now - M.at(-1)[1] < 500) return; M.push([n, now]); if (M.length > 9) M.shift(); if (M.length < 5) return;
+    const turn = this.#per * 50 / Math.max(.05, this.speedNow), of = (a, b) => (b[0] - a[0]) * turn / (b[1] - a[1]), h = M.length >> 1, a = of(M[0], M[h]), b = of(M[h], M.at(-1)), all = of(M[0], M.at(-1)); let r = this.#rate;
+    if (Math.max(a, b) < .95) { if (Math.abs(a - b) < .12) r = Math.max(.2, all); } else if (b > .96 && (a > .96 || b > r + .05)) r = 1; if (r === 1 ? this.#rate === 1 : Math.abs(r - this.#rate) < .02) return;
+    this.#keep = this.cushion; this.#late = []; this.#at = null; this.#aimAt = 0; this.#n0 = n; this.#t0 = now; this.#rate = r;
+  }
   #arrived(n, now) {
     const gap = now - this.#cameAt, L = this.#late, turn = this.#per * 50 / Math.max(.05, this.speedNow); this.#cameAt = now; if (this.#ranAt && now - this.#ranAt > 250) return; // this program was busy (loading a map) or hidden: that says nothing about the connection
-    if (this.#n0 < 0) { this.#n0 = n; this.#t0 = now; } const late = now - this.#ideal(n), l = L.at(-1); if (l && now - l[0] < Math.min(25, turn / 2)) { l[1] = Math.max(l[1], late); return; } if (l && gap < turn / 2 && late < l[1]) return; L.push([now, late]);
-    if (now < this.#aimAt) return; this.#aimAt = now + (L.length < 40 ? 0 : 400); let k = 0; while (L[k][0] < now - 20e3) k++; if (k) L.splice(0, k);
+    if (this.#n0 < 0) { this.#n0 = n; this.#t0 = now; } else this.#measure(n, now); const late = now - this.#ideal(n), l = L.at(-1); if (l && now - l[0] < Math.min(25, turn / 2)) { l[1] = Math.max(l[1], late); return; } if (l && gap < turn / 2 && late < l[1]) return; L.push([now, late]);
+    if (now < this.#aimAt) return; this.#aimAt = now + (L.length < 40 ? 0 : 400); let k = 0; while (L[k][0] < now - 20e3) k++; if (k) L.splice(0, k); this.#better(now);
     const s = L.map(q => q[1]).sort((a, b) => b - a), mid = s[s.length >> 1], want = Math.max(s[Math.floor(s.length * .03)], s.length > 1 ? s[1] - 25 : 0) - mid;
     this.cushion = Math.min(400, L[0][0] > now - 3e3 && L.length < 60 ? Math.max(want, this.#keep) : want) + 4; this.#aim = mid + this.cushion;
   }
+  // The line has become shorter (another access point, a download has ended): when every turn of the last 2.5 seconds came earlier than the usual one before, the old times say nothing any more
+  #better(now) { const L = this.#late; let i = L.length, top = -1 / 0; while (i > 0 && L[i - 1][0] > now - 2500) top = Math.max(top, L[--i][1]); if (i < 20 || L.length - i < 20) return; const old = L.slice(0, i).map(q => q[1]).sort((a, b) => a - b); if (top < old[i >> 1] - 10 && top < old[Math.floor(i * .2)]) { L.splice(0, i); this.#keep = 0; } }
   #played(n, now) { if (this.#n0 < 0) return; const x = now - this.#ideal(n); this.#at = this.#at === null || Math.abs(x - this.#at) > 45 ? x : this.#at + (x - this.#at) * .2; }
   #ack(s) { while (this.#sent.length && this.#sent[0].n <= s) this.#sent.shift(); }
   // ---------- lobby. What is not allowed comes back as an 'error' event {code, text, action} ----------
@@ -171,9 +180,10 @@ export class Net {
   saveMatch(name) { return this.canSave && this.#raw({t: 'save', name}); } // host: everybody takes the picture at the same tick and gets a 'save' event
   snap(c, sim, ais) { this.#emit('save', {id: c.id, name: c.name, auto: !!c.auto, sim, ais}); }
   // how fast to run: 1 = normal match speed, a few percent more or less to keep the reserve right, far more after a break. Multiply it with speedNow
-  pace(tick) {
+  pace(tick) { const p = this.#pace(tick); return p > 1.2 || p === 1 && this.#at === null ? p : p * this.#rate; }
+  #pace(tick) {
     const now = performance.now(), b = this.behind(tick) / Math.max(1, this.speedNow); this.#frame += (Math.min(60, now - this.#ranAt) - this.#frame) * .05; this.#ranAt = now; if (b > 60) return 50; if (this.#at === null || !this.#aimAt) return b > 6 ? 1 + (b - 5) * .06 : 1;
-    const e = this.#at - this.#aim - this.#frame / 2; return e > 250 ? 1.08 + (e - 250) * .0012 : Math.max(e < -120 ? .85 : .93, Math.min(1.08, 1 + e / 900)); // e: ms too far behind; steps are made at the next picture, half a picture late on average
+    const e = this.#at - this.#aim - this.#frame / 2; return e > 60 ? Math.min(1.2, 1.07 + (e - 60) * .001) + Math.max(0, e - 250) * .0012 : Math.max(e < -120 ? .85 : .93, 1 + e / 900); // e: ms too far behind; steps are made at the next picture, half a picture late on average
   }
   pause(on = !this.paused) { return this.#raw({t: 'pause', on}); }
   speed(x) { return this.#raw({t: 'speed', x}); }

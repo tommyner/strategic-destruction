@@ -1,0 +1,15 @@
+// One computer that makes fewer steps a second than the match needs: how late are its own orders, how fast and how smooth is the match for the others? Real server.
+// node tools/mp_slow.mjs <server folder with node_modules> [play_net.js]   env: PORT
+import {spawn} from 'node:child_process'; import {createRequire} from 'node:module'; import path from 'node:path'; import {pathToFileURL} from 'node:url';
+const dir = process.argv[2], N = await import(pathToFileURL(path.resolve(process.argv[3] || new URL('../play_net.js', import.meta.url).pathname)).href), WS = createRequire(path.resolve(dir) + '/x.js')('ws'), wait = ms => new Promise(r => setTimeout(r, ms));
+const PORT = +process.env.PORT || 27611, P = spawn('node', [dir + '/server.mjs'], {env: {...process.env, PORT, HOST: '127.0.0.1', COUNTDOWN: '0'}, stdio: 'ignore'}); await wait(900);
+async function play(can, hiccup) { // can: steps a second that the slow one can make, hiccup: ms that it stands still every 8 seconds
+  const a = new N.Net(), b = new N.Net(), url = `ws://127.0.0.1:${PORT}/`; await a.connect(url, {WebSocket: WS, version: 't', name: 'A' + can}); await b.connect(url, {WebSocket: WS, version: 't', name: 'B' + can});
+  a.createRoom({name: 'x', access: 'public'}); while (!a.room) await wait(20); b.joinRoom(a.room.id); while (!b.room || b.slot === null) await wait(20); b.setReady(true); await wait(300); a.start(); while (!a.match || !b.match) await wait(20); a.loaded(); b.loaded();
+  const t0 = performance.now(), R = {}, T = [[a, 1e9, 'fast'], [b, can, 'slow']].map(([net, max, who]) => { let tick = 0, acc = 0, last = t0, budget = 0, held = 0, frames = 0, k = 0, next = t0 + 3000, busy = 0, nextBusy = t0 + 14e3; const sent = new Map(), res = []; let from = 0; R[who] = () => { res.sort((x, y) => x - y); return `${who}: ${((tick - from) / 20).toFixed(1)} steps a second, order to step ${Math.round(res[res.length >> 1])} ms, slowest ${Math.round(res.at(-1))}, stands still ${(held / frames * 100).toFixed(0)} %`; };
+    return setInterval(() => { const now = performance.now(), t = now - t0, dt = (now - last) / 1000; last = now; if (hiccup && who === 'slow' && now > nextBusy) { nextBusy = now + 8000; busy = now + hiccup; } if (now < busy) return; if (t > 12e3 && !from) from = tick; acc += dt * net.pace(tick); budget = Math.min(2, budget + dt * max); if (t > 12e3) frames++;
+      while (acc >= .05 && budget >= 1) { if (!net.ready(tick)) { if (t > 12e3) held++; acc = .0499; break; } for (const c of net.take(tick)) if (c[1]?.w === who && sent.has(c[1].n)) { if (t > 12e3) res.push(now - sent.get(c[1].n)); sent.delete(c[1].n); } tick++; budget--; acc -= .05; } acc = Math.min(acc, .3);
+      if (now > next) { next = now + 200; sent.set(++k, now); net.send({k: 'mark', n: k, w: who}); } }, 16); });
+  await wait(32e3); T.forEach(clearInterval); const l = `can make ${can} of 20 steps a second${hiccup ? `, stands ${hiccup} ms every 8 s` : ''}\n   ${R.fast()}\n   ${R.slow()}`; a.close(); b.close(); return l;
+}
+for (const l of await Promise.all([[60], [18], [15], [10], [60, 800]].map(q => play(...q)))) console.log(l); P.kill(); process.exit(0);

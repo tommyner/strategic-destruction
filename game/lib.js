@@ -1,6 +1,5 @@
 // Shared helpers: cel (toon) materials, outlines, smooth lofted shapes.
 import * as THREE from 'three';
-import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
 import {paintRole, paintShader, initPaint} from './play_paint.js';
 
 export const grad = (() => {
@@ -75,14 +74,18 @@ gl_Position=projectionMatrix*v;}`,
   fragmentShader: 'uniform vec3 c;void main(){gl_FragColor=vec4(c,1.);}',
   side: THREE.BackSide
 });
+// the points of a mesh, those at the same place (to a thousandth) joined: what mergeVertices(position, 1e-3) of three.js makes, without its text keys, which took a large part of the time that a model needs
+function joined(geo) {
+  const A = geo.getAttribute('position'), J = geo.index, n = J ? J.count : A.count, size = 1 << Math.ceil(Math.log2(n * 2 + 2)), mask = size - 1, head = new Int32Array(size).fill(-1), K = new Int32Array(n * 3), P = new Float32Array(n * 3), I = new Array(n); let m = 0;
+  for (let i = 0; i < n; i++) { const q = J ? J.getX(i) : i, x = A.getX(q), y = A.getY(q), z = A.getZ(q), a = ~~(x * 1000 + .5), b = ~~(y * 1000 + .5), c = ~~(z * 1000 + .5); let h = (Math.imul(a, 73856093) ^ Math.imul(b, 19349663) ^ Math.imul(c, 83492791)) & mask;
+    for (;;) { const v = head[h]; if (v < 0) { head[h] = m; K[m * 3] = a; K[m * 3 + 1] = b; K[m * 3 + 2] = c; P[m * 3] = x; P[m * 3 + 1] = y; P[m * 3 + 2] = z; I[i] = m++; break; } if (K[v * 3] === a && K[v * 3 + 1] === b && K[v * 3 + 2] === c) { I[i] = v; break; } h = h + 1 & mask; } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P.slice(0, m * 3), 3)); g.setIndex(I); return g;
+}
 const olCache = new WeakMap();
 export function outlineGeo(geo) {
   let g = olCache.get(geo);
   if (!g) {
-    g = new THREE.BufferGeometry();
-    g.setAttribute('position', geo.getAttribute('position').clone());
-    if (geo.index) g.setIndex(geo.index.clone());
-    g = mergeVertices(g, 1e-3); g.computeVertexNormals(); olCache.set(geo, g);
+    g = joined(geo); g.computeVertexNormals(); olCache.set(geo, g);
   }
   return g;
 }

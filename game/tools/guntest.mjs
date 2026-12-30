@@ -1,0 +1,6 @@
+// the big far guns against anti-missile batteries: shells fired, shells stopped, over 10 minutes
+const {S,D,W,M}=T; const w=W.loadWorld('greenvale',M,{size:'standard'}).world;
+for (const [gun,n] of [['cataclysm_cannon',0],['cataclysm_cannon',1],['worldspan_cannon',1],['worldspan_cannon',2],['farreach_cannon',1],['farreach_cannon',2]]) { if(!D.getDef(gun,'a')) continue; const s=new S.Sim(w,[0,1].map(i=>({faction:i?'v':'a',name:'t'+i,side:i+1,team:i,start:w.starts[i]})),{mode:'annihilation',seed:4,unitCap:200}); s.checkWin=()=>{};
+  const a=w.starts[0],b=w.starts[1],L=Math.hypot(a.x-b.x,a.z-b.z),R=Math.min(L,D.getDef(gun,'a').maxRange*.8),x=b.x+(a.x-b.x)/L*R,z=b.z+(a.z-b.z)/L*R; const g=s.spawn(0,gun,x,z,1), P=[]; for(let i=0;i<n;i++){const q=s.spawn(1,'anti_missile',b.x+30*i,b.z+30,1); q.ammo=1; P.push(q);} const t=s.spawn(1,'bot_lab_t1',b.x-20,b.z-20,1); s.order([g.id],{type:'attack',target:t.id}); let f=0,c=0,h=0;
+  while(s.t<600){ for(const q of s.teams){q.m=1e6;q.e=1e7;q.mMax=1e6;q.eMax=1e7;} t.hp=t.def.hp; for(const q of P) q.hp=q.def.hp; t.alive&&0; s.step(S.STEP); for(const e of s.events){ if(e.k==='shellcut')c++; if(e.k==='fire'&&e.id===g.id||e.k==='shot'&&(e.src===g.id||e.id===g.id))f++; } s.events=[]; }
+  console.log(gun,'batteries',n,'fired',f,'stopped',c); }

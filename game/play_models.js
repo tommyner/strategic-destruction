@@ -249,6 +249,9 @@ function drawSet(p) {
   for (const [side, l] of solid) out.push({geo: weld(fuse(l, {bare: true, big: true}), Math.min(.1 / p.s, L * .012)), mat: SHADOW[side], shadow: true});
   return out;
 }
+// The same pictures with fewer triangles, for models that are far away: points closer together than a cell become one. LODS: size of a cell in metres. A step is used when its cell is smaller than LODPX pixels
+const LODS = [.14, .3], LODPX = 1.05, KEEPS = ['position', 'normal', 'color', 'aNode'];
+function coarse(p, i) { return p.draw.map(q => { const g = new THREE.BufferGeometry(); for (const k of KEEPS) if (q.geo.attributes[k]) g.setAttribute(k, q.geo.attributes[k]); g.setIndex(q.geo.index); return {...q, geo: weld(g, LODS[i] * (q.shadow ? 1.4 : 1) / p.s)}; }); }
 
 // ---------- instances that are cut off at a height ----------
 export function cutPatch(m) {
@@ -280,18 +283,21 @@ export class CutBatch {
 
 // Guns rise over what stands in their way. For every tilting barrel: the lowest tilt per direction (CL steps round) at which it passes above the hull, the bridge and
 // the other mounts. More than CMAX would point visibly away from the target: there another mount fires (hold), or the gun keeps its aim.
-const TAU = Math.PI * 2, CL = 72, CMAX = .24, LOW = -.2;
+const TAU = Math.PI * 2, CL = 72, CMAX = .24, LOW = -.2, SINT = Float64Array.from({length: CL}, (_, i) => Math.sin(i / CL * TAU)), COST = Float64Array.from({length: CL}, (_, i) => Math.cos(i / CL * TAU));
 function clearance(p) {
   const T = p.tur.filter(t => t.bar || t.sb); if (!T.length || !p.def?.weapons?.length) return; const v = new THREE.Vector3(), w = new THREE.Vector3(), I = new THREE.Matrix4(), at = n => n < 0 ? I : p.rest[n], sub = (n, o) => { for (let q = n < 0 ? null : p.dyn[n]; q; q = q.parent) if (q === o) return true; return false; }, S = Math.max(.5, p.box.getSize(w).length() * .012), PT = new Map();
-  const pts = i => { let l = PT.get(i); if (l) return l; const q = p.parts[i], A = q.geo.attributes.position, J = q.geo.index.array, M = at(q.node), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(); l = []; for (let j = 0; j < J.length; j += 3) { a.fromBufferAttribute(A, J[j]).applyMatrix4(M); b.fromBufferAttribute(A, J[j + 1]).applyMatrix4(M); c.fromBufferAttribute(A, J[j + 2]).applyMatrix4(M); const n = Math.min(24, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), a.distanceTo(c)) / S)); for (let x = 0; x <= n; x++) for (let y = 0; y <= n - x; y++) l.push(a.x + (b.x - a.x) * x / n + (c.x - a.x) * y / n, a.y + (b.y - a.y) * x / n + (c.y - a.y) * y / n, a.z + (b.z - a.z) * x / n + (c.z - a.z) * y / n); } PT.set(i, l); return l; };
+  const once = l => { // the corners and edges that triangles share are looked at once
+    const n = l.length / 3, F = new Float64Array(l), size = 1 << Math.ceil(Math.log2(n * 2 + 2)), mask = size - 1, head = new Int32Array(size).fill(-1); let m = 0; for (let i = 0; i < n; i++) { const x = F[i * 3], y = F[i * 3 + 1], z = F[i * 3 + 2]; let h = (Math.imul(Math.round(x * 4096), 73856093) ^ Math.imul(Math.round(y * 4096), 19349663) ^ Math.imul(Math.round(z * 4096), 83492791)) & mask; for (;;) { const v = head[h]; if (v < 0) { head[h] = m; F[m * 3] = x; F[m * 3 + 1] = y; F[m * 3 + 2] = z; m++; break; } if (Math.abs(F[v * 3] - x) + Math.abs(F[v * 3 + 1] - y) + Math.abs(F[v * 3 + 2] - z) < 1e-6) break; h = h + 1 & mask; } } return F.subarray(0, m * 3); };
+  const pts = i => { let l = PT.get(i); if (l) return l; const q = p.parts[i], A = q.geo.attributes.position, J = q.geo.index.array, M = at(q.node), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(); l = []; for (let j = 0; j < J.length; j += 3) { a.fromBufferAttribute(A, J[j]).applyMatrix4(M); b.fromBufferAttribute(A, J[j + 1]).applyMatrix4(M); c.fromBufferAttribute(A, J[j + 2]).applyMatrix4(M); const n = Math.min(24, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), a.distanceTo(c)) / S)); for (let x = 0; x <= n; x++) for (let y = 0; y <= n - x; y++) l.push(a.x + (b.x - a.x) * x / n + (c.x - a.x) * y / n, a.y + (b.y - a.y) * x / n + (c.y - a.y) * y / n, a.z + (b.z - a.z) * x / n + (c.z - a.z) * y / n); } l = once(l); PT.set(i, l); return l; };
   for (const t of T) {
     const bar = t.bar || t.sb, bi = p.dyn.indexOf(bar); if (bi < 0) continue; const el = t.bar ? t.elev || 0 : -bar.rotation.x, piv = v.setFromMatrixPosition(p.rest[bi]).clone(), ax = t.wpos, off = Math.hypot(piv.x - ax.x, piv.z - ax.z) * Math.sign((piv.x - ax.x) * Math.sin(t.bearing) + (piv.z - ax.z) * Math.cos(t.bearing) || 1);
     // the barrel as slices along its line: half width and how far it hangs below the line
     const N = 24, W = new Float32Array(N), D = new Float32Array(N), c0 = Math.cos(el), s0 = Math.sin(el); let len = 0; const own = []; p.parts.forEach((q, i) => { if (q.ol || q.mat.transparent || !sub(q.node, bar)) return; const l = pts(i), sb = Math.sin(t.bearing), cb = Math.cos(t.bearing); for (let k = 0; k < l.length; k += 3) { const x = l[k] - piv.x, y = l[k + 1] - piv.y, z = l[k + 2] - piv.z, f = x * sb + z * cb; own.push(Math.abs(x * cb - z * sb), y * c0 - f * s0, f * c0 + y * s0); } });
     for (let k = 2; k < own.length; k += 3) len = Math.max(len, own[k]); if (len < .8) continue; for (let k = 0; k < own.length; k += 3) { const z = own[k + 2]; if (z < 0) continue; const i = Math.min(N - 1, z / len * N | 0); W[i] = Math.max(W[i], own[k]); D[i] = Math.max(D[i], -own[k + 1]); }
     const lo = new Float32Array(CL).fill(LOW), no = new Uint8Array(CL), m = .05 / p.s; p.parts.forEach((q, i) => { if (q.ol || q.mat.transparent || sub(q.node, t.o)) return; const l = pts(i); // everything that does not turn with this mount
-      for (let k = 0; k < l.length; k += 3) { const x = l[k] - ax.x, z = l[k + 2] - ax.z, y = l[k + 1] - piv.y, r = Math.hypot(x, z); if (r - off > len || r < .3 || y < -len * .5 - 2) continue; const a = Math.atan2(x, z), span = Math.min(CL >> 1, Math.ceil(Math.asin(Math.min(1, (W[0] + 1) / r)) / TAU * CL) + 1), k0 = Math.round(a / TAU * CL);
-        for (let j = -span; j <= span; j++) { const h = (k0 + j) / CL * TAU, f = x * Math.sin(h) + z * Math.cos(h) - off, u = Math.abs(x * Math.cos(h) - z * Math.sin(h)); if (f < len * .06) continue; const R = Math.hypot(f, y), n = Math.min(N - 1, R / len * N | 0); if (R > len || u > W[n] + m) continue; const need = Math.atan2(y, f) + Math.asin(Math.min(1, (D[n] + m) / R)), g = ((k0 + j) % CL + CL) % CL; if (need > CMAX) no[g] = 1; else if (need > lo[g]) lo[g] = need; } } });
+      for (let k = 0; k < l.length; k += 3) { const y = l[k + 1] - piv.y; if (y < -len * .5 - 2) continue; const x = l[k] - ax.x, z = l[k + 2] - ax.z, r = Math.sqrt(x * x + z * z); if (r - off > len || r < .3) continue; const a = Math.atan2(x, z), span = Math.min(CL >> 1, Math.ceil(Math.asin(Math.min(1, (W[0] + 1) / r)) / TAU * CL) + 1), k0 = Math.round(a / TAU * CL);
+        for (let j = -span; j <= span; j++) { const g = ((k0 + j) % CL + CL) % CL; if (no[g] && lo[g] >= CMAX - 1e-6) continue; const sh = SINT[g], ch = COST[g], f = x * sh + z * ch - off; if (f < len * .06) continue; const R2 = f * f + y * y; if (R2 > len * len) continue; const R = Math.sqrt(R2), n = Math.min(N - 1, R / len * N | 0); if (Math.abs(x * ch - z * sh) > W[n] + m) continue;
+          const q = (D[n] + m) / R; if (y <= 0 && lo[g] >= 0 && q < 1 && (D[n] + m) <= -y) continue; const need = Math.atan2(y, f) + Math.asin(Math.min(1, q)); if (need > CMAX) no[g] = 1; else if (need > lo[g]) lo[g] = need; } } });
     const wide = lo.slice(); for (let g = 0; g < CL; g++) wide[g] = Math.max(lo[g], lo[(g + 1) % CL], lo[(g + CL - 1) % CL]); for (let r = 0; r < 2; r++) for (let g = 0; g < CL * 2; g++) { const i = g % CL, j = (g + CL - 1) % CL, b = CL - 1 - i, e = (b + 1) % CL; wide[i] = Math.max(wide[i], wide[j] - .09); wide[b] = Math.max(wide[b], wide[e] - .09); } // it starts to rise before it gets there
     if (wide.some(x => x > LOW + .01)) t.lo = wide; if (no.some(x => x) && !no.every(x => x)) t.no = no.map((x, g) => x || no[(g + 1) % CL] || no[(g + CL - 1) % CL] ? 1 : 0);
   }
@@ -339,6 +345,10 @@ export class ModelBank {
     this.pose(p, null); p.rest = p.mats.map(m => m.clone()); try { clearance(p); } catch (e) { console.warn('no clearance', id, f, e); } arcs(p);
     this.protos.set(key, p); return p;
   }
+  // Models made before the match, for at most ms: building one takes from ten to some hundred ms, which would be seen as a stop of the picture later. Returns what is left
+  async preload(list, ms, told) {
+    const t0 = performance.now(); let t1 = t0, i = 0; for (; i < list.length && performance.now() - t0 < ms; i++) { const p = this.proto(...list[i]); p.draw ||= drawSet(p); if (performance.now() - t1 > 60) { told?.(i / list.length); await new Promise(r => setTimeout(r, 0)); t1 = performance.now(); } } return list.slice(i);
+  }
   // refresh the matrices of the moving nodes. s: {t, walk, tr: main aim (rel. yaw), tp: pitch, sec: second aim | null, door, sun:[az, el], wind:[dir, k], aim: bool}
   pose(p, s) {
     if (!p.dyn.length) return p.mats; const ud = p.ud;
@@ -362,19 +372,35 @@ export class ModelBank {
     for (let i = 0; i < p.dyn.length; i++) p.mats[i].copy(p.wm.get(p.dyn[i]));
     return p.mats;
   }
+  // One tiny picture with every kind of material that models, building sites and their shadows can need. Drawn once before the match: the graphics driver makes its programs then, and not in the middle of a battle,
+  // where each of them stops the game for up to half a second
+  samples(M) {
+    const out = [], seen = new Set(), white = new THREE.Color(1, 1, 1), once = k => !seen.has(k) && !!seen.add(k);
+    for (const p of this.protos.values()) {
+      for (const q of p.draw || []) { const A = q.geo.attributes; if (!once([q.mat.uuid, q.shadow, KEEPS.filter(k => A[k]).join()].join())) continue; const g = new THREE.BufferGeometry(); for (const k of KEEPS) if (A[k]) g.setAttribute(k, A[k]); g.setIndex(q.geo.index); g.setAttribute('aBase', new THREE.InstancedBufferAttribute(new Float32Array(1), 1));
+        const m = new THREE.InstancedMesh(g, q.mat, 1); m.setMatrixAt(0, M); if (!q.ol && !q.shadow) m.setColorAt(0, white); m.frustumCulled = false; m.receiveShadow = !q.ol && !q.shadow; m.castShadow = !!q.shadow; if (q.shadow) m.customDepthMaterial = nodeDepth ||= nodePatch(new THREE.MeshDepthMaterial({depthPacking: THREE.RGBADepthPacking})); this.scene.add(m); out.push(() => { this.scene.remove(m); m.dispose(); }); }
+      for (const pt of p.parts) { if (pt.ol || !once('cut' + pt.mat.uuid)) continue; const solid = !pt.mat.transparent && !pt.mat.isMeshBasicMaterial, L = [new CutBatch(this.scene, fuse([pt], {rest: p.rest}), cutMaterial(pt.mat), false, solid)]; if (solid && once('cut shadow')) L.push(new CutBatch(this.scene, fuse([pt], {rest: p.rest, bare: true}), SHADOW[THREE.DoubleSide], true)); for (const b of L) { b.add(M, white); b.end(); out.push(() => { b.dispose(); b.src.dispose(); }); } }
+    }
+    return () => { for (const f of out) f(); };
+  }
   // room for n pictures of this model. All its meshes share the places, colours and node numbers of the instances
   ensure(p, n) {
     if (n <= p.cap) return;
     const cap = Math.max(4, 1 << Math.ceil(Math.log2(n))), at = (k, w) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * w), w), o = p[k]; if (o) a.array.set(o.array); a.setUsage(THREE.DynamicDrawUsage); return p[k] = a; };
-    const IM = at('IM', 16), IC = at('IC', 3), IB = at('IB', 1), old = p.meshes; p.draw ||= drawSet(p);
-    p.meshes = p.draw.map(q => {
-      q.geo.setAttribute('aBase', IB); const m = new THREE.InstancedMesh(q.geo, q.mat, 0); m.instanceMatrix = IM; if (!q.ol && !q.shadow) m.instanceColor = IC;
-      m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.frustumCulled = false; m.count = 0; m.visible = false; m.receiveShadow = !q.ol && !q.shadow; m.castShadow = !!q.shadow; if (q.shadow) m.customDepthMaterial = nodeDepth ||= nodePatch(new THREE.MeshDepthMaterial({depthPacking: THREE.RGBADepthPacking}));
-      m.name = p.key + (q.ol ? ' ink' : q.shadow ? ' shadow' : ''); m.userData.ol = q.ol; this.scene.add(m); return m;
-    });
+    const IM = at('IM', 16), IC = at('IC', 3), IB = at('IB', 1), old = p.meshes; p.draw ||= drawSet(p); p.lods ||= [p.draw];
+    p.meshes = []; p.sets = p.lods.map(l => this.meshSet(p, l));
     for (const m of old) { this.scene.remove(m); m.dispose(); }
     p.cap = cap;
   }
+  meshSet(p, draw) {
+    const {IM, IC, IB} = p, set = draw.map(q => {
+      q.geo.setAttribute('aBase', IB); const m = new THREE.InstancedMesh(q.geo, q.mat, 0); m.instanceMatrix = IM; if (!q.ol && !q.shadow) m.instanceColor = IC;
+      m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.frustumCulled = false; m.count = 0; m.visible = false; m.receiveShadow = !q.ol && !q.shadow; m.castShadow = !!q.shadow; if (q.shadow) m.customDepthMaterial = nodeDepth ||= nodePatch(new THREE.MeshDepthMaterial({depthPacking: THREE.RGBADepthPacking}));
+      m.name = p.key + (q.ol ? ' ink' : q.shadow ? ' shadow' : ''); m.userData.ol = q.ol; this.scene.add(m); return m;
+    }); p.meshes.push(...set); return set;
+  }
+  // which step this model is drawn with: by its nearest picture. A missing one is made later, at most one in a few pictures, and until then the finer one stays
+  lodOf(p) { let k = 0; while (k < LODS.length && p.near * LODPX > LODS[k] * (this.ppu || 1e9)) k++; if (k >= p.lods.length) { if (this.lodAt > 0 || p.n < 1) return p.lods.length - 1; this.lodAt = 4; const l = coarse(p, p.lods.length - 1); p.lods.push(l); p.sets.push(this.meshSet(p, l)); return p.lods.length - 1; } return k; }
   // copies the node matrices of one picture into the table and returns where they start
   nodesOf(p, mats) {
     const n = mats.length; if (!n) return 1; const rest = mats === p.rest, one = p.shared && mats === p.mats; if (rest && p.bRest) return p.bRest; if (one && p.bOne) return p.bOne;
@@ -382,9 +408,10 @@ export class ModelBank {
     const T = this.node; let o = b * 12; for (let i = 0; i < n; i++) { const e = mats[i].elements; T[o++] = e[0]; T[o++] = e[4]; T[o++] = e[8]; T[o++] = e[12]; T[o++] = e[1]; T[o++] = e[5]; T[o++] = e[9]; T[o++] = e[13]; T[o++] = e[2]; T[o++] = e[6]; T[o++] = e[10]; T[o++] = e[14]; }
     this.nNode = need; if (rest) p.bRest = b + 1; else if (one) p.bOne = b + 1; return b + 1;
   }
-  begin() { this.nShade = this.nNode = 0; for (const p of this.protos.values()) { p.n = p.nInk = p.bRest = p.bOne = 0; p.shared = false; if (p.cuts) for (const b of p.cuts) b.n = 0; } }
+  begin() { this.lodAt = (this.lodAt || 0) - 1; this.nShade = this.nNode = 0; for (const p of this.protos.values()) { p.n = p.nInk = p.bRest = p.bOne = 0; p.near = 1e9; p.shared = false; if (p.cuts) for (const b of p.cuts) b.n = 0; } }
   // body: matrix of the entity (includes scale); mats: node matrices from pose(); far: skip the ink outline
-  add(p, body, mats, col, far = false, team = -1) {
+  add(p, body, mats, col, far = false, team = -1, dist = 0) { // dist: from the camera
+    if (dist < p.near) p.near = dist;
     const i0 = p.n; if (i0 >= p.cap) this.ensure(p, i0 + 1); p.n++; let i = i0; const M = p.IM.array, C = p.IC.array, B = p.IB.array;
     if (!far) { i = p.nInk++; if (i < i0) { M.copyWithin(i0 * 16, i * 16, i * 16 + 16); C.copyWithin(i0 * 3, i * 3, i * 3 + 3); B[i0] = B[i]; } } // those with ink lines stand first
     if (!far && p.contact && this.nShade < this.maxShade) this.shade.setMatrixAt(this.nShade++, tmpA.multiplyMatrices(body, p.contact));
@@ -394,7 +421,7 @@ export class ModelBank {
     for (const p of this.protos.values()) if (p.cuts) for (const b of p.cuts) b.end();
     this.shade.count = this.nShade; used(this.shade.instanceMatrix, this.nShade);
     if (this.nNode) { const rows = Math.ceil(this.node.length / 12 / NW); if (!this.nodeT || this.nodeT.image.data !== this.node) { this.nodeT?.dispose(); this.nodeT = new THREE.DataTexture(this.node, NW * 3, rows, THREE.RGBAFormat, THREE.FloatType); } this.nodeT.needsUpdate = true; NODES.value = this.nodeT; }
-    for (const p of this.protos.values()) if (p.cap) { used(p.IM, p.n); used(p.IC, p.n); used(p.IB, p.n); for (const m of p.meshes) { m.count = m.userData.ol ? p.nInk : p.n; m.visible = m.count > 0; } }
+    for (const p of this.protos.values()) if (p.cap) { used(p.IM, p.n); used(p.IC, p.n); used(p.IB, p.n); const on = p.n ? p.sets[this.lodOf(p)] : null; for (const l of p.sets) for (const m of l) { m.count = l !== on ? 0 : m.userData.ol ? p.nInk : p.n; m.visible = m.count > 0; } }
   }
   // a model cut off at height y: sign 1 keeps what is below, -1 what is above. For construction and upgrades; all of one type are one draw call per part
   addCut(p, body, col, team, y, sign) {
@@ -412,7 +439,7 @@ export class ModelBank {
   }
   // end of the match: free what the models hold in graphics memory
   dispose() {
-    for (const p of this.protos.values()) { for (const m of p.meshes) { this.scene.remove(m); m.dispose(); } p.meshes = []; p.cap = 0; if (p.draw) for (const q of p.draw) q.geo.dispose(); p.draw = null; if (p.cuts) for (const b of p.cuts) { b.dispose(); b.src.dispose(); } p.cuts = null; for (const pt of p.parts) pt.geo.dispose(); }
+    for (const p of this.protos.values()) { for (const m of p.meshes) { this.scene.remove(m); m.dispose(); } p.meshes = []; p.cap = 0; if (p.lods) for (const l of p.lods) for (const q of l) q.geo.dispose(); p.draw = p.lods = p.sets = null; if (p.cuts) for (const b of p.cuts) { b.dispose(); b.src.dispose(); } p.cuts = null; for (const pt of p.parts) pt.geo.dispose(); }
     this.nodeT?.dispose(); this.nodeT = null;
     this.scene.remove(this.shade); this.shade.material.alphaMap?.dispose(); this.shade.material.dispose(); this.shade.geometry.dispose(); this.shade.dispose(); this.ghostOk.dispose(); this.ghostBad.dispose(); this.ghosts.clear();
   }

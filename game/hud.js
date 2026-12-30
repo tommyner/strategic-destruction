@@ -15,9 +15,10 @@
 import {svg, iconFor, catOf} from './ui_icons.js';
 import {CSS} from './ui_styles.js';
 import {createPortraits} from './ui_portraits.js';
-import {infoOf, shortName} from './ui_info.js';
+import {infoOf, softName} from './ui_info.js';
 import {ORDERS as OK, GLOBAL as GK, buildKeys, keyOf, label as keyLabel} from './keys.js';
 
+import {strikeBar} from './ui_strike.js';
 export const STYLES = [
   {id: 'classic', name: 'Classic sidebar', blurb: 'One command column on the left with the minimap on top, orders and the build grid below, and a resource strip across the top. Bevelled gunmetal with amber readouts.'},
   {id: 'modern', name: 'Clean modern', blurb: 'Floating frosted-glass cards and thin type. Selection, orders and builds share one bottom-centre command card so the battlefield stays open.'}
@@ -25,8 +26,8 @@ export const STYLES = [
 
 // which block goes in which dock, per style (docks are positioned by ui_styles.js)
 const LAYOUT = {
-  classic: {top: ['menu', 'res', 'env'], side: ['mini', 'sel', 'ord', 'build'], feed: ['feed']},
-  modern: {top: ['res'], tr: ['env', 'menu'], bl: ['mini'], cmd: ['sel', 'ord', 'build'], feed: ['feed']}
+  classic: {top: ['menu', 'res', 'strike', 'env'], side: ['mini', 'sel', 'ord', 'build'], feed: ['feed']},
+  modern: {top: ['res'], tr: ['strike', 'env', 'menu'], bl: ['mini'], cmd: ['sel', 'ord', 'build'], feed: ['feed']}
 };
 // the build menu in groups: by kind of building or unit, or by tier when the player prefers that. The choice stays on this device
 const KINDS = ['Metal', 'Energy', 'Storage', 'Land', 'Air', 'Sea', 'Builders', 'Main force', 'Guns', 'Long range', 'Artillery', 'Anti-air', 'Against ships', 'Missiles', 'Walls', 'Shields', 'Radar', 'Sonar', 'Jamming', 'Satellites', 'Support'];
@@ -159,6 +160,7 @@ export function createHUD(root, styleId = 'classic', opts = {}) {
       g.addEventListener('focusout', hideTip);
       return d;
     },
+    strike() { const d = document.createElement('div'); d.className = 'pn b-strike'; S.strike = strikeBar(d); return d; },
     feed() { const d = document.createElement('div'); d.className = 'b-feed'; d.innerHTML = '<div class="fl" aria-live="polite"></div>'; return d; }
   };
 
@@ -316,7 +318,7 @@ export function createHUD(root, styleId = 'classic', opts = {}) {
     R.build.classList.toggle('mt', !S.build.length);
     R.build.querySelectorAll('.tabs button').forEach(b => {
       const k = b.dataset.k, n = itemsOf(k), qn = n.reduce((a, it) => a + (it.queued || 0), 0);
-      b.classList.toggle('on', k === S.tab && n.length > 0); b.setAttribute('aria-selected', k === S.tab); if (b.disabled !== !n.length) b.disabled = !n.length;
+      b.classList.toggle('on', k === S.tab && n.length > 0); b.setAttribute('aria-selected', k === S.tab); if (b.disabled !== !n.length) { b.disabled = !n.length; b.title = TABS.find(t => t[0] === k)[1] + (n.length ? '' : ': the selection cannot build any of these'); }
       const c = b.querySelector('.tc'), t = qn ? String(qn) : ''; if (c.textContent !== t) c.textContent = t;
     });
     const base = itemsOf(S.tab), tiers = [...new Set(base.map(it => it.tier || 1))].sort(), only = tiers.includes(view.tier) ? view.tier : 0, all = sorted(base, S.tab).filter(it => !only || (it.tier || 1) === only), heads = new Set(all.map(it => it.g)).size > 1;
@@ -326,7 +328,7 @@ export function createHUD(root, styleId = 'classic', opts = {}) {
       const c = costOf(it.cost);
       const first = heads && it.g !== items[i - 1]?.g; return `${first ? `<div class="bg1"><h4 class="bh">${esc(it.g)}</h4>` : ''}<button class="bi${it.locked ? ' lk' : ''}" data-id="${esc(it.id)}" data-i="${i}" aria-label="${esc(it.label)}, ${fmt(c.m)} metal, ${fmt(c.e)} energy${it.locked ? ' (locked)' : ''}">
         <span class="bic">${pic(it.id, S.faction, it.icon)}<i class="bsw"></i></span>${tierB(it.tier)}<kbd>${esc(ks[i] ? keyLabel(ks[i]) : '')}</kbd>
-        <span class="bl">${esc(shortName(it.id, it.label))}</span><span class="bc"><span class="cm">${fmtS(c.m)}</span><span class="ce">${fmtS(c.e)}</span></span>
+        <span class="bl">${esc(softName(it.id, it.label))}</span><span class="bc"><span class="cm">${fmtS(c.m)}</span><span class="ce">${fmtS(c.e)}</span></span>
         <span class="qn" hidden></span>${it.locked ? `<span class="lki">${svg('lock')}<em>Needs tier ${it.tier || ''}</em></span>` : ''}</button>${first ? '</div>' : ''}`;
     }).join('') || `<div class="empty">${svg('builder')}<b>Nothing to build here</b><span>Select a builder or a factory</span><ul><li><kbd>${GK.home[1]}</kbd>${GK.home[0]}</li><li><kbd>${GK.idle[1]}</kbd>${GK.idle[0]}</li></ul></div>`;
     const g = R.build.querySelector('.bgrid'), key = S.tab + '|' + pg + '|' + S.faction + '|' + html;
@@ -366,7 +368,7 @@ export function createHUD(root, styleId = 'classic', opts = {}) {
   function pickBuild(bid, e, remove) {
     const it = S.build.find(x => x.id === bid); if (!it) return;
     const b = R.build.querySelector(`.bi[data-id="${CSS_ESC(bid)}"]`);
-    if (it.locked) { b?.classList.remove('deny'); void b?.offsetWidth; b?.classList.add('deny'); return; }
+    if (it.locked) { b?.classList.remove('deny'); void b?.offsetWidth; b?.classList.add('deny'); message(`${it.label}: ${(it.lockedReason || 'needs a higher tier').replace(/^N/, 'n')}`, 'warn'); return; }
     b?.classList.remove('pop'); void b?.offsetWidth; b?.classList.add('pop');
     S.buildPick?.(bid, it, {remove, shift: !!e?.shiftKey});
   }
@@ -474,7 +476,9 @@ export function createHUD(root, styleId = 'classic', opts = {}) {
     if (!S.build.length) return false; const n = Math.ceil((S.count ?? itemsOf(S.tab).length) / (S.per || 999)), p = (S.page[S.tab] || 0) + d; if (p >= 0 && p < n) { S.page[S.tab] = p; renderBuild(); return true; }
     const l = TABS.map(t => t[0]).filter(c => itemsOf(c).length), c = l[(l.indexOf(S.tab) + d + l.length) % l.length]; S.tab = c; S.page[c] = d > 0 ? 0 : Math.ceil(itemsOf(c).length / (S.per || 999)) - 1; renderBuild(); return true;
   }
-  if (opts.hotkeys) addEventListener('keydown', onKey);
+  // the menu button by keyboard: F10 opens and closes it, Escape closes it before anything else hears the key
+  function onMenuKey(e) { if (!el.offsetWidth || el.closest('.pl-root')?.querySelector('.pl-modal') || !(e.key === 'F10' || e.key === 'Escape' && S.menuOpen)) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return; toggleMenu(); if (S.menuOpen) R.menu?.querySelector('.mdrop button')?.focus(); }
+  if (opts.hotkeys) addEventListener('keydown', onKey); else addEventListener('keydown', onMenuKey, true);
 
   mount();
   const api = {
@@ -489,7 +493,7 @@ export function createHUD(root, styleId = 'classic', opts = {}) {
     pressBuild, nextPage, relabel() { renderBuild(); },
     setMinimap(fn) { S.draw = fn; last = 0; },
     onMinimap(fn) { S.mmFns.push(fn); },
-    message, alert, dismissAlert,
+    message, alert, dismissAlert, setStrikes(d) { S.strike?.set(d, performance.now() / 1000); },
     setTime(t) { S.time = {...S.time, ...t}; renderTime(); },
     setOrders(buttons, onPick) { if (buttons) S.orders = buttons.map(o => ({...o})); if (onPick) S.orderPick = onPick; renderOrders(); renderAbout(); },
     setStyle(sid) { if (!LAYOUT[sid] || sid === S.style) return; S.style = sid; hideTip(); mount(); },
@@ -498,7 +502,7 @@ export function createHUD(root, styleId = 'classic', opts = {}) {
     preload: (list, onStep) => pics?.preload ? pics.preload(list, onStep) : Promise.resolve(),
     repaint() { pics?.refresh(); }, get pictures() { return pics?.stats() || null; },
     get style() { return S.style; }, get faction() { return S.faction; },
-    destroy() { cancelAnimationFrame(raf); ro.disconnect(); removeEventListener('keydown', onKey); removeEventListener('pointerup', onFree); removeEventListener('pointercancel', onFree); offPics?.(); if (own) pics?.dispose(); el.remove(); }
+    destroy() { cancelAnimationFrame(raf); ro.disconnect(); removeEventListener('keydown', onKey); removeEventListener('keydown', onMenuKey, true); removeEventListener('pointerup', onFree); removeEventListener('pointercancel', onFree); offPics?.(); if (own) pics?.dispose(); el.remove(); }
   };
   return api;
 }

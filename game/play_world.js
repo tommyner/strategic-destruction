@@ -152,6 +152,8 @@ export function loadWorld(mapId, mod, opts = {}) {
       m.group.position.y = -base;
       const ter = m.group.getObjectByName('terrain'), hf = ter?.geometry?.attributes?.position ? heightField(ter.geometry, S, base) : null;
       const height = hf ? hf.height : (x, z) => m.height(x, z) - base, veg = m.trees && m.hideTree ? {trees: m.trees.map(t => ({x: t.x, z: t.z, r: t.r, s: t.s ?? 1, e: t.e, m: t.m || 0, v: 0})), hide: i => m.hideTree(i), burn: i => m.burnTree?.(i), clear: (x, z, w, d) => m.clearArea?.(x, z, w, d)} : vegetation(m.group, base);
+      // thousands of groups of plants that never move: their places are worked out once and not for every picture
+      m.group.updateMatrixWorld(true); m.group.matrixAutoUpdate = false; for (const n of ['vegetation', 'vegetationOutside']) { const v = m.group.getObjectByName(n); if (v) v.matrixWorldAutoUpdate = false; }
       return {
         meta, render: {group: m.group, sun: m.sun, hemi: m.hemi, update: (dt, t, f) => { hf?.refresh(); m.update?.(dt, t, f); }, dispose: () => m.dispose?.(), apply: s => m.apply?.(s), light: m.light, raw: m},
         world: {size: S, x0: -half, z0: -half, height, metalAt: (x, z) => m.metalAt(x, z), metalKind: meta?.metal || 'nodes', nodes: m.nodes || [], vents: m.vents || [], starts: m.starts, wind: m.wind || {dir: .6, strength: .6}, trees: veg.trees, hasWater: hasW, flatten: hf ? hf.flatten : null, dumpGround: hf?.dumpGround, loadGround: hf?.loadGround, step: hf?.step || 4},

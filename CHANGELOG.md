@@ -1,5 +1,37 @@
 # What changed
 
+## v0.14.0 (2026-12-30)
+
+**New look of the match screen**
+- The classic side panel is now worn steel: bolted plates, metal keys, framed minimap, plain metal and energy gauges.
+- Strategic and Doomsday missiles have their own display in the top bar: the real missile on its pad, the countdown, the flight, and the hit or the shoot-down.
+- Health bars are straight and square and only show the health that is left.
+- Text in the menus, the lobby and the match keeps clear of the frames and is at least 12 pixels high. Names in the build list are no longer cut off.
+- F10 opens the menu, Escape closes it. A click on a locked building says why it is locked.
+
+**Computer players**
+- Take metal deposits steadily and retake lost ones, start with power, build more factories and bigger armies.
+- On water maps they build shipyards earlier and send fleets in waves, without waiting for an army on land.
+- Pick a new enemy when the old one has fallen, and take turns between players late in a match.
+- Their planning is spread over many small steps, so the game no longer pauses for it.
+
+**Placing buildings**
+- Buildings may stand right beside a factory. Before, every factory kept a large invisible area free.
+- When a building cannot stand at the cursor, the reason is shown. A click on the edge of another building no longer cancels the order.
+
+**Changes**
+- Radar and sonar show every kind of unit. Stealth aircraft and submarines that lie still are found at half the range.
+- One anti-missile battery can stop the shells of a Cataclysm cannon, two those of a Worldspan cannon. A battery now uses its last missile too.
+- Engineer ship and builder boat are smaller.
+
+**Speed**
+- Models and effects are prepared before the match instead of in the middle of a battle. The first match can take longer to load.
+- Units far away are drawn with less detail. If a computer cannot keep up in a single match, the clock slows down instead of jumping.
+
+**Multiplayer**
+- One slow computer no longer makes the picture of the others stutter, and the delay goes down quickly when the line gets better.
+- Server 1.5.1 (optional): less delay for slow computers, and a computer that is out of step comes back faster. Servers with 1.5.0 still work. Everybody in a match needs the same game version.
+
 ## v0.13.0 (2026-12-29)
 
 **New units: heavier anti-air on the ground**
